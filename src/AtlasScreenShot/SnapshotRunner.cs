@@ -204,18 +204,18 @@ namespace Atlas.ScreenShot
                 }
 
                 // Content area cards
-                DrawDemoText(dc, "Atlas ScreenShot 1.0.0 — Line-of-Business MSI & ADMX", 248, 110, 18.5, Color.FromRgb(15, 23, 42), FontWeights.Bold);
+                DrawDemoText(dc, "Atlas ScreenShot 1.1.0 — Enterprise MSI, Auto-Update & ADMX", 248, 110, 18, Color.FromRgb(15, 23, 42), FontWeights.Bold);
                 DrawDemoText(dc, "Managed deployment status across corporate Windows 10 & Windows 11 endpoints", 248, 138, 12.5, Color.FromRgb(100, 116, 139), FontWeights.Normal);
 
                 // MSI Package Row Card
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(248, 178, 694, 88), 10, 10);
-                DrawDemoText(dc, "Package: Atlas-ScreenShot-1.0.0-x64.msi  (< 1.5 MB · Silent /qn)", 268, 194, 14.5, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
-                DrawDemoText(dc, "msiexec /i Atlas-ScreenShot-1.0.0-x64.msi /qn AUTOSTART=1 REPLACEPRINTSCREEN=1", 268, 224, 12, Color.FromRgb(71, 85, 105), FontWeights.Normal);
+                DrawDemoText(dc, "Package: Atlas-ScreenShot-1.1.0-x64.msi  (< 1 MB · Silent /qn · Auto-Update)", 268, 194, 14.5, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
+                DrawDemoText(dc, "msiexec /i Atlas-ScreenShot-1.1.0-x64.msi /qn AUTOSTART=1 ENABLEAUTOUPDATE=1", 268, 224, 12, Color.FromRgb(71, 85, 105), FontWeights.Normal);
 
                 // ADMX Card + Compliance ring
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(248, 286, 434, 194), 10, 10);
-                DrawDemoText(dc, "ADMX Administrative Template — Active Policies", 268, 302, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
-                DrawDemoText(dc, "• ReplacePrintScreen = Enabled (1)\n• DefaultCaptureMode = Region\n• ThemeAccentColor = #3B82F6 (Atlas Blue)\n• StartWithWindows = Enabled (1)\n• DefaultStepStartNumber = 1", 268, 332, 12.5, Color.FromRgb(51, 65, 85), FontWeights.Normal);
+                DrawDemoText(dc, "ADMX Administrative Template — 25 Active Policies", 268, 302, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
+                DrawDemoText(dc, "• ReplacePrintScreen = Enabled (1)\n• EnableAutoUpdate = Enabled (AutoInstall)\n• ThemeAccentColor = #3B82F6 (Atlas Blue)\n• StartWithWindows = Enabled (1)\n• DefaultStepStartNumber = 1", 268, 332, 12.5, Color.FromRgb(51, 65, 85), FontWeights.Normal);
 
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(698, 286, 244, 194), 10, 10);
                 DrawDemoText(dc, "Device Compliance", 720, 302, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);

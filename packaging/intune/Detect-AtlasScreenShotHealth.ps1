@@ -14,9 +14,19 @@ if (-not (Test-Path $exe)) {
     exit 1
 }
 
+$tmpOut = [System.IO.Path]::GetTempFileName()
 try {
-    $statusJson = & $exe --status 2>$null
+    $proc = Start-Process -FilePath $exe -ArgumentList "--status" -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $tmpOut
+    if ($proc.ExitCode -ne 0) {
+        Write-Output "Non-compliant: Atlas ScreenShot --status exited with code $($proc.ExitCode)."
+        exit 1
+    }
+    $statusJson = Get-Content -Path $tmpOut -Raw
     $status = $statusJson | ConvertFrom-Json
+    if (-not $status -or [string]::IsNullOrWhiteSpace($status.version)) {
+        Write-Output "Non-compliant: Empty --status output from Atlas ScreenShot."
+        exit 1
+    }
     $ver = [version]$status.version
     if ($ver -lt $MinVersion) {
         Write-Output "Non-compliant: Installed version $ver is below $MinVersion."
@@ -28,4 +38,7 @@ try {
 catch {
     Write-Output "Non-compliant: Could not query Atlas ScreenShot --status ($($_.Exception.Message))."
     exit 1
+}
+finally {
+    Remove-Item -Path $tmpOut -Force -ErrorAction SilentlyContinue
 }

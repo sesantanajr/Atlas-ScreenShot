@@ -188,39 +188,37 @@
               <TextBlock x:Name="TxtHomeSubtitle" Style="{StaticResource MutedText}" Margin="0,4,0,16"/>
 
               <!-- Quick Delay, Step Start & Color Picker Bar -->
-              <Border Style="{StaticResource SectionCard}" Padding="18,14">
-                <Grid>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                  </Grid.ColumnDefinitions>
-                  <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="{l:T Home_QuickControls}" Style="{StaticResource H3}" TextWrapping="Wrap"/>
-                    <TextBlock Text="{l:T App_Tagline}" Style="{StaticResource MutedText}" Margin="0,2,0,0"/>
-                  </StackPanel>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0">
-                    <TextBlock Text="{l:T Home_DelayLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,0,6,0"/>
-                    <ComboBox x:Name="CmbQuickDelay" Width="92">
-                      <ComboBoxItem Content="0s" Tag="0"/>
-                      <ComboBoxItem Content="2s" Tag="2"/>
-                      <ComboBoxItem Content="3s" Tag="3"/>
-                      <ComboBoxItem Content="5s" Tag="5"/>
-                      <ComboBoxItem Content="10s" Tag="10"/>
-                    </ComboBox>
-                  </StackPanel>
-                  <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0">
-                    <TextBlock Text="{l:T Home_StepStartLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,0,6,0"/>
-                    <TextBox x:Name="TxtQuickStepStart" Style="{StaticResource ModernTextBox}" Width="56" Text="1" HorizontalContentAlignment="Center"/>
-                  </StackPanel>
-                  <Button Grid.Column="3" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="ColorPicker_Click" ToolTip="{l:T Mode_ColorPickerDesc}">
-                    <StackPanel Orientation="Horizontal">
-                      <TextBlock Text="&#xEF3C;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brand}" Margin="0,0,6,0"/>
-                      <TextBlock Text="{l:T Mode_ColorPicker}" FontSize="12.5"/>
+              <Border Style="{StaticResource SectionCard}" Padding="20,16">
+                <StackPanel>
+                  <DockPanel Margin="0,0,0,12">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" VerticalAlignment="Center" Padding="14,8" Click="ColorPicker_Click" ToolTip="{l:T Mode_ColorPickerDesc}">
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xEF3C;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brand}" Margin="0,0,7,0"/>
+                        <TextBlock Text="{l:T Mode_ColorPicker}" FontSize="12.5"/>
+                      </StackPanel>
+                    </Button>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+                      <TextBlock Text="{l:T Home_QuickControls}" Style="{StaticResource H3}"/>
+                      <TextBlock Text="{l:T App_Tagline}" Style="{StaticResource MutedText}" Margin="0,2,0,0"/>
                     </StackPanel>
-                  </Button>
-                </Grid>
+                  </DockPanel>
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,22,0">
+                      <TextBlock Text="{l:T Home_DelayLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12.5" Margin="0,0,8,0"/>
+                      <ComboBox x:Name="CmbQuickDelay" Width="96">
+                        <ComboBoxItem Content="0s" Tag="0"/>
+                        <ComboBoxItem Content="2s" Tag="2"/>
+                        <ComboBoxItem Content="3s" Tag="3"/>
+                        <ComboBoxItem Content="5s" Tag="5"/>
+                        <ComboBoxItem Content="10s" Tag="10"/>
+                      </ComboBox>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBlock Text="{l:T Home_StepStartLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12.5" Margin="0,0,8,0"/>
+                      <TextBox x:Name="TxtQuickStepStart" Style="{StaticResource ModernTextBox}" Width="64" Text="1" HorizontalContentAlignment="Center"/>
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
               </Border>
 
               <!-- 6 Capture Mode Cards with Shortcut KBD Pills -->
@@ -608,11 +606,11 @@
 
                   <Grid Margin="0,6,0,0">
                     <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="2*"/>
+                      <ColumnDefinition Width="2.3*"/>
                       <ColumnDefinition Width="14"/>
-                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="1.35*"/>
                       <ColumnDefinition Width="14"/>
-                      <ColumnDefinition Width="120"/>
+                      <ColumnDefinition Width="130"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
                       <TextBlock Text="{l:T Updates_ModeLabel}" Style="{StaticResource FieldLabel}"/>
