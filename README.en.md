@@ -1,4 +1,4 @@
-![Atlas ScreenShot — Lightweight MSI screenshot and annotation tool for Windows and Microsoft Intune](docs/assets/atlas-screenshot-cover.jpg)
+![Atlas ScreenShot — Lightweight MSI screenshot and annotation tool for Windows and Microsoft Intune](docs/assets/atlas-screenshot-cover.svg)
 
 <p align="center">
   <a href="README.md">🇧🇷 Português (Brasil)</a> · <strong>🇺🇸 English</strong> · <a href="README.es.md">🇪🇸 Español</a>
