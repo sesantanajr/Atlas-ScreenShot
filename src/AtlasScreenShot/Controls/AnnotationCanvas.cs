@@ -85,6 +85,8 @@ namespace Atlas.ScreenShot.Controls
         public bool SpotlightFocusMode { get; set; } = true;
         public CaptureMode ClipMode { get; set; } = CaptureMode.Region;
         public List<Point> FreeformClipPolygon { get; set; }
+        public bool AddPresentationFrame { get; set; }
+        public string WatermarkText { get; set; }
 
         public IReadOnlyList<AnnotationItem> Items => _items;
         public bool CanUndo => _undoStack.Count > 0;
@@ -208,7 +210,9 @@ namespace Atlas.ScreenShot.Controls
         public BitmapSource ExportRenderedBitmap()
         {
             CommitInlineText();
-            return AnnotationRenderer.RenderFinalBitmap(_baseBitmap, _items, ClipMode, DimOpacity, FreeformClipPolygon);
+            return AnnotationRenderer.RenderFinalBitmap(
+                _baseBitmap, _items, ClipMode, DimOpacity, FreeformClipPolygon,
+                AddPresentationFrame, WatermarkText);
         }
 
         private void PushUndoSnapshot()

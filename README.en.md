@@ -1,4 +1,4 @@
-![Atlas ScreenShot — Lightweight MSI screenshot and annotation tool for Windows and Microsoft Intune](docs/assets/atlas-screenshot-cover.svg)
+![Atlas ScreenShot — Lightweight MSI screenshot and annotation suite for Windows and Microsoft Intune](docs/assets/atlas-screenshot-cover.svg)
 
 <p align="center">
   <a href="README.md">🇧🇷 Português (Brasil)</a> · <strong>🇺🇸 English</strong> · <a href="README.es.md">🇪🇸 Español</a>
@@ -6,64 +6,108 @@
 
 <p align="center">
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest"><img src="https://img.shields.io/github/v/release/sesantanajr/Atlas-ScreenShot?style=for-the-badge&color=2563EB" alt="Latest Release"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/sesantanajr/Atlas-ScreenShot/build.yml?branch=main&style=for-the-badge&label=Windows%20CI" alt="Windows Build"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="MIT License"></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0EA5E9?style=for-the-badge" alt="Windows 10/11">
-  <img src="https://img.shields.io/badge/Intune-MSI%20%2B%20ADMX-D99B26?style=for-the-badge" alt="Microsoft Intune MSI + ADMX">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0EA5E9?style=for-the-badge" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/Intune-MSI%20%2B%2025%20ADMX-D99B26?style=for-the-badge" alt="Microsoft Intune MSI + ADMX">
 </p>
+
+<p align="center">
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest"><b>Download x64 MSI</b></a> ·
+  <a href="#features">Features</a> ·
+  <a href="#installation-and-auto-updates">Install & Auto-Update</a> ·
+  <a href="#microsoft-intune-deployment">Microsoft Intune</a> ·
+  <a href="docs/GROUP-POLICY-ADMX.md">ADMX Catalog (25 policies)</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+---
 
 # Atlas ScreenShot
 
-**Modern, ultra-lightweight (< 2 MB), 100% open-source screen capture and annotation suite for Windows 10/11 — engineered to replace Windows' built-in PrintScreen tool and deploy silently via MSI and ADMX/ADML Group Policy in Microsoft Intune.**
+**Ultra-lightweight (< 1 MB), modern, 100% open-source screen capture and annotation suite for Windows 10 and Windows 11 — engineered to replace Windows' built-in PrintScreen handler, auto-update from GitHub with SHA-256 verification, and be fully managed in Microsoft Intune via MSI and 25 ADMX/ADML policies.**
 
-Created by **Sergio Sant'Ana Júnior** ([LinkedIn](https://www.linkedin.com/in/sergiosantanacloud/)) · **Jornada 365** ([jornada365.cloud](https://jornada365.cloud))
-
----
-
-## Key Features
-
-- **Native `PrintScreen` Replacement:** intercepts `PrintScreen` cleanly before Windows Snipping Tool (`WH_KEYBOARD_LL` + `PrintScreenKeyForSnippingEnabled` sync) and immediately opens interactive selection + annotation.
-- **6 Capture Modes + Configurable Countdown Delay (`0–30s`):**
-  - **Rectangular Area** (with 8× pixel magnifier loupe & HEX copy via `C`)
-  - **Circular / Elliptical Area** (transparent PNG output; hold `Shift` for perfect circle)
-  - **Freeform Lasso**
-  - **Window Capture** (clean DWM extended frame bounds)
-  - **Single Monitor** (current monitor under cursor)
-  - **All Monitors** (Per-Monitor V2 DPI virtual desktop)
-- **Instant Screenshot-HD-Style Annotation Engine:**
-  - **Dim / Spotlight (`Esmaecer`):** keep focus areas bright while smoothly dimming the rest of the capture
-  - **Blur & Mosaic Pixelate:** mask passwords, Tenant IDs, emails, and PII in one drag
-  - **Arrows, Rectangles, Circles/Ellipses, Lines, Freehand Pen, Highlighter, and Text Callouts**
-  - **Sequential Step Markers (`1, 2, 3...`) with Custom Starting Number:** start numbering at `1`, `2`, `3`, `5`, `10`, or any number right from the floating capture toolbar or Settings/ADMX, with smart Undo/Redo counter sync
-- **Built-in Productivity Tools:** Offline Windows 10/11 **OCR** text extraction, **Pin to Screen** always-on-top floating screenshots with mouse-wheel opacity, standalone **Editor**, **Recent Captures**, and **Start with Windows** in system tray.
-- **Trilingual UI & ADML:** live switching across **English**, **Português (Brasil)**, and **Español**.
-- **Enterprise Ready (MSI + ADMX/ADML):** zero external runtime dependencies (uses OS-bundled `.NET Framework 4.8`), silent x64 MSI installer, and **17 Microsoft Intune Import ADMX-compatible policies**.
+| Ultra-Lightweight & Zero Prerequisites | Complete Productivity Suite | Enterprise-Ready (Intune & GPO) |
+| --- | --- | --- |
+| Single native binary built on OS-bundled `.NET Framework 4.8`. Zero runtime downloads, zero telemetry, zero ads. | Replaces `PrintScreen`, 6 capture modes + timer, dim spotlight/blur, `1·2·3` steps with custom start #, offline OCR, color picker, and pin-to-screen. | Interactive + silent MSI (`/qn`), **25 ADMX/ADML policies** (`en-US`, `pt-BR`, `es-ES`), policy-governed GitHub auto-updates, and Proactive Remediations. |
 
 ---
 
-## Silent MSI Installation (Microsoft Intune)
+<a id="features"></a>
+## Features
+
+### Multi-Monitor Precision Capture (Per-Monitor V2 DPI)
+- **Native `PrintScreen` Replacement:** low-level keyboard hook (`WH_KEYBOARD_LL`) + `PrintScreenKeyForSnippingEnabled` sync opens area selection with instant annotation tools before Windows Snipping Tool intervenes.
+- **6 Capture Modes + Eyedropper Color Picker:** Rectangular Area (with 8× magnifier loupe & HEX copy via `C`), Circular / Elliptical (transparent PNG; hold `Shift` for perfect circle), Freeform Lasso, Window (clean DWM extended frame bounds), Single Monitor, All Monitors, plus **Color Picker (`Ctrl+Shift+P`)** copying `#HEX` and `RGB`.
+- **Configurable Countdown Timer (`0–30s`):** discreet floating countdown pill automatically hides before screen capture so dropdown menus and tooltips are captured cleanly.
+
+### Instant Annotation & Presentation Engine
+- **Dim / Spotlight:** highlight one or more focus areas while smoothly dimming the surrounding screenshot.
+- **Privacy Tools:** fast **Blur** and **Mosaic Pixelate** to mask passwords, tenant IDs, and PII.
+- **Vector Objects:** **Arrows**, **Rectangles**, **Circles/Ellipses**, **Lines**, **Freehand Pen**, **Highlighter**, and **Text Callouts** with select/move/resize and `Ctrl+Z` / `Ctrl+Y` undo/redo.
+- **Sequential Step Markers (`1, 2, 3...`) with Custom Starting Number:** set the starting number (`1`, `2`, `3`, `5`, `10`...) live on the floating toolbar or via Settings/ADMX.
+- **Presentation Frame & Corporate Watermark:** 1-click rounded drop-shadow frame and optional/enforced compliance watermark (`{user} · {machine} · {date} {time}`).
+- **Offline OCR & Pin to Screen:** native Windows 10/11 WinRT OCR text extraction and always-on-top floating pinned captures with mouse-wheel opacity.
+- **Trilingual Fluent UI:** live runtime switching across **English**, **Português (Brasil)**, and **Español**, Dark/Light/System themes, and customizable accent color.
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><b>Dashboard (Dark Theme)</b><br><img src="docs/screenshots/dashboard-dark.png" alt="Dashboard dark theme" width="100%"></td>
+    <td width="50%"><b>Dashboard (Light Theme)</b><br><img src="docs/screenshots/dashboard-light.png" alt="Dashboard light theme" width="100%"></td>
+  </tr>
+</table>
+
+### Live Capture Overlay & Annotation Toolbar (Spotlight Dim, Blur, Arrows, Shapes & Steps `3 · 4 · 5`)
+![Live capture overlay and floating annotation toolbar](docs/screenshots/capture-editor.png)
+
+<table>
+  <tr>
+    <td width="50%"><b>GitHub Automatic Updates & Intune Governance</b><br><img src="docs/screenshots/updates-intune.png" alt="Automatic updates and Intune ADMX policies" width="100%"></td>
+    <td width="50%"><b>Setup Wizard (Progress, Auto-Start & Finish)</b><br><img src="docs/screenshots/installer-wizard.png" alt="Setup wizard completion screen" width="100%"></td>
+  </tr>
+</table>
+
+---
+
+<a id="installation-and-auto-updates"></a>
+## Installation & Automatic GitHub Updates
+
+- **Interactive MSI Wizard:** Welcome → MIT License → Feature Selection (*Start automatically with Windows*, *Desktop Shortcut*) → Real-time Progress Bar → Completion screen with **`[x] Open and run Atlas ScreenShot now`** and **Finish** button.
+- **Silent CLI & Unattended Enterprise Commands:**
 
 ```powershell
-msiexec /i Atlas-ScreenShot-1.0.0-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=en-US THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0
-```
+# Silent MSI install (Intune LOB / Win32 / SCCM)
+msiexec /i Atlas-ScreenShot-1.1.0-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=en-US THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall
 
-See full enterprise guides:
-- [Microsoft Intune Deployment Guide (LOB MSI, Win32 & ADMX Import)](docs/INTUNE-DEPLOYMENT.md)
-- [ADMX / Group Policy Reference](docs/GROUP-POLICY-ADMX.md)
+# Silent per-user install (portable binary)
+AtlasScreenShot.exe --install --silent
+
+# Silent SHA-256 verified update from GitHub
+AtlasScreenShot.exe --update --silent
+
+# Structured JSON diagnostics for Intune Proactive Remediations
+AtlasScreenShot.exe --status
+```
 
 ---
 
-## Author & Community
+<a id="microsoft-intune-deployment"></a>
+## Microsoft Intune & Group Policy Management
 
-<p align="center">
-  <a href="https://jornada365.cloud">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/j365-blog-logo-dark.png">
-      <source media="(prefers-color-scheme: light)" srcset="docs/assets/j365-blog-logo.png">
-      <img src="docs/assets/j365-blog-logo.png" alt="Jornada 365" height="62">
-    </picture>
-  </a>
-</p>
+- **LOB MSI & Win32 App:** ready-to-use MSI plus wrapper scripts in [`packaging/intune/`](packaging/intune/).
+- **25 ADMX/ADML Policies (`en-US`, `pt-BR`, `es-ES`):** located in [`packaging/admx/`](packaging/admx/) (and bundled inside `C:\Program Files\Atlas ScreenShot\Policies\`), covering hotkeys, PrintScreen replacement, default capture mode, countdown timer, theme & corporate accent color, startup, saving, watermarks, OCR/Pin governance, and **GitHub automatic updates** (`EnableAutoUpdate`, `AutoUpdateMode`, `UpdateCheckIntervalHours`, `UpdateChannel`, `CustomUpdateUrl`).
+- **Proactive Remediations:** [`Detect-AtlasScreenShotHealth.ps1`](packaging/intune/Detect-AtlasScreenShotHealth.ps1) and [`Remediate-AtlasScreenShot.ps1`](packaging/intune/Remediate-AtlasScreenShot.ps1).
 
-Created by **Sergio Sant'Ana Júnior** — [Sergio Sant'Ana Júnior | LinkedIn](https://www.linkedin.com/in/sergiosantanacloud/) · [Jornada 365](https://jornada365.cloud)
+Documentation:
+- [Microsoft Intune Deployment Guide](docs/INTUNE-DEPLOYMENT.md)
+- [25-Policy ADMX / Registry Reference](docs/GROUP-POLICY-ADMX.md)
+- [Code Signing & SmartScreen Guide](CODE_SIGNING_POLICY.md)
 
-Released under the [MIT License](LICENSE).
+---
+
+## License & Security
+Licensed under the [MIT License](LICENSE). Zero telemetry, offline-first design, `SHA256SUMS.txt` verification, and GitHub build provenance attestations (`gh attestation verify`). See [SECURITY.md](SECURITY.md).

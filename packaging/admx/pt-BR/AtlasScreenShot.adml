@@ -17,7 +17,9 @@
       <string id="Cat_StartupStorage">Inicialização e Salvamento</string>
       <string id="Cat_StartupStorage_Explain">Gerencia inicialização automática com o Windows, pasta de destino e formato de imagem.</string>
       <string id="Cat_AnnotationsGovernance">Anotações e Governança</string>
-      <string id="Cat_AnnotationsGovernance_Explain">Controla numeração sequencial inicial, OCR e fixação de capturas na tela.</string>
+      <string id="Cat_AnnotationsGovernance_Explain">Controla numeração sequencial inicial, marca d'água corporativa, histórico, OCR e fixação na tela.</string>
+      <string id="Cat_UpdatesMaintenance">Atualizações Automáticas (GitHub)</string>
+      <string id="Cat_UpdatesMaintenance_Explain">Gerencia atualização automática silenciosa pelo GitHub Releases, canal de lançamento, frequência e espelho corporativo.</string>
 
       <string id="Pol_PolicyEnforcementMode">Modo de aplicação das políticas</string>
       <string id="Pol_PolicyEnforcementMode_Explain">Escolha se as políticas aplicadas serão obrigatórias (bloqueando edição pelo usuário) ou usadas apenas como valores padrão iniciais (permitindo personalização posterior).</string>
@@ -93,6 +95,36 @@
 
       <string id="Pol_DisablePinToScreen">Desabilitar fixação de captura na tela (Pin)</string>
       <string id="Pol_DisablePinToScreen_Explain">Habilite esta política para impedir a criação de janelas flutuantes fixadas sobre a tela.</string>
+
+      <string id="Pol_EnforceWatermark">Impor marca d'água / carimbo corporativo</string>
+      <string id="Pol_EnforceWatermark_Explain">Habilite para estampar automaticamente um carimbo configurável (usuário, máquina, data e hora) nas capturas.</string>
+
+      <string id="Pol_WatermarkTemplate">Modelo do texto da marca d'água</string>
+      <string id="Pol_WatermarkTemplate_Explain">Define o modelo de texto aplicado quando a marca d'água estiver ativa. Tokens aceitos: {user}, {machine}, {date}, {time}.</string>
+
+      <string id="Pol_MaxHistoryItems">Limite de capturas no histórico recente</string>
+      <string id="Pol_MaxHistoryItems_Explain">Define quantas capturas recentes ficam armazenadas em memória na sessão (0 desativa o histórico).</string>
+
+      <string id="Pol_EnableAutoUpdate">Habilitar atualização automática pelo GitHub</string>
+      <string id="Pol_EnableAutoUpdate_Explain">Habilite para permitir que o Atlas ScreenShot verifique e aplique atualizações oficiais do GitHub com conferência SHA-256. Desabilite para controlar versões exclusivamente via pacotes no Intune.</string>
+
+      <string id="Pol_AutoUpdateMode">Modo de atualização automática</string>
+      <string id="Pol_AutoUpdateMode_Explain">Controla se novas versões do GitHub são instaladas silenciosamente em segundo plano, apenas notificadas ou bloqueadas.</string>
+      <string id="UpdMode_AutoInstall">Instalar silenciosamente em segundo plano</string>
+      <string id="UpdMode_NotifyOnly">Apenas notificar o usuário</string>
+      <string id="UpdMode_ManualOnly">Somente verificação manual</string>
+      <string id="UpdMode_Disabled">Desabilitado (somente Intune)</string>
+
+      <string id="Pol_UpdateCheckIntervalHours">Intervalo de verificação de atualização (horas)</string>
+      <string id="Pol_UpdateCheckIntervalHours_Explain">Define de quantas em quantas horas (1 a 720) o aplicativo consulta o GitHub Releases.</string>
+
+      <string id="Pol_UpdateChannel">Canal de atualizações</string>
+      <string id="Pol_UpdateChannel_Explain">Escolha entre lançamentos estáveis de produção ou versões prévias (beta).</string>
+      <string id="UpdChan_Stable">Estável (produção)</string>
+      <string id="UpdChan_Preview">Prévia (beta)</string>
+
+      <string id="Pol_CustomUpdateUrl">Repositório ou URL corporativa de atualização</string>
+      <string id="Pol_CustomUpdateUrl_Explain">Opcional: informe um repositório GitHub personalizado (owner/repo) ou URL HTTPS de espelho interno para anéis de homologação.</string>
     </stringTable>
 
     <presentationTable>
@@ -112,6 +144,7 @@
         <textBox refId="El_MonitorHotkey"><label>Monitor atual:</label><defaultValue>Ctrl+Alt+PrintScreen</defaultValue></textBox>
         <textBox refId="El_FullScreenHotkey"><label>Todas as telas:</label><defaultValue>Ctrl+PrintScreen</defaultValue></textBox>
         <textBox refId="El_DelayedCaptureHotkey"><label>Captura com atraso:</label><defaultValue>Ctrl+Shift+D</defaultValue></textBox>
+        <textBox refId="El_ColorPickerHotkey"><label>Conta-gotas de cor (#HEX):</label><defaultValue>Ctrl+Shift+P</defaultValue></textBox>
       </presentation>
       <presentation id="Pres_DefaultCaptureMode">
         <dropdownList refId="El_DefaultCaptureMode" defaultItem="0">Modo padrão de captura:</dropdownList>
@@ -142,6 +175,30 @@
       </presentation>
       <presentation id="Pres_DefaultStepStartNumber">
         <decimalTextBox refId="El_DefaultStepStartNumber" defaultValue="1" spinStep="1">Número inicial (1–999):</decimalTextBox>
+      </presentation>
+      <presentation id="Pres_WatermarkTemplate">
+        <textBox refId="El_WatermarkTemplate">
+          <label>Modelo da marca d'água:</label>
+          <defaultValue>{user} · {machine} · {date} {time}</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_MaxHistoryItems">
+        <decimalTextBox refId="El_MaxHistoryItems" defaultValue="24" spinStep="1">Máximo de itens no histórico (0–100):</decimalTextBox>
+      </presentation>
+      <presentation id="Pres_AutoUpdateMode">
+        <dropdownList refId="El_AutoUpdateMode" defaultItem="0">Modo de atualização:</dropdownList>
+      </presentation>
+      <presentation id="Pres_UpdateCheckIntervalHours">
+        <decimalTextBox refId="El_UpdateCheckIntervalHours" defaultValue="24" spinStep="1">Intervalo em horas (1–720):</decimalTextBox>
+      </presentation>
+      <presentation id="Pres_UpdateChannel">
+        <dropdownList refId="El_UpdateChannel" defaultItem="0">Canal:</dropdownList>
+      </presentation>
+      <presentation id="Pres_CustomUpdateUrl">
+        <textBox refId="El_CustomUpdateUrl">
+          <label>Repositório ou URL HTTPS personalizada (opcional):</label>
+          <defaultValue>sesantanajr/Atlas-ScreenShot</defaultValue>
+        </textBox>
       </presentation>
     </presentationTable>
   </resources>

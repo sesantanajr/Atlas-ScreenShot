@@ -17,7 +17,9 @@
       <string id="Cat_StartupStorage">Inicio y Almacenamiento</string>
       <string id="Cat_StartupStorage_Explain">Administra el inicio automático con Windows, la carpeta de destino y el formato de imagen.</string>
       <string id="Cat_AnnotationsGovernance">Anotaciones y Gobernanza</string>
-      <string id="Cat_AnnotationsGovernance_Explain">Controla la numeración secuencial inicial, OCR y fijación en pantalla.</string>
+      <string id="Cat_AnnotationsGovernance_Explain">Controla la numeración secuencial inicial, marca de agua corporativa, historial, OCR y fijación en pantalla.</string>
+      <string id="Cat_UpdatesMaintenance">Actualizaciones Automáticas (GitHub)</string>
+      <string id="Cat_UpdatesMaintenance_Explain">Administra actualizaciones automáticas silenciosas desde GitHub Releases, canal, intervalo y servidor espejo.</string>
 
       <string id="Pol_PolicyEnforcementMode">Modo de aplicación de directivas</string>
       <string id="Pol_PolicyEnforcementMode_Explain">Elige si las directivas serán obligatorias (bloqueando cambios del usuario) o valores iniciales predeterminados (permitiendo personalización).</string>
@@ -93,6 +95,36 @@
 
       <string id="Pol_DisablePinToScreen">Deshabilitar fijación en pantalla (Pin)</string>
       <string id="Pol_DisablePinToScreen_Explain">Habilita esta directiva para impedir fijar capturas como ventanas flotantes.</string>
+
+      <string id="Pol_EnforceWatermark">Imponer marca de agua corporativa</string>
+      <string id="Pol_EnforceWatermark_Explain">Habilita esta opción para estampar automáticamente usuario, equipo y fecha en cada captura.</string>
+
+      <string id="Pol_WatermarkTemplate">Plantilla de texto de marca de agua</string>
+      <string id="Pol_WatermarkTemplate_Explain">Define el formato de la marca de agua. Tokens admitidos: {user}, {machine}, {date}, {time}.</string>
+
+      <string id="Pol_MaxHistoryItems">Límite de capturas en historial reciente</string>
+      <string id="Pol_MaxHistoryItems_Explain">Establece cuántas capturas recientes se mantienen en sesión (0 desactiva el historial).</string>
+
+      <string id="Pol_EnableAutoUpdate">Habilitar actualización automática desde GitHub</string>
+      <string id="Pol_EnableAutoUpdate_Explain">Habilita para comprobar y aplicar actualizaciones desde GitHub con verificación SHA-256. Deshabilita si prefieres gestionar versiones solo con Intune.</string>
+
+      <string id="Pol_AutoUpdateMode">Modo de actualización automática</string>
+      <string id="Pol_AutoUpdateMode_Explain">Define si las actualizaciones se instalan silenciosamente en segundo plano, solo notifican o quedan deshabilitadas.</string>
+      <string id="UpdMode_AutoInstall">Instalar silenciosamente en segundo plano</string>
+      <string id="UpdMode_NotifyOnly">Solo notificar al usuario</string>
+      <string id="UpdMode_ManualOnly">Solo comprobación manual</string>
+      <string id="UpdMode_Disabled">Deshabilitado (solo Intune)</string>
+
+      <string id="Pol_UpdateCheckIntervalHours">Intervalo de comprobación (horas)</string>
+      <string id="Pol_UpdateCheckIntervalHours_Explain">Define cada cuántas horas (1 a 720) se consulta GitHub Releases.</string>
+
+      <string id="Pol_UpdateChannel">Canal de actualizaciones</string>
+      <string id="Pol_UpdateChannel_Explain">Elige entre versiones estables o vistas previas (beta).</string>
+      <string id="UpdChan_Stable">Estable (producción)</string>
+      <string id="UpdChan_Preview">Vista previa (beta)</string>
+
+      <string id="Pol_CustomUpdateUrl">Repositorio o URL corporativa de actualización</string>
+      <string id="Pol_CustomUpdateUrl_Explain">Opcional: especifica un repositorio GitHub personalizado (owner/repo) o una URL HTTPS interna.</string>
     </stringTable>
 
     <presentationTable>
@@ -112,6 +144,7 @@
         <textBox refId="El_MonitorHotkey"><label>Monitor actual:</label><defaultValue>Ctrl+Alt+PrintScreen</defaultValue></textBox>
         <textBox refId="El_FullScreenHotkey"><label>Todas las pantallas:</label><defaultValue>Ctrl+PrintScreen</defaultValue></textBox>
         <textBox refId="El_DelayedCaptureHotkey"><label>Captura con retraso:</label><defaultValue>Ctrl+Shift+D</defaultValue></textBox>
+        <textBox refId="El_ColorPickerHotkey"><label>Cuentagotas de color (#HEX):</label><defaultValue>Ctrl+Shift+P</defaultValue></textBox>
       </presentation>
       <presentation id="Pres_DefaultCaptureMode">
         <dropdownList refId="El_DefaultCaptureMode" defaultItem="0">Modo predeterminado:</dropdownList>
@@ -142,6 +175,30 @@
       </presentation>
       <presentation id="Pres_DefaultStepStartNumber">
         <decimalTextBox refId="El_DefaultStepStartNumber" defaultValue="1" spinStep="1">Número inicial (1–999):</decimalTextBox>
+      </presentation>
+      <presentation id="Pres_WatermarkTemplate">
+        <textBox refId="El_WatermarkTemplate">
+          <label>Plantilla de marca de agua:</label>
+          <defaultValue>{user} · {machine} · {date} {time}</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_MaxHistoryItems">
+        <decimalTextBox refId="El_MaxHistoryItems" defaultValue="24" spinStep="1">Máximo en historial (0–100):</decimalTextBox>
+      </presentation>
+      <presentation id="Pres_AutoUpdateMode">
+        <dropdownList refId="El_AutoUpdateMode" defaultItem="0">Modo de actualización:</dropdownList>
+      </presentation>
+      <presentation id="Pres_UpdateCheckIntervalHours">
+        <decimalTextBox refId="El_UpdateCheckIntervalHours" defaultValue="24" spinStep="1">Intervalo en horas (1–720):</decimalTextBox>
+      </presentation>
+      <presentation id="Pres_UpdateChannel">
+        <dropdownList refId="El_UpdateChannel" defaultItem="0">Canal:</dropdownList>
+      </presentation>
+      <presentation id="Pres_CustomUpdateUrl">
+        <textBox refId="El_CustomUpdateUrl">
+          <label>Repositorio o URL HTTPS personalizada (opcional):</label>
+          <defaultValue>sesantanajr/Atlas-ScreenShot</defaultValue>
+        </textBox>
       </presentation>
     </presentationTable>
   </resources>

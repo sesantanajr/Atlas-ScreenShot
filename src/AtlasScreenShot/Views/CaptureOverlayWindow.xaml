@@ -203,6 +203,14 @@
                 </Button>
               </StackPanel>
             </Border>
+            <Rectangle Width="1" Height="18" Fill="#28FFFFFF" Margin="8,0"/>
+            <!-- Presentation Frame & Corporate Watermark quick toggles -->
+            <ToggleButton x:Name="BtnBeautyFrame" Style="{StaticResource OverlayToolButton}" Height="24" Width="28" Click="BeautyFrame_Click" ToolTip="{l:T Tool_BeautyFrame}">
+              <TextBlock Text="&#xE7C4;" Style="{StaticResource Icon}" FontSize="12"/>
+            </ToggleButton>
+            <ToggleButton x:Name="BtnWatermark" Style="{StaticResource OverlayToolButton}" Height="24" Width="28" Click="Watermark_Click" ToolTip="{l:T Tool_Watermark}">
+              <TextBlock Text="&#xE8EC;" Style="{StaticResource Icon}" FontSize="12"/>
+            </ToggleButton>
           </StackPanel>
         </StackPanel>
       </Border>

@@ -66,6 +66,11 @@ namespace Atlas.ScreenShot.Views
             AnnotCanvas.CurrentThickness = eff.StrokeThickness;
             AnnotCanvas.DimOpacity = eff.DimOpacity;
             AnnotCanvas.BlurStrength = eff.BlurStrength;
+            AnnotCanvas.AddPresentationFrame = eff.BeautyFrameByDefault;
+            AnnotCanvas.WatermarkText = eff.EnableWatermark ? AppSettings.ExpandWatermark(eff.WatermarkTemplate) : null;
+            BtnBeautyFrame.IsChecked = eff.BeautyFrameByDefault;
+            BtnWatermark.IsChecked = eff.EnableWatermark;
+            BtnWatermark.IsEnabled = !PolicyManager.IsSettingLocked("EnforceWatermark");
             AnnotCanvas.StateChanged += SyncStepTextBox;
 
             BtnOcr.Visibility = eff.DisableOcr ? Visibility.Collapsed : Visibility.Visible;
@@ -517,6 +522,18 @@ namespace Atlas.ScreenShot.Views
         {
             if (sender is Button b && double.TryParse(b.Tag?.ToString(), out double t))
                 AnnotCanvas.CurrentThickness = t;
+        }
+
+        private void BeautyFrame_Click(object sender, RoutedEventArgs e)
+        {
+            AnnotCanvas.AddPresentationFrame = BtnBeautyFrame.IsChecked == true;
+        }
+
+        private void Watermark_Click(object sender, RoutedEventArgs e)
+        {
+            AnnotCanvas.WatermarkText = BtnWatermark.IsChecked == true
+                ? AppSettings.ExpandWatermark(ConfigStore.Effective.WatermarkTemplate)
+                : null;
         }
 
         private void StepMinus_Click(object sender, RoutedEventArgs e) => AnnotCanvas.SetNextStepNumber(AnnotCanvas.StepCounter.NextNumber - 1);

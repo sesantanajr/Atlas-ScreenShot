@@ -138,6 +138,7 @@ namespace Atlas.ScreenShot.Core
             if (ConfigStore.TryGetString(merged, "MonitorHotkey", out string monHk)) target.MonitorHotkey = monHk;
             if (ConfigStore.TryGetString(merged, "FullScreenHotkey", out string fullHk)) target.FullScreenHotkey = fullHk;
             if (ConfigStore.TryGetString(merged, "DelayedCaptureHotkey", out string delayHk)) target.DelayedCaptureHotkey = delayHk;
+            if (ConfigStore.TryGetString(merged, "ColorPickerHotkey", out string colorHk)) target.ColorPickerHotkey = colorHk;
 
             if (ConfigStore.TryGetString(merged, "DefaultCaptureMode", out string mode)) target.DefaultCaptureMode = AppSettings.ParseCaptureMode(mode).ToString();
             if (ConfigStore.TryGetInt(merged, "DefaultDelaySeconds", out int delay)) target.DefaultDelaySeconds = AppSettings.ClampDelay(delay);
@@ -155,6 +156,18 @@ namespace Atlas.ScreenShot.Core
 
             if (ConfigStore.TryGetBool(merged, "DisableOcr", out bool disOcr)) target.DisableOcr = disOcr;
             if (ConfigStore.TryGetBool(merged, "DisablePinToScreen", out bool disPin)) target.DisablePinToScreen = disPin;
+
+            // v1.1.0: Auto-Update & Governance Policies
+            if (ConfigStore.TryGetBool(merged, "EnableAutoUpdate", out bool autoUpd)) target.EnableAutoUpdate = autoUpd;
+            if (ConfigStore.TryGetString(merged, "AutoUpdateMode", out string updMode)) target.AutoUpdateMode = AppSettings.NormalizeAutoUpdateMode(updMode);
+            if (ConfigStore.TryGetInt(merged, "UpdateCheckIntervalHours", out int updHours)) target.UpdateCheckIntervalHours = AppSettings.ClampUpdateInterval(updHours);
+            if (ConfigStore.TryGetString(merged, "UpdateChannel", out string updChan)) target.UpdateChannel = AppSettings.NormalizeUpdateChannel(updChan);
+            if (ConfigStore.TryGetString(merged, "CustomUpdateUrl", out string customUrl)) target.CustomUpdateUrl = customUrl;
+            if (ConfigStore.TryGetBool(merged, "EnforceWatermark", out bool wmEnf)) target.EnableWatermark = wmEnf;
+            if (ConfigStore.TryGetString(merged, "WatermarkTemplate", out string wmTpl)) target.WatermarkTemplate = wmTpl;
+            if (ConfigStore.TryGetInt(merged, "MaxHistoryItems", out int maxHist)) target.MaxHistoryItems = AppSettings.ClampHistoryLimit(maxHist);
+
+            if (!target.EnableAutoUpdate) target.AutoUpdateMode = "Disabled";
         }
     }
 }

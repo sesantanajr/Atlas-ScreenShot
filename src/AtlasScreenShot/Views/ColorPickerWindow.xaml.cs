@@ -1,0 +1,77 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Atlas.ScreenShot.Core;
+
+namespace Atlas.ScreenShot.Views
+{
+    public partial class ColorPickerWindow : Window
+    {
+        private readonly CapturedScreenData _screen;
+        private double _dpiX = 1.0, _dpiY = 1.0;
+        private string _hex = "#000000";
+        private string _rgb = "rgb(0, 0, 0)";
+
+        public string CopiedValue { get; private set; }
+
+        public ColorPickerWindow(CapturedScreenData screen)
+        {
+            InitializeComponent();
+            _screen = screen;
+            BackdropImage.Source = screen.WpfBitmap;
+            Loaded += OnLoaded;
+            MouseMove += OnMove;
+            MouseLeftButtonDown += (s, e) => { CopiedValue = _hex; try { Clipboard.SetText(_hex); } catch { } Close(); };
+            MouseRightButtonDown += (s, e) => { CopiedValue = _rgb; try { Clipboard.SetText(_rgb); } catch { } Close(); };
+            KeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
+        }
+
+        private void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            var src = PresentationSource.FromVisual(this);
+            if (src?.CompositionTarget != null)
+            {
+                _dpiX = src.CompositionTarget.TransformToDevice.M11;
+                _dpiY = src.CompositionTarget.TransformToDevice.M22;
+            }
+            Left = _screen.VirtualLeft / _dpiX;
+            Top = _screen.VirtualTop / _dpiY;
+            Width = _screen.VirtualWidth / _dpiX;
+            Height = _screen.VirtualHeight / _dpiY;
+            Activate();
+        }
+
+        private void OnMove(object sender, MouseEventArgs e)
+        {
+            Point pos = e.GetPosition(this);
+            int px = Math.Max(0, Math.Min(_screen.VirtualWidth - 1, (int)Math.Round(pos.X * _dpiX)));
+            int py = Math.Max(0, Math.Min(_screen.VirtualHeight - 1, (int)Math.Round(pos.Y * _dpiY)));
+            try
+            {
+                var c = _screen.PhysicalBitmap.GetPixel(px, py);
+                _hex = $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+                _rgb = $"rgb({c.R}, {c.G}, {c.B})";
+                ColorPreview.Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B));
+                TxtHex.Text = _hex;
+                TxtRgb.Text = _rgb;
+
+                int half = 6;
+                int rx = Math.Max(0, Math.Min(_screen.VirtualWidth - half * 2, px - half));
+                int ry = Math.Max(0, Math.Min(_screen.VirtualHeight - half * 2, py - half));
+                LoupeImage.Source = new CroppedBitmap(_screen.WpfBitmap, new Int32Rect(rx, ry, Math.Min(half * 2, _screen.VirtualWidth - rx), Math.Min(half * 2, _screen.VirtualHeight - ry)));
+
+                double lx = pos.X + 24;
+                double ly = pos.Y + 24;
+                if (lx + 168 > Width) lx = pos.X - 180;
+                if (ly + 195 > Height) ly = pos.Y - 205;
+                Canvas.SetLeft(LoupeCard, Math.Max(8, lx));
+                Canvas.SetTop(LoupeCard, Math.Max(8, ly));
+                LoupeCard.Visibility = Visibility.Visible;
+            }
+            catch { }
+        }
+    }
+}

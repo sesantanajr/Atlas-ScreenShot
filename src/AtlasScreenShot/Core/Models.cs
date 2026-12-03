@@ -57,6 +57,7 @@ namespace Atlas.ScreenShot.Core
         public string MonitorHotkey { get; set; } = "Ctrl+Alt+PrintScreen";
         public string FullScreenHotkey { get; set; } = "Ctrl+PrintScreen";
         public string DelayedCaptureHotkey { get; set; } = "Ctrl+Shift+D";
+        public string ColorPickerHotkey { get; set; } = "Ctrl+Shift+P";
         public string OpenAppHotkey { get; set; } = "Ctrl+Shift+A";
 
         public string DefaultCaptureMode { get; set; } = "Region";
@@ -78,6 +79,20 @@ namespace Atlas.ScreenShot.Core
         public bool ShowNotifications { get; set; } = true;
         public bool DisableOcr { get; set; } = false;
         public bool DisablePinToScreen { get; set; } = false;
+
+        // v1.1.0: Presentation, Watermark, History & GitHub Auto-Update
+        public bool BeautyFrameByDefault { get; set; } = false;
+        public bool EnableWatermark { get; set; } = false;
+        public string WatermarkTemplate { get; set; } = "{user} · {machine} · {date} {time}";
+        public int MaxHistoryItems { get; set; } = 24;
+        public int JpegQuality { get; set; } = 94;
+
+        public bool EnableAutoUpdate { get; set; } = true;
+        public string AutoUpdateMode { get; set; } = "AutoInstall";
+        public int UpdateCheckIntervalHours { get; set; } = 24;
+        public string UpdateChannel { get; set; } = "Stable";
+        public string CustomUpdateUrl { get; set; } = string.Empty;
+        public string LastUpdateCheckUtc { get; set; } = string.Empty;
 
         public AppSettings Clone()
         {
@@ -144,6 +159,36 @@ namespace Atlas.ScreenShot.Core
 
         public static int ClampDelay(int seconds) => Math.Max(0, Math.Min(30, seconds));
         public static int ClampStepStart(int start) => Math.Max(1, Math.Min(999, start));
+        public static int ClampUpdateInterval(int hours) => Math.Max(1, Math.Min(720, hours));
+        public static int ClampHistoryLimit(int max) => Math.Max(0, Math.Min(100, max));
+
+        public static string NormalizeAutoUpdateMode(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return "AutoInstall";
+            var v = value.Trim();
+            if (v.Equals("AutoInstall", StringComparison.OrdinalIgnoreCase) || v.Equals("SilentInstall", StringComparison.OrdinalIgnoreCase)) return "AutoInstall";
+            if (v.Equals("NotifyOnly", StringComparison.OrdinalIgnoreCase) || v.Equals("CheckAndNotify", StringComparison.OrdinalIgnoreCase)) return "NotifyOnly";
+            if (v.Equals("ManualOnly", StringComparison.OrdinalIgnoreCase) || v.Equals("Manual", StringComparison.OrdinalIgnoreCase)) return "ManualOnly";
+            if (v.Equals("Disabled", StringComparison.OrdinalIgnoreCase) || v.Equals("Off", StringComparison.OrdinalIgnoreCase)) return "Disabled";
+            return "AutoInstall";
+        }
+
+        public static string NormalizeUpdateChannel(string value)
+        {
+            if (string.Equals(value, "Preview", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(value, "Beta", StringComparison.OrdinalIgnoreCase)) return "Preview";
+            return "Stable";
+        }
+
+        public static string ExpandWatermark(string template, DateTime? timestamp = null)
+        {
+            var raw = string.IsNullOrWhiteSpace(template) ? "{user} · {machine} · {date} {time}" : template;
+            var dt = timestamp ?? DateTime.Now;
+            return raw.Replace("{user}", Environment.UserName ?? "user")
+                      .Replace("{machine}", Environment.MachineName ?? "PC")
+                      .Replace("{date}", dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+                      .Replace("{time}", dt.ToString("HH:mm", CultureInfo.InvariantCulture));
+        }
     }
 
     public class AnnotationItem

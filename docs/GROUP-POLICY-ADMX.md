@@ -39,3 +39,12 @@ All policies support both **Computer Configuration** (`HKLM\Software\Policies\At
 | `DefaultStepStartNumber` | `DWORD` | `1` – `999` | Default starting number for `1, 2, 3...` markers |
 | `DisableOcr` | `DWORD` | `1` (Disabled), `0` (Allowed) | Hide and disable offline OCR button |
 | `DisablePinToScreen` | `DWORD` | `1` (Disabled), `0` (Allowed) | Hide and disable Pin-to-Screen floating windows |
+| `ColorPickerHotkey` | `SZ` | e.g. `Ctrl+Shift+P` | Global shortcut for 12× color picker loupe |
+| `EnforceWatermark` | `DWORD` | `1` (Enabled), `0` (Disabled) | Automatically stamp compliance watermark on captures |
+| `WatermarkTemplate` | `SZ` | Tokens: `{user}`, `{machine}`, `{date}`, `{time}` | Format string for corporate watermark |
+| `MaxHistoryItems` | `DWORD` | `0` – `100` | Maximum recent captures kept in session memory |
+| `EnableAutoUpdate` | `DWORD` | `1` (Enabled), `0` (Disabled) | Enable or disable GitHub automatic update checks |
+| `AutoUpdateMode` | `SZ` | `AutoInstall`, `NotifyOnly`, `ManualOnly`, `Disabled` | Controls silent background updates vs notify vs Intune-only |
+| `UpdateCheckIntervalHours` | `DWORD` | `1` – `720` | Hours between automatic GitHub release checks |
+| `UpdateChannel` | `SZ` | `Stable`, `Preview` | Release channel (`Stable` recommended for production) |
+| `CustomUpdateUrl` | `SZ` | `owner/repo` or `https://...` | Optional custom GitHub repo or internal HTTPS mirror URL |

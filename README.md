@@ -6,98 +6,151 @@
 
 <p align="center">
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest"><img src="https://img.shields.io/github/v/release/sesantanajr/Atlas-ScreenShot?style=for-the-badge&color=2563EB" alt="Última versão"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/sesantanajr/Atlas-ScreenShot/build.yml?branch=main&style=for-the-badge&label=Windows%20CI" alt="Build Windows"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Licen%C3%A7a-MIT-10B981?style=for-the-badge" alt="Licença MIT"></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0EA5E9?style=for-the-badge" alt="Windows 10/11">
-  <img src="https://img.shields.io/badge/Intune-MSI%20%2B%20ADMX-D99B26?style=for-the-badge" alt="Microsoft Intune MSI + ADMX">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0EA5E9?style=for-the-badge" alt="Windows 10 e 11">
+  <img src="https://img.shields.io/badge/Intune-MSI%20%2B%2025%20ADMX-D99B26?style=for-the-badge" alt="Microsoft Intune MSI e ADMX">
 </p>
 
-# Atlas ScreenShot
-
-**Captura de tela e anotação moderna, ultraleve (< 2 MB) e 100% open-source para Windows 10/11 — pronta para substituir o PrintScreen nativo e para implantação corporativa silenciosa via MSI e políticas ADMX/ADML no Microsoft Intune.**
-
-Criado por **Sergio Sant'Ana Júnior** ([LinkedIn](https://www.linkedin.com/in/sergiosantanacloud/)) · **Jornada 365** ([jornada365.cloud](https://jornada365.cloud))
+<p align="center">
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest"><b>Baixar MSI x64</b></a> ·
+  <a href="#recursos-completos">Recursos</a> ·
+  <a href="#instalacao-interativa-e-silenciosa">Instalação e Atualização</a> ·
+  <a href="#implantacao-no-microsoft-intune">Microsoft Intune</a> ·
+  <a href="docs/GROUP-POLICY-ADMX.md">Catálogo ADMX (25 políticas)</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
 ---
 
-## Por que o Atlas ScreenShot?
+# Atlas ScreenShot
 
-Inspirado na agilidade do **Screenshot HD**, o **Atlas ScreenShot** elimina assinaturas, anúncios, telemetria e dependências pesadas:
+**Captura de tela e anotação ultraleve (< 1 MB), moderna e 100% open-source para Windows 10 e Windows 11 — projetada para substituir o PrintScreen nativo, atualizar automaticamente pelo GitHub e ser gerenciada de ponta a ponta no Microsoft Intune via MSI e 25 políticas ADMX/ADML.**
 
-- **Substituição real da tecla `PrintScreen`:** intercepta o `PrintScreen` antes da Ferramenta de Captura do Windows (`WH_KEYBOARD_LL` + sincronização de `PrintScreenKeyForSnippingEnabled`) e abre imediatamente a seleção de área com a barra de anotações.
-- **6 modos de captura + temporizador configurável (`0s` a `30s`):**
-  - **Área Retangular** com lupa de precisão 8× e cópia de cor HEX (`C`)
-  - **Área Circular / Elíptica** com fundo PNG transparente (`Shift` para círculo perfeito)
-  - **Forma Livre (Laço)**
-  - **Janela** (detecção automática DWM sem sombra extra)
-  - **Uma Tela (Monitor Atual)**
-  - **Todas as Telas** (multi-monitor Per-Monitor V2 DPI)
-- **Anotações instantâneas e numeração sequencial configurável (`1, 2, 3...`):**
-  - **Esmaecer (Foco / Spotlight):** destaca uma ou mais áreas mantendo o foco iluminado enquanto escurece suavemente o restante
-  - **Desfocar (Blur)** e **Pixelizar (Mosaico)** para ocultar senhas, Tenant IDs, e-mails e dados sensíveis
-  - **Setas**, **Retângulos**, **Círculos/Elipses**, **Linhas**, **Caneta livre**, **Marca-texto** e **Texto em balão**
-  - **Passos sequenciais (`1, 2, 3...`) com número inicial configurável:** defina diretamente na barra flutuante (ou nas configurações/ADMX) em qual número a sequência começa (`1`, `2`, `3`, `5`, `10`...) com ajuste instantâneo e sincronia com Desfazer/Refazer (`Ctrl+Z` / `Ctrl+Y`)
-- **Recursos extras de produtividade:** **OCR offline nativo** (extração de texto via Windows WinRT), **Fixar na Tela (Pin)** com ajuste de opacidade pela roda do mouse, **Editor expandido**, **Histórico recente** e **Iniciar com o Windows** silenciosamente na bandeja do sistema.
-- **Três idiomas completos em tempo real:** **Português (Brasil)**, **Español** e **English** (na interface e nos templates ADML).
-- **Corporativo de verdade (MSI + Intune + ADMX/ADML):** executável único sem pré-requisitos (usa o `.NET Framework 4.8` nativo do Windows 10/11), instalador **MSI x64 silencioso** e **17 políticas ADMX** compatíveis com **Microsoft Intune Import ADMX** e GPO.
+| Ultraleve e Zero Pré-Requisitos | Produtividade Completa | Corporativo (Intune & GPO) |
+| --- | --- | --- |
+| Executável único sobre `.NET Framework 4.8` nativo do Windows. Sem downloads extras, sem telemetria, sem anúncios. | Substitui o `PrintScreen`, 6 modos + temporizador, esmaecer/blur, passos `1·2·3` com início configurável, OCR offline, conta-gotas e fixação na tela. | Instalador MSI interativo e silencioso (`/qn`), **25 políticas ADMX/ADML** (`pt-BR`, `es-ES`, `en-US`), auto-update GitHub governado e Proactive Remediations. |
+
+---
+
+<a id="recursos-completos"></a>
+## Recursos completos
+
+### Captura de precisão multi-monitor (Per-Monitor V2 DPI)
+- **Substituição real da tecla `PrintScreen`:** interceptação em baixo nível (`WH_KEYBOARD_LL`) com sincronização automática de `PrintScreenKeyForSnippingEnabled`, abrindo imediatamente a área de seleção sem conflito com a Ferramenta de Captura do Windows.
+- **6 modos de captura + Conta-gotas de cor:**
+  - **Área Retangular** com lupa de precisão 8× e cópia de cor `#HEX` (`C`)
+  - **Área Circular / Elíptica** com recorte transparente em PNG (`Shift` para círculo perfeito)
+  - **Forma Livre (Laço)** para contornos irregulares
+  - **Janela** com detecção automática de bordas DWM sem sombra excedente
+  - **Uma Tela (Monitor Atual)** e **Todas as Telas** (área virtual completa)
+  - **Conta-gotas de Cor (`Ctrl+Shift+P`):** lupa 12× com cópia instantânea de `#HEX` (clique esquerdo) e `RGB` (clique direito)
+- **Temporizador configurável (`0s` a `30s`):** pílula discreta de contagem regressiva que desaparece automaticamente antes da captura, ideal para capturar menus suspensos e tooltips.
+
+### Anotações instantâneas, foco e apresentação
+- **Esmaecer / Foco (*Spotlight*):** destaca uma ou mais regiões iluminadas enquanto escurece suavemente o restante da imagem.
+- **Privacidade:** **Desfocar (Blur)** e **Pixelizar (Mosaico)** rápidos para ocultar senhas, Tenant IDs, e-mails e dados sensíveis.
+- **Objetos vetoriais editáveis:** **Setas**, **Retângulos**, **Círculos/Elipses**, **Linhas**, **Caneta livre**, **Marca-texto** e **Texto em balão** (com mover, redimensionar, Desfazer `Ctrl+Z` e Refazer `Ctrl+Y`).
+- **Marcadores sequenciais `1, 2, 3...` com início configurável:** defina diretamente na barra flutuante (ou nas configurações/ADMX) o número inicial (`1`, `2`, `3`, `5`, `10`...) com incremento automático e sincronia ao desfazer.
+- **Moldura de apresentação com sombra:** envolva a captura em um cartão arredondado com sombra suave e fundo gradiente em 1 clique.
+- **Marca d'água / carimbo corporativo:** suporte a tokens `{user}`, `{machine}`, `{date}` e `{time}` (opcional ou imposto por política ADMX).
+- **OCR offline e Fixar na Tela (Pin):** extração de texto nativa do Windows 10/11 (`Windows.Media.Ocr`) sem nuvem e janelas flutuantes fixadas sobre a tela com ajuste de opacidade pela roda do mouse.
+
+### Interface moderna em 3 idiomas
+- **Português (Brasil)**, **Español** e **English** com alternância instantânea em tempo real (inclusive na bandeja do sistema e nos modelos ADML).
+- Janela Fluent sem bordas com tema **Escuro**, **Claro** ou **Seguir o Windows** e **cor de destaque personalizável** (6 paletas prontas ou qualquer código `#RRGGBB`, também gerenciável via ADMX).
 
 ---
 
 ## Capturas reais do aplicativo
 
-> Todas as telas abaixo são renderizadas diretamente pelo executável compilado no Windows durante o pipeline de CI.
+> Todas as telas abaixo são geradas automaticamente pelo executável compilado em `windows-latest` durante o pipeline de CI.
 
-| Painel principal (Tema Escuro) | Painel principal (Tema Claro) |
-|---|---|
-| ![Painel principal escuro](docs/screenshots/dashboard-dark.png) | ![Painel principal claro](docs/screenshots/dashboard-light.png) |
+<table>
+  <tr>
+    <td width="50%"><b>Painel principal (Tema Escuro)</b><br><img src="docs/screenshots/dashboard-dark.png" alt="Painel principal em tema escuro" width="100%"></td>
+    <td width="50%"><b>Painel principal (Tema Claro)</b><br><img src="docs/screenshots/dashboard-light.png" alt="Painel principal em tema claro" width="100%"></td>
+  </tr>
+</table>
 
-### Captura e anotações ao vivo (Esmaecer, Blur, Setas, Retângulo, Círculo e Passos `3 · 4 · 5`)
-![Sobreposição de captura com barra de anotações](docs/screenshots/capture-editor.png)
+### Sobreposição de captura e barra flutuante (Esmaecer, Blur, Setas, Formas e Passos `3 · 4 · 5`)
+![Sobreposição de captura com barra flutuante de anotações](docs/screenshots/capture-editor.png)
 
-| Captura, Modos e Temporizador | Teclas de Atalho e PrintScreen |
-|---|---|
-| ![Configurações de captura e tempo](docs/screenshots/settings-capture.png) | ![Configurações de atalhos e PrintScreen](docs/screenshots/settings-hotkeys.png) |
-
-### Tela Sobre (Sergio Sant'Ana Júnior & Jornada 365)
-![Tela Sobre com Sergio Sant'Ana Júnior e logo Jornada 365](docs/screenshots/about.png)
+<table>
+  <tr>
+    <td width="50%"><b>Atualizações Automáticas (GitHub) e Governança Intune</b><br><img src="docs/screenshots/updates-intune.png" alt="Atualizações automáticas pelo GitHub e políticas Intune" width="100%"></td>
+    <td width="50%"><b>Assistente de Instalação (Progresso, Auto-Início e Finalizar)</b><br><img src="docs/screenshots/installer-wizard.png" alt="Assistente de instalação com conclusão e opção de executar" width="100%"></td>
+  </tr>
+  <tr>
+    <td width="50%"><b>Teclas de Atalho e Substituição do PrintScreen</b><br><img src="docs/screenshots/settings-hotkeys.png" alt="Configuração de atalhos e PrintScreen" width="100%"></td>
+    <td width="50%"><b>Captura, Modos Padrão e Temporizador</b><br><img src="docs/screenshots/settings-capture.png" alt="Configurações de captura e temporizador" width="100%"></td>
+  </tr>
+</table>
 
 ---
 
-## Instalação rápida e Microsoft Intune
+<a id="instalacao-interativa-e-silenciosa"></a>
+## Instalação (interativa ou silenciosa) e atualização automática
 
-### 1. Instalação silenciosa via MSI (Intune LOB ou Win32)
+### 1. Instalação interativa (MSI com progresso e conclusão)
+Ao executar `Atlas-ScreenShot-<versão>-x64.msi`, o assistente gráfico exibe:
+1. Boas-vindas e termos da licença MIT;
+2. Seleção de recursos (**Aplicativo + ADMX**, **Iniciar automaticamente com o Windows**, **Atalho na Área de Trabalho**);
+3. **Barra de progresso em tempo real**;
+4. **Tela de conclusão** com a opção **`[x] Abrir e executar o Atlas ScreenShot agora`** e o botão **Concluir / Finalizar**.
 
-Baixe `Atlas-ScreenShot-1.0.0-x64.msi` em [Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest):
-
+### 2. Instalação e atualização silenciosa via linha de comando
 ```powershell
-msiexec /i Atlas-ScreenShot-1.0.0-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0
+# Instalação silenciosa via MSI (pronto para Intune LOB / Win32 / SCCM)
+msiexec /i Atlas-ScreenShot-1.1.0-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall
+
+# Autoinstalação silenciosa por usuário (executável portátil)
+AtlasScreenShot.exe --install --silent
+
+# Atualização silenciosa sob demanda a partir do GitHub (com validação SHA-256)
+AtlasScreenShot.exe --update --silent
+
+# Diagnóstico JSON para inventário e Intune Proactive Remediations
+AtlasScreenShot.exe --status
 ```
 
-| Propriedade MSI | Padrão | Valores aceitos |
-|---|---|---|
+### 3. Atualização automática pelo GitHub (com SHA-256 e controle ADMX)
+O Atlas ScreenShot verifica novas releases no GitHub sem depender exclusivamente de cotas da API REST (usa fallback de redirecionamento + `SHA256SUMS.txt`), valida o hash **SHA-256** do pacote antes de aplicar e executa a atualização **silenciosamente**:
+- **Instalações MSI (Program Files):** baixa o novo `.msi`, valida o SHA-256 e aplica via `msiexec /qn /norestart`, reabrindo na bandeja.
+- **Instalações portáteis / por usuário:** substitui o executável atomicamente sem exigir elevação UAC.
+
+Todo o comportamento (`AutoInstall`, `NotifyOnly`, `ManualOnly`, `Disabled`, intervalo de horas, canal `Stable`/`Preview` e espelho interno HTTPS) é controlável via **ADMX/ADML**.
+
+---
+
+<a id="implantacao-no-microsoft-intune"></a>
+## Implantação e gerenciamento no Microsoft Intune
+
+| Cenário | Arquivos / Comandos |
+| --- | --- |
+| **Intune LOB (MSI)** | Suba `Atlas-ScreenShot-1.1.0-x64.msi` com argumentos `/qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR` |
+| **Intune Win32 (`.intunewin`)** | Use `packaging/intune/Install-AtlasScreenShot.ps1`, `Uninstall-AtlasScreenShot.ps1` e `Detect-AtlasScreenShot.ps1` |
+| **Intune Import ADMX** | Importe `packaging/admx/AtlasScreenShot.admx` + `AtlasScreenShot.adml` (`en-US`, `pt-BR`, `es-ES`) — **25 políticas** sob `Software\Policies\AtlasScreenShot` |
+| **Proactive Remediations** | Use `Detect-AtlasScreenShotHealth.ps1` e `Remediate-AtlasScreenShot.ps1` (consulta `AtlasScreenShot.exe --status` e dispara `--update --silent`) |
+
+### Propriedades MSI suportadas
+
+| Propriedade | Padrão | Valores aceitos |
+| --- | --- | --- |
 | `AUTOSTART` | `1` | `1` (iniciar com o Windows na bandeja) ou `0` |
-| `REPLACEPRINTSCREEN` | `1` | `1` (substituir PrintScreen do Windows) ou `0` |
+| `REPLACEPRINTSCREEN` | `1` | `1` (substituir PrintScreen padrão) ou `0` |
 | `DEFAULTLANG` | `Auto` | `Auto`, `pt-BR`, `es-ES`, `en-US` |
 | `THEME` | `System` | `System`, `Dark`, `Light` |
-| `ACCENT` | `#3B82F6` | Cor HEX `#RRGGBB` ou preset (`AtlasBlue`, `JornadaCyan`, `TitanGold`, `Emerald`, `Violet`, `Crimson`) |
+| `ACCENT` | `3B82F6` | Código HEX sem `#` (ex.: `3B82F6`, `06B6D4`, `D99B26`, `10B981`) |
 | `CAPTUREMODE` | `Region` | `Region`, `Circular`, `Window`, `Monitor`, `FullScreen`, `Freeform` |
 | `DELAYSECONDS` | `0` | `0` a `30` |
+| `ENABLEAUTOUPDATE` | `1` | `1` (habilitado) ou `0` (somente Intune) |
+| `AUTOUPDATEMODE` | `AutoInstall` | `AutoInstall`, `NotifyOnly`, `ManualOnly`, `Disabled` |
 
-### 2. Gerenciamento via ADMX / ADML (Microsoft Intune e GPO)
-
-Os arquivos em [`packaging/admx/`](packaging/admx/) (também instalados em `C:\Program Files\Atlas ScreenShot\Policies\`) são 100% compatíveis com **Intune > Dispositivos > Configuração > Importar ADMX** e com o **Central Store do Active Directory**:
-
-- `AtlasScreenShot.admx`
-- `pt-BR/AtlasScreenShot.adml`
-- `es-ES/AtlasScreenShot.adml`
-- `en-US/AtlasScreenShot.adml`
-
-As políticas suportam **dois modos de governança**:
-- **Obrigatório (`Enforced`):** aplica o padrão corporativo e bloqueia o controle correspondente na interface com aviso visual.
-- **Padrão inicial (`SeedDefaults`):** pré-configura o ambiente corporativo na primeira execução, permitindo que o usuário personalize depois.
-
-Consulte os guias completos:
-- [Guia de Implantação no Microsoft Intune (LOB MSI, Win32 e ADMX)](docs/INTUNE-DEPLOYMENT.md)
-- [Catálogo Completo de Políticas ADMX / Registro](docs/GROUP-POLICY-ADMX.md)
+Documentação detalhada:
+- [Guia de Implantação no Microsoft Intune (LOB MSI, Win32, ADMX e Remediations)](docs/INTUNE-DEPLOYMENT.md)
+- [Catálogo Completo das 25 Políticas ADMX / Registro](docs/GROUP-POLICY-ADMX.md)
+- [Política de Assinatura de Código e SmartScreen](CODE_SIGNING_POLICY.md)
 
 ---
 
@@ -107,23 +160,13 @@ Consulte os guias completos:
 dotnet test tests/AtlasScreenShot.Tests -c Release
 dotnet build src/AtlasScreenShot/AtlasScreenShot.csproj -c Release
 dotnet tool install --global wix --version 5.0.2
-wix build packaging/msi/AtlasScreenShot.wxs -arch x64 -d Version=1.0.0 -d PublishDir=src/AtlasScreenShot/bin/Release/net48 -o dist/Atlas-ScreenShot-1.0.0-x64.msi
+wix extension add -g WixToolset.UI.wixext/5.0.2
+wix build packaging/msi/AtlasScreenShot.wxs -ext WixToolset.UI.wixext -culture pt-BR -arch x64 -d Version=1.1.0 -d PublishDir=src/AtlasScreenShot/bin/Release/net48 -o dist/Atlas-ScreenShot-1.1.0-x64.msi
 ```
 
 ---
 
-## Autor e Comunidade
+## Licença e Segurança
 
-<p align="center">
-  <a href="https://jornada365.cloud">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/j365-blog-logo-dark.png">
-      <source media="(prefers-color-scheme: light)" srcset="docs/assets/j365-blog-logo.png">
-      <img src="docs/assets/j365-blog-logo.png" alt="Jornada 365" height="62">
-    </picture>
-  </a>
-</p>
-
-Criado por **Sergio Sant'Ana Júnior** — [Sergio Sant'Ana Júnior | LinkedIn](https://www.linkedin.com/in/sergiosantanacloud/) · [Jornada 365](https://jornada365.cloud)
-
-Distribuído sob a licença [MIT](LICENSE).
+- Distribuído sob a licença [MIT](LICENSE).
+- Código-fonte auditável, zero telemetria, conferência criptográfica `SHA256SUMS.txt` e atestado de proveniência GitHub (`gh attestation verify`). Consulte [SECURITY.md](SECURITY.md) e [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).

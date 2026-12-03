@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Atlas.ScreenShot.Core;
 using Atlas.ScreenShot.Localization;
 using Atlas.ScreenShot.Views;
@@ -20,7 +21,7 @@ namespace Atlas.ScreenShot
             get
             {
                 var ver = Assembly.GetExecutingAssembly().GetName().Version;
-                return ver != null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.0.0";
+                return ver != null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.1.0";
             }
         }
 
@@ -30,14 +31,16 @@ namespace Atlas.ScreenShot
         private HotkeyManager _hotkeyManager;
         private TrayService _trayService;
         private MainWindow _mainWindow;
+        private DispatcherTimer _updateTimer;
         private bool _captureInProgress;
 
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
             var args = e.Args ?? Array.Empty<string>();
+            UpdateService.CleanupOldBinaries();
 
-            // Fast CLI utilities (used by MSI silent upgrades, Intune scripts, and CI verification)
+            // Fast CLI utilities (MSI, Intune Proactive Remediations, CI verification)
             if (args.Any(a => a.Equals("--version", StringComparison.OrdinalIgnoreCase)))
             {
                 Console.WriteLine(AppVersion);
@@ -55,6 +58,45 @@ namespace Atlas.ScreenShot
             ConfigStore.Load();
             Loc.Initialize(ConfigStore.Effective.Language);
             ThemeManager.Initialize();
+
+            if (args.Any(a => a.Equals("--status", StringComparison.OrdinalIgnoreCase)))
+            {
+                Console.WriteLine(SelfInstallerService.BuildDiagnosticsJson());
+                Shutdown(0);
+                return;
+            }
+
+            bool isSilent = args.Any(a => a.Equals("--silent", StringComparison.OrdinalIgnoreCase) || a.Equals("--quiet", StringComparison.OrdinalIgnoreCase));
+
+            if (args.Any(a => a.Equals("--uninstall", StringComparison.OrdinalIgnoreCase)))
+            {
+                SelfInstallerService.UninstallPerUser();
+                Shutdown(0);
+                return;
+            }
+
+            if (args.Any(a => a.Equals("--install", StringComparison.OrdinalIgnoreCase) || a.Equals("--setup", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (isSilent)
+                {
+                    SelfInstallerService.InstallAsync(new InstallOptions { LaunchAfterFinish = false }).GetAwaiter().GetResult();
+                    Shutdown(0);
+                    return;
+                }
+                var wizard = new SetupWindow();
+                bool? ok = wizard.ShowDialog();
+                if (ok != true || !wizard.ShouldLaunchAfterClose)
+                {
+                    Shutdown(0);
+                    return;
+                }
+            }
+
+            if (args.Any(a => a.Equals("--update", StringComparison.OrdinalIgnoreCase)))
+            {
+                RunCliUpdateAsync(isSilent);
+                return;
+            }
 
             // Deterministic CI visual snapshot mode (--snapshot <outputDir>)
             int snapIdx = Array.FindIndex(args, a => a.Equals("--snapshot", StringComparison.OrdinalIgnoreCase));
@@ -82,7 +124,6 @@ namespace Atlas.ScreenShot
             }
 
             _singleInstance.CommandReceived += HandleIpcCommand;
-
             StartupManager.SyncWithSettings();
 
             _hotkeyManager = new HotkeyManager();
@@ -91,8 +132,10 @@ namespace Atlas.ScreenShot
 
             _trayService = new TrayService(
                 onCaptureRequested: (mode, delay) => StartCapture(mode, delay),
+                onColorPickerRequested: () => StartColorPicker(),
                 onOpenMainWindow: () => ShowMainWindow(),
                 onOpenSettings: () => ShowMainWindow("capture"),
+                onCheckUpdates: () => ShowMainWindow("updates"),
                 onExitRequested: () => ExitApplication());
             _trayService.Initialize();
 
@@ -106,13 +149,69 @@ namespace Atlas.ScreenShot
                 _trayService?.RebuildMenu();
             };
 
+            StartBackgroundUpdateScheduler();
+
             if (immediateCapture.HasValue)
-            {
                 StartCapture(immediateCapture.Value, ConfigStore.Effective.DefaultDelaySeconds);
-            }
             else if (!startBackground)
-            {
                 ShowMainWindow();
+        }
+
+        private async void RunCliUpdateAsync(bool silent)
+        {
+            try
+            {
+                var check = await UpdateService.CheckForUpdatesAsync();
+                if (check.UpdateAvailable && check.LatestRelease != null)
+                {
+                    var apply = await UpdateService.DownloadAndApplyUpdateAsync(check.LatestRelease, silent);
+                    Console.WriteLine(apply.Message);
+                    Shutdown(apply.Success ? 0 : 1);
+                    return;
+                }
+                Console.WriteLine($"Up to date (v{AppVersion}).");
+                Shutdown(0);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex.Message);
+                Shutdown(1);
+            }
+        }
+
+        private void StartBackgroundUpdateScheduler()
+        {
+            _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
+            _updateTimer.Tick += async (s, e) => await CheckBackgroundUpdateIfDueAsync();
+            _updateTimer.Start();
+
+            // Non-blocking check 8 seconds after startup if due
+            Task.Run(async () =>
+            {
+                await Task.Delay(8000);
+                await Dispatcher.InvokeAsync(async () => await CheckBackgroundUpdateIfDueAsync());
+            });
+        }
+
+        private async Task CheckBackgroundUpdateIfDueAsync()
+        {
+            if (!UpdateService.ShouldCheckNow()) return;
+            var eff = ConfigStore.Effective;
+            var check = await UpdateService.CheckForUpdatesAsync();
+            if (!check.UpdateAvailable || check.LatestRelease == null) return;
+
+            if (eff.AutoUpdateMode == "AutoInstall")
+            {
+                var apply = await UpdateService.DownloadAndApplyUpdateAsync(check.LatestRelease, silent: true);
+                if (apply.Success)
+                {
+                    ExitApplication();
+                }
+            }
+            else if (eff.AutoUpdateMode == "NotifyOnly")
+            {
+                _trayService?.ShowNotification("Atlas ScreenShot",
+                    Loc.Format("Updates_StatusAvailable", check.LatestRelease.Version));
             }
         }
 
@@ -129,18 +228,11 @@ namespace Atlas.ScreenShot
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (cmd.Equals("QUIT", StringComparison.OrdinalIgnoreCase))
-                {
                     ExitApplication();
-                }
                 else if (cmd.Equals("ACTIVATE", StringComparison.OrdinalIgnoreCase))
-                {
                     ShowMainWindow();
-                }
                 else if (cmd.StartsWith("CAPTURE:", StringComparison.OrdinalIgnoreCase))
-                {
-                    var mode = AppSettings.ParseCaptureMode(cmd.Substring("CAPTURE:".Length));
-                    StartCapture(mode, ConfigStore.Effective.DefaultDelaySeconds);
-                }
+                    StartCapture(AppSettings.ParseCaptureMode(cmd.Substring("CAPTURE:".Length)), ConfigStore.Effective.DefaultDelaySeconds);
             }));
         }
 
@@ -149,30 +241,15 @@ namespace Atlas.ScreenShot
             var eff = ConfigStore.Effective;
             switch (action)
             {
-                case HotkeyAction.PrimaryPrint:
-                    StartCapture(eff.GetCaptureModeEnum(), eff.DefaultDelaySeconds);
-                    break;
-                case HotkeyAction.RegionCapture:
-                    StartCapture(CaptureMode.Region, 0);
-                    break;
-                case HotkeyAction.CircularCapture:
-                    StartCapture(CaptureMode.Circular, 0);
-                    break;
-                case HotkeyAction.WindowCapture:
-                    StartCapture(CaptureMode.Window, 0);
-                    break;
-                case HotkeyAction.MonitorCapture:
-                    StartCapture(CaptureMode.Monitor, 0);
-                    break;
-                case HotkeyAction.FullScreenCapture:
-                    StartCapture(CaptureMode.FullScreen, 0);
-                    break;
-                case HotkeyAction.DelayedCapture:
-                    StartCapture(eff.GetCaptureModeEnum(), Math.Max(3, eff.DefaultDelaySeconds));
-                    break;
-                case HotkeyAction.OpenApp:
-                    ShowMainWindow();
-                    break;
+                case HotkeyAction.PrimaryPrint: StartCapture(eff.GetCaptureModeEnum(), eff.DefaultDelaySeconds); break;
+                case HotkeyAction.RegionCapture: StartCapture(CaptureMode.Region, 0); break;
+                case HotkeyAction.CircularCapture: StartCapture(CaptureMode.Circular, 0); break;
+                case HotkeyAction.WindowCapture: StartCapture(CaptureMode.Window, 0); break;
+                case HotkeyAction.MonitorCapture: StartCapture(CaptureMode.Monitor, 0); break;
+                case HotkeyAction.FullScreenCapture: StartCapture(CaptureMode.FullScreen, 0); break;
+                case HotkeyAction.DelayedCapture: StartCapture(eff.GetCaptureModeEnum(), Math.Max(3, eff.DefaultDelaySeconds)); break;
+                case HotkeyAction.ColorPicker: StartColorPicker(); break;
+                case HotkeyAction.OpenApp: ShowMainWindow(); break;
             }
         }
 
@@ -192,12 +269,38 @@ namespace Atlas.ScreenShot
             if (!string.IsNullOrEmpty(section))
                 _mainWindow.NavigateToSection(section);
 
-            if (!_mainWindow.IsVisible)
-                _mainWindow.Show();
-            if (_mainWindow.WindowState == WindowState.Minimized)
-                _mainWindow.WindowState = WindowState.Normal;
+            if (!_mainWindow.IsVisible) _mainWindow.Show();
+            if (_mainWindow.WindowState == WindowState.Minimized) _mainWindow.WindowState = WindowState.Normal;
             _mainWindow.Activate();
             _mainWindow.Focus();
+        }
+
+        public async void StartColorPicker()
+        {
+            if (_captureInProgress) return;
+            _captureInProgress = true;
+            bool restoreMain = false;
+            try
+            {
+                if (_mainWindow != null && _mainWindow.IsVisible && _mainWindow.WindowState != WindowState.Minimized)
+                {
+                    restoreMain = true;
+                    _mainWindow.Hide();
+                    await Task.Delay(140);
+                }
+                using (var screen = ScreenCaptureService.CaptureVirtualScreen(includeCursor: false))
+                {
+                    var picker = new ColorPickerWindow(screen);
+                    picker.ShowDialog();
+                    if (!string.IsNullOrEmpty(picker.CopiedValue))
+                        _trayService?.ShowNotification("Atlas ScreenShot", Loc.Format("ColorPicker_Copied", picker.CopiedValue));
+                }
+            }
+            finally
+            {
+                _captureInProgress = false;
+                if (restoreMain && _mainWindow != null && !_mainWindow.IsVisible) _mainWindow.Show();
+            }
         }
 
         public async void StartCapture(CaptureMode mode, int delaySeconds, int? stepStartOverride = null)
@@ -220,7 +323,7 @@ namespace Atlas.ScreenShot
                     var countdown = new CountdownOverlayWindow(delaySeconds);
                     bool completed = await countdown.RunCountdownAsync();
                     if (!completed) return;
-                    await Task.Delay(120); // Ensure pill is fully dismissed before BitBlt
+                    await Task.Delay(120);
                 }
 
                 var screenData = ScreenCaptureService.CaptureVirtualScreen(ConfigStore.Effective.IncludeCursor);
@@ -230,9 +333,7 @@ namespace Atlas.ScreenShot
                 overlay.ShowDialog();
 
                 if (overlay.ResultBitmap != null)
-                {
                     HandleCaptureOutput(overlay.ResultBitmap, overlay.FinalCaptureMode, overlay.ResultAction, overlay.SavedPath);
-                }
                 screenData.Dispose();
             }
             finally
@@ -255,41 +356,35 @@ namespace Atlas.ScreenShot
             if (string.IsNullOrEmpty(savedPath) && (action == CaptureResultAction.Save || eff.AutoSaveCaptures))
                 savedPath = ScreenCaptureService.SaveBitmap(bitmap);
 
-            var entry = new CaptureHistoryItem
+            int maxItems = eff.MaxHistoryItems;
+            if (maxItems > 0)
             {
-                CapturedAt = DateTime.Now,
-                Mode = mode.ToString(),
-                Width = bitmap.PixelWidth,
-                Height = bitmap.PixelHeight,
-                FilePath = savedPath,
-                Preview = bitmap
-            };
-            RecentCaptures.Insert(0, entry);
-            while (RecentCaptures.Count > 24)
-                RecentCaptures.RemoveAt(RecentCaptures.Count - 1);
+                RecentCaptures.Insert(0, new CaptureHistoryItem
+                {
+                    CapturedAt = DateTime.Now,
+                    Mode = mode.ToString(),
+                    Width = bitmap.PixelWidth,
+                    Height = bitmap.PixelHeight,
+                    FilePath = savedPath,
+                    Preview = bitmap
+                });
+                while (RecentCaptures.Count > maxItems)
+                    RecentCaptures.RemoveAt(RecentCaptures.Count - 1);
+            }
 
             if (action == CaptureResultAction.Pin && !eff.DisablePinToScreen)
-            {
-                var pin = new PinWindow(bitmap);
-                pin.Show();
-            }
+                new PinWindow(bitmap).Show();
             else if (action == CaptureResultAction.OpenEditor)
-            {
-                var editor = new EditorWindow(bitmap, mode, eff.DefaultStepStartNumber);
-                editor.Show();
-            }
+                new EditorWindow(bitmap, mode, eff.DefaultStepStartNumber).Show();
             else if (!string.IsNullOrEmpty(savedPath))
-            {
                 _trayService?.ShowNotification("Atlas ScreenShot", Loc.Format("Editor_Saved", Path.GetFileName(savedPath)));
-            }
             else if (action == CaptureResultAction.Copy)
-            {
                 _trayService?.ShowNotification("Atlas ScreenShot", Loc.Get("Editor_Copied"));
-            }
         }
 
         public void ExitApplication()
         {
+            _updateTimer?.Stop();
             _hotkeyManager?.Dispose();
             _trayService?.Dispose();
             _singleInstance?.Dispose();

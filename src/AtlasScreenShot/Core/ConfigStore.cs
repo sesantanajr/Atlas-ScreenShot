@@ -93,6 +93,8 @@ namespace Atlas.ScreenShot.Core
             if (TryGetString(values, "AccentColor", out string accent)) target.AccentColor = AppSettings.NormalizeAccentColor(accent);
             if (TryGetString(values, "DefaultCaptureMode", out string mode)) target.DefaultCaptureMode = AppSettings.ParseCaptureMode(mode).ToString();
             if (TryGetInt(values, "DefaultDelaySeconds", out int delay)) target.DefaultDelaySeconds = AppSettings.ClampDelay(delay);
+            if (TryGetBool(values, "EnableAutoUpdate", out bool autoUpd)) target.EnableAutoUpdate = autoUpd;
+            if (TryGetString(values, "AutoUpdateMode", out string updMode)) target.AutoUpdateMode = AppSettings.NormalizeAutoUpdateMode(updMode);
         }
 
         public static void Save(bool raiseEvent = true)
@@ -144,9 +146,16 @@ namespace Atlas.ScreenShot.Core
             s.BlurStrength = Math.Max(4, Math.Min(32, s.BlurStrength));
             s.StrokeThickness = Math.Max(1.0, Math.Min(20.0, s.StrokeThickness));
             s.ImageFormat = AppSettings.NormalizeImageFormat(s.ImageFormat);
+            s.AutoUpdateMode = AppSettings.NormalizeAutoUpdateMode(s.AutoUpdateMode);
+            s.UpdateCheckIntervalHours = AppSettings.ClampUpdateInterval(s.UpdateCheckIntervalHours);
+            s.UpdateChannel = AppSettings.NormalizeUpdateChannel(s.UpdateChannel);
+            s.MaxHistoryItems = AppSettings.ClampHistoryLimit(s.MaxHistoryItems);
+            s.JpegQuality = Math.Max(50, Math.Min(100, s.JpegQuality));
             if (string.IsNullOrWhiteSpace(s.StrokeColor)) s.StrokeColor = "#EF4444";
             if (string.IsNullOrWhiteSpace(s.PrimaryPrintHotkey)) s.PrimaryPrintHotkey = "PrintScreen";
+            if (string.IsNullOrWhiteSpace(s.ColorPickerHotkey)) s.ColorPickerHotkey = "Ctrl+Shift+P";
             if (string.IsNullOrWhiteSpace(s.FileNamePattern)) s.FileNamePattern = "Atlas_{date}_{time}_{seq}";
+            if (string.IsNullOrWhiteSpace(s.WatermarkTemplate)) s.WatermarkTemplate = "{user} · {machine} · {date} {time}";
         }
 
         internal static Dictionary<string, object> ReadRegistryValues(RegistryKey key)

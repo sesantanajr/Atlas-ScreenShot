@@ -32,9 +32,14 @@
   <SolidColorBrush x:Key="Danger" Color="#F87171"/>
 
   <LinearGradientBrush x:Key="SidebarBrush" StartPoint="0,0" EndPoint="0.35,1">
-    <GradientStop Color="#070B14" Offset="0"/>
-    <GradientStop Color="#0B1222" Offset="1"/>
+    <GradientStop Color="#060A13" Offset="0"/>
+    <GradientStop Color="#0B1325" Offset="1"/>
   </LinearGradientBrush>
+  <RadialGradientBrush x:Key="SidebarGlow">
+    <GradientStop Color="#443B82F6" Offset="0"/>
+    <GradientStop Color="#1406B6D4" Offset="0.52"/>
+    <GradientStop Color="#0006B6D4" Offset="1"/>
+  </RadialGradientBrush>
   <SolidColorBrush x:Key="SidebarText" Color="#A7B4CA"/>
   <SolidColorBrush x:Key="SidebarTextStrong" Color="#FFFFFF"/>
   <SolidColorBrush x:Key="SidebarMuted" Color="#7E8FA8"/>

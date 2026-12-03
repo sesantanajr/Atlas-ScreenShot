@@ -11,19 +11,25 @@ namespace Atlas.ScreenShot.Core
     {
         private WinForms.NotifyIcon _notifyIcon;
         private readonly Action<CaptureMode, int> _onCaptureRequested;
+        private readonly Action _onColorPickerRequested;
         private readonly Action _onOpenMainWindow;
         private readonly Action _onOpenSettings;
+        private readonly Action _onCheckUpdates;
         private readonly Action _onExitRequested;
 
         public TrayService(
             Action<CaptureMode, int> onCaptureRequested,
+            Action onColorPickerRequested,
             Action onOpenMainWindow,
             Action onOpenSettings,
+            Action onCheckUpdates,
             Action onExitRequested)
         {
             _onCaptureRequested = onCaptureRequested;
+            _onColorPickerRequested = onColorPickerRequested;
             _onOpenMainWindow = onOpenMainWindow;
             _onOpenSettings = onOpenSettings;
+            _onCheckUpdates = onCheckUpdates;
             _onExitRequested = onExitRequested;
         }
 
@@ -70,10 +76,12 @@ namespace Atlas.ScreenShot.Core
                 delayMenu.DropDownItems.Add(CreateItem($"{capturedSec}s", () => _onCaptureRequested(eff.GetCaptureModeEnum(), capturedSec)));
             }
             menu.Items.Add(delayMenu);
+            menu.Items.Add(CreateItem(Loc.Get("Tray_ColorPicker"), _onColorPickerRequested));
 
             menu.Items.Add(new WinForms.ToolStripSeparator());
             menu.Items.Add(CreateItem(Loc.Get("Tray_OpenApp"), _onOpenMainWindow));
             menu.Items.Add(CreateItem(Loc.Get("Tray_Settings"), _onOpenSettings));
+            menu.Items.Add(CreateItem(Loc.Get("Tray_CheckUpdates"), _onCheckUpdates));
             menu.Items.Add(new WinForms.ToolStripSeparator());
             menu.Items.Add(CreateItem(Loc.Get("Tray_Exit"), _onExitRequested));
 

@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package Name="Atlas ScreenShot"
-           Manufacturer="Jornada 365 - Sergio Sant'Ana Junior"
+           Manufacturer="Jornada 365"
            Version="$(var.Version)"
            UpgradeCode="8A365F40-7C91-4E2B-9A15-365A71A50001"
            Scope="perMachine"
            InstallerVersion="500"
            Compressed="yes">
 
-    <SummaryInformation Description="Atlas ScreenShot - Lightweight open-source Windows screen capture and annotation tool (by Jornada 365)"
-                        Manufacturer="Jornada 365 - Sergio Sant'Ana Junior" />
+    <SummaryInformation Description="Atlas ScreenShot - Lightweight open-source Windows screen capture and annotation suite"
+                        Manufacturer="Jornada 365" />
 
-    <MajorUpgrade DowngradeErrorMessage="A newer version of Atlas ScreenShot is already installed."
+    <MajorUpgrade DowngradeErrorMessage="Uma versão mais recente do Atlas ScreenShot já está instalada."
                   AllowSameVersionUpgrades="yes" />
 
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
@@ -19,25 +20,51 @@
     <Icon Id="AppIcon.ico" SourceFile="src\AtlasScreenShot\Assets\app.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
     <Property Id="ARPHELPLINK" Value="https://github.com/sesantanajr/Atlas-ScreenShot" />
-    <Property Id="ARPURLINFOABOUT" Value="https://jornada365.cloud" />
-    <Property Id="ARPCOMMENTS" Value="Created by Sergio Sant'Ana Junior - https://www.linkedin.com/in/sergiosantanacloud/" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/sesantanajr/Atlas-ScreenShot" />
 
-    <!-- Public properties configurable via msiexec / Intune command line (Secure=yes for elevated Intune installs) -->
+    <!-- Public properties configurable via msiexec / Intune command line -->
     <Property Id="AUTOSTART" Value="1" Secure="yes" />
     <Property Id="REPLACEPRINTSCREEN" Value="1" Secure="yes" />
     <Property Id="DEFAULTLANG" Value="Auto" Secure="yes" />
     <Property Id="THEME" Value="System" Secure="yes" />
-    <!-- Note: omit leading '#' in MSI Registry string property (app normalizes 3B82F6 -> #3B82F6) -->
     <Property Id="ACCENT" Value="3B82F6" Secure="yes" />
     <Property Id="CAPTUREMODE" Value="Region" Secure="yes" />
     <Property Id="DELAYSECONDS" Value="0" Secure="yes" />
+    <Property Id="ENABLEAUTOUPDATE" Value="1" Secure="yes" />
+    <Property Id="AUTOUPDATEMODE" Value="AutoInstall" Secure="yes" />
+
+    <!-- Interactive WiX v5 Wizard (Welcome -> License -> Feature Tree incl. AutoStart & Desktop -> Progress Bar -> Completion with Launch Checkbox & Finalizar) -->
+    <!-- Automatically bypassed when running silently via Intune (msiexec /i ... /qn) -->
+    <WixVariable Id="WixUIBannerBmp" Value="packaging\msi\banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="packaging\msi\dialog.bmp" />
+    <WixVariable Id="WixUILicenseRtf" Value="packaging\msi\License.rtf" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Abrir e executar o Atlas ScreenShot agora" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+
+    <ui:WixUI Id="WixUI_FeatureTree" />
 
     <!-- Gracefully close any running tray instance before upgrade/uninstall -->
     <CustomAction Id="CloseRunningApp"
-                  Directory="INSTALLFOLDER"
-                  ExeCommand='"[INSTALLFOLDER]AtlasScreenShot.exe" --quit'
+                  FileRef="AtlasScreenShotExe"
+                  ExeCommand="--quit"
                   Execute="immediate"
                   Return="ignore" />
+
+    <!-- Launch Atlas ScreenShot when user clicks Finish/Concluir with the checkbox checked -->
+    <CustomAction Id="LaunchApplication"
+                  FileRef="AtlasScreenShotExe"
+                  ExeCommand=""
+                  Impersonate="yes"
+                  Return="asyncNoWait" />
+
+    <UI>
+      <Publish Dialog="ExitDialog"
+               Control="Finish"
+               Event="DoAction"
+               Value="LaunchApplication"
+               Order="1"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+    </UI>
 
     <InstallExecuteSequence>
       <Custom Action="CloseRunningApp" Before="InstallValidate" Condition="Installed" />
@@ -57,6 +84,8 @@
       <Directory Id="AppMenuFolder" Name="Atlas ScreenShot" />
     </StandardDirectory>
 
+    <StandardDirectory Id="DesktopFolder" />
+
     <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
       <Component Id="MainExecutable" Guid="8A365F40-7C91-4E2B-9A15-365A71A50101">
         <File Id="AtlasScreenShotExe" Source="$(var.PublishDir)\AtlasScreenShot.exe" KeyPath="yes" />
@@ -67,7 +96,6 @@
         <File Id="NoticeFile" Source="NOTICE.md" />
       </Component>
 
-      <!-- Enterprise defaults written to HKLM so every user inherits Intune deployment switches -->
       <Component Id="MachineDefaults" Guid="8A365F40-7C91-4E2B-9A15-365A71A50103">
         <RegistryKey Root="HKLM" Key="Software\AtlasScreenShot\Defaults">
           <RegistryValue Name="InstalledVersion" Type="string" Value="$(var.Version)" KeyPath="yes" />
@@ -78,10 +106,13 @@
           <RegistryValue Name="AccentColor" Type="string" Value="[ACCENT]" />
           <RegistryValue Name="DefaultCaptureMode" Type="string" Value="[CAPTUREMODE]" />
           <RegistryValue Name="DefaultDelaySeconds" Type="string" Value="[DELAYSECONDS]" />
+          <RegistryValue Name="EnableAutoUpdate" Type="string" Value="[ENABLEAUTOUPDATE]" />
+          <RegistryValue Name="AutoUpdateMode" Type="string" Value="[AUTOUPDATEMODE]" />
         </RegistryKey>
       </Component>
+    </ComponentGroup>
 
-      <!-- Optional machine-wide auto-start in background tray when AUTOSTART=1 -->
+    <ComponentGroup Id="AutoStartComponents" Directory="INSTALLFOLDER">
       <Component Id="MachineAutoStart" Guid="8A365F40-7C91-4E2B-9A15-365A71A50104" Condition='AUTOSTART = "1"'>
         <RegistryValue Root="HKLM"
                        Key="Software\Microsoft\Windows\CurrentVersion\Run"
@@ -92,7 +123,6 @@
       </Component>
     </ComponentGroup>
 
-    <!-- Start Menu Shortcut (HKLM KeyPath satisfies per-machine ICE43/ICE38 cleanly) -->
     <ComponentGroup Id="ShortcutComponents" Directory="AppMenuFolder">
       <Component Id="StartMenuShortcut" Guid="8A365F40-7C91-4E2B-9A15-365A71A50105">
         <Shortcut Id="AtlasScreenShotStartMenuShortcut"
@@ -111,7 +141,23 @@
       </Component>
     </ComponentGroup>
 
-    <!-- Bundled ADMX/ADML Administrative Templates for IT Administrators -->
+    <ComponentGroup Id="DesktopShortcutComponents" Directory="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="8A365F40-7C91-4E2B-9A15-365A71A50110">
+        <Shortcut Id="AtlasScreenShotDesktopShortcut"
+                  Name="Atlas ScreenShot"
+                  Description="Atlas ScreenShot"
+                  Target="[INSTALLFOLDER]AtlasScreenShot.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="AppIcon.ico" />
+        <RegistryValue Root="HKLM"
+                       Key="Software\AtlasScreenShot"
+                       Name="DesktopShortcut"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
     <ComponentGroup Id="PolicyTemplateComponents">
       <Component Id="AdmxCore" Directory="PoliciesFolder" Guid="8A365F40-7C91-4E2B-9A15-365A71A50106">
         <File Id="AdmxFile" Source="packaging\admx\AtlasScreenShot.admx" KeyPath="yes" />
@@ -127,10 +173,28 @@
       </Component>
     </ComponentGroup>
 
-    <Feature Id="MainFeature" Title="Atlas ScreenShot" Level="1">
+    <Feature Id="MainFeature"
+             Title="Atlas ScreenShot"
+             Description="Aplicativo principal Atlas ScreenShot e modelos administrativos ADMX/ADML (pt-BR, es-ES, en-US)."
+             Level="1"
+             AllowAbsent="no">
       <ComponentGroupRef Id="ProductComponents" />
       <ComponentGroupRef Id="ShortcutComponents" />
       <ComponentGroupRef Id="PolicyTemplateComponents" />
+
+      <Feature Id="AutoStartFeature"
+               Title="Iniciar automaticamente com o Windows"
+               Description="Inicia o Atlas ScreenShot silenciosamente na bandeja do sistema ao entrar no Windows."
+               Level="1">
+        <ComponentGroupRef Id="AutoStartComponents" />
+      </Feature>
+
+      <Feature Id="DesktopShortcutFeature"
+               Title="Atalho na Área de Trabalho"
+               Description="Cria um atalho rápido do Atlas ScreenShot na Área de Trabalho."
+               Level="1">
+        <ComponentGroupRef Id="DesktopShortcutComponents" />
+      </Feature>
     </Feature>
   </Package>
 </Wix>

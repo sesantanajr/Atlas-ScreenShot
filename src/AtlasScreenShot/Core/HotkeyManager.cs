@@ -17,6 +17,7 @@ namespace Atlas.ScreenShot.Core
         MonitorCapture,
         FullScreenCapture,
         DelayedCapture,
+        ColorPicker,
         OpenApp
     }
 
@@ -164,6 +165,7 @@ namespace Atlas.ScreenShot.Core
             RegisterBinding(s.MonitorHotkey, HotkeyAction.MonitorCapture);
             RegisterBinding(s.FullScreenHotkey, HotkeyAction.FullScreenCapture);
             RegisterBinding(s.DelayedCaptureHotkey, HotkeyAction.DelayedCapture);
+            RegisterBinding(s.ColorPickerHotkey, HotkeyAction.ColorPicker);
             RegisterBinding(s.OpenAppHotkey, HotkeyAction.OpenApp);
 
             SyncWindowsPrintScreenSetting(s.ReplacePrintScreen);

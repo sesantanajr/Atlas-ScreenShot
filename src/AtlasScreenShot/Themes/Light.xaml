@@ -33,9 +33,14 @@
 
   <!-- Sleek dark sidebar in both themes (consistent with Jornada 365 & Atlas apps) -->
   <LinearGradientBrush x:Key="SidebarBrush" StartPoint="0,0" EndPoint="0.35,1">
-    <GradientStop Color="#0A1224" Offset="0"/>
-    <GradientStop Color="#0E1B36" Offset="1"/>
+    <GradientStop Color="#091122" Offset="0"/>
+    <GradientStop Color="#0E1C38" Offset="1"/>
   </LinearGradientBrush>
+  <RadialGradientBrush x:Key="SidebarGlow">
+    <GradientStop Color="#522E7CF6" Offset="0"/>
+    <GradientStop Color="#1806B6D4" Offset="0.52"/>
+    <GradientStop Color="#0006B6D4" Offset="1"/>
+  </RadialGradientBrush>
   <SolidColorBrush x:Key="SidebarText" Color="#B0BDD3"/>
   <SolidColorBrush x:Key="SidebarTextStrong" Color="#FFFFFF"/>
   <SolidColorBrush x:Key="SidebarMuted" Color="#7D8DA8"/>

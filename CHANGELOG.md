@@ -2,6 +2,14 @@
 
 All notable changes to **Atlas ScreenShot** will be documented in this file.
 
+## [1.1.0] - 2026-12-03
+### Added
+- **GitHub Automatic & Silent Updates (`UpdateService`):** SHA-256 verified updates against `SHA256SUMS.txt`, automatic background installer for both MSI (`msiexec /qn`) and portable/per-user copies (atomic `.exe` swap without UAC), plus CLI flags `--update --silent` and `--status`.
+- **Interactive MSI Installer Wizard (WiX v5 `WixUI_FeatureTree`):** Branded Atlas artwork, live installation progress bar, selectable *Start automatically with Windows* and *Desktop Shortcut* features, completion screen with *Open and run Atlas ScreenShot now* checkbox and *Finish* button — keeping silent Intune deployment (`/qn`) 100% intact.
+- **In-App Graphical & Silent Setup Wizard (`SetupWindow` / `SelfInstallerService`):** `--install`, `--install --silent`, `--uninstall --silent` with progress bar, auto-start toggle, launch-on-finish toggle, and Finish button.
+- **25 Enterprise ADMX/ADML Policies (`pt-BR`, `es-ES`, `en-US`):** Added `Cat_UpdatesMaintenance` (`EnableAutoUpdate`, `AutoUpdateMode`, `UpdateCheckIntervalHours`, `UpdateChannel`, `CustomUpdateUrl`) plus `ColorPickerHotkey`, `EnforceWatermark`, `WatermarkTemplate`, and `MaxHistoryItems`.
+- **UI Redesign & New Productivity Features:** Frameless Windows 11 `WindowChrome` header with status chips, ambient `SidebarGlow`, shortcut KBD pills on every capture card, dedicated **Updates & Intune** section, **12× Color Picker (`Ctrl+Shift+P`)**, **Presentation Shadow Frame**, **Corporate Watermark**, Intune Proactive Remediation scripts, and `CODE_SIGNING_POLICY.md`.
+
 ## [1.0.0] - 2026-12-03
 ### Added
 - **Lightweight native Windows application (`< 1 MB` executable, zero external runtime dependencies)** built on `.NET Framework 4.8` WPF with Per-Monitor V2 DPI awareness.

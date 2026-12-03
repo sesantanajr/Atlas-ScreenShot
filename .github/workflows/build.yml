@@ -20,6 +20,10 @@ jobs:
   build:
     name: Build, Test, Snapshot & MSI (windows-x64)
     runs-on: windows-latest
+    env:
+      SIGNING_ENDPOINT: ${{ vars.SIGNING_ENDPOINT }}
+      SIGNING_ACCOUNT: ${{ vars.SIGNING_ACCOUNT }}
+      SIGNING_PROFILE: ${{ vars.SIGNING_PROFILE }}
     steps:
       - uses: actions/checkout@v4
 
@@ -38,10 +42,11 @@ jobs:
           "VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Write-Host "Building Atlas ScreenShot v$ver"
 
-      - name: Install WiX Toolset v5
+      - name: Install WiX Toolset v5 + UI Extension
         shell: pwsh
         run: |
           dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2
           wix --version
 
       - name: Run xUnit unit tests
@@ -56,13 +61,30 @@ jobs:
           Write-Host "AtlasScreenShot.exe size: $kb KB"
           if ($exe.Length -gt 5MB) { throw "Executable unexpectedly large: $kb KB" }
 
-      - name: CLI --version smoke test
+      - name: Optional Authenticode signing for EXE (Azure Artifact Signing)
+        if: env.SIGNING_ACCOUNT != '' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: |
+          Install-Module -Name TrustedSigning -Scope CurrentUser -Force -AllowClobber
+          Invoke-TrustedSigning -Endpoint $env:SIGNING_ENDPOINT -CodeSigningAccountName $env:SIGNING_ACCOUNT -CertificateProfileName $env:SIGNING_PROFILE `
+            -Files (Resolve-Path src/AtlasScreenShot/bin/Release/net48/AtlasScreenShot.exe).Path -FileDigest SHA256 -TimestampRfc3161 'http://timestamp.acs.microsoft.com' -TimestampDigest SHA256
+
+      - name: CLI --version and --status smoke tests
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath src/AtlasScreenShot/bin/Release/net48/AtlasScreenShot.exe -ArgumentList '--version' -PassThru -RedirectStandardOutput ver.txt -Wait
+          $exe = "src/AtlasScreenShot/bin/Release/net48/AtlasScreenShot.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList '--version' -PassThru -RedirectStandardOutput ver.txt -Wait
           $out = (Get-Content ver.txt -Raw).Trim()
-          Write-Host "ExitCode=$($p.ExitCode) Output='$out'"
           if ($p.ExitCode -ne 0 -or $out -ne $env:VERSION) { throw "Expected version $env:VERSION, got '$out'" }
+
+          $ps = Start-Process -FilePath $exe -ArgumentList '--status' -PassThru -RedirectStandardOutput status.json -Wait
+          if ($ps.ExitCode -ne 0) { throw "--status failed with exit code $($ps.ExitCode)" }
+          $statusObj = (Get-Content status.json -Raw) | ConvertFrom-Json
+          Write-Host "Status JSON OK: version=$($statusObj.version), autoUpdateMode=$($statusObj.autoUpdateMode)"
 
       - name: Render real WPF interface screenshots
         shell: pwsh
@@ -74,7 +96,7 @@ jobs:
             if (Test-Path "$outDir/error.txt") { Get-Content "$outDir/error.txt" -Raw | Write-Error }
             throw "Snapshot rendering failed with exit code $($p.ExitCode)"
           }
-          foreach ($f in 'dashboard-dark.png','dashboard-light.png','capture-editor.png','settings-capture.png','settings-hotkeys.png','about.png') {
+          foreach ($f in 'dashboard-dark.png','dashboard-light.png','capture-editor.png','updates-intune.png','installer-wizard.png','settings-hotkeys.png','settings-capture.png') {
             if (-not (Test-Path "$outDir/$f")) { throw "Missing snapshot: $f" }
           }
           Get-ChildItem $outDir | Select-Object Name, Length
@@ -87,20 +109,31 @@ jobs:
           path: visual-checks/
           if-no-files-found: ignore
 
-      - name: Build x64 MSI installer (WiX v5)
+      - name: Build x64 MSI installer with interactive WiX UI (WiX v5)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           $msiOut = "dist/Atlas-ScreenShot-$env:VERSION-x64.msi"
-          wix build packaging/msi/AtlasScreenShot.wxs -arch x64 -d Version=$env:VERSION -d PublishDir=src/AtlasScreenShot/bin/Release/net48 -o $msiOut
+          wix build packaging/msi/AtlasScreenShot.wxs -ext WixToolset.UI.wixext -culture pt-BR -arch x64 -d Version=$env:VERSION -d PublishDir=src/AtlasScreenShot/bin/Release/net48 -o $msiOut
           $msi = Get-Item $msiOut
           Write-Host "MSI built: $($msi.Name) ($([math]::Round($msi.Length / 1KB, 1)) KB)"
 
-      - name: Real MSI silent install, verification & uninstall test
+      - name: Optional Authenticode signing for MSI (Azure Artifact Signing)
+        if: env.SIGNING_ACCOUNT != '' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: |
+          Invoke-TrustedSigning -Endpoint $env:SIGNING_ENDPOINT -CodeSigningAccountName $env:SIGNING_ACCOUNT -CertificateProfileName $env:SIGNING_PROFILE `
+            -Files (Resolve-Path "dist/Atlas-ScreenShot-$env:VERSION-x64.msi").Path -FileDigest SHA256 -TimestampRfc3161 'http://timestamp.acs.microsoft.com' -TimestampDigest SHA256
+
+      - name: Real MSI silent install, Intune detection, health check & uninstall test
         shell: pwsh
         run: |
           $msiFull = (Resolve-Path "dist/Atlas-ScreenShot-$env:VERSION-x64.msi").Path
-          $instProc = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-install.log', 'AUTOSTART=1', 'REPLACEPRINTSCREEN=1', 'DEFAULTLANG=pt-BR', 'THEME=Dark', 'ACCENT=3B82F6') -Wait -PassThru
+          $instProc = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-install.log', 'AUTOSTART=1', 'REPLACEPRINTSCREEN=1', 'DEFAULTLANG=pt-BR', 'THEME=Dark', 'ACCENT=3B82F6', 'ENABLEAUTOUPDATE=1', 'AUTOUPDATEMODE=AutoInstall') -Wait -PassThru
           if ($instProc.ExitCode -ne 0) {
             Select-String -Path msi-install.log -Pattern 'Return value 3|Error |Note:' -Context 2,2 | Select-Object -First 40
             throw "MSI silent install failed with exit code $($instProc.ExitCode)"
@@ -111,43 +144,41 @@ jobs:
           if (-not (Test-Path $installedExe)) { throw "Installed exe missing: $installedExe" }
           if (-not (Test-Path $installedAdmx)) { throw "Installed ADMX missing: $installedAdmx" }
 
-          $p = Start-Process -FilePath $installedExe -ArgumentList '--version' -PassThru -RedirectStandardOutput installed-ver.txt -Wait
-          $verOut = (Get-Content installed-ver.txt -Raw).Trim()
-          if ($p.ExitCode -ne 0 -or $verOut -ne $env:VERSION) { throw "Installed exe version mismatch: '$verOut'" }
-
-          # Test Intune detection script
+          # Test Intune Win32 Detection & Proactive Remediation Health Scripts
           & packaging/intune/Detect-AtlasScreenShot.ps1 -MinVersion $env:VERSION
           if ($LASTEXITCODE -ne 0) { throw "Intune detection script failed!" }
 
+          & packaging/intune/Detect-AtlasScreenShotHealth.ps1 -MinVersion $env:VERSION
+          if ($LASTEXITCODE -ne 0) { throw "Intune health detection script failed!" }
+
           # Verify HKLM Defaults seeded by MSI properties
           $def = Get-ItemProperty "HKLM:\Software\AtlasScreenShot\Defaults"
-          if ($def.DefaultLanguage -ne 'pt-BR' -or $def.AutoStart -ne '1') { throw "MSI registry defaults mismatch!" }
+          if ($def.DefaultLanguage -ne 'pt-BR' -or $def.AutoStart -ne '1' -or $def.EnableAutoUpdate -ne '1' -or $def.AutoUpdateMode -ne 'AutoInstall') {
+            throw "MSI registry defaults mismatch!"
+          }
 
           # Test silent uninstall
           $uninstProc = Start-Process msiexec.exe -ArgumentList @('/x', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-uninstall.log') -Wait -PassThru
           if ($uninstProc.ExitCode -ne 0) {
-            Get-Content msi-uninstall.log -Tail 80
+            Select-String -Path msi-uninstall.log -Pattern 'Return value 3|Error ' -Context 2,2 | Select-Object -First 30
             throw "MSI silent uninstall failed with exit code $($uninstProc.ExitCode)"
           }
           if (Test-Path $installedExe) { throw "Executable still present after uninstall!" }
-          Write-Host "MSI silent install, detection, registry defaults, and clean uninstall PASSED!"
+          Write-Host "MSI silent install, Intune detection, health script, defaults & clean uninstall PASSED!"
 
       - name: Package release bundles & SHA256SUMS
         shell: pwsh
         run: |
-          # ADMX / Intune enterprise bundle
           New-Item -ItemType Directory -Force stage-admx/admx, stage-admx/intune | Out-Null
           Copy-Item -Recurse packaging/admx/* stage-admx/admx/
           Copy-Item -Recurse packaging/intune/* stage-admx/intune/
           Copy-Item docs/INTUNE-DEPLOYMENT.md, docs/GROUP-POLICY-ADMX.md stage-admx/
           Compress-Archive -Path stage-admx/* -DestinationPath "dist/Atlas-ScreenShot-$env:VERSION-admx-policies.zip" -Force
 
-          # Portable x64 bundle
           New-Item -ItemType Directory -Force stage-portable | Out-Null
           Copy-Item src/AtlasScreenShot/bin/Release/net48/AtlasScreenShot.exe, LICENSE, NOTICE.md, README.md stage-portable/
           Compress-Archive -Path stage-portable/* -DestinationPath "dist/Atlas-ScreenShot-$env:VERSION-portable-x64.zip" -Force
 
-          # Source archive
           git archive --format=zip --prefix="Atlas-ScreenShot-$env:VERSION/" -o "dist/Atlas-ScreenShot-$env:VERSION-source.zip" HEAD
 
           Get-ChildItem dist/* -Include *.msi,*.zip | Sort-Object Name | ForEach-Object {
@@ -180,15 +211,19 @@ jobs:
           $notes = @"
           ## Atlas ScreenShot $env:VERSION
 
-          **Captura de tela e anotação leve em MSI para Windows 10/11 e Microsoft Intune** · *Lightweight open-source Windows screenshot MSI & Intune ADMX suite*.
+          Captura de tela e anotação ultraleve em MSI para Windows 10/11 e Microsoft Intune, com atualização automática pelo GitHub gerenciável via ADMX/ADML.
 
-          ### Artefatos incluídos / Included Assets
-          - **``Atlas-ScreenShot-$env:VERSION-x64.msi``** — Instalador MSI corporativo silencioso (x64, zero pré-requisitos, pronto para Intune LOB e Win32)
-          - **``Atlas-ScreenShot-$env:VERSION-admx-policies.zip``** — Políticas ``AtlasScreenShot.admx`` + ``ADML`` em **Português (Brasil)**, **Español** e **English** + scripts de implantação/detecção Intune
-          - **``Atlas-ScreenShot-$env:VERSION-portable-x64.zip``** — Executável portátil único
-          - **``SHA256SUMS.txt``** — Hashes SHA-256 verificáveis
+          ### Destaques da $env:VERSION
+          - **Assistente de instalação interativo no MSI e no aplicativo:** barra de progresso, seleção de recursos (*Iniciar automaticamente com o Windows* e *Atalho na Área de Trabalho*), tela de conclusão com opção *Abrir e executar agora* e botão *Finalizar* — mantendo instalação e atualização 100% silenciosas (`/qn`, `--install --silent`, `--update --silent`).
+          - **Atualização automática pelo GitHub (SHA-256 verificado):** suporte a instalação silenciosa em segundo plano, canal Estável/Prévia, intervalo configurável e URL de espelho corporativo controlados por **ADMX/ADML**.
+          - **Interface Fluent redesenhada:** janela sem bordas com barra de status integrada, pílulas de atalho nos cards de captura, nova aba **Atualizações e Intune**, **Conta-gotas de cor (`Ctrl+Shift+P`)**, **Moldura com sombra** e **Marca d'água corporativa**.
+          - **25 políticas ADMX/ADML** (PT-BR, ES, EN) + scripts de **Proactive Remediation** e CLI `--status`.
 
-          Criado por **Sergio Sant'Ana Júnior** ([LinkedIn](https://www.linkedin.com/in/sergiosantanacloud/)) · **Jornada 365** ([jornada365.cloud](https://jornada365.cloud))
+          ### Artefatos
+          - **``Atlas-ScreenShot-$env:VERSION-x64.msi``** — Instalador MSI corporativo e interativo (x64, sem pré-requisitos)
+          - **``Atlas-ScreenShot-$env:VERSION-admx-policies.zip``** — 25 políticas ``ADMX`` + ``ADML`` (``pt-BR``, ``es-ES``, ``en-US``) + scripts Intune
+          - **``Atlas-ScreenShot-$env:VERSION-portable-x64.zip``** — Executável portátil com autoinstalador integrado
+          - **``SHA256SUMS.txt``** — Hashes SHA-256 para auditoria de integridade
           "@
           $notes | Out-File release-notes.md -Encoding utf8
           gh release create $tag dist/* --title "Atlas ScreenShot $env:VERSION" --notes-file release-notes.md

@@ -23,6 +23,9 @@
     <category name="Cat_AnnotationsGovernance" displayName="$(string.Cat_AnnotationsGovernance)" explainText="$(string.Cat_AnnotationsGovernance_Explain)">
       <parentCategory ref="Cat_AtlasScreenShot" />
     </category>
+    <category name="Cat_UpdatesMaintenance" displayName="$(string.Cat_UpdatesMaintenance)" explainText="$(string.Cat_UpdatesMaintenance_Explain)">
+      <parentCategory ref="Cat_AtlasScreenShot" />
+    </category>
   </categories>
 
   <policies>
@@ -90,6 +93,7 @@
         <text id="El_MonitorHotkey" valueName="MonitorHotkey" maxLength="64" />
         <text id="El_FullScreenHotkey" valueName="FullScreenHotkey" maxLength="64" />
         <text id="El_DelayedCaptureHotkey" valueName="DelayedCaptureHotkey" maxLength="64" />
+        <text id="El_ColorPickerHotkey" valueName="ColorPickerHotkey" maxLength="64" />
       </elements>
     </policy>
 
@@ -340,6 +344,136 @@
       <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 18. Enforce Corporate Watermark -->
+    <policy name="Pol_EnforceWatermark"
+            class="Both"
+            displayName="$(string.Pol_EnforceWatermark)"
+            explainText="$(string.Pol_EnforceWatermark_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="EnforceWatermark">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 19. Watermark Template -->
+    <policy name="Pol_WatermarkTemplate"
+            class="Both"
+            displayName="$(string.Pol_WatermarkTemplate)"
+            explainText="$(string.Pol_WatermarkTemplate_Explain)"
+            presentation="$(presentation.Pres_WatermarkTemplate)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <text id="El_WatermarkTemplate" valueName="WatermarkTemplate" required="true" maxLength="160" />
+      </elements>
+    </policy>
+
+    <!-- 20. Max Recent History Items -->
+    <policy name="Pol_MaxHistoryItems"
+            class="Both"
+            displayName="$(string.Pol_MaxHistoryItems)"
+            explainText="$(string.Pol_MaxHistoryItems_Explain)"
+            presentation="$(presentation.Pres_MaxHistoryItems)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <decimal id="El_MaxHistoryItems" valueName="MaxHistoryItems" minValue="0" maxValue="100" />
+      </elements>
+    </policy>
+
+    <!-- 21. Enable GitHub Automatic Updates -->
+    <policy name="Pol_EnableAutoUpdate"
+            class="Both"
+            displayName="$(string.Pol_EnableAutoUpdate)"
+            explainText="$(string.Pol_EnableAutoUpdate_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="EnableAutoUpdate">
+      <parentCategory ref="Cat_UpdatesMaintenance" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 22. GitHub Auto-Update Mode -->
+    <policy name="Pol_AutoUpdateMode"
+            class="Both"
+            displayName="$(string.Pol_AutoUpdateMode)"
+            explainText="$(string.Pol_AutoUpdateMode_Explain)"
+            presentation="$(presentation.Pres_AutoUpdateMode)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_UpdatesMaintenance" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <enum id="El_AutoUpdateMode" valueName="AutoUpdateMode">
+          <item displayName="$(string.UpdMode_AutoInstall)">
+            <value><string>AutoInstall</string></value>
+          </item>
+          <item displayName="$(string.UpdMode_NotifyOnly)">
+            <value><string>NotifyOnly</string></value>
+          </item>
+          <item displayName="$(string.UpdMode_ManualOnly)">
+            <value><string>ManualOnly</string></value>
+          </item>
+          <item displayName="$(string.UpdMode_Disabled)">
+            <value><string>Disabled</string></value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+
+    <!-- 23. Update Check Interval Hours -->
+    <policy name="Pol_UpdateCheckIntervalHours"
+            class="Both"
+            displayName="$(string.Pol_UpdateCheckIntervalHours)"
+            explainText="$(string.Pol_UpdateCheckIntervalHours_Explain)"
+            presentation="$(presentation.Pres_UpdateCheckIntervalHours)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_UpdatesMaintenance" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <decimal id="El_UpdateCheckIntervalHours" valueName="UpdateCheckIntervalHours" minValue="1" maxValue="720" />
+      </elements>
+    </policy>
+
+    <!-- 24. Update Channel -->
+    <policy name="Pol_UpdateChannel"
+            class="Both"
+            displayName="$(string.Pol_UpdateChannel)"
+            explainText="$(string.Pol_UpdateChannel_Explain)"
+            presentation="$(presentation.Pres_UpdateChannel)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_UpdatesMaintenance" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <enum id="El_UpdateChannel" valueName="UpdateChannel">
+          <item displayName="$(string.UpdChan_Stable)">
+            <value><string>Stable</string></value>
+          </item>
+          <item displayName="$(string.UpdChan_Preview)">
+            <value><string>Preview</string></value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+
+    <!-- 25. Custom GitHub / Enterprise Mirror Update URL -->
+    <policy name="Pol_CustomUpdateUrl"
+            class="Both"
+            displayName="$(string.Pol_CustomUpdateUrl)"
+            explainText="$(string.Pol_CustomUpdateUrl_Explain)"
+            presentation="$(presentation.Pres_CustomUpdateUrl)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_UpdatesMaintenance" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <text id="El_CustomUpdateUrl" valueName="CustomUpdateUrl" maxLength="260" />
+      </elements>
     </policy>
   </policies>
 </policyDefinitions>

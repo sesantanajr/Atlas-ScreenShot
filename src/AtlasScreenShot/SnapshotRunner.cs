@@ -28,28 +28,31 @@ namespace Atlas.ScreenShot
                 ThemeManager.Apply("Dark", "#3B82F6");
                 RenderMainWindowSection("home", 1020, 730, Path.Combine(outputDir, "dashboard-dark.png"));
 
-                // 2. Settings - Capture & Timer (Dark)
-                RenderMainWindowSection("capture", 1020, 730, Path.Combine(outputDir, "settings-capture.png"));
+                // 2. Settings - Updates & Intune Governance (Dark)
+                RenderMainWindowSection("updates", 1020, 730, Path.Combine(outputDir, "updates-intune.png"));
 
                 // 3. Settings - Hotkeys & PrintScreen (Dark)
                 RenderMainWindowSection("hotkeys", 1020, 730, Path.Combine(outputDir, "settings-hotkeys.png"));
 
-                // 4. About screen (Sergio Sant'Ana Júnior + LinkedIn + Jornada 365 Logo)
-                RenderMainWindowSection("about", 1020, 730, Path.Combine(outputDir, "about.png"));
+                // 4. Settings - Capture & Timer (Dark)
+                RenderMainWindowSection("capture", 1020, 730, Path.Combine(outputDir, "settings-capture.png"));
 
-                // 5. Dashboard Light (pt-BR)
+                // 5. Setup / Installer Completion Wizard (Dark)
+                RenderSetupWizardDemo(Path.Combine(outputDir, "installer-wizard.png"));
+
+                // 6. Dashboard Light (pt-BR)
                 ThemeManager.Apply("Light", "#2563EB");
                 RenderMainWindowSection("home", 1020, 730, Path.Combine(outputDir, "dashboard-light.png"));
 
-                // 6. Live Capture & Annotation Overlay Demo (Esmaecer, Blur, Arrow, Rect, Circle, Steps 3-4-5)
+                // 7. Live Capture & Annotation Overlay Demo (Esmaecer, Blur, Arrow, Rect, Circle, Steps 3-4-5)
                 ThemeManager.Apply("Dark", "#3B82F6");
                 RenderCaptureOverlayDemo(Path.Combine(outputDir, "capture-editor.png"));
 
                 // Quick smoke render for ES and EN to verify zero binding/resource issues in all 3 languages
                 Loc.SetLanguage("es-ES");
-                RenderMainWindowSection("about", 1020, 730, Path.Combine(outputDir, "about-es.png"));
+                RenderMainWindowSection("updates", 1020, 730, Path.Combine(outputDir, "updates-es.png"));
                 Loc.SetLanguage("en-US");
-                RenderMainWindowSection("about", 1020, 730, Path.Combine(outputDir, "about-en.png"));
+                RenderMainWindowSection("updates", 1020, 730, Path.Combine(outputDir, "updates-en.png"));
 
                 File.WriteAllText(Path.Combine(outputDir, "snapshot-ok.txt"), "OK");
                 return 0;
@@ -88,6 +91,31 @@ namespace Atlas.ScreenShot
             content.UpdateLayout();
             SaveVisualToPng(content, width, height, filePath);
             win.Close();
+        }
+
+        private static void RenderSetupWizardDemo(string filePath)
+        {
+            int w = 620, h = 490;
+            var wizard = new SetupWindow
+            {
+                Width = w,
+                Height = h,
+                Left = 0,
+                Top = 0,
+                ShowInTaskbar = false,
+                ShowActivated = false
+            };
+            wizard.ConfigureDemoComplete();
+            wizard.Show();
+            wizard.UpdateLayout();
+            var content = wizard.Content as FrameworkElement ?? (FrameworkElement)wizard;
+            content.Width = w;
+            content.Height = h;
+            content.Measure(new Size(w, h));
+            content.Arrange(new Rect(0, 0, w, h));
+            content.UpdateLayout();
+            SaveVisualToPng(content, w, h, filePath);
+            wizard.Close();
         }
 
         private static void RenderCaptureOverlayDemo(string filePath)

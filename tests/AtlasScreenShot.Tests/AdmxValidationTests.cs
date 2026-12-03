@@ -32,7 +32,7 @@ namespace Atlas.ScreenShot.Tests
 
             // Intune ADMX Import requirement: registry keys must NOT target Software\Microsoft\*
             var policyKeys = admx.Descendants(ns + "policy").Select(p => (string)p.Attribute("key")).ToList();
-            Assert.True(policyKeys.Count >= 15);
+            Assert.True(policyKeys.Count >= 25, $"Expected >= 25 ADMX policies, found {policyKeys.Count}");
             Assert.All(policyKeys, k => Assert.StartsWith(@"Software\Policies\AtlasScreenShot", k, StringComparison.OrdinalIgnoreCase));
 
             // Collect every $(string.X) and $(presentation.Y) reference in ADMX

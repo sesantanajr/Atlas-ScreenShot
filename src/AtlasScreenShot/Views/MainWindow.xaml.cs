@@ -2,7 +2,6 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -25,6 +24,7 @@ namespace Atlas.ScreenShot.Views
         private static readonly string[] StrokePresets = { "#EF4444", "#F97316", "#FACC15", "#22C55E", "#06B6D4", "#3B82F6", "#A855F7", "#FFFFFF" };
 
         private bool _loadingUi;
+        private UpdateReleaseInfo _pendingRelease;
 
         public MainWindow()
         {
@@ -51,6 +51,7 @@ namespace Atlas.ScreenShot.Views
             BindHotkeyRecorder(HkMonitor, v => ConfigStore.UserSettings.MonitorHotkey = v);
             BindHotkeyRecorder(HkFull, v => ConfigStore.UserSettings.FullScreenHotkey = v);
             BindHotkeyRecorder(HkDelayed, v => ConfigStore.UserSettings.DelayedCaptureHotkey = v);
+            BindHotkeyRecorder(HkColorPicker, v => ConfigStore.UserSettings.ColorPickerHotkey = v);
             BindHotkeyRecorder(HkOpenApp, v => ConfigStore.UserSettings.OpenAppHotkey = v);
 
             RecentList.ItemsSource = App.CurrentApp?.RecentCaptures;
@@ -112,6 +113,7 @@ namespace Atlas.ScreenShot.Views
                 case "hotkeys": NavHotkeys.IsChecked = true; break;
                 case "annotations": NavAnnotations.IsChecked = true; break;
                 case "appearance": NavAppearance.IsChecked = true; break;
+                case "updates": NavUpdatesIntune.IsChecked = true; break;
                 case "about": NavAbout.IsChecked = true; break;
                 default: NavCapture.IsChecked = true; break;
             }
@@ -132,6 +134,7 @@ namespace Atlas.ScreenShot.Views
             PanelHotkeys.Visibility = key == "hotkeys" ? Visibility.Visible : Visibility.Collapsed;
             PanelAnnotations.Visibility = key == "annotations" ? Visibility.Visible : Visibility.Collapsed;
             PanelAppearance.Visibility = key == "appearance" ? Visibility.Visible : Visibility.Collapsed;
+            PanelUpdates.Visibility = key == "updates" ? Visibility.Visible : Visibility.Collapsed;
             PanelAbout.Visibility = key == "about" ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -163,6 +166,7 @@ namespace Atlas.ScreenShot.Views
                 HkMonitor.ShortcutText = eff.MonitorHotkey;
                 HkFull.ShortcutText = eff.FullScreenHotkey;
                 HkDelayed.ShortcutText = eff.DelayedCaptureHotkey;
+                HkColorPicker.ShortcutText = eff.ColorPickerHotkey;
                 HkOpenApp.ShortcutText = eff.OpenAppHotkey;
 
                 TxtDefaultStepStart.Text = eff.DefaultStepStartNumber.ToString();
@@ -172,6 +176,9 @@ namespace Atlas.ScreenShot.Views
                 TxtDimValue.Text = $"{Math.Round(eff.DimOpacity * 100):0}%";
                 SldBlurStrength.Value = eff.BlurStrength;
                 TxtBlurValue.Text = $"{eff.BlurStrength}";
+                ChkBeautyFrameDefault.IsChecked = eff.BeautyFrameByDefault;
+                ChkEnableWatermark.IsChecked = eff.EnableWatermark;
+                TxtWatermarkTemplate.Text = eff.WatermarkTemplate;
 
                 SelectComboByTag(CmbLanguage, eff.Language);
                 SelectComboByTag(CmbTheme, eff.ThemeMode);
@@ -181,6 +188,11 @@ namespace Atlas.ScreenShot.Views
                 ChkStartMinimized.IsChecked = eff.StartMinimizedInTray;
                 ChkCloseToTray.IsChecked = eff.CloseToTray;
                 ChkShowNotifications.IsChecked = eff.ShowNotifications;
+
+                ChkEnableAutoUpdate.IsChecked = eff.EnableAutoUpdate;
+                SelectComboByTag(CmbAutoUpdateMode, eff.AutoUpdateMode);
+                SelectComboByTag(CmbUpdateChannel, eff.UpdateChannel);
+                TxtUpdateInterval.Text = eff.UpdateCheckIntervalHours.ToString();
 
                 ApplyPolicyLocks();
                 RefreshLocalizedLabels();
@@ -207,11 +219,18 @@ namespace Atlas.ScreenShot.Views
             HkMonitor.IsEnabled = !PolicyManager.IsSettingLocked("MonitorHotkey");
             HkFull.IsEnabled = !PolicyManager.IsSettingLocked("FullScreenHotkey");
             HkDelayed.IsEnabled = !PolicyManager.IsSettingLocked("DelayedCaptureHotkey");
+            HkColorPicker.IsEnabled = !PolicyManager.IsSettingLocked("ColorPickerHotkey");
             TxtDefaultStepStart.IsEnabled = !PolicyManager.IsSettingLocked("DefaultStepStartNumber");
+            ChkEnableWatermark.IsEnabled = !PolicyManager.IsSettingLocked("EnforceWatermark");
+            TxtWatermarkTemplate.IsEnabled = !PolicyManager.IsSettingLocked("WatermarkTemplate");
             CmbLanguage.IsEnabled = !PolicyManager.IsSettingLocked("AppLanguage");
             CmbTheme.IsEnabled = !PolicyManager.IsSettingLocked("AppThemeMode");
             TxtAccentHex.IsEnabled = !(PolicyManager.IsSettingLocked("ThemeAccentColor") || PolicyManager.IsSettingLocked("ThemeAccentPreset"));
             ChkStartWithWindows.IsEnabled = !PolicyManager.IsSettingLocked("StartWithWindows");
+            ChkEnableAutoUpdate.IsEnabled = !PolicyManager.IsSettingLocked("EnableAutoUpdate");
+            CmbAutoUpdateMode.IsEnabled = !PolicyManager.IsSettingLocked("AutoUpdateMode");
+            CmbUpdateChannel.IsEnabled = !PolicyManager.IsSettingLocked("UpdateChannel");
+            TxtUpdateInterval.IsEnabled = !PolicyManager.IsSettingLocked("UpdateCheckIntervalHours");
 
             var entries = PolicyManager.GetActiveEntries();
             PolicyEntriesList.ItemsSource = entries;
@@ -229,10 +248,22 @@ namespace Atlas.ScreenShot.Views
 
         private void RefreshLocalizedLabels()
         {
-            TxtHomeSubtitle.Text = Loc.Format("Home_Subtitle", ConfigStore.Effective.PrimaryPrintHotkey);
+            var eff = ConfigStore.Effective;
+            TxtHomeSubtitle.Text = Loc.Format("Home_Subtitle", eff.PrimaryPrintHotkey);
             TxtAboutVersion.Text = Loc.Format("About_VersionLabel", App.AppVersion);
-            SidebarPolicyText.Text = PolicyManager.HasActivePolicies ? Loc.Get("Sidebar_PolicyActive") : Loc.Get("Sidebar_PolicyLocal");
+            TxtHeaderVersionChip.Text = $"v{App.AppVersion}";
+            TxtHeaderPrintStatus.Text = eff.ReplacePrintScreen ? Loc.Get("Header_PrintActive") : Loc.Get("Header_PrintDefault");
+            TxtHeaderUpdateStatus.Text = eff.EnableAutoUpdate && eff.AutoUpdateMode != "Disabled"
+                ? Loc.Get("Header_AutoUpdateOn")
+                : Loc.Get("Header_AutoUpdateOff");
+            TxtUpdateCurrentVersion.Text = Loc.Format("Updates_CurrentVersion", App.AppVersion, SelfInstallerService.GetInstallScopeLabel());
 
+            KbdRegion.Text = eff.PrimaryPrintHotkey;
+            KbdCircular.Text = eff.CircularHotkey;
+            KbdWindow.Text = eff.WindowHotkey.Replace("PrintScreen", "PrtSc");
+            KbdFull.Text = eff.FullScreenHotkey.Replace("PrintScreen", "PrtSc");
+
+            SidebarPolicyText.Text = PolicyManager.HasActivePolicies ? Loc.Get("Sidebar_PolicyActive") : Loc.Get("Sidebar_PolicyLocal");
             BtnLangPt.Foreground = Loc.CurrentLanguage == "pt-BR" ? Brushes.White : new SolidColorBrush(Color.FromRgb(148, 163, 184));
             BtnLangEs.Foreground = Loc.CurrentLanguage == "es-ES" ? Brushes.White : new SolidColorBrush(Color.FromRgb(148, 163, 184));
             BtnLangEn.Foreground = Loc.CurrentLanguage == "en-US" ? Brushes.White : new SolidColorBrush(Color.FromRgb(148, 163, 184));
@@ -302,14 +333,96 @@ namespace Atlas.ScreenShot.Views
             u.ReplacePrintScreen = ChkReplacePrintScreen.IsChecked == true;
             if (int.TryParse(TxtDefaultStepStart.Text, out int stepStart))
                 u.DefaultStepStartNumber = AppSettings.ClampStepStart(stepStart);
+            u.BeautyFrameByDefault = ChkBeautyFrameDefault.IsChecked == true;
+            u.EnableWatermark = ChkEnableWatermark.IsChecked == true;
+            u.WatermarkTemplate = TxtWatermarkTemplate.Text?.Trim();
             u.Language = GetComboTag(CmbLanguage, "Auto");
             u.ThemeMode = GetComboTag(CmbTheme, "System");
             u.StartWithWindows = ChkStartWithWindows.IsChecked == true;
             u.StartMinimizedInTray = ChkStartMinimized.IsChecked == true;
             u.CloseToTray = ChkCloseToTray.IsChecked == true;
             u.ShowNotifications = ChkShowNotifications.IsChecked == true;
+            u.EnableAutoUpdate = ChkEnableAutoUpdate.IsChecked == true;
+            u.AutoUpdateMode = GetComboTag(CmbAutoUpdateMode, "AutoInstall");
+            u.UpdateChannel = GetComboTag(CmbUpdateChannel, "Stable");
+            if (int.TryParse(TxtUpdateInterval.Text, out int hours))
+                u.UpdateCheckIntervalHours = AppSettings.ClampUpdateInterval(hours);
+
             ConfigStore.Save();
             RefreshLocalizedLabels();
+        }
+
+        private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+        {
+            BtnCheckUpdates.IsEnabled = false;
+            BtnInstallUpdate.Visibility = Visibility.Collapsed;
+            TxtUpdateStatus.Text = Loc.Get("Updates_StatusChecking");
+            try
+            {
+                var result = await UpdateService.CheckForUpdatesAsync();
+                if (!string.IsNullOrEmpty(result.ErrorMessage))
+                {
+                    TxtUpdateStatus.Text = Loc.Format("Updates_StatusError", result.ErrorMessage);
+                }
+                else if (result.UpdateAvailable && result.LatestRelease != null)
+                {
+                    _pendingRelease = result.LatestRelease;
+                    TxtUpdateStatus.Text = Loc.Format("Updates_StatusAvailable", _pendingRelease.Version);
+                    BtnInstallUpdate.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    TxtUpdateStatus.Text = Loc.Format("Updates_StatusUpToDate", App.AppVersion);
+                }
+            }
+            finally
+            {
+                BtnCheckUpdates.IsEnabled = true;
+            }
+        }
+
+        private async void InstallUpdate_Click(object sender, RoutedEventArgs e)
+        {
+            if (_pendingRelease == null) return;
+            BtnInstallUpdate.IsEnabled = false;
+            BtnCheckUpdates.IsEnabled = false;
+            UpdateProgressTrack.Visibility = Visibility.Visible;
+            var res = await UpdateService.DownloadAndApplyUpdateAsync(_pendingRelease, silent: true, (pct, msg) =>
+            {
+                Dispatcher.Invoke(() =>
+                {
+                    TxtUpdateStatus.Text = msg;
+                    UpdateProgressFill.Width = Math.Max(20, 620.0 * pct / 100.0);
+                });
+            });
+
+            if (res.Success)
+            {
+                App.CurrentApp?.ExitApplication();
+            }
+            else
+            {
+                TxtUpdateStatus.Text = Loc.Format("Updates_StatusError", res.Message);
+                BtnInstallUpdate.IsEnabled = true;
+                BtnCheckUpdates.IsEnabled = true;
+            }
+        }
+
+        private void OpenSetupWizard_Click(object sender, RoutedEventArgs e)
+        {
+            var wizard = new SetupWindow { Owner = this };
+            wizard.ShowDialog();
+            LoadSettingsIntoUi();
+        }
+
+        private void ExportDiagnostics_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Clipboard.SetText(SelfInstallerService.BuildDiagnosticsJson());
+                MessageBox.Show(this, Loc.Get("Intune_DiagCopied"), "Atlas ScreenShot", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch { }
         }
 
         private void DelaySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -362,10 +475,8 @@ namespace Atlas.ScreenShot.Views
             ConfigStore.Save();
         }
 
-        private void QuickCaptureCta_Click(object sender, RoutedEventArgs e)
-        {
-            StartQuickCapture(ConfigStore.Effective.GetCaptureModeEnum());
-        }
+        private void QuickCaptureCta_Click(object sender, RoutedEventArgs e) => StartQuickCapture(ConfigStore.Effective.GetCaptureModeEnum());
+        private void ColorPicker_Click(object sender, RoutedEventArgs e) => App.CurrentApp?.StartColorPicker();
 
         private void ModeCard_Click(object sender, RoutedEventArgs e)
         {
@@ -432,6 +543,7 @@ namespace Atlas.ScreenShot.Views
             u.MonitorHotkey = d.MonitorHotkey;
             u.FullScreenHotkey = d.FullScreenHotkey;
             u.DelayedCaptureHotkey = d.DelayedCaptureHotkey;
+            u.ColorPickerHotkey = d.ColorPickerHotkey;
             u.OpenAppHotkey = d.OpenAppHotkey;
             ConfigStore.Save();
             LoadSettingsIntoUi();
@@ -455,6 +567,10 @@ namespace Atlas.ScreenShot.Views
             if (sender is Button b && b.Tag is CaptureHistoryItem item && item.Preview != null)
                 new PinWindow(item.Preview).Show();
         }
+
+        private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+        private void Maximize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
 
         private void LinkedIn_Click(object sender, RoutedEventArgs e) => OpenUrl(LinkedInUrl);
         private void Blog_Click(object sender, RoutedEventArgs e) => OpenUrl(Jornada365Url);

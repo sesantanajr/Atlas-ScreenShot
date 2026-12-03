@@ -10,9 +10,17 @@ Atlas ScreenShot was built from day one for zero-touch enterprise deployment via
 3. Upload `Atlas-ScreenShot-1.0.0-x64.msi`.
 4. Set **Command-line arguments** (optional corporate defaults):
    ```text
-   /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0
+   /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall
    ```
 5. Assign to your target device or user groups (**Required** or **Available**).
+
+---
+
+## Option D — Intune Proactive Remediations (Fleet Health & Silent Auto-Update)
+1. In **Microsoft Intune admin center**, go to **Devices > Scripts and remediations > Remediations > Create**.
+2. Upload [`packaging/intune/Detect-AtlasScreenShotHealth.ps1`](../packaging/intune/Detect-AtlasScreenShotHealth.ps1) as the **Detection script** (queries `AtlasScreenShot.exe --status` JSON and validates minimum version).
+3. Upload [`packaging/intune/Remediate-AtlasScreenShot.ps1`](../packaging/intune/Remediate-AtlasScreenShot.ps1) as the **Remediation script** (triggers `AtlasScreenShot.exe --update --silent` with SHA-256 verification).
+4. Run in **64-bit PowerShell** under **System** context.
 
 ---
 

@@ -23,7 +23,9 @@ namespace Atlas.ScreenShot.Core
             IList<AnnotationItem> annotations,
             CaptureMode captureMode,
             double dimOpacity,
-            List<Point> freeformNormalizedPolygon = null)
+            List<Point> freeformNormalizedPolygon = null,
+            bool addPresentationFrame = false,
+            string watermarkText = null)
         {
             if (baseImage == null) return null;
             int w = baseImage.PixelWidth;
@@ -85,10 +87,66 @@ namespace Atlas.ScreenShot.Core
 
                 if (captureMode == CaptureMode.Circular || (captureMode == CaptureMode.Freeform && freeformNormalizedPolygon != null && freeformNormalizedPolygon.Count >= 3))
                     dc.Pop();
+
+                if (!string.IsNullOrWhiteSpace(watermarkText))
+                    DrawWatermark(dc, w, h, watermarkText);
             }
 
             var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
             rtb.Render(visual);
+            rtb.Freeze();
+            return addPresentationFrame ? ApplyPresentationFrame(rtb) : rtb;
+        }
+
+        public static void DrawWatermark(DrawingContext dc, double width, double height, string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            var tf = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+            var ft = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, tf, 12.5,
+                new SolidColorBrush(Color.FromArgb(230, 241, 245, 249)), 1.0);
+            double padX = 10, padY = 5;
+            double boxW = ft.Width + padX * 2;
+            double boxH = ft.Height + padY * 2;
+            double x = Math.Max(8, width - boxW - 12);
+            double y = Math.Max(8, height - boxH - 12);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(158, 10, 17, 34)),
+                new Pen(new SolidColorBrush(Color.FromArgb(110, 148, 163, 184)), 1),
+                new Rect(x, y, boxW, boxH), 6, 6);
+            dc.DrawText(ft, new Point(x + padX, y + padY));
+        }
+
+        /// <summary>Wraps a capture in a modern presentation frame with rounded corners, soft shadow, and Atlas sapphire gradient backdrop.</summary>
+        public static BitmapSource ApplyPresentationFrame(BitmapSource inner)
+        {
+            if (inner == null) return null;
+            int pad = 36;
+            int outW = inner.PixelWidth + pad * 2;
+            int outH = inner.PixelHeight + pad * 2;
+
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                var bg = new LinearGradientBrush(Color.FromRgb(12, 23, 52), Color.FromRgb(26, 62, 134), 38);
+                dc.DrawRectangle(bg, null, new Rect(0, 0, outW, outH));
+
+                // Soft multi-layer shadow behind the screenshot card
+                for (int i = 4; i >= 1; i--)
+                {
+                    byte a = (byte)(22 + (5 - i) * 14);
+                    dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(a, 2, 6, 16)), null,
+                        new Rect(pad - i * 2, pad + i * 3, inner.PixelWidth + i * 4, inner.PixelHeight + i * 4), 14, 14);
+                }
+
+                var cardRect = new Rect(pad, pad, inner.PixelWidth, inner.PixelHeight);
+                dc.PushClip(new RectangleGeometry(cardRect, 12, 12));
+                dc.DrawImage(inner, cardRect);
+                dc.Pop();
+
+                dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(115, 255, 255, 255)), 1.5), cardRect, 12, 12);
+            }
+
+            var rtb = new RenderTargetBitmap(outW, outH, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(dv);
             rtb.Freeze();
             return rtb;
         }
