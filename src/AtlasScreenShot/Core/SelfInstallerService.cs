@@ -172,13 +172,14 @@ namespace Atlas.ScreenShot.Core
             {
                 var shellType = Type.GetTypeFromProgID("WScript.Shell");
                 if (shellType == null) return;
-                dynamic shell = Activator.CreateInstance(shellType);
-                dynamic link = shell.CreateShortcut(shortcutPath);
-                link.TargetPath = targetPath;
-                link.WorkingDirectory = Path.GetDirectoryName(targetPath);
-                link.Description = description;
-                link.IconLocation = targetPath + ",0";
-                link.Save();
+                object shell = Activator.CreateInstance(shellType);
+                object link = shellType.InvokeMember("CreateShortcut", System.Reflection.BindingFlags.InvokeMethod, null, shell, new object[] { shortcutPath });
+                var linkType = link.GetType();
+                linkType.InvokeMember("TargetPath", System.Reflection.BindingFlags.SetProperty, null, link, new object[] { targetPath });
+                linkType.InvokeMember("WorkingDirectory", System.Reflection.BindingFlags.SetProperty, null, link, new object[] { Path.GetDirectoryName(targetPath) ?? string.Empty });
+                linkType.InvokeMember("Description", System.Reflection.BindingFlags.SetProperty, null, link, new object[] { description });
+                linkType.InvokeMember("IconLocation", System.Reflection.BindingFlags.SetProperty, null, link, new object[] { targetPath + ",0" });
+                linkType.InvokeMember("Save", System.Reflection.BindingFlags.InvokeMethod, null, link, null);
             }
             catch { }
         }
