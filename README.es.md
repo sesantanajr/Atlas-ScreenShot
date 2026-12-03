@@ -1,4 +1,4 @@
-![Atlas ScreenShot — Captura de pantalla y anotación ligera en MSI para Windows y Microsoft Intune](docs/assets/atlas-screenshot-cover.jpg)
+![Atlas ScreenShot — Captura de pantalla y anotación ligera en MSI para Windows y Microsoft Intune](docs/assets/atlas-screenshot-cover.svg)
 
 <p align="center">
   <a href="README.md">🇧🇷 Português (Brasil)</a> · <a href="README.en.md">🇺🇸 English</a> · <strong>🇪🇸 Español</strong>
