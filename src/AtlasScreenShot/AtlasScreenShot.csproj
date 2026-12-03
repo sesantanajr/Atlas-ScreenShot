@@ -31,7 +31,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.IO.Compression" />
   </ItemGroup>
 

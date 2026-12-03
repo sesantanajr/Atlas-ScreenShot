@@ -4,7 +4,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
-using System.Web.Script.Serialization;
+using System.Runtime.Serialization.Json;
 using System.Windows.Data;
 using System.Windows.Markup;
 
@@ -44,7 +44,9 @@ namespace Atlas.ScreenShot.Localization
 
     public static class Loc
     {
-        private static readonly JavaScriptSerializer Serializer = new JavaScriptSerializer();
+        private static readonly DataContractJsonSerializer DictSerializer = new DataContractJsonSerializer(
+            typeof(Dictionary<string, string>),
+            new DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true });
         private static Dictionary<string, string> _current = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private static Dictionary<string, string> _fallback = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -105,13 +107,10 @@ namespace Atlas.ScreenShot.Localization
             using (var stream = asm.GetManifestResourceStream(resName))
             {
                 if (stream == null) return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                using (var reader = new StreamReader(stream))
-                {
-                    var raw = Serializer.Deserialize<Dictionary<string, string>>(reader.ReadToEnd());
-                    return raw != null
-                        ? new Dictionary<string, string>(raw, StringComparer.OrdinalIgnoreCase)
-                        : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                }
+                var raw = DictSerializer.ReadObject(stream) as Dictionary<string, string>;
+                return raw != null
+                    ? new Dictionary<string, string>(raw, StringComparer.OrdinalIgnoreCase)
+                    : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             }
         }
     }

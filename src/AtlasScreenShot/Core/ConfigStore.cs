@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Web.Script.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
 using Microsoft.Win32;
 
 namespace Atlas.ScreenShot.Core
@@ -10,7 +11,7 @@ namespace Atlas.ScreenShot.Core
     {
         public const string MsiDefaultsRegistryPath = @"Software\AtlasScreenShot\Defaults";
 
-        private static readonly JavaScriptSerializer Serializer = new JavaScriptSerializer { MaxJsonLength = 4 * 1024 * 1024 };
+        private static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(AppSettings));
 
         public static string DataDirectory
         {
@@ -44,12 +45,14 @@ namespace Atlas.ScreenShot.Core
             {
                 if (File.Exists(SettingsFilePath))
                 {
-                    var json = File.ReadAllText(SettingsFilePath);
-                    var deserialized = Serializer.Deserialize<AppSettings>(json);
-                    if (deserialized != null)
+                    using (var fs = File.OpenRead(SettingsFilePath))
                     {
-                        loaded = deserialized;
-                        hasSavedFile = true;
+                        var deserialized = Serializer.ReadObject(fs) as AppSettings;
+                        if (deserialized != null)
+                        {
+                            loaded = deserialized;
+                            hasSavedFile = true;
+                        }
                     }
                 }
             }
@@ -98,8 +101,11 @@ namespace Atlas.ScreenShot.Core
             try
             {
                 Directory.CreateDirectory(DataDirectory);
-                var json = Serializer.Serialize(UserSettings);
-                File.WriteAllText(SettingsFilePath, json);
+                using (var ms = new MemoryStream())
+                {
+                    Serializer.WriteObject(ms, UserSettings);
+                    File.WriteAllText(SettingsFilePath, Encoding.UTF8.GetString(ms.ToArray()), Encoding.UTF8);
+                }
             }
             catch { }
 
