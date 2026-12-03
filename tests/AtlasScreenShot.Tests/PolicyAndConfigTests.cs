@@ -4,6 +4,7 @@ using Xunit;
 
 namespace Atlas.ScreenShot.Tests
 {
+    [Collection("PolicyManager")]
     public class PolicyAndConfigTests
     {
         [Fact]
