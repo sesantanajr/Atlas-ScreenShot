@@ -23,9 +23,24 @@
 - **Reemplazo nativo de `PrintScreen` (`WH_KEYBOARD_LL`)** y 9 atajos globales personalizables.
 - **6 modos de captura + temporizador (`0–30s`) + Cuentagotas de color (`Ctrl+Shift+P`):** Área Rectangular (con lupa 8×), Área Circular (PNG transparente), Forma Libre, Ventana (bordes DWM), Una Pantalla y Todas las Pantallas.
 - **Anotaciones instantáneas:** Atenuar/Foco (*Spotlight*), Desenfocar (*Blur*), Pixelar, Flechas, Rectángulos, Círculos, Líneas, Lápiz, Resaltador, Texto, **Pasos secuenciales `1, 2, 3...` con número inicial configurable**, **Marco de presentación con sombra**, **Marca de agua corporativa**, **OCR offline** y **Fijar en pantalla (Pin)**.
-- **Instalador MSI interactivo y silencioso:** barra de progresso, selección de inicio automático con Windows, pantalla de finalización con opción *Abrir y ejecutar ahora* y botón *Finalizar*, además de instalación y actualización silenciosa (`/qn`, `--install --silent`, `--update --silent`).
+- **Instalador MSI interactivo y silencioso:** barra de progreso, selección de inicio automático con Windows, pantalla de finalización con opción *Abrir y ejecutar ahora* y botón *Finalizar*, además de instalación y actualización silenciosa (`/qn`, `--install --silent`, `--update --silent`).
 - **Actualización automática desde GitHub controlada por ADMX/ADML:** modos `AutoInstall`, `NotifyOnly`, `ManualOnly` y `Disabled`, canal `Stable`/`Preview`, intervalo configurable y espejo HTTPS corporativo con verificación SHA-256.
 - **3 idiomas completos en tiempo real:** Español, Português (Brasil) e English (interfaz y plantillas ADML).
+
+## Capturas de la interfaz (v1.1.0)
+
+<table>
+  <tr>
+    <td width="50%"><b>Panel principal (Tema Oscuro)</b><br><img src="docs/screenshots/dashboard-dark.png" alt="Panel principal en tema oscuro" width="100%"></td>
+    <td width="50%"><b>Panel principal (Tema Claro)</b><br><img src="docs/screenshots/dashboard-light.png" alt="Panel principal en tema claro" width="100%"></td>
+  </tr>
+  <tr>
+    <td width="50%"><b>Actualizaciones automáticas y Microsoft Intune</b><br><img src="docs/screenshots/updates-intune.png" alt="Actualizaciones automáticas desde GitHub e Intune" width="100%"></td>
+    <td width="50%"><b>Asistente de instalación (Progreso, Auto-inicio y Finalizar)</b><br><img src="docs/screenshots/installer-wizard.png" alt="Asistente de instalación finalizado" width="100%"></td>
+  </tr>
+</table>
+
+![Editor de captura y anotación en tiempo real](docs/screenshots/capture-editor.png)
 
 ## Instalación silenciosa (Microsoft Intune)
 
