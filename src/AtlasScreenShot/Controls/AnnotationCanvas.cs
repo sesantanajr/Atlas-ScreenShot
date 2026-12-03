@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Atlas.ScreenShot.Core;
+using CaptureMode = Atlas.ScreenShot.Core.CaptureMode;
 
 namespace Atlas.ScreenShot.Controls
 {

@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Atlas.ScreenShot.Core;
 using Atlas.ScreenShot.Localization;
+using CaptureMode = Atlas.ScreenShot.Core.CaptureMode;
 using Microsoft.Win32;
 using Drawing = System.Drawing;
 
