@@ -33,7 +33,7 @@ Creado por **Sergio Sant'Ana Júnior** ([LinkedIn](https://www.linkedin.com/in/s
 ## Instalación silenciosa (Microsoft Intune)
 
 ```powershell
-msiexec /i Atlas-ScreenShot-1.0.0-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=es-ES THEME=Dark ACCENT=#3B82F6 CAPTUREMODE=Region DELAYSECONDS=0
+msiexec /i Atlas-ScreenShot-1.0.0-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=es-ES THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0
 ```
 
 Guías completas:

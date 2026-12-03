@@ -22,14 +22,15 @@
     <Property Id="ARPURLINFOABOUT" Value="https://jornada365.cloud" />
     <Property Id="ARPCOMMENTS" Value="Created by Sergio Sant'Ana Junior - https://www.linkedin.com/in/sergiosantanacloud/" />
 
-    <!-- Public properties configurable via msiexec / Intune command line -->
-    <Property Id="AUTOSTART" Value="1" />
-    <Property Id="REPLACEPRINTSCREEN" Value="1" />
-    <Property Id="DEFAULTLANG" Value="Auto" />
-    <Property Id="THEME" Value="System" />
-    <Property Id="ACCENT" Value="#3B82F6" />
-    <Property Id="CAPTUREMODE" Value="Region" />
-    <Property Id="DELAYSECONDS" Value="0" />
+    <!-- Public properties configurable via msiexec / Intune command line (Secure=yes for elevated Intune installs) -->
+    <Property Id="AUTOSTART" Value="1" Secure="yes" />
+    <Property Id="REPLACEPRINTSCREEN" Value="1" Secure="yes" />
+    <Property Id="DEFAULTLANG" Value="Auto" Secure="yes" />
+    <Property Id="THEME" Value="System" Secure="yes" />
+    <!-- Note: omit leading '#' in MSI Registry string property (app normalizes 3B82F6 -> #3B82F6) -->
+    <Property Id="ACCENT" Value="3B82F6" Secure="yes" />
+    <Property Id="CAPTUREMODE" Value="Region" Secure="yes" />
+    <Property Id="DELAYSECONDS" Value="0" Secure="yes" />
 
     <!-- Gracefully close any running tray instance before upgrade/uninstall -->
     <CustomAction Id="CloseRunningApp"

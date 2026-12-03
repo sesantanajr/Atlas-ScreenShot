@@ -34,6 +34,7 @@ if ([string]::IsNullOrWhiteSpace($MsiPath)) {
 $logDir = Split-Path -Path $LogPath -Parent
 if ($logDir -and -not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
 
+$cleanAccent = $Accent.Trim().TrimStart('#')
 $argsList = @(
     "/i", "`"$MsiPath`"",
     "/qn",
@@ -43,7 +44,7 @@ $argsList = @(
     "REPLACEPRINTSCREEN=$ReplacePrintScreen",
     "DEFAULTLANG=$Language",
     "THEME=$Theme",
-    "ACCENT=$Accent",
+    "ACCENT=$cleanAccent",
     "CAPTUREMODE=$CaptureMode",
     "DELAYSECONDS=$DelaySeconds"
 )

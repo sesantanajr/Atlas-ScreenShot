@@ -69,7 +69,7 @@ Inspirado na agilidade do **Screenshot HD**, o **Atlas ScreenShot** elimina assi
 Baixe `Atlas-ScreenShot-1.0.0-x64.msi` em [Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest):
 
 ```powershell
-msiexec /i Atlas-ScreenShot-1.0.0-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR THEME=Dark ACCENT=#3B82F6 CAPTUREMODE=Region DELAYSECONDS=0
+msiexec /i Atlas-ScreenShot-1.0.0-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0
 ```
 
 | Propriedade MSI | Padrão | Valores aceitos |

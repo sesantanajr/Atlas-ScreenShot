@@ -100,9 +100,9 @@ jobs:
         shell: pwsh
         run: |
           $msiFull = (Resolve-Path "dist/Atlas-ScreenShot-$env:VERSION-x64.msi").Path
-          $instProc = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-install.log', 'AUTOSTART=1', 'REPLACEPRINTSCREEN=1', 'DEFAULTLANG=pt-BR', 'THEME=Dark', 'ACCENT=#3B82F6') -Wait -PassThru
+          $instProc = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-install.log', 'AUTOSTART=1', 'REPLACEPRINTSCREEN=1', 'DEFAULTLANG=pt-BR', 'THEME=Dark', 'ACCENT=3B82F6') -Wait -PassThru
           if ($instProc.ExitCode -ne 0) {
-            Get-Content msi-install.log -Tail 80
+            Select-String -Path msi-install.log -Pattern 'Return value 3|Error |Note:' -Context 2,2 | Select-Object -First 40
             throw "MSI silent install failed with exit code $($instProc.ExitCode)"
           }
 

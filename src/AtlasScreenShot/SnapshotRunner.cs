@@ -69,6 +69,8 @@ namespace Atlas.ScreenShot
             {
                 Width = width,
                 Height = height,
+                WindowStyle = WindowStyle.None,
+                ResizeMode = ResizeMode.NoResize,
                 Left = -12000,
                 Top = -12000,
                 ShowInTaskbar = false,
@@ -77,7 +79,11 @@ namespace Atlas.ScreenShot
             win.NavigateToSection(section);
             win.Show();
             win.UpdateLayout();
-            SaveVisualToPng(win, width, height, filePath);
+            var content = win.Content as FrameworkElement ?? (FrameworkElement)win;
+            content.Measure(new Size(width, height));
+            content.Arrange(new Rect(0, 0, width, height));
+            content.UpdateLayout();
+            SaveVisualToPng(content, width, height, filePath);
             win.Close();
         }
 
@@ -107,30 +113,34 @@ namespace Atlas.ScreenShot
                     ShowActivated = false
                 };
 
-                var selRect = new Rect(140, 72, 1000, 520);
+                var selRect = new Rect(120, 48, 1040, 560);
                 var demoItems = new List<AnnotationItem>
                 {
-                    // Esmaecer / Spotlight focusing on the key policy deployment panel
-                    new AnnotationItem { Tool = AnnotationTool.SpotlightDim, Start = new Point(225, 118), End = new Point(775, 455), IsSpotlight = true },
-                    // Blur sensitive Tenant ID value
-                    new AnnotationItem { Tool = AnnotationTool.Blur, Start = new Point(625, 58), End = new Point(920, 92), BlurStrength = 12 },
+                    // Esmaecer / Spotlight focusing on the MSI + ADMX deployment cards
+                    new AnnotationItem { Tool = AnnotationTool.SpotlightDim, Start = new Point(236, 142), End = new Point(1010, 492), IsSpotlight = true },
+                    // Blur sensitive Tenant ID value inside top header bar
+                    new AnnotationItem { Tool = AnnotationTool.Blur, Start = new Point(714, 14), End = new Point(1008, 42), BlurStrength = 10 },
                     // Highlight rectangle around MSI package row
-                    new AnnotationItem { Tool = AnnotationTool.Rectangle, Start = new Point(248, 174), End = new Point(752, 246), ColorHex = "#38BDF8", Thickness = 3.5 },
-                    // Arrow pointing from description to ADMX status
-                    new AnnotationItem { Tool = AnnotationTool.Arrow, Start = new Point(560, 392), End = new Point(458, 254), ColorHex = "#EF4444", Thickness = 4.0 },
-                    // Circular callout highlight around compliance badge
-                    new AnnotationItem { Tool = AnnotationTool.Ellipse, Start = new Point(624, 304), End = new Point(734, 398), ColorHex = "#22C55E", Thickness = 3.5 },
+                    new AnnotationItem { Tool = AnnotationTool.Rectangle, Start = new Point(248, 154), End = new Point(994, 244), ColorHex = "#38BDF8", Thickness = 3.5 },
+                    // Arrow pointing to ADMX active policies
+                    new AnnotationItem { Tool = AnnotationTool.Arrow, Start = new Point(595, 445), End = new Point(475, 345), ColorHex = "#EF4444", Thickness = 4.0 },
+                    // Circular callout highlight around 99.4% compliance ring
+                    new AnnotationItem { Tool = AnnotationTool.Ellipse, Start = new Point(802, 336), End = new Point(918, 452), ColorHex = "#22C55E", Thickness = 3.5 },
                     // Sequential step markers starting at custom number 3 -> 3, 4, 5!
-                    new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(228, 208), End = new Point(228, 208), ColorHex = "#EF4444", Thickness = 3.5, StepNumber = 3 },
-                    new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(595, 398), End = new Point(595, 398), ColorHex = "#F97316", Thickness = 3.5, StepNumber = 4 },
-                    new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(756, 310), End = new Point(756, 310), ColorHex = "#22C55E", Thickness = 3.5, StepNumber = 5 },
-                    new AnnotationItem { Tool = AnnotationTool.Text, Start = new Point(260, 400), ColorHex = "#2563EB", FontSize = 15, Text = "MSI + ADMX Intune" }
+                    new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(226, 198), End = new Point(226, 198), ColorHex = "#EF4444", Thickness = 3.5, StepNumber = 3 },
+                    new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(628, 450), End = new Point(628, 450), ColorHex = "#F97316", Thickness = 3.5, StepNumber = 4 },
+                    new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(940, 348), End = new Point(940, 348), ColorHex = "#22C55E", Thickness = 3.5, StepNumber = 5 },
+                    new AnnotationItem { Tool = AnnotationTool.Text, Start = new Point(268, 434), ColorHex = "#2563EB", FontSize = 15, Text = "MSI + ADMX Intune" }
                 };
 
                 overlay.ConfigureDemoSnapshot(selRect, demoItems, displayNextStep: 6);
                 overlay.Show();
                 overlay.UpdateLayout();
-                SaveVisualToPng(overlay, w, h, filePath);
+                var root = overlay.Content as FrameworkElement ?? (FrameworkElement)overlay;
+                root.Measure(new Size(w, h));
+                root.Arrange(new Rect(0, 0, w, h));
+                root.UpdateLayout();
+                SaveVisualToPng(root, w, h, filePath);
                 overlay.Close();
             }
         }

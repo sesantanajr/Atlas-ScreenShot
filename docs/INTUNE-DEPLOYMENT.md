@@ -10,7 +10,7 @@ Atlas ScreenShot was built from day one for zero-touch enterprise deployment via
 3. Upload `Atlas-ScreenShot-1.0.0-x64.msi`.
 4. Set **Command-line arguments** (optional corporate defaults):
    ```text
-   /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR THEME=Dark ACCENT=#3B82F6 CAPTUREMODE=Region DELAYSECONDS=0
+   /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0
    ```
 5. Assign to your target device or user groups (**Required** or **Available**).
 
