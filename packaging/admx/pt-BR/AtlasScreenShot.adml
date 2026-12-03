@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+                           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                           revision="1.0"
+                           schemaVersion="1.0"
+                           xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>Atlas ScreenShot (Jornada 365)</displayName>
+  <description>Políticas administrativas para configurar e gerenciar o Atlas ScreenShot no Windows via GPO e Microsoft Intune.</description>
+  <resources>
+    <stringTable>
+      <string id="Cat_AtlasScreenShot">Atlas ScreenShot (Jornada 365)</string>
+      <string id="Cat_AtlasScreenShot_Explain">Configurações corporativas do aplicativo Atlas ScreenShot desenvolvido por Sergio Sant'Ana Júnior (Jornada 365).</string>
+      <string id="Cat_CaptureHotkeys">Captura e Atalhos</string>
+      <string id="Cat_CaptureHotkeys_Explain">Define teclas de atalho, substituição do PrintScreen, modo padrão e temporizador.</string>
+      <string id="Cat_AppearanceLanguage">Aparência e Idioma</string>
+      <string id="Cat_AppearanceLanguage_Explain">Controla tema claro/escuro, cor de destaque corporativa e idioma da interface.</string>
+      <string id="Cat_StartupStorage">Inicialização e Salvamento</string>
+      <string id="Cat_StartupStorage_Explain">Gerencia inicialização automática com o Windows, pasta de destino e formato de imagem.</string>
+      <string id="Cat_AnnotationsGovernance">Anotações e Governança</string>
+      <string id="Cat_AnnotationsGovernance_Explain">Controla numeração sequencial inicial, OCR e fixação de capturas na tela.</string>
+
+      <string id="Pol_PolicyEnforcementMode">Modo de aplicação das políticas</string>
+      <string id="Pol_PolicyEnforcementMode_Explain">Escolha se as políticas aplicadas serão obrigatórias (bloqueando edição pelo usuário) ou usadas apenas como valores padrão iniciais (permitindo personalização posterior).</string>
+      <string id="Opt_Enforced">Obrigatório (bloquear controles na interface)</string>
+      <string id="Opt_SeedDefaults">Padrão inicial (permitir alteração pelo usuário)</string>
+
+      <string id="Pol_ReplacePrintScreen">Substituir a tecla PrintScreen padrão do Windows</string>
+      <string id="Pol_ReplacePrintScreen_Explain">Habilite para interceptar a tecla PrintScreen antes da Ferramenta de Captura nativa do Windows e abrir diretamente o Atlas ScreenShot.</string>
+
+      <string id="Pol_PrimaryPrintHotkey">Tecla de atalho principal de captura</string>
+      <string id="Pol_PrimaryPrintHotkey_Explain">Define a combinação padrão para iniciar a captura (ex.: PrintScreen, Ctrl+Shift+S, Alt+PrintScreen).</string>
+
+      <string id="Pol_SecondaryHotkeys">Teclas de atalho secundárias por modo de captura</string>
+      <string id="Pol_SecondaryHotkeys_Explain">Personalize os atalhos globais para área retangular, circular, janela, monitor, tela inteira e captura com atraso. Campos em branco mantêm o padrão.</string>
+
+      <string id="Pol_DefaultCaptureMode">Modo de captura padrão</string>
+      <string id="Pol_DefaultCaptureMode_Explain">Define qual modo de captura é aberto ao pressionar o atalho principal (Retângulo, Circular, Janela, Uma Tela, Todas as Telas ou Forma Livre).</string>
+      <string id="Mode_Region">Área Retangular</string>
+      <string id="Mode_Circular">Área Circular</string>
+      <string id="Mode_Window">Janela</string>
+      <string id="Mode_Monitor">Uma Tela (Monitor Atual)</string>
+      <string id="Mode_FullScreen">Todas as Telas</string>
+      <string id="Mode_Freeform">Forma Livre</string>
+
+      <string id="Pol_DefaultDelaySeconds">Tempo de atraso padrão para captura (segundos)</string>
+      <string id="Pol_DefaultDelaySeconds_Explain">Define o tempo de contagem regressiva (0 a 30 segundos) antes de congelar a tela para captura.</string>
+
+      <string id="Pol_AppThemeMode">Tema do aplicativo</string>
+      <string id="Pol_AppThemeMode_Explain">Define se o Atlas ScreenShot segue o tema do Windows ou fixa o modo Escuro ou Claro.</string>
+      <string id="Theme_System">Seguir o Windows</string>
+      <string id="Theme_Dark">Escuro</string>
+      <string id="Theme_Light">Claro</string>
+
+      <string id="Pol_ThemeAccentColor">Cor de destaque do tema</string>
+      <string id="Pol_ThemeAccentColor_Explain">Define a cor de destaque da interface selecionando uma paleta predefinida ou informando um código HEX corporativo (#RRGGBB).</string>
+      <string id="Accent_AtlasBlue">Azul Atlas (#3B82F6)</string>
+      <string id="Accent_JornadaCyan">Ciano Jornada (#06B6D4)</string>
+      <string id="Accent_TitanGold">Dourado Titã (#D99B26)</string>
+      <string id="Accent_Emerald">Esmeralda (#10B981)</string>
+      <string id="Accent_Violet">Violeta (#8B5CF6)</string>
+      <string id="Accent_Crimson">Carmesim (#EF4444)</string>
+
+      <string id="Pol_AppLanguage">Idioma da interface</string>
+      <string id="Pol_AppLanguage_Explain">Define o idioma da interface do Atlas ScreenShot (Automático, Português Brasil, Espanhol ou Inglês).</string>
+      <string id="Lang_Auto">Automático (idioma do Windows)</string>
+      <string id="Lang_PtBr">Português (Brasil)</string>
+      <string id="Lang_EsEs">Espanhol</string>
+      <string id="Lang_EnUs">Inglês</string>
+
+      <string id="Pol_StartWithWindows">Iniciar com o Windows</string>
+      <string id="Pol_StartWithWindows_Explain">Habilite para iniciar o Atlas ScreenShot automaticamente na bandeja do sistema ao fazer logon. Desabilite para impedir o início automático.</string>
+
+      <string id="Pol_AutoCopyToClipboard">Copiar automaticamente para a área de transferência</string>
+      <string id="Pol_AutoCopyToClipboard_Explain">Controla se cada captura finalizada é copiada automaticamente para a área de transferência.</string>
+
+      <string id="Pol_AutoSaveCaptures">Salvar capturas automaticamente em disco</string>
+      <string id="Pol_AutoSaveCaptures_Explain">Habilite para gravar automaticamente todas as capturas na pasta padrão configurada.</string>
+
+      <string id="Pol_DefaultSaveFolder">Pasta padrão de salvamento</string>
+      <string id="Pol_DefaultSaveFolder_Explain">Define o caminho onde as capturas serão salvas. Suporta variáveis de ambiente como %USERPROFILE%\Pictures\Atlas ScreenShot ou %OneDriveCommercial%\Pictures\Screenshots.</string>
+
+      <string id="Pol_DefaultImageFormat">Formato padrão de imagem</string>
+      <string id="Pol_DefaultImageFormat_Explain">Define o formato de arquivo padrão ao salvar capturas (PNG, JPEG ou BMP).</string>
+      <string id="Fmt_PNG">PNG (sem perdas, suporta transparência)</string>
+      <string id="Fmt_JPEG">JPEG (compacto)</string>
+      <string id="Fmt_BMP">BMP (bitmap sem compressão)</string>
+
+      <string id="Pol_DefaultStepStartNumber">Número inicial padrão da sequência (1, 2, 3...)</string>
+      <string id="Pol_DefaultStepStartNumber_Explain">Define em qual número (1 a 999) os marcadores sequenciais começam por padrão.</string>
+
+      <string id="Pol_DisableOcr">Desabilitar extração de texto (OCR)</string>
+      <string id="Pol_DisableOcr_Explain">Habilite esta política para ocultar e desativar o botão de OCR na barra de anotações e no editor.</string>
+
+      <string id="Pol_DisablePinToScreen">Desabilitar fixação de captura na tela (Pin)</string>
+      <string id="Pol_DisablePinToScreen_Explain">Habilite esta política para impedir a criação de janelas flutuantes fixadas sobre a tela.</string>
+    </stringTable>
+
+    <presentationTable>
+      <presentation id="Pres_PolicyEnforcementMode">
+        <dropdownList refId="El_PolicyEnforcementMode" defaultItem="0">Modo de aplicação:</dropdownList>
+      </presentation>
+      <presentation id="Pres_PrimaryPrintHotkey">
+        <textBox refId="El_PrimaryPrintHotkey">
+          <label>Atalho principal (ex.: PrintScreen ou Ctrl+Shift+S):</label>
+          <defaultValue>PrintScreen</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_SecondaryHotkeys">
+        <textBox refId="El_RegionHotkey"><label>Área retangular:</label><defaultValue>Ctrl+Shift+S</defaultValue></textBox>
+        <textBox refId="El_CircularHotkey"><label>Área circular:</label><defaultValue>Ctrl+Shift+C</defaultValue></textBox>
+        <textBox refId="El_WindowHotkey"><label>Janela:</label><defaultValue>Alt+PrintScreen</defaultValue></textBox>
+        <textBox refId="El_MonitorHotkey"><label>Monitor atual:</label><defaultValue>Ctrl+Alt+PrintScreen</defaultValue></textBox>
+        <textBox refId="El_FullScreenHotkey"><label>Todas as telas:</label><defaultValue>Ctrl+PrintScreen</defaultValue></textBox>
+        <textBox refId="El_DelayedCaptureHotkey"><label>Captura com atraso:</label><defaultValue>Ctrl+Shift+D</defaultValue></textBox>
+      </presentation>
+      <presentation id="Pres_DefaultCaptureMode">
+        <dropdownList refId="El_DefaultCaptureMode" defaultItem="0">Modo padrão de captura:</dropdownList>
+      </presentation>
+      <presentation id="Pres_DefaultDelaySeconds">
+        <decimalTextBox refId="El_DefaultDelaySeconds" defaultValue="0" spinStep="1">Atraso em segundos (0–30):</decimalTextBox>
+      </presentation>
+      <presentation id="Pres_AppThemeMode">
+        <dropdownList refId="El_AppThemeMode" defaultItem="0">Tema:</dropdownList>
+      </presentation>
+      <presentation id="Pres_ThemeAccentColor">
+        <dropdownList refId="El_ThemeAccentPreset" defaultItem="0">Cor predefinida:</dropdownList>
+        <textBox refId="El_ThemeAccentColor">
+          <label>Ou sobrescreva com HEX personalizado (opcional, ex.: #2563EB):</label>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_AppLanguage">
+        <dropdownList refId="El_AppLanguage" defaultItem="0">Idioma:</dropdownList>
+      </presentation>
+      <presentation id="Pres_DefaultSaveFolder">
+        <textBox refId="El_DefaultSaveFolder">
+          <label>Caminho da pasta:</label>
+          <defaultValue>%USERPROFILE%\Pictures\Atlas ScreenShot</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_DefaultImageFormat">
+        <dropdownList refId="El_DefaultImageFormat" defaultItem="0">Formato:</dropdownList>
+      </presentation>
+      <presentation id="Pres_DefaultStepStartNumber">
+        <decimalTextBox refId="El_DefaultStepStartNumber" defaultValue="1" spinStep="1">Número inicial (1–999):</decimalTextBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

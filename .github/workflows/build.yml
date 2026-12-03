@@ -1,0 +1,194 @@
+name: Build, Test, MSI and Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build, Test, Snapshot & MSI (windows-x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Determine version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $ver = $env:GITHUB_REF_NAME.TrimStart('v')
+          } else {
+            $ver = (Select-Xml -Path src/AtlasScreenShot/AtlasScreenShot.csproj -XPath '//Version').Node.InnerText.Trim()
+          }
+          "VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Building Atlas ScreenShot v$ver"
+
+      - name: Install WiX Toolset v5
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix --version
+
+      - name: Run xUnit unit tests
+        run: dotnet test tests/AtlasScreenShot.Tests -c Release --logger "console;verbosity=normal"
+
+      - name: Build AtlasScreenShot (Release)
+        shell: pwsh
+        run: |
+          dotnet build src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true
+          $exe = Get-Item src/AtlasScreenShot/bin/Release/net48/AtlasScreenShot.exe
+          $kb = [math]::Round($exe.Length / 1KB, 1)
+          Write-Host "AtlasScreenShot.exe size: $kb KB"
+          if ($exe.Length -gt 5MB) { throw "Executable unexpectedly large: $kb KB" }
+
+      - name: CLI --version smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath src/AtlasScreenShot/bin/Release/net48/AtlasScreenShot.exe -ArgumentList '--version' -PassThru -RedirectStandardOutput ver.txt -Wait
+          $out = (Get-Content ver.txt -Raw).Trim()
+          Write-Host "ExitCode=$($p.ExitCode) Output='$out'"
+          if ($p.ExitCode -ne 0 -or $out -ne $env:VERSION) { throw "Expected version $env:VERSION, got '$out'" }
+
+      - name: Render real WPF interface screenshots
+        shell: pwsh
+        run: |
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "visual-checks"
+          $p = Start-Process -FilePath src/AtlasScreenShot/bin/Release/net48/AtlasScreenShot.exe -ArgumentList @('--snapshot', "`"$outDir`"") -PassThru -WindowStyle Hidden
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Snapshot rendering timed out.' }
+          if ($p.ExitCode -ne 0) {
+            if (Test-Path "$outDir/error.txt") { Get-Content "$outDir/error.txt" -Raw | Write-Error }
+            throw "Snapshot rendering failed with exit code $($p.ExitCode)"
+          }
+          foreach ($f in 'dashboard-dark.png','dashboard-light.png','capture-editor.png','settings-capture.png','settings-hotkeys.png','about.png') {
+            if (-not (Test-Path "$outDir/$f")) { throw "Missing snapshot: $f" }
+          }
+          Get-ChildItem $outDir | Select-Object Name, Length
+
+      - name: Upload rendered interface captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interface-captures
+          path: visual-checks/
+          if-no-files-found: ignore
+
+      - name: Build x64 MSI installer (WiX v5)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $msiOut = "dist/Atlas-ScreenShot-$env:VERSION-x64.msi"
+          wix build packaging/msi/AtlasScreenShot.wxs -arch x64 -d Version=$env:VERSION -d PublishDir=src/AtlasScreenShot/bin/Release/net48 -o $msiOut
+          $msi = Get-Item $msiOut
+          Write-Host "MSI built: $($msi.Name) ($([math]::Round($msi.Length / 1KB, 1)) KB)"
+
+      - name: Real MSI silent install, verification & uninstall test
+        shell: pwsh
+        run: |
+          $msiFull = (Resolve-Path "dist/Atlas-ScreenShot-$env:VERSION-x64.msi").Path
+          $instProc = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-install.log', 'AUTOSTART=1', 'REPLACEPRINTSCREEN=1', 'DEFAULTLANG=pt-BR', 'THEME=Dark', 'ACCENT=#3B82F6') -Wait -PassThru
+          if ($instProc.ExitCode -ne 0) {
+            Get-Content msi-install.log -Tail 80
+            throw "MSI silent install failed with exit code $($instProc.ExitCode)"
+          }
+
+          $installedExe = "C:\Program Files\Atlas ScreenShot\AtlasScreenShot.exe"
+          $installedAdmx = "C:\Program Files\Atlas ScreenShot\Policies\AtlasScreenShot.admx"
+          if (-not (Test-Path $installedExe)) { throw "Installed exe missing: $installedExe" }
+          if (-not (Test-Path $installedAdmx)) { throw "Installed ADMX missing: $installedAdmx" }
+
+          $p = Start-Process -FilePath $installedExe -ArgumentList '--version' -PassThru -RedirectStandardOutput installed-ver.txt -Wait
+          $verOut = (Get-Content installed-ver.txt -Raw).Trim()
+          if ($p.ExitCode -ne 0 -or $verOut -ne $env:VERSION) { throw "Installed exe version mismatch: '$verOut'" }
+
+          # Test Intune detection script
+          & packaging/intune/Detect-AtlasScreenShot.ps1 -MinVersion $env:VERSION
+          if ($LASTEXITCODE -ne 0) { throw "Intune detection script failed!" }
+
+          # Verify HKLM Defaults seeded by MSI properties
+          $def = Get-ItemProperty "HKLM:\Software\AtlasScreenShot\Defaults"
+          if ($def.DefaultLanguage -ne 'pt-BR' -or $def.AutoStart -ne '1') { throw "MSI registry defaults mismatch!" }
+
+          # Test silent uninstall
+          $uninstProc = Start-Process msiexec.exe -ArgumentList @('/x', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-uninstall.log') -Wait -PassThru
+          if ($uninstProc.ExitCode -ne 0) {
+            Get-Content msi-uninstall.log -Tail 80
+            throw "MSI silent uninstall failed with exit code $($uninstProc.ExitCode)"
+          }
+          if (Test-Path $installedExe) { throw "Executable still present after uninstall!" }
+          Write-Host "MSI silent install, detection, registry defaults, and clean uninstall PASSED!"
+
+      - name: Package release bundles & SHA256SUMS
+        shell: pwsh
+        run: |
+          # ADMX / Intune enterprise bundle
+          New-Item -ItemType Directory -Force stage-admx/admx, stage-admx/intune | Out-Null
+          Copy-Item -Recurse packaging/admx/* stage-admx/admx/
+          Copy-Item -Recurse packaging/intune/* stage-admx/intune/
+          Copy-Item docs/INTUNE-DEPLOYMENT.md, docs/GROUP-POLICY-ADMX.md stage-admx/
+          Compress-Archive -Path stage-admx/* -DestinationPath "dist/Atlas-ScreenShot-$env:VERSION-admx-policies.zip" -Force
+
+          # Portable x64 bundle
+          New-Item -ItemType Directory -Force stage-portable | Out-Null
+          Copy-Item src/AtlasScreenShot/bin/Release/net48/AtlasScreenShot.exe, LICENSE, NOTICE.md, README.md stage-portable/
+          Compress-Archive -Path stage-portable/* -DestinationPath "dist/Atlas-ScreenShot-$env:VERSION-portable-x64.zip" -Force
+
+          # Source archive
+          git archive --format=zip --prefix="Atlas-ScreenShot-$env:VERSION/" -o "dist/Atlas-ScreenShot-$env:VERSION-source.zip" HEAD
+
+          Get-ChildItem dist/* | Sort-Object Name | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Name)"
+          } | Out-File dist/SHA256SUMS.txt -Encoding ascii
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-screenshot-dist
+          path: dist/
+
+      - name: Attest build provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/Atlas-ScreenShot-*-x64.msi
+            dist/Atlas-ScreenShot-*-admx-policies.zip
+            dist/Atlas-ScreenShot-*-portable-x64.zip
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $notes = @"
+          ## Atlas ScreenShot $env:VERSION
+
+          **Captura de tela e anotação leve em MSI para Windows 10/11 e Microsoft Intune** · *Lightweight open-source Windows screenshot MSI & Intune ADMX suite*.
+
+          ### Artefatos incluídos / Included Assets
+          - **``Atlas-ScreenShot-$env:VERSION-x64.msi``** — Instalador MSI corporativo silencioso (x64, zero pré-requisitos, pronto para Intune LOB e Win32)
+          - **``Atlas-ScreenShot-$env:VERSION-admx-policies.zip``** — Políticas ``AtlasScreenShot.admx`` + ``ADML`` em **Português (Brasil)**, **Español** e **English** + scripts de implantação/detecção Intune
+          - **``Atlas-ScreenShot-$env:VERSION-portable-x64.zip``** — Executável portátil único
+          - **``SHA256SUMS.txt``** — Hashes SHA-256 verificáveis
+
+          Criado por **Sergio Sant'Ana Júnior** ([LinkedIn](https://www.linkedin.com/in/sergiosantanacloud/)) · **Jornada 365** ([jornada365.cloud](https://jornada365.cloud))
+          "@
+          $notes | Out-File release-notes.md -Encoding utf8
+          gh release create $tag dist/* --title "Atlas ScreenShot $env:VERSION" --notes-file release-notes.md

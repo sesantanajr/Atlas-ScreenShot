@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>12.0</LangVersion>
+    <AssemblyName>AtlasScreenShot</AssemblyName>
+    <RootNamespace>Atlas.ScreenShot</RootNamespace>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>$(Version).0</AssemblyVersion>
+    <FileVersion>$(Version).0</FileVersion>
+    <Deterministic>true</Deterministic>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Authors>Sergio Sant'Ana Júnior</Authors>
+    <Company>Jornada 365</Company>
+    <Product>Atlas ScreenShot</Product>
+    <Description>Lightweight open-source Windows screenshot and annotation suite with MSI and Intune ADMX/ADML support.</Description>
+    <Copyright>Copyright (c) 2026 Sergio Sant'Ana Júnior - Jornada 365 - MIT License</Copyright>
+    <PackageProjectUrl>https://github.com/sesantanajr/Atlas-ScreenShot</PackageProjectUrl>
+    <NeutralLanguage>en</NeutralLanguage>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <DebugType>embedded</DebugType>
+    <PathMap>$(MSBuildProjectDirectory)=src/AtlasScreenShot</PathMap>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.IO.Compression" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\*.png" />
+    <Resource Include="Assets\*.jpg" />
+    <Resource Include="Assets\app.ico" />
+    <EmbeddedResource Include="Resources\Strings.pt-BR.json" LogicalName="Strings.pt-BR.json" WithCulture="false" />
+    <EmbeddedResource Include="Resources\Strings.es-ES.json" LogicalName="Strings.es-ES.json" WithCulture="false" />
+    <EmbeddedResource Include="Resources\Strings.en-US.json" LogicalName="Strings.en-US.json" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AtlasScreenShot.Tests" />
+  </ItemGroup>
+
+</Project>

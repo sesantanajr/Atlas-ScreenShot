@@ -1,0 +1,14 @@
+bin/
+obj/
+dist/
+visual-checks/
+*.msi
+*.wixpdb
+*.user
+*.suo
+*.log
+.vs/
+TestResults/
+__pycache__/
+*.pyc
+docs/assets/capa-base-raw.*

@@ -1,0 +1,30 @@
+<Window x:Class="Atlas.ScreenShot.Views.PinWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:Atlas.ScreenShot.Localization"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ResizeMode="CanResizeWithGrip"
+        SizeToContent="WidthAndHeight" WindowStartupLocation="CenterScreen">
+  <Border x:Name="FrameBorder" Margin="10" CornerRadius="10" Background="#101828"
+          BorderBrush="{DynamicResource Brand}" BorderThickness="2" Effect="{DynamicResource PopShadow}"
+          MouseLeftButtonDown="Frame_MouseLeftButtonDown" MouseWheel="Frame_MouseWheel">
+    <Border.ContextMenu>
+      <ContextMenu>
+        <MenuItem Header="{l:T Pin_CopyImage}" Click="Copy_Click"/>
+        <MenuItem Header="{l:T Pin_SaveImage}" Click="Save_Click"/>
+        <MenuItem x:Name="MenuTopmost" Header="{l:T Pin_AlwaysOnTop}" IsCheckable="True" IsChecked="True" Click="Topmost_Click"/>
+        <Separator/>
+        <MenuItem Header="{l:T Pin_Close}" Click="Close_Click"/>
+      </ContextMenu>
+    </Border.ContextMenu>
+    <Grid>
+      <Image x:Name="PinnedImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+             ToolTip="{l:T Pin_OpacityHint}"/>
+      <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"
+              Width="26" Height="26" Style="{StaticResource OverlayActionButton}"
+              Background="#B00F172A" Click="Close_Click" ToolTip="{l:T Pin_Close}">
+        <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" FontSize="11" Foreground="#FFFFFF"/>
+      </Button>
+    </Grid>
+  </Border>
+</Window>

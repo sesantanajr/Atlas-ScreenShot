@@ -1,0 +1,573 @@
+<Window x:Class="Atlas.ScreenShot.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:Atlas.ScreenShot.Localization"
+        xmlns:ctrl="clr-namespace:Atlas.ScreenShot.Controls"
+        Title="Atlas ScreenShot" Width="1180" Height="780" MinWidth="920" MinHeight="600"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBg}"
+        FontFamily="{StaticResource UiFont}" FontSize="13.5" UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display" Icon="/Assets/app.ico">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="264"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- ===================== Sidebar ===================== -->
+    <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}">
+      <DockPanel Margin="16,18,16,16">
+        <!-- Brand Header -->
+        <StackPanel DockPanel.Dock="Top" Margin="4,0,0,18">
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+            <Border Width="44" Height="44" CornerRadius="12" Background="#16FFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1" Margin="0,0,12,0">
+              <Image Source="/Assets/app-256.png" Width="34" Height="34" RenderOptions.BitmapScalingMode="HighQuality"/>
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Atlas ScreenShot" Foreground="{DynamicResource SidebarTextStrong}" FontFamily="{StaticResource DisplayFont}" FontSize="16.5" FontWeight="SemiBold"/>
+              <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                <Image Source="/Assets/j365-cloud.png" Width="15" Height="15" Margin="0,0,5,0" RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center"/>
+                <TextBlock Text="{l:T App_Subtitle}" Foreground="{DynamicResource SidebarMuted}" FontSize="11.5" VerticalAlignment="Center"/>
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Primary CTA Button -->
+          <Button Style="{StaticResource PrimaryButton}" Height="40" Click="QuickCaptureCta_Click">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE722;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
+              <TextBlock Text="{l:T Sidebar_QuickCapture}" FontWeight="SemiBold"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <!-- Sidebar Footer -->
+        <StackPanel DockPanel.Dock="Bottom">
+          <!-- Policy Status Badge -->
+          <Border x:Name="SidebarPolicyCard" CornerRadius="11" Background="{DynamicResource SidebarCard}" BorderBrush="{DynamicResource SidebarLine}" BorderThickness="1" Padding="11,9" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock x:Name="SidebarPolicyIcon" Text="&#xE83D;" Style="{StaticResource Icon}" Foreground="#7DD3FC" Margin="0,0,9,0"/>
+              <TextBlock x:Name="SidebarPolicyText" Text="{l:T Sidebar_PolicyLocal}" Foreground="{DynamicResource SidebarText}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+
+          <!-- Language Quick Switch + Theme Toggle -->
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Border CornerRadius="9" Background="{DynamicResource SidebarCard}" BorderBrush="{DynamicResource SidebarLine}" BorderThickness="1" Padding="4" Margin="0,0,8,0">
+              <UniformGrid Columns="3">
+                <Button x:Name="BtnLangPt" Style="{StaticResource OverlayActionButton}" Height="28" MinWidth="30" Padding="4,0" Click="QuickLang_Click" Tag="pt-BR" Content="PT" FontSize="11.5" FontWeight="SemiBold"/>
+                <Button x:Name="BtnLangEs" Style="{StaticResource OverlayActionButton}" Height="28" MinWidth="30" Padding="4,0" Click="QuickLang_Click" Tag="es-ES" Content="ES" FontSize="11.5" FontWeight="SemiBold"/>
+                <Button x:Name="BtnLangEn" Style="{StaticResource OverlayActionButton}" Height="28" MinWidth="30" Padding="4,0" Click="QuickLang_Click" Tag="en-US" Content="EN" FontSize="11.5" FontWeight="SemiBold"/>
+              </UniformGrid>
+            </Border>
+            <Button Grid.Column="1" Width="38" Height="38" Style="{StaticResource OverlayActionButton}" Background="{DynamicResource SidebarCard}"
+                    Click="ToggleTheme_Click" ToolTip="{l:T Sidebar_ThemeTip}">
+              <TextBlock x:Name="TxtThemeIcon" Text="&#xE708;" Style="{StaticResource Icon}" Foreground="#E2BC70"/>
+            </Button>
+          </Grid>
+        </StackPanel>
+
+        <!-- Navigation Menu -->
+        <StackPanel Margin="0,6,0,12">
+          <RadioButton x:Name="NavCapture" Style="{StaticResource SidebarNavButton}" IsChecked="True" Checked="Nav_Checked" Tag="home">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE722;" Style="{StaticResource Icon}" Width="22" Margin="0,0,10,0"/>
+              <TextBlock Text="{l:T Nav_Capture}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </RadioButton>
+          <RadioButton x:Name="NavCaptureSettings" Style="{StaticResource SidebarNavButton}" Checked="Nav_Checked" Tag="capture">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE916;" Style="{StaticResource Icon}" Width="22" Margin="0,0,10,0"/>
+              <TextBlock Text="{l:T Nav_CaptureSettings}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </RadioButton>
+          <RadioButton x:Name="NavHotkeys" Style="{StaticResource SidebarNavButton}" Checked="Nav_Checked" Tag="hotkeys">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE765;" Style="{StaticResource Icon}" Width="22" Margin="0,0,10,0"/>
+              <TextBlock Text="{l:T Nav_Hotkeys}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </RadioButton>
+          <RadioButton x:Name="NavAnnotations" Style="{StaticResource SidebarNavButton}" Checked="Nav_Checked" Tag="annotations">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xEE56;" Style="{StaticResource Icon}" Width="22" Margin="0,0,10,0"/>
+              <TextBlock Text="{l:T Nav_Annotations}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </RadioButton>
+          <RadioButton x:Name="NavAppearance" Style="{StaticResource SidebarNavButton}" Checked="Nav_Checked" Tag="appearance">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE790;" Style="{StaticResource Icon}" Width="22" Margin="0,0,10,0"/>
+              <TextBlock Text="{l:T Nav_Appearance}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </RadioButton>
+          <Rectangle Height="1" Fill="{DynamicResource SidebarLine}" Margin="4,10"/>
+          <RadioButton x:Name="NavAbout" Style="{StaticResource SidebarNavButton}" Checked="Nav_Checked" Tag="about">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE946;" Style="{StaticResource Icon}" Width="22" Margin="0,0,10,0"/>
+              <TextBlock Text="{l:T Nav_About}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </RadioButton>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- ===================== Main Content Area ===================== -->
+    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="32,26,32,28">
+      <Grid MaxWidth="920">
+        <!-- Enterprise Policy Banner (shown when ADMX policy is active) -->
+        <StackPanel>
+          <Border x:Name="PolicyBanner" Visibility="Collapsed" CornerRadius="12" Background="{DynamicResource InfoSoft}"
+                  BorderBrush="{DynamicResource InfoLine}" BorderThickness="1" Padding="14,11" Margin="0,0,0,18">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" Foreground="{DynamicResource InfoText}" Margin="0,0,10,0"/>
+              <StackPanel>
+                <TextBlock Text="{l:T Policy_BannerTitle}" FontWeight="SemiBold" Foreground="{DynamicResource InfoText}" FontSize="13"/>
+                <TextBlock x:Name="TxtPolicyBannerDetail" Foreground="{DynamicResource Ink2}" FontSize="12" TextWrapping="Wrap"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- ==================== PANEL 1: HOME / QUICK CAPTURE ==================== -->
+          <StackPanel x:Name="PanelHome">
+            <TextBlock Text="{l:T Home_Title}" Style="{StaticResource PageTitle}"/>
+            <TextBlock x:Name="TxtHomeSubtitle" Style="{StaticResource MutedText}" Margin="0,4,0,18"/>
+
+            <!-- Quick Delay & Step Start Bar -->
+            <Border Style="{StaticResource SectionCard}" Padding="18,14">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{l:T Home_QuickControls}" Style="{StaticResource H3}"/>
+                  <TextBlock Text="{l:T App_Tagline}" Style="{StaticResource MutedText}" Margin="0,2,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
+                  <TextBlock Text="{l:T Home_DelayLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12.5" Margin="0,0,8,0"/>
+                  <ComboBox x:Name="CmbQuickDelay" Width="136">
+                    <ComboBoxItem Content="0s" Tag="0"/>
+                    <ComboBoxItem Content="2s" Tag="2"/>
+                    <ComboBoxItem Content="3s" Tag="3"/>
+                    <ComboBoxItem Content="5s" Tag="5"/>
+                    <ComboBoxItem Content="10s" Tag="10"/>
+                  </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock Text="{l:T Home_StepStartLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12.5" Margin="0,0,8,0"/>
+                  <TextBox x:Name="TxtQuickStepStart" Style="{StaticResource ModernTextBox}" Width="64" Text="1" HorizontalContentAlignment="Center"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- 6 Capture Modes Grid -->
+            <UniformGrid Columns="3" Margin="-6,0,-6,12">
+              <Button Style="{StaticResource ModeCardButton}" Margin="6" Click="ModeCard_Click" Tag="Region">
+                <StackPanel>
+                  <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrandSoft}" HorizontalAlignment="Left" Margin="0,0,0,10">
+                    <TextBlock Text="&#xE739;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brand}" FontSize="18"/>
+                  </Border>
+                  <TextBlock Text="{l:T Mode_Region}" Style="{StaticResource H3}"/>
+                  <TextBlock Text="{l:T Mode_RegionDesc}" Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="12"/>
+                </StackPanel>
+              </Button>
+              <Button Style="{StaticResource ModeCardButton}" Margin="6" Click="ModeCard_Click" Tag="Circular">
+                <StackPanel>
+                  <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrandSoft}" HorizontalAlignment="Left" Margin="0,0,0,10">
+                    <TextBlock Text="&#xEA3A;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brand}" FontSize="18"/>
+                  </Border>
+                  <TextBlock Text="{l:T Mode_Circular}" Style="{StaticResource H3}"/>
+                  <TextBlock Text="{l:T Mode_CircularDesc}" Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="12"/>
+                </StackPanel>
+              </Button>
+              <Button Style="{StaticResource ModeCardButton}" Margin="6" Click="ModeCard_Click" Tag="Window">
+                <StackPanel>
+                  <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrandSoft}" HorizontalAlignment="Left" Margin="0,0,0,10">
+                    <TextBlock Text="&#xE737;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brand}" FontSize="18"/>
+                  </Border>
+                  <TextBlock Text="{l:T Mode_Window}" Style="{StaticResource H3}"/>
+                  <TextBlock Text="{l:T Mode_WindowDesc}" Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="12"/>
+                </StackPanel>
+              </Button>
+              <Button Style="{StaticResource ModeCardButton}" Margin="6" Click="ModeCard_Click" Tag="Monitor">
+                <StackPanel>
+                  <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrandSoft}" HorizontalAlignment="Left" Margin="0,0,0,10">
+                    <TextBlock Text="&#xE7F4;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brand}" FontSize="18"/>
+                  </Border>
+                  <TextBlock Text="{l:T Mode_Monitor}" Style="{StaticResource H3}"/>
+                  <TextBlock Text="{l:T Mode_MonitorDesc}" Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="12"/>
+                </StackPanel>
+              </Button>
+              <Button Style="{StaticResource ModeCardButton}" Margin="6" Click="ModeCard_Click" Tag="FullScreen">
+                <StackPanel>
+                  <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrandSoft}" HorizontalAlignment="Left" Margin="0,0,0,10">
+                    <TextBlock Text="&#xE740;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brand}" FontSize="18"/>
+                  </Border>
+                  <TextBlock Text="{l:T Mode_FullScreen}" Style="{StaticResource H3}"/>
+                  <TextBlock Text="{l:T Mode_FullScreenDesc}" Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="12"/>
+                </StackPanel>
+              </Button>
+              <Button Style="{StaticResource ModeCardButton}" Margin="6" Click="ModeCard_Click" Tag="Freeform">
+                <StackPanel>
+                  <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrandSoft}" HorizontalAlignment="Left" Margin="0,0,0,10">
+                    <TextBlock Text="&#xEE56;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brand}" FontSize="18"/>
+                  </Border>
+                  <TextBlock Text="{l:T Mode_Freeform}" Style="{StaticResource H3}"/>
+                  <TextBlock Text="{l:T Mode_FreeformDesc}" Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="12"/>
+                </StackPanel>
+              </Button>
+            </UniformGrid>
+
+            <!-- Recent Captures Gallery -->
+            <Border Style="{StaticResource SectionCard}">
+              <StackPanel>
+                <DockPanel Margin="0,0,0,12">
+                  <TextBlock Text="{l:T Home_RecentTitle}" Style="{StaticResource H2}" VerticalAlignment="Center"/>
+                  <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" Click="OpenSaveFolder_Click" Content="{l:T Home_OpenFolder}"/>
+                </DockPanel>
+                <TextBlock x:Name="TxtRecentEmpty" Text="{l:T Home_RecentEmpty}" Style="{StaticResource MutedText}"/>
+                <ItemsControl x:Name="RecentList">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel/>
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Width="256" Margin="0,0,12,12" CornerRadius="11" Background="{DynamicResource Subtle}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="10">
+                        <StackPanel>
+                          <Border Height="124" CornerRadius="8" Background="#090E1A" ClipToBounds="True" Margin="0,0,0,8">
+                            <Image Source="{Binding Preview}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                          </Border>
+                          <DockPanel>
+                            <TextBlock Text="{Binding Mode}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" FontSize="12.5"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding DimensionsText}" Foreground="{DynamicResource Muted}" FontSize="11.5" HorizontalAlignment="Right"/>
+                          </DockPanel>
+                          <TextBlock Text="{Binding TimestampText}" Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,2,0,8"/>
+                          <UniformGrid Columns="3">
+                            <Button Style="{StaticResource SecondaryButton}" Padding="6,4" FontSize="11.5" Margin="0,0,4,0" Click="RecentEdit_Click" Tag="{Binding}" Content="{l:T Home_Edit}"/>
+                            <Button Style="{StaticResource SecondaryButton}" Padding="6,4" FontSize="11.5" Margin="2,0" Click="RecentCopy_Click" Tag="{Binding}" Content="{l:T Home_Copy}"/>
+                            <Button Style="{StaticResource SecondaryButton}" Padding="6,4" FontSize="11.5" Margin="4,0,0,0" Click="RecentPin_Click" Tag="{Binding}" Content="{l:T Home_Pin}"/>
+                          </UniformGrid>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- ==================== PANEL 2: CAPTURE & TIMER SETTINGS ==================== -->
+          <StackPanel x:Name="PanelCapture" Visibility="Collapsed">
+            <TextBlock Text="{l:T Settings_CaptureTitle}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{l:T Settings_CaptureSubtitle}" Style="{StaticResource MutedText}" Margin="0,4,0,18"/>
+
+            <Border Style="{StaticResource SectionCard}">
+              <StackPanel>
+                <TextBlock Text="{l:T Settings_DefaultMode}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
+                <ComboBox x:Name="CmbDefaultMode" SelectionChanged="ComboChanged_Handler">
+                  <ComboBoxItem Content="{l:T Mode_Region}" Tag="Region"/>
+                  <ComboBoxItem Content="{l:T Mode_Circular}" Tag="Circular"/>
+                  <ComboBoxItem Content="{l:T Mode_Window}" Tag="Window"/>
+                  <ComboBoxItem Content="{l:T Mode_Monitor}" Tag="Monitor"/>
+                  <ComboBoxItem Content="{l:T Mode_FullScreen}" Tag="FullScreen"/>
+                  <ComboBoxItem Content="{l:T Mode_Freeform}" Tag="Freeform"/>
+                </ComboBox>
+
+                <TextBlock Text="{l:T Settings_DefaultDelay}" Style="{StaticResource FieldLabel}"/>
+                <DockPanel>
+                  <TextBlock x:Name="TxtDelayValue" DockPanel.Dock="Right" Width="48" TextAlignment="Right" FontWeight="SemiBold" Foreground="{DynamicResource Brand}" VerticalAlignment="Center"/>
+                  <Slider x:Name="SldDefaultDelay" Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="DelaySlider_ValueChanged"/>
+                </DockPanel>
+                <TextBlock Text="{l:T Settings_DefaultDelayHint}" Style="{StaticResource MutedText}" Margin="0,4,0,8"/>
+
+                <CheckBox x:Name="ChkIncludeCursor" Style="{StaticResource Switch}" Content="{l:T Settings_IncludeCursor}" Click="SettingsChanged_Handler"/>
+                <CheckBox x:Name="ChkAutoCopy" Style="{StaticResource Switch}" Content="{l:T Settings_AutoCopy}" Click="SettingsChanged_Handler"/>
+                <CheckBox x:Name="ChkAutoSave" Style="{StaticResource Switch}" Content="{l:T Settings_AutoSave}" Click="SettingsChanged_Handler"/>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SectionCard}">
+              <StackPanel>
+                <TextBlock Text="{l:T Settings_SaveFolder}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="BrowseFolder_Click" Content="{l:T Settings_Browse}"/>
+                  <TextBox x:Name="TxtSaveFolder" Style="{StaticResource ModernTextBox}" LostFocus="SettingsChanged_Handler"/>
+                </DockPanel>
+                <TextBlock Text="{l:T Settings_SaveFolderHint}" Style="{StaticResource MutedText}" Margin="0,4,0,6"/>
+
+                <Grid Margin="0,6,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel Grid.Column="0">
+                    <TextBlock Text="{l:T Settings_FilePattern}" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="TxtFilePattern" Style="{StaticResource ModernTextBox}" LostFocus="SettingsChanged_Handler"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Text="{l:T Settings_ImageFormat}" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="CmbImageFormat" SelectionChanged="ComboChanged_Handler">
+                      <ComboBoxItem Content="PNG" Tag="PNG"/>
+                      <ComboBoxItem Content="JPEG" Tag="JPEG"/>
+                      <ComboBoxItem Content="BMP" Tag="BMP"/>
+                    </ComboBox>
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- ==================== PANEL 3: HOTKEYS & PRINTSCREEN ==================== -->
+          <StackPanel x:Name="PanelHotkeys" Visibility="Collapsed">
+            <TextBlock Text="{l:T Settings_HotkeysTitle}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{l:T Settings_HotkeysSubtitle}" Style="{StaticResource MutedText}" Margin="0,4,0,18"/>
+
+            <Border Style="{StaticResource SectionCard}">
+              <StackPanel>
+                <CheckBox x:Name="ChkReplacePrintScreen" Style="{StaticResource Switch}" Content="{l:T Settings_ReplacePrintScreen}" Click="SettingsChanged_Handler"/>
+                <TextBlock Text="{l:T Settings_ReplacePrintScreenHint}" Style="{StaticResource MutedText}" Margin="54,0,0,8"/>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SectionCard}">
+              <StackPanel>
+                <TextBlock Text="{l:T Settings_HotkeyHint}" Style="{StaticResource MutedText}" Margin="0,0,0,12"/>
+
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="220"/>
+                  </Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                  </Grid.RowDefinitions>
+
+                  <TextBlock Grid.Row="0" Text="{l:T Settings_HotkeyPrimary}" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" Margin="0,8"/>
+                  <ctrl:HotkeyBox x:Name="HkPrimary" Grid.Row="0" Grid.Column="1" Style="{StaticResource ModernTextBox}" Margin="0,5"/>
+
+                  <TextBlock Grid.Row="1" Text="{l:T Settings_HotkeyRegion}" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" Margin="0,8"/>
+                  <ctrl:HotkeyBox x:Name="HkRegion" Grid.Row="1" Grid.Column="1" Style="{StaticResource ModernTextBox}" Margin="0,5"/>
+
+                  <TextBlock Grid.Row="2" Text="{l:T Settings_HotkeyCircular}" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" Margin="0,8"/>
+                  <ctrl:HotkeyBox x:Name="HkCircular" Grid.Row="2" Grid.Column="1" Style="{StaticResource ModernTextBox}" Margin="0,5"/>
+
+                  <TextBlock Grid.Row="3" Text="{l:T Settings_HotkeyWindow}" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" Margin="0,8"/>
+                  <ctrl:HotkeyBox x:Name="HkWindow" Grid.Row="3" Grid.Column="1" Style="{StaticResource ModernTextBox}" Margin="0,5"/>
+
+                  <TextBlock Grid.Row="4" Text="{l:T Settings_HotkeyMonitor}" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" Margin="0,8"/>
+                  <ctrl:HotkeyBox x:Name="HkMonitor" Grid.Row="4" Grid.Column="1" Style="{StaticResource ModernTextBox}" Margin="0,5"/>
+
+                  <TextBlock Grid.Row="5" Text="{l:T Settings_HotkeyFull}" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" Margin="0,8"/>
+                  <ctrl:HotkeyBox x:Name="HkFull" Grid.Row="5" Grid.Column="1" Style="{StaticResource ModernTextBox}" Margin="0,5"/>
+
+                  <TextBlock Grid.Row="6" Text="{l:T Settings_HotkeyDelayed}" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" Margin="0,8"/>
+                  <ctrl:HotkeyBox x:Name="HkDelayed" Grid.Row="6" Grid.Column="1" Style="{StaticResource ModernTextBox}" Margin="0,5"/>
+
+                  <TextBlock Grid.Row="7" Text="{l:T Settings_HotkeyOpenApp}" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" Margin="0,8"/>
+                  <ctrl:HotkeyBox x:Name="HkOpenApp" Grid.Row="7" Grid.Column="1" Style="{StaticResource ModernTextBox}" Margin="0,5"/>
+                </Grid>
+
+                <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,14,0,0" Click="RestoreDefaultHotkeys_Click" Content="{l:T Settings_RestoreDefaults}"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- ==================== PANEL 4: ANNOTATIONS & STEP COUNTER ==================== -->
+          <StackPanel x:Name="PanelAnnotations" Visibility="Collapsed">
+            <TextBlock Text="{l:T Settings_AnnotationsTitle}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{l:T Settings_AnnotationsSubtitle}" Style="{StaticResource MutedText}" Margin="0,4,0,18"/>
+
+            <Border Style="{StaticResource SectionCard}">
+              <StackPanel>
+                <TextBlock Text="{l:T Settings_StepStart}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
+                <StackPanel Orientation="Horizontal">
+                  <Button Style="{StaticResource SecondaryButton}" Width="38" Click="DefaultStepMinus_Click" Content="-"/>
+                  <TextBox x:Name="TxtDefaultStepStart" Style="{StaticResource ModernTextBox}" Width="86" Margin="8,0" HorizontalContentAlignment="Center" FontWeight="Bold" LostFocus="SettingsChanged_Handler"/>
+                  <Button Style="{StaticResource SecondaryButton}" Width="38" Click="DefaultStepPlus_Click" Content="+"/>
+                </StackPanel>
+                <TextBlock Text="{l:T Settings_StepStartHint}" Style="{StaticResource MutedText}" Margin="0,6,0,12"/>
+
+                <TextBlock Text="{l:T Settings_DefaultColor}" Style="{StaticResource FieldLabel}"/>
+                <StackPanel x:Name="DefaultStrokeSwatches" Orientation="Horizontal" Margin="0,4,0,10"/>
+
+                <TextBlock Text="{l:T Settings_DefaultThickness}" Style="{StaticResource FieldLabel}"/>
+                <DockPanel>
+                  <TextBlock x:Name="TxtThickValue" DockPanel.Dock="Right" Width="48" TextAlignment="Right" FontWeight="SemiBold" Foreground="{DynamicResource Brand}" VerticalAlignment="Center"/>
+                  <Slider x:Name="SldStrokeThickness" Minimum="1" Maximum="12" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="AnnotationSlider_ValueChanged"/>
+                </DockPanel>
+
+                <TextBlock Text="{l:T Settings_DimOpacity}" Style="{StaticResource FieldLabel}"/>
+                <DockPanel>
+                  <TextBlock x:Name="TxtDimValue" DockPanel.Dock="Right" Width="48" TextAlignment="Right" FontWeight="SemiBold" Foreground="{DynamicResource Brand}" VerticalAlignment="Center"/>
+                  <Slider x:Name="SldDimOpacity" Minimum="20" Maximum="85" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="AnnotationSlider_ValueChanged"/>
+                </DockPanel>
+
+                <TextBlock Text="{l:T Settings_BlurStrength}" Style="{StaticResource FieldLabel}"/>
+                <DockPanel>
+                  <TextBlock x:Name="TxtBlurValue" DockPanel.Dock="Right" Width="48" TextAlignment="Right" FontWeight="SemiBold" Foreground="{DynamicResource Brand}" VerticalAlignment="Center"/>
+                  <Slider x:Name="SldBlurStrength" Minimum="4" Maximum="28" TickFrequency="2" IsSnapToTickEnabled="True" ValueChanged="AnnotationSlider_ValueChanged"/>
+                </DockPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- ==================== PANEL 5: APPEARANCE, STARTUP & ADMX POLICIES ==================== -->
+          <StackPanel x:Name="PanelAppearance" Visibility="Collapsed">
+            <TextBlock Text="{l:T Settings_AppearanceTitle}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{l:T Settings_AppearanceSubtitle}" Style="{StaticResource MutedText}" Margin="0,4,0,18"/>
+
+            <Border Style="{StaticResource SectionCard}">
+              <StackPanel>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="18"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel Grid.Column="0">
+                    <TextBlock Text="{l:T Settings_Language}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="CmbLanguage" SelectionChanged="ComboChanged_Handler">
+                      <ComboBoxItem Content="{l:T Settings_LangAuto}" Tag="Auto"/>
+                      <ComboBoxItem Content="Português (Brasil)" Tag="pt-BR"/>
+                      <ComboBoxItem Content="Español" Tag="es-ES"/>
+                      <ComboBoxItem Content="English" Tag="en-US"/>
+                    </ComboBox>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Text="{l:T Settings_Theme}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="CmbTheme" SelectionChanged="ComboChanged_Handler">
+                      <ComboBoxItem Content="{l:T Settings_ThemeSystem}" Tag="System"/>
+                      <ComboBoxItem Content="{l:T Settings_ThemeDark}" Tag="Dark"/>
+                      <ComboBoxItem Content="{l:T Settings_ThemeLight}" Tag="Light"/>
+                    </ComboBox>
+                  </StackPanel>
+                </Grid>
+
+                <TextBlock Text="{l:T Settings_AccentColor}" Style="{StaticResource FieldLabel}" Margin="0,16,0,6"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <StackPanel x:Name="AccentSwatches" Orientation="Horizontal" VerticalAlignment="Center"/>
+                  <TextBox x:Name="TxtAccentHex" Style="{StaticResource ModernTextBox}" Width="110" Margin="14,0,0,0"
+                           ToolTip="{l:T Settings_AccentCustom}" LostFocus="AccentHex_LostFocus"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SectionCard}">
+              <StackPanel>
+                <CheckBox x:Name="ChkStartWithWindows" Style="{StaticResource Switch}" Content="{l:T Settings_StartWithWindows}" Click="SettingsChanged_Handler"/>
+                <CheckBox x:Name="ChkStartMinimized" Style="{StaticResource Switch}" Content="{l:T Settings_StartMinimized}" Click="SettingsChanged_Handler"/>
+                <CheckBox x:Name="ChkCloseToTray" Style="{StaticResource Switch}" Content="{l:T Settings_CloseToTray}" Click="SettingsChanged_Handler"/>
+                <CheckBox x:Name="ChkShowNotifications" Style="{StaticResource Switch}" Content="{l:T Settings_ShowNotifications}" Click="SettingsChanged_Handler"/>
+              </StackPanel>
+            </Border>
+
+            <!-- Enterprise Policy Inspection Card -->
+            <Border Style="{StaticResource SectionCard}">
+              <StackPanel>
+                <TextBlock Text="{l:T Policy_CardTitle}" Style="{StaticResource H2}" Margin="0,0,0,6"/>
+                <TextBlock x:Name="TxtNoPolicies" Text="{l:T Policy_NoPolicies}" Style="{StaticResource MutedText}"/>
+                <ItemsControl x:Name="PolicyEntriesList" Margin="0,6,0,0">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Background="{DynamicResource Subtle}" CornerRadius="8" Padding="12,8" Margin="0,3">
+                        <Grid>
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="220"/>
+                            <ColumnDefinition Width="190"/>
+                            <ColumnDefinition Width="*"/>
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Text="{Binding Key}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
+                          <TextBlock Grid.Column="1" Text="{Binding Source}" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                          <TextBlock Grid.Column="2" Text="{Binding Value}" Foreground="{DynamicResource BrandText}" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold"/>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- ==================== PANEL 6: ABOUT (AUTHOR, LINKEDIN & JORNADA 365 LOGO) ==================== -->
+          <StackPanel x:Name="PanelAbout" Visibility="Collapsed">
+            <!-- Author Hero Card -->
+            <Border CornerRadius="18" Background="{DynamicResource HeroBrush}" Padding="30,28" Effect="{DynamicResource CardShadow}" Margin="0,0,0,18">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Button Width="118" Height="118" Margin="0,2,28,0" VerticalAlignment="Top" Cursor="Hand" Click="LinkedIn_Click"
+                        ToolTip="{l:T About_LinkedInButton}">
+                  <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                      <Border CornerRadius="59" BorderBrush="#88FFFFFF" BorderThickness="3" Padding="2">
+                        <Ellipse Width="108" Height="108">
+                          <Ellipse.Fill>
+                            <ImageBrush ImageSource="/Assets/author.jpg" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                          </Ellipse.Fill>
+                        </Ellipse>
+                      </Border>
+                    </ControlTemplate>
+                  </Button.Template>
+                </Button>
+
+                <StackPanel Grid.Column="1">
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Source="/Assets/app-256.png" Width="28" Height="28" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock Text="{l:T About_Title}" Foreground="{DynamicResource HeroText}" FontFamily="{StaticResource DisplayFont}" FontSize="23" FontWeight="SemiBold"/>
+                  </StackPanel>
+                  <WrapPanel Margin="0,6,0,0">
+                    <TextBlock Text="{l:T About_CreatedBy}" Foreground="{DynamicResource HeroMuted}" FontSize="14" VerticalAlignment="Center"/>
+                    <TextBlock Text="{l:T About_AuthorName}" Foreground="{DynamicResource HeroText}" FontSize="14.5" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                  </WrapPanel>
+                  <TextBlock Text="{l:T About_AuthorBio}" Foreground="{DynamicResource HeroMuted}" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="20"/>
+                  <TextBlock Text="{l:T About_OpenSourceDesc}" Foreground="{DynamicResource HeroText}" TextWrapping="Wrap" Margin="0,10,0,0" FontSize="13"/>
+                  <TextBlock x:Name="TxtAboutVersion" Foreground="#93C5FD" FontSize="12" Margin="0,10,0,0" FontWeight="SemiBold"/>
+
+                  <WrapPanel Margin="0,18,0,0">
+                    <Button Style="{StaticResource HeroButton}" Margin="0,0,10,6" Click="LinkedIn_Click" Content="{l:T About_LinkedInButton}"/>
+                    <Button Style="{StaticResource HeroOutlineButton}" Margin="0,0,10,6" Click="Blog_Click" Content="{l:T About_BlogButton}"/>
+                    <Button Style="{StaticResource HeroOutlineButton}" Margin="0,0,10,6" Click="Repo_Click" Content="{l:T About_RepoButton}"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- Official Jornada 365 Brand Card -->
+            <Border Style="{StaticResource SectionCard}" Padding="26,22">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border CornerRadius="14" Background="{DynamicResource Subtle}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="18,14" Margin="0,0,22,0" VerticalAlignment="Center">
+                  <Image x:Name="ImgJornadaLogo" Source="/Assets/j365-logo-dark.png" Height="56" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{l:T About_JornadaTitle}" Style="{StaticResource H2}"/>
+                  <TextBlock Text="{l:T About_JornadaSubtitle}" Style="{StaticResource MutedText}" Margin="0,6,0,10"/>
+                  <TextBlock Text="https://www.linkedin.com/in/sergiosantanacloud/  ·  https://jornada365.cloud"
+                             Foreground="{DynamicResource BrandText}" FontSize="12" FontFamily="{StaticResource MonoFont}"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</Window>

@@ -1,0 +1,479 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Atlas.ScreenShot.Core;
+using Atlas.ScreenShot.Localization;
+using WinForms = System.Windows.Forms;
+
+namespace Atlas.ScreenShot.Views
+{
+    public partial class MainWindow : Window
+    {
+        public const string LinkedInUrl = "https://www.linkedin.com/in/sergiosantanacloud/";
+        public const string Jornada365Url = "https://jornada365.cloud";
+        public const string GitHubRepoUrl = "https://github.com/sesantanajr/Atlas-ScreenShot";
+
+        private static readonly string[] AccentPresets = { "#3B82F6", "#06B6D4", "#D99B26", "#10B981", "#8B5CF6", "#EF4444" };
+        private static readonly string[] StrokePresets = { "#EF4444", "#F97316", "#FACC15", "#22C55E", "#06B6D4", "#3B82F6", "#A855F7", "#FFFFFF" };
+
+        private bool _loadingUi;
+
+        public MainWindow()
+        {
+            InitializeComponent();
+            SourceInitialized += (s, e) => ThemeManager.ApplyWindowFrame(this);
+
+            BuildSwatches(AccentSwatches, AccentPresets, hex =>
+            {
+                if (PolicyManager.IsSettingLocked("ThemeAccentColor") || PolicyManager.IsSettingLocked("ThemeAccentPreset")) return;
+                ConfigStore.UserSettings.AccentColor = hex;
+                TxtAccentHex.Text = hex;
+                ConfigStore.Save();
+            });
+            BuildSwatches(DefaultStrokeSwatches, StrokePresets, hex =>
+            {
+                ConfigStore.UserSettings.StrokeColor = hex;
+                ConfigStore.Save();
+            });
+
+            BindHotkeyRecorder(HkPrimary, v => ConfigStore.UserSettings.PrimaryPrintHotkey = v);
+            BindHotkeyRecorder(HkRegion, v => ConfigStore.UserSettings.RegionHotkey = v);
+            BindHotkeyRecorder(HkCircular, v => ConfigStore.UserSettings.CircularHotkey = v);
+            BindHotkeyRecorder(HkWindow, v => ConfigStore.UserSettings.WindowHotkey = v);
+            BindHotkeyRecorder(HkMonitor, v => ConfigStore.UserSettings.MonitorHotkey = v);
+            BindHotkeyRecorder(HkFull, v => ConfigStore.UserSettings.FullScreenHotkey = v);
+            BindHotkeyRecorder(HkDelayed, v => ConfigStore.UserSettings.DelayedCaptureHotkey = v);
+            BindHotkeyRecorder(HkOpenApp, v => ConfigStore.UserSettings.OpenAppHotkey = v);
+
+            RecentList.ItemsSource = App.CurrentApp?.RecentCaptures;
+            if (App.CurrentApp != null)
+                App.CurrentApp.RecentCaptures.CollectionChanged += (s, e) => UpdateRecentEmptyVisibility();
+
+            Loc.LanguageChanged += RefreshLocalizedLabels;
+            ThemeManager.ThemeChanged += UpdateThemeVisuals;
+
+            LoadSettingsIntoUi();
+            UpdateThemeVisuals();
+            UpdateRecentEmptyVisibility();
+        }
+
+        private void BindHotkeyRecorder(Controls.HotkeyBox box, Action<string> assign)
+        {
+            box.ShortcutRecorded += val =>
+            {
+                if (_loadingUi) return;
+                assign(val);
+                ConfigStore.Save();
+                RefreshLocalizedLabels();
+            };
+        }
+
+        private static void BuildSwatches(StackPanel host, string[] colors, Action<string> onPick)
+        {
+            host.Children.Clear();
+            foreach (var hex in colors)
+            {
+                var btn = new Button
+                {
+                    Width = 28,
+                    Height = 28,
+                    Margin = new Thickness(0, 0, 8, 0),
+                    Tag = hex,
+                    Cursor = Cursors.Hand,
+                    ToolTip = hex
+                };
+                var ct = new ControlTemplate(typeof(Button));
+                var bd = new FrameworkElementFactory(typeof(Border));
+                bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(14));
+                bd.SetValue(Border.BackgroundProperty, new SolidColorBrush(AnnotationRenderer.ParseColor(hex, Colors.DodgerBlue)));
+                bd.SetValue(Border.BorderBrushProperty, Brushes.White);
+                bd.SetValue(Border.BorderThicknessProperty, new Thickness(2));
+                ct.VisualTree = bd;
+                btn.Template = ct;
+                btn.Click += (s, e) => onPick((string)((Button)s).Tag);
+                host.Children.Add(btn);
+            }
+        }
+
+        public void NavigateToSection(string section)
+        {
+            if (string.IsNullOrEmpty(section)) section = "home";
+            switch (section.ToLowerInvariant())
+            {
+                case "capture": NavCaptureSettings.IsChecked = true; break;
+                case "hotkeys": NavHotkeys.IsChecked = true; break;
+                case "annotations": NavAnnotations.IsChecked = true; break;
+                case "appearance": NavAppearance.IsChecked = true; break;
+                case "about": NavAbout.IsChecked = true; break;
+                default: NavCapture.IsChecked = true; break;
+            }
+            ShowSectionPanel(section);
+        }
+
+        private void Nav_Checked(object sender, RoutedEventArgs e)
+        {
+            if (sender is RadioButton rb && rb.Tag != null)
+                ShowSectionPanel(rb.Tag.ToString());
+        }
+
+        private void ShowSectionPanel(string key)
+        {
+            if (PanelHome == null) return;
+            PanelHome.Visibility = key == "home" ? Visibility.Visible : Visibility.Collapsed;
+            PanelCapture.Visibility = key == "capture" ? Visibility.Visible : Visibility.Collapsed;
+            PanelHotkeys.Visibility = key == "hotkeys" ? Visibility.Visible : Visibility.Collapsed;
+            PanelAnnotations.Visibility = key == "annotations" ? Visibility.Visible : Visibility.Collapsed;
+            PanelAppearance.Visibility = key == "appearance" ? Visibility.Visible : Visibility.Collapsed;
+            PanelAbout.Visibility = key == "about" ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        public void LoadSettingsIntoUi()
+        {
+            _loadingUi = true;
+            try
+            {
+                var eff = ConfigStore.Effective;
+
+                SelectComboByTag(CmbDefaultMode, eff.DefaultCaptureMode);
+                SldDefaultDelay.Value = eff.DefaultDelaySeconds;
+                TxtDelayValue.Text = $"{eff.DefaultDelaySeconds}s";
+                SelectComboByTag(CmbQuickDelay, FindClosestQuickDelay(eff.DefaultDelaySeconds));
+                TxtQuickStepStart.Text = eff.DefaultStepStartNumber.ToString();
+
+                ChkIncludeCursor.IsChecked = eff.IncludeCursor;
+                ChkAutoCopy.IsChecked = eff.AutoCopyToClipboard;
+                ChkAutoSave.IsChecked = eff.AutoSaveCaptures;
+                TxtSaveFolder.Text = eff.SaveFolder;
+                TxtFilePattern.Text = eff.FileNamePattern;
+                SelectComboByTag(CmbImageFormat, eff.ImageFormat);
+
+                ChkReplacePrintScreen.IsChecked = eff.ReplacePrintScreen;
+                HkPrimary.ShortcutText = eff.PrimaryPrintHotkey;
+                HkRegion.ShortcutText = eff.RegionHotkey;
+                HkCircular.ShortcutText = eff.CircularHotkey;
+                HkWindow.ShortcutText = eff.WindowHotkey;
+                HkMonitor.ShortcutText = eff.MonitorHotkey;
+                HkFull.ShortcutText = eff.FullScreenHotkey;
+                HkDelayed.ShortcutText = eff.DelayedCaptureHotkey;
+                HkOpenApp.ShortcutText = eff.OpenAppHotkey;
+
+                TxtDefaultStepStart.Text = eff.DefaultStepStartNumber.ToString();
+                SldStrokeThickness.Value = eff.StrokeThickness;
+                TxtThickValue.Text = $"{eff.StrokeThickness:0} px";
+                SldDimOpacity.Value = Math.Round(eff.DimOpacity * 100);
+                TxtDimValue.Text = $"{Math.Round(eff.DimOpacity * 100):0}%";
+                SldBlurStrength.Value = eff.BlurStrength;
+                TxtBlurValue.Text = $"{eff.BlurStrength}";
+
+                SelectComboByTag(CmbLanguage, eff.Language);
+                SelectComboByTag(CmbTheme, eff.ThemeMode);
+                TxtAccentHex.Text = eff.AccentColor;
+
+                ChkStartWithWindows.IsChecked = eff.StartWithWindows;
+                ChkStartMinimized.IsChecked = eff.StartMinimizedInTray;
+                ChkCloseToTray.IsChecked = eff.CloseToTray;
+                ChkShowNotifications.IsChecked = eff.ShowNotifications;
+
+                ApplyPolicyLocks();
+                RefreshLocalizedLabels();
+            }
+            finally
+            {
+                _loadingUi = false;
+            }
+        }
+
+        private void ApplyPolicyLocks()
+        {
+            CmbDefaultMode.IsEnabled = !PolicyManager.IsSettingLocked("DefaultCaptureMode");
+            SldDefaultDelay.IsEnabled = !PolicyManager.IsSettingLocked("DefaultDelaySeconds");
+            ChkAutoCopy.IsEnabled = !PolicyManager.IsSettingLocked("AutoCopyToClipboard");
+            ChkAutoSave.IsEnabled = !PolicyManager.IsSettingLocked("AutoSaveCaptures");
+            TxtSaveFolder.IsEnabled = !PolicyManager.IsSettingLocked("DefaultSaveFolder");
+            CmbImageFormat.IsEnabled = !PolicyManager.IsSettingLocked("DefaultImageFormat");
+            ChkReplacePrintScreen.IsEnabled = !PolicyManager.IsSettingLocked("ReplacePrintScreen");
+            HkPrimary.IsEnabled = !PolicyManager.IsSettingLocked("PrimaryPrintHotkey");
+            HkRegion.IsEnabled = !PolicyManager.IsSettingLocked("RegionHotkey");
+            HkCircular.IsEnabled = !PolicyManager.IsSettingLocked("CircularHotkey");
+            HkWindow.IsEnabled = !PolicyManager.IsSettingLocked("WindowHotkey");
+            HkMonitor.IsEnabled = !PolicyManager.IsSettingLocked("MonitorHotkey");
+            HkFull.IsEnabled = !PolicyManager.IsSettingLocked("FullScreenHotkey");
+            HkDelayed.IsEnabled = !PolicyManager.IsSettingLocked("DelayedCaptureHotkey");
+            TxtDefaultStepStart.IsEnabled = !PolicyManager.IsSettingLocked("DefaultStepStartNumber");
+            CmbLanguage.IsEnabled = !PolicyManager.IsSettingLocked("AppLanguage");
+            CmbTheme.IsEnabled = !PolicyManager.IsSettingLocked("AppThemeMode");
+            TxtAccentHex.IsEnabled = !(PolicyManager.IsSettingLocked("ThemeAccentColor") || PolicyManager.IsSettingLocked("ThemeAccentPreset"));
+            ChkStartWithWindows.IsEnabled = !PolicyManager.IsSettingLocked("StartWithWindows");
+
+            var entries = PolicyManager.GetActiveEntries();
+            PolicyEntriesList.ItemsSource = entries;
+            TxtNoPolicies.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            PolicyBanner.Visibility = entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            SidebarPolicyText.Text = entries.Count > 0 ? Loc.Get("Sidebar_PolicyActive") : Loc.Get("Sidebar_PolicyLocal");
+            if (entries.Count > 0)
+            {
+                TxtPolicyBannerDetail.Text = PolicyManager.EnforcementMode == PolicyEnforcementMode.Enforced
+                    ? Loc.Format("Policy_BannerEnforced", PolicyManager.PolicyRegistryPath)
+                    : Loc.Get("Policy_BannerSeed");
+            }
+        }
+
+        private void RefreshLocalizedLabels()
+        {
+            TxtHomeSubtitle.Text = Loc.Format("Home_Subtitle", ConfigStore.Effective.PrimaryPrintHotkey);
+            TxtAboutVersion.Text = Loc.Format("About_VersionLabel", App.AppVersion);
+            SidebarPolicyText.Text = PolicyManager.HasActivePolicies ? Loc.Get("Sidebar_PolicyActive") : Loc.Get("Sidebar_PolicyLocal");
+
+            BtnLangPt.Foreground = Loc.CurrentLanguage == "pt-BR" ? Brushes.White : new SolidColorBrush(Color.FromRgb(148, 163, 184));
+            BtnLangEs.Foreground = Loc.CurrentLanguage == "es-ES" ? Brushes.White : new SolidColorBrush(Color.FromRgb(148, 163, 184));
+            BtnLangEn.Foreground = Loc.CurrentLanguage == "en-US" ? Brushes.White : new SolidColorBrush(Color.FromRgb(148, 163, 184));
+        }
+
+        private void UpdateThemeVisuals()
+        {
+            if (TxtThemeIcon != null)
+                TxtThemeIcon.Text = ThemeManager.IsDark ? "\uE706" : "\uE708";
+            if (ImgJornadaLogo != null)
+            {
+                string logoUri = ThemeManager.IsDark
+                    ? "pack://application:,,,/AtlasScreenShot;component/Assets/j365-logo-dark.png"
+                    : "pack://application:,,,/AtlasScreenShot;component/Assets/j365-blog-logo.png";
+                ImgJornadaLogo.Source = new BitmapImage(new Uri(logoUri));
+            }
+        }
+
+        private void UpdateRecentEmptyVisibility()
+        {
+            if (TxtRecentEmpty == null) return;
+            bool empty = App.CurrentApp == null || App.CurrentApp.RecentCaptures.Count == 0;
+            TxtRecentEmpty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private static string FindClosestQuickDelay(int sec)
+        {
+            if (sec >= 10) return "10";
+            if (sec >= 5) return "5";
+            if (sec >= 3) return "3";
+            if (sec >= 2) return "2";
+            return "0";
+        }
+
+        private static void SelectComboByTag(ComboBox combo, string tag)
+        {
+            if (combo == null) return;
+            foreach (ComboBoxItem item in combo.Items)
+            {
+                if (string.Equals(item.Tag?.ToString(), tag, StringComparison.OrdinalIgnoreCase))
+                {
+                    combo.SelectedItem = item;
+                    return;
+                }
+            }
+            if (combo.Items.Count > 0) combo.SelectedIndex = 0;
+        }
+
+        private static string GetComboTag(ComboBox combo, string fallback)
+        {
+            return (combo?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? fallback;
+        }
+
+        private void ComboChanged_Handler(object sender, SelectionChangedEventArgs e) => SettingsChanged_Handler(sender, e);
+
+        private void SettingsChanged_Handler(object sender, RoutedEventArgs e)
+        {
+            if (_loadingUi) return;
+            var u = ConfigStore.UserSettings;
+            u.DefaultCaptureMode = GetComboTag(CmbDefaultMode, "Region");
+            u.IncludeCursor = ChkIncludeCursor.IsChecked == true;
+            u.AutoCopyToClipboard = ChkAutoCopy.IsChecked == true;
+            u.AutoSaveCaptures = ChkAutoSave.IsChecked == true;
+            u.SaveFolder = TxtSaveFolder.Text?.Trim();
+            u.FileNamePattern = TxtFilePattern.Text?.Trim();
+            u.ImageFormat = GetComboTag(CmbImageFormat, "PNG");
+            u.ReplacePrintScreen = ChkReplacePrintScreen.IsChecked == true;
+            if (int.TryParse(TxtDefaultStepStart.Text, out int stepStart))
+                u.DefaultStepStartNumber = AppSettings.ClampStepStart(stepStart);
+            u.Language = GetComboTag(CmbLanguage, "Auto");
+            u.ThemeMode = GetComboTag(CmbTheme, "System");
+            u.StartWithWindows = ChkStartWithWindows.IsChecked == true;
+            u.StartMinimizedInTray = ChkStartMinimized.IsChecked == true;
+            u.CloseToTray = ChkCloseToTray.IsChecked == true;
+            u.ShowNotifications = ChkShowNotifications.IsChecked == true;
+            ConfigStore.Save();
+            RefreshLocalizedLabels();
+        }
+
+        private void DelaySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_loadingUi || TxtDelayValue == null) return;
+            int sec = (int)Math.Round(SldDefaultDelay.Value);
+            TxtDelayValue.Text = $"{sec}s";
+            ConfigStore.UserSettings.DefaultDelaySeconds = sec;
+            ConfigStore.Save();
+        }
+
+        private void AnnotationSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_loadingUi || TxtThickValue == null || TxtDimValue == null || TxtBlurValue == null) return;
+            ConfigStore.UserSettings.StrokeThickness = Math.Round(SldStrokeThickness.Value);
+            ConfigStore.UserSettings.DimOpacity = Math.Round(SldDimOpacity.Value) / 100.0;
+            ConfigStore.UserSettings.BlurStrength = (int)Math.Round(SldBlurStrength.Value);
+            TxtThickValue.Text = $"{ConfigStore.UserSettings.StrokeThickness:0} px";
+            TxtDimValue.Text = $"{Math.Round(SldDimOpacity.Value):0}%";
+            TxtBlurValue.Text = $"{ConfigStore.UserSettings.BlurStrength}";
+            ConfigStore.Save();
+        }
+
+        private void AccentHex_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (_loadingUi) return;
+            string normalized = AppSettings.NormalizeAccentColor(TxtAccentHex.Text);
+            TxtAccentHex.Text = normalized;
+            ConfigStore.UserSettings.AccentColor = normalized;
+            ConfigStore.Save();
+        }
+
+        private void DefaultStepMinus_Click(object sender, RoutedEventArgs e)
+        {
+            int cur = int.TryParse(TxtDefaultStepStart.Text, out int v) ? v : 1;
+            int next = AppSettings.ClampStepStart(cur - 1);
+            TxtDefaultStepStart.Text = next.ToString();
+            TxtQuickStepStart.Text = next.ToString();
+            ConfigStore.UserSettings.DefaultStepStartNumber = next;
+            ConfigStore.Save();
+        }
+
+        private void DefaultStepPlus_Click(object sender, RoutedEventArgs e)
+        {
+            int cur = int.TryParse(TxtDefaultStepStart.Text, out int v) ? v : 1;
+            int next = AppSettings.ClampStepStart(cur + 1);
+            TxtDefaultStepStart.Text = next.ToString();
+            TxtQuickStepStart.Text = next.ToString();
+            ConfigStore.UserSettings.DefaultStepStartNumber = next;
+            ConfigStore.Save();
+        }
+
+        private void QuickCaptureCta_Click(object sender, RoutedEventArgs e)
+        {
+            StartQuickCapture(ConfigStore.Effective.GetCaptureModeEnum());
+        }
+
+        private void ModeCard_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag != null)
+                StartQuickCapture(AppSettings.ParseCaptureMode(btn.Tag.ToString()));
+        }
+
+        private void StartQuickCapture(CaptureMode mode)
+        {
+            int delay = int.TryParse(GetComboTag(CmbQuickDelay, "0"), out int d) ? d : ConfigStore.Effective.DefaultDelaySeconds;
+            int stepStart = int.TryParse(TxtQuickStepStart.Text, out int s) ? AppSettings.ClampStepStart(s) : ConfigStore.Effective.DefaultStepStartNumber;
+            App.CurrentApp?.StartCapture(mode, delay, stepStart);
+        }
+
+        private void QuickLang_Click(object sender, RoutedEventArgs e)
+        {
+            if (PolicyManager.IsSettingLocked("AppLanguage")) return;
+            if (sender is Button b && b.Tag != null)
+            {
+                ConfigStore.UserSettings.Language = b.Tag.ToString();
+                ConfigStore.Save();
+                LoadSettingsIntoUi();
+            }
+        }
+
+        private void ToggleTheme_Click(object sender, RoutedEventArgs e)
+        {
+            if (PolicyManager.IsSettingLocked("AppThemeMode")) return;
+            ConfigStore.UserSettings.ThemeMode = ThemeManager.IsDark ? "Light" : "Dark";
+            ConfigStore.Save();
+            LoadSettingsIntoUi();
+            UpdateThemeVisuals();
+        }
+
+        private void BrowseFolder_Click(object sender, RoutedEventArgs e)
+        {
+            using (var dlg = new WinForms.FolderBrowserDialog { SelectedPath = ConfigStore.ResolveSaveFolder() })
+            {
+                if (dlg.ShowDialog() == WinForms.DialogResult.OK)
+                {
+                    TxtSaveFolder.Text = dlg.SelectedPath;
+                    ConfigStore.UserSettings.SaveFolder = dlg.SelectedPath;
+                    ConfigStore.Save();
+                }
+            }
+        }
+
+        private void OpenSaveFolder_Click(object sender, RoutedEventArgs e)
+        {
+            string folder = ConfigStore.ResolveSaveFolder();
+            Directory.CreateDirectory(folder);
+            OpenUrl(folder);
+        }
+
+        private void RestoreDefaultHotkeys_Click(object sender, RoutedEventArgs e)
+        {
+            var d = new AppSettings();
+            var u = ConfigStore.UserSettings;
+            u.ReplacePrintScreen = d.ReplacePrintScreen;
+            u.PrimaryPrintHotkey = d.PrimaryPrintHotkey;
+            u.RegionHotkey = d.RegionHotkey;
+            u.CircularHotkey = d.CircularHotkey;
+            u.WindowHotkey = d.WindowHotkey;
+            u.MonitorHotkey = d.MonitorHotkey;
+            u.FullScreenHotkey = d.FullScreenHotkey;
+            u.DelayedCaptureHotkey = d.DelayedCaptureHotkey;
+            u.OpenAppHotkey = d.OpenAppHotkey;
+            ConfigStore.Save();
+            LoadSettingsIntoUi();
+        }
+
+        private void RecentEdit_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button b && b.Tag is CaptureHistoryItem item && item.Preview != null)
+                new EditorWindow(item.Preview, AppSettings.ParseCaptureMode(item.Mode), ConfigStore.Effective.DefaultStepStartNumber).Show();
+        }
+
+        private void RecentCopy_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button b && b.Tag is CaptureHistoryItem item && item.Preview != null)
+                ScreenCaptureService.CopyToClipboard(item.Preview);
+        }
+
+        private void RecentPin_Click(object sender, RoutedEventArgs e)
+        {
+            if (ConfigStore.Effective.DisablePinToScreen) return;
+            if (sender is Button b && b.Tag is CaptureHistoryItem item && item.Preview != null)
+                new PinWindow(item.Preview).Show();
+        }
+
+        private void LinkedIn_Click(object sender, RoutedEventArgs e) => OpenUrl(LinkedInUrl);
+        private void Blog_Click(object sender, RoutedEventArgs e) => OpenUrl(Jornada365Url);
+        private void Repo_Click(object sender, RoutedEventArgs e) => OpenUrl(GitHubRepoUrl);
+
+        private static void OpenUrl(string target)
+        {
+            try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+            catch { }
+        }
+
+        protected override void OnClosing(CancelEventArgs e)
+        {
+            if (ConfigStore.Effective.CloseToTray && App.CurrentApp != null)
+            {
+                e.Cancel = true;
+                Hide();
+                return;
+            }
+            base.OnClosing(e);
+        }
+    }
+}

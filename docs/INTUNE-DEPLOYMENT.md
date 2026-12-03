@@ -1,0 +1,53 @@
+# Microsoft Intune Deployment Guide — Atlas ScreenShot
+
+Atlas ScreenShot was built from day one for zero-touch enterprise deployment via **Microsoft Intune** (both **Line-of-Business MSI** and **Windows App Win32**) and centralized management via **Intune Import ADMX**.
+
+---
+
+## Option A — Intune Line-of-Business (LOB) MSI App (Fastest)
+1. Download `Atlas-ScreenShot-<version>-x64.msi` from [GitHub Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest).
+2. In **Microsoft Intune admin center**, go to **Apps > Windows > Add > Line-of-business app**.
+3. Upload `Atlas-ScreenShot-1.0.0-x64.msi`.
+4. Set **Command-line arguments** (optional corporate defaults):
+   ```text
+   /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR THEME=Dark ACCENT=#3B82F6 CAPTUREMODE=Region DELAYSECONDS=0
+   ```
+5. Assign to your target device or user groups (**Required** or **Available**).
+
+---
+
+## Option B — Intune Win32 App (`.intunewin`) with Custom Wrapper
+Use the scripts in `packaging/intune/` when you prefer Win32 app delivery (recommended alongside Autopilot):
+1. Place `Atlas-ScreenShot-1.0.0-x64.msi`, `Install-AtlasScreenShot.ps1`, and `Uninstall-AtlasScreenShot.ps1` in a folder and package with `IntuneWinAppUtil.exe` (or [J365 IntunePSApp](https://github.com/sesantanajr/J365-IntunePSApp)).
+2. **Install command:**
+   ```powershell
+   powershell.exe -ExecutionPolicy Bypass -File Install-AtlasScreenShot.ps1 -Language pt-BR -Theme Dark -Accent "#3B82F6" -AutoStart 1 -ReplacePrintScreen 1
+   ```
+3. **Uninstall command:**
+   ```powershell
+   powershell.exe -ExecutionPolicy Bypass -File Uninstall-AtlasScreenShot.ps1
+   ```
+4. **Install behavior:** `System`
+5. **Detection rule:** Upload `packaging/intune/Detect-AtlasScreenShot.ps1` (or MSI ProductCode / File exists `C:\Program Files\Atlas ScreenShot\AtlasScreenShot.exe`).
+
+---
+
+## Option C — Import ADMX / ADML Policies into Microsoft Intune
+1. Download `Atlas-ScreenShot-<version>-admx-policies.zip` (or use `packaging/admx/`).
+2. In **Microsoft Intune admin center**, navigate to:
+   **Devices > Manage devices > Configuration > Import ADMX > Import**.
+3. Upload `AtlasScreenShot.admx` and your preferred language `AtlasScreenShot.adml` (`en-US`, `pt-BR`, or `es-ES`).
+   - *Tip:* Intune requires the ADML language matching your Intune tenant/upload locale (usually `en-US` first). `AtlasScreenShot.admx` uses only the built-in `Microsoft.Policies.Windows` namespace and `Software\Policies\AtlasScreenShot` keys, so it passes Intune ADMX validation cleanly.
+4. Create a new **Configuration Profile**:
+   - **Platform:** Windows 10 and later
+   - **Profile type:** Templates > **Imported Administrative templates (Preview)**
+5. Expand **Atlas ScreenShot (Jornada 365)** and configure shortcuts, PrintScreen replacement, default capture mode, delay timer, theme mode, corporate accent color, start with Windows, save folder (`%OneDriveCommercial%\Pictures\Screenshots`), and `Enforced` vs `SeedDefaults` governance mode.
+
+---
+
+## Active Directory Group Policy (GPO Central Store)
+Copy the template files to your SYSVOL Central Store:
+- `AtlasScreenShot.admx` → `\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions\`
+- `pt-BR\AtlasScreenShot.adml` → `...\PolicyDefinitions\pt-BR\`
+- `es-ES\AtlasScreenShot.adml` → `...\PolicyDefinitions\es-ES\`
+- `en-US\AtlasScreenShot.adml` → `...\PolicyDefinitions\en-US\`

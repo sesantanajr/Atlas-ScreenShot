@@ -1,0 +1,11 @@
+name: Feature Request
+description: Suggest an improvement, annotation tool, or ADMX policy
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Feature description
+      description: Explain what you would like to add and how it helps your workflow or Intune management.
+    validations:
+      required: true

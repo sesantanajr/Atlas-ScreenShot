@@ -1,0 +1,67 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Light theme palette -->
+  <SolidColorBrush x:Key="Brand" Color="#2563EB"/>
+  <SolidColorBrush x:Key="BrandHover" Color="#1D4ED8"/>
+  <SolidColorBrush x:Key="BrandPressed" Color="#1E40AF"/>
+  <SolidColorBrush x:Key="BrandSoft" Color="#EAF1FF"/>
+  <SolidColorBrush x:Key="BrandText" Color="#1D4ED8"/>
+  <SolidColorBrush x:Key="OnBrand" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="Gold" Color="#C48B20"/>
+
+  <SolidColorBrush x:Key="PageBg" Color="#F3F6FB"/>
+  <SolidColorBrush x:Key="CardBg" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="Subtle" Color="#EDF2F9"/>
+  <SolidColorBrush x:Key="InputBg" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="Ink" Color="#0F172A"/>
+  <SolidColorBrush x:Key="Ink2" Color="#334155"/>
+  <SolidColorBrush x:Key="Muted" Color="#5B6B82"/>
+  <SolidColorBrush x:Key="Line" Color="#DCE3EE"/>
+  <SolidColorBrush x:Key="Line2" Color="#C8D3E4"/>
+  <SolidColorBrush x:Key="SurfaceHover" Color="#EDF2FA"/>
+  <SolidColorBrush x:Key="SurfacePressed" Color="#E2EAF6"/>
+  <SolidColorBrush x:Key="TrackOff" Color="#CBD5E1"/>
+
+  <SolidColorBrush x:Key="InfoSoft" Color="#EAF5FF"/>
+  <SolidColorBrush x:Key="InfoLine" Color="#B6DCFD"/>
+  <SolidColorBrush x:Key="InfoText" Color="#0B5A94"/>
+  <SolidColorBrush x:Key="Success" Color="#059669"/>
+  <SolidColorBrush x:Key="SuccessSoft" Color="#ECFDF5"/>
+  <SolidColorBrush x:Key="Warning" Color="#D97706"/>
+  <SolidColorBrush x:Key="WarningSoft" Color="#FFFBEB"/>
+  <SolidColorBrush x:Key="Danger" Color="#DC2626"/>
+
+  <!-- Sleek dark sidebar in both themes (consistent with Jornada 365 & Atlas apps) -->
+  <LinearGradientBrush x:Key="SidebarBrush" StartPoint="0,0" EndPoint="0.35,1">
+    <GradientStop Color="#0A1224" Offset="0"/>
+    <GradientStop Color="#0E1B36" Offset="1"/>
+  </LinearGradientBrush>
+  <SolidColorBrush x:Key="SidebarText" Color="#B0BDD3"/>
+  <SolidColorBrush x:Key="SidebarTextStrong" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="SidebarMuted" Color="#7D8DA8"/>
+  <SolidColorBrush x:Key="SidebarHover" Color="#14FFFFFF"/>
+  <SolidColorBrush x:Key="SidebarActive" Color="#22FFFFFF"/>
+  <SolidColorBrush x:Key="SidebarLine" Color="#1AFFFFFF"/>
+  <SolidColorBrush x:Key="SidebarCard" Color="#0FFFFFFF"/>
+
+  <LinearGradientBrush x:Key="HeroBrush" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#0B1530" Offset="0"/>
+    <GradientStop Color="#13285E" Offset="0.55"/>
+    <GradientStop Color="#2457E6" Offset="1"/>
+  </LinearGradientBrush>
+  <SolidColorBrush x:Key="HeroText" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="HeroMuted" Color="#C9D8F2"/>
+  <SolidColorBrush x:Key="HeroChip" Color="#1FFFFFFF"/>
+
+  <LinearGradientBrush x:Key="PrimaryBrush" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#2E63F2" Offset="0"/>
+    <GradientStop Color="#1F4ED8" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#2457E6" Offset="0"/>
+    <GradientStop Color="#0EA5E9" Offset="1"/>
+  </LinearGradientBrush>
+
+  <DropShadowEffect x:Key="CardShadow" BlurRadius="18" ShadowDepth="2" Direction="270" Opacity="0.07" Color="#0F172A"/>
+  <DropShadowEffect x:Key="PopShadow" BlurRadius="26" ShadowDepth="6" Direction="270" Opacity="0.18" Color="#0F172A"/>
+</ResourceDictionary>

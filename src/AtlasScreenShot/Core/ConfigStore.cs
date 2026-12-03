@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Web.Script.Serialization;
+using Microsoft.Win32;
+
+namespace Atlas.ScreenShot.Core
+{
+    public static class ConfigStore
+    {
+        public const string MsiDefaultsRegistryPath = @"Software\AtlasScreenShot\Defaults";
+
+        private static readonly JavaScriptSerializer Serializer = new JavaScriptSerializer { MaxJsonLength = 4 * 1024 * 1024 };
+
+        public static string DataDirectory
+        {
+            get
+            {
+                var overrideDir = Environment.GetEnvironmentVariable("ATLAS_SCREENSHOT_DATA");
+                if (!string.IsNullOrWhiteSpace(overrideDir)) return overrideDir;
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AtlasScreenShot");
+            }
+        }
+
+        public static string SettingsFilePath => Path.Combine(DataDirectory, "settings.json");
+
+        public static AppSettings UserSettings { get; private set; } = new AppSettings();
+        public static AppSettings Effective => PolicyManager.ResolveEffective(UserSettings);
+
+        public static event Action SettingsChanged;
+
+        public static void Load()
+        {
+            var loaded = new AppSettings();
+            bool hasSavedFile = false;
+
+            try
+            {
+                ApplyMsiDefaults(loaded, Registry.LocalMachine, MsiDefaultsRegistryPath);
+            }
+            catch { }
+
+            try
+            {
+                if (File.Exists(SettingsFilePath))
+                {
+                    var json = File.ReadAllText(SettingsFilePath);
+                    var deserialized = Serializer.Deserialize<AppSettings>(json);
+                    if (deserialized != null)
+                    {
+                        loaded = deserialized;
+                        hasSavedFile = true;
+                    }
+                }
+            }
+            catch { }
+
+            Normalize(loaded);
+            UserSettings = loaded;
+            PolicyManager.Refresh();
+
+            if (!hasSavedFile)
+            {
+                // Seed initial settings from SeedDefaults policies if present
+                if (PolicyManager.EnforcementMode == PolicyEnforcementMode.SeedDefaults && PolicyManager.HasActivePolicies)
+                {
+                    UserSettings = PolicyManager.ResolveSeeded(UserSettings);
+                }
+                Save(raiseEvent: false);
+            }
+        }
+
+        internal static void ApplyMsiDefaults(AppSettings target, RegistryKey rootKey, string subKeyPath)
+        {
+            if (target == null || rootKey == null) return;
+            using (var key = rootKey.OpenSubKey(subKeyPath))
+            {
+                if (key == null) return;
+                ApplyDictionaryDefaults(target, ReadRegistryValues(key));
+            }
+        }
+
+        internal static void ApplyDictionaryDefaults(AppSettings target, IDictionary<string, object> values)
+        {
+            if (target == null || values == null) return;
+            if (TryGetBool(values, "AutoStart", out bool autoStart)) target.StartWithWindows = autoStart;
+            if (TryGetBool(values, "ReplacePrintScreen", out bool replacePrt)) target.ReplacePrintScreen = replacePrt;
+            if (TryGetString(values, "DefaultLanguage", out string lang)) target.Language = AppSettings.NormalizeLanguage(lang);
+            if (TryGetString(values, "ThemeMode", out string theme)) target.ThemeMode = AppSettings.NormalizeThemeMode(theme);
+            if (TryGetString(values, "AccentColor", out string accent)) target.AccentColor = AppSettings.NormalizeAccentColor(accent);
+            if (TryGetString(values, "DefaultCaptureMode", out string mode)) target.DefaultCaptureMode = AppSettings.ParseCaptureMode(mode).ToString();
+            if (TryGetInt(values, "DefaultDelaySeconds", out int delay)) target.DefaultDelaySeconds = AppSettings.ClampDelay(delay);
+        }
+
+        public static void Save(bool raiseEvent = true)
+        {
+            Normalize(UserSettings);
+            try
+            {
+                Directory.CreateDirectory(DataDirectory);
+                var json = Serializer.Serialize(UserSettings);
+                File.WriteAllText(SettingsFilePath, json);
+            }
+            catch { }
+
+            if (raiseEvent) SettingsChanged?.Invoke();
+        }
+
+        public static void ResetToDefaults()
+        {
+            var prev = UserSettings.PreviousWindowsSnippingSetting;
+            UserSettings = new AppSettings { PreviousWindowsSnippingSetting = prev };
+            try { ApplyMsiDefaults(UserSettings, Registry.LocalMachine, MsiDefaultsRegistryPath); } catch { }
+            Save();
+        }
+
+        public static string ResolveSaveFolder()
+        {
+            var raw = Effective.SaveFolder;
+            if (string.IsNullOrWhiteSpace(raw))
+                raw = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Atlas ScreenShot");
+            var expanded = Environment.ExpandEnvironmentVariables(raw);
+            if (expanded.Contains("%OneDriveCommercial%"))
+                expanded = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Atlas ScreenShot");
+            return expanded;
+        }
+
+        public static void Normalize(AppSettings s)
+        {
+            if (s == null) return;
+            s.Language = AppSettings.NormalizeLanguage(s.Language);
+            s.ThemeMode = AppSettings.NormalizeThemeMode(s.ThemeMode);
+            s.AccentColor = AppSettings.NormalizeAccentColor(s.AccentColor);
+            s.DefaultCaptureMode = AppSettings.ParseCaptureMode(s.DefaultCaptureMode).ToString();
+            s.DefaultDelaySeconds = AppSettings.ClampDelay(s.DefaultDelaySeconds);
+            s.DefaultStepStartNumber = AppSettings.ClampStepStart(s.DefaultStepStartNumber);
+            s.DimOpacity = Math.Max(0.20, Math.Min(0.85, s.DimOpacity));
+            s.BlurStrength = Math.Max(4, Math.Min(32, s.BlurStrength));
+            s.StrokeThickness = Math.Max(1.0, Math.Min(20.0, s.StrokeThickness));
+            s.ImageFormat = AppSettings.NormalizeImageFormat(s.ImageFormat);
+            if (string.IsNullOrWhiteSpace(s.StrokeColor)) s.StrokeColor = "#EF4444";
+            if (string.IsNullOrWhiteSpace(s.PrimaryPrintHotkey)) s.PrimaryPrintHotkey = "PrintScreen";
+            if (string.IsNullOrWhiteSpace(s.FileNamePattern)) s.FileNamePattern = "Atlas_{date}_{time}_{seq}";
+        }
+
+        internal static Dictionary<string, object> ReadRegistryValues(RegistryKey key)
+        {
+            var dict = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            foreach (var name in key.GetValueNames())
+            {
+                var val = key.GetValue(name);
+                if (val != null) dict[name] = val;
+            }
+            return dict;
+        }
+
+        internal static bool TryGetBool(IDictionary<string, object> dict, string key, out bool result)
+        {
+            result = false;
+            if (!dict.TryGetValue(key, out var val) || val == null) return false;
+            if (val is int i) { result = i != 0; return true; }
+            if (val is long l) { result = l != 0; return true; }
+            if (val is bool b) { result = b; return true; }
+            var s = val.ToString().Trim();
+            if (s == "1" || s.Equals("true", StringComparison.OrdinalIgnoreCase)) { result = true; return true; }
+            if (s == "0" || s.Equals("false", StringComparison.OrdinalIgnoreCase)) { result = false; return true; }
+            return false;
+        }
+
+        internal static bool TryGetInt(IDictionary<string, object> dict, string key, out int result)
+        {
+            result = 0;
+            if (!dict.TryGetValue(key, out var val) || val == null) return false;
+            if (val is int i) { result = i; return true; }
+            if (val is long l) { result = (int)l; return true; }
+            return int.TryParse(val.ToString().Trim(), out result);
+        }
+
+        internal static bool TryGetString(IDictionary<string, object> dict, string key, out string result)
+        {
+            result = null;
+            if (!dict.TryGetValue(key, out var val) || val == null) return false;
+            var s = val.ToString().Trim();
+            if (string.IsNullOrEmpty(s)) return false;
+            result = s;
+            return true;
+        }
+    }
+}
