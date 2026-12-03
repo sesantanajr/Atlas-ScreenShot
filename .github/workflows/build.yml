@@ -150,7 +150,7 @@ jobs:
           # Source archive
           git archive --format=zip --prefix="Atlas-ScreenShot-$env:VERSION/" -o "dist/Atlas-ScreenShot-$env:VERSION-source.zip" HEAD
 
-          Get-ChildItem dist/* | Sort-Object Name | ForEach-Object {
+          Get-ChildItem dist/* -Include *.msi,*.zip | Sort-Object Name | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Name)"
           } | Out-File dist/SHA256SUMS.txt -Encoding ascii
           Get-Content dist/SHA256SUMS.txt

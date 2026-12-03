@@ -7,7 +7,7 @@
         WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBg}"
         FontFamily="{StaticResource UiFont}" FontSize="13.5" UseLayoutRounding="True"
         TextOptions.TextFormattingMode="Display" Icon="/Assets/app.ico">
-  <Grid>
+  <Grid Background="{DynamicResource PageBg}">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="264"/>
       <ColumnDefinition Width="*"/>

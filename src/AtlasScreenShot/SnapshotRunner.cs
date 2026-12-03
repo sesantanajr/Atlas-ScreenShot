@@ -80,6 +80,8 @@ namespace Atlas.ScreenShot
             win.Show();
             win.UpdateLayout();
             var content = win.Content as FrameworkElement ?? (FrameworkElement)win;
+            content.Width = width;
+            content.Height = height;
             content.Measure(new Size(width, height));
             content.Arrange(new Rect(0, 0, width, height));
             content.UpdateLayout();
@@ -137,6 +139,8 @@ namespace Atlas.ScreenShot
                 overlay.Show();
                 overlay.UpdateLayout();
                 var root = overlay.Content as FrameworkElement ?? (FrameworkElement)overlay;
+                root.Width = w;
+                root.Height = h;
                 root.Measure(new Size(w, h));
                 root.Arrange(new Rect(0, 0, w, h));
                 root.UpdateLayout();
