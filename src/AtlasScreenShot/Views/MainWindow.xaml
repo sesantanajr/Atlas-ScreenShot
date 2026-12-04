@@ -156,7 +156,7 @@
               </StackPanel>
             </Border>
             <Border Background="{DynamicResource Subtle}" BorderBrush="{DynamicResource Line2}" BorderThickness="1" CornerRadius="11" Padding="9,3">
-              <TextBlock x:Name="TxtHeaderVersionChip" Text="v1.2.0" Foreground="{DynamicResource Muted}" FontSize="11.5" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold"/>
+              <TextBlock x:Name="TxtHeaderVersionChip" Text="v1.2.1" Foreground="{DynamicResource Muted}" FontSize="11.5" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold"/>
             </Border>
           </StackPanel>
 
@@ -421,6 +421,7 @@
                       <TextBlock Text="{l:T Settings_ImageFormat}" Style="{StaticResource FieldLabel}"/>
                       <ComboBox x:Name="CmbImageFormat" SelectionChanged="ComboChanged_Handler">
                         <ComboBoxItem Content="PNG" Tag="PNG"/>
+                        <ComboBoxItem Content="WebP" Tag="WEBP"/>
                         <ComboBoxItem Content="JPEG" Tag="JPEG"/>
                         <ComboBoxItem Content="BMP" Tag="BMP"/>
                       </ComboBox>

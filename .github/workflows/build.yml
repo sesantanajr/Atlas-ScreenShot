@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     tags: [ 'v*' ]
   pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -12,35 +13,34 @@ permissions:
   id-token: write
   attestations: write
 
-concurrency:
-  group: build-release-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
-  build:
-    name: Build, Test, Snapshot & MSI (windows-x64)
+  build-windows:
+    name: Build, Test, Snapshot & Self-Contained MSI (windows-x64)
     runs-on: windows-latest
     env:
-      SIGNING_ENDPOINT: ${{ vars.SIGNING_ENDPOINT }}
-      SIGNING_ACCOUNT: ${{ vars.SIGNING_ACCOUNT }}
-      SIGNING_PROFILE: ${{ vars.SIGNING_PROFILE }}
+      SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+      SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+      SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-dotnet@v4
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
 
       - name: Determine version
+        id: ver
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            $ver = $env:GITHUB_REF_NAME.TrimStart('v')
+          if ($env:GITHUB_REF -like 'refs/tags/v*') {
+            $v = $env:GITHUB_REF_NAME.TrimStart('v')
           } else {
-            $ver = (Select-Xml -Path src/AtlasScreenShot/AtlasScreenShot.csproj -XPath '//Version').Node.InnerText.Trim()
+            [xml]$csproj = Get-Content src/AtlasScreenShot/AtlasScreenShot.csproj
+            $v = $csproj.Project.PropertyGroup.Version
           }
-          "VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          Write-Host "Building Atlas ScreenShot v$ver"
+          "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "Resolved build version: $v"
 
       - name: Install WiX Toolset v5 + UI Extension
         shell: pwsh
@@ -49,17 +49,19 @@ jobs:
           wix extension add -g WixToolset.UI.wixext/5.0.2
           wix --version
 
-      - name: Run xUnit unit tests
+      - name: Run xUnit unit tests (.NET 8)
+        shell: pwsh
         run: dotnet test tests/AtlasScreenShot.Tests -c Release --logger "console;verbosity=normal"
 
-      - name: Build AtlasScreenShot (Release)
+      - name: Publish Self-Contained .NET 8 + SkiaSharp payload (MSI & Portable)
         shell: pwsh
         run: |
-          dotnet build src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true
-          $exe = Get-Item src/AtlasScreenShot/bin/Release/net48/AtlasScreenShot.exe
-          $kb = [math]::Round($exe.Length / 1KB, 1)
-          Write-Host "AtlasScreenShot.exe size: $kb KB"
-          if ($exe.Length -gt 5MB) { throw "Executable unexpectedly large: $kb KB" }
+          dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/msi
+          dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/portable
+
+          $msiDirMb = [math]::Round(((Get-ChildItem -Recurse publish/msi | Measure-Object Length -Sum).Sum / 1MB), 1)
+          $portMb = [math]::Round(((Get-Item publish/portable/AtlasScreenShot.exe).Length / 1MB), 1)
+          Write-Host "Self-contained MSI payload folder: $msiDirMb MB | Single-file Portable EXE: $portMb MB"
 
       - name: Optional Authenticode signing for EXE (Azure Artifact Signing)
         if: env.SIGNING_ACCOUNT != '' && github.event_name != 'pull_request'
@@ -71,12 +73,15 @@ jobs:
         run: |
           Install-Module -Name TrustedSigning -Scope CurrentUser -Force -AllowClobber
           Invoke-TrustedSigning -Endpoint $env:SIGNING_ENDPOINT -CodeSigningAccountName $env:SIGNING_ACCOUNT -CertificateProfileName $env:SIGNING_PROFILE `
-            -Files (Resolve-Path src/AtlasScreenShot/bin/Release/net48/AtlasScreenShot.exe).Path -FileDigest SHA256 -TimestampRfc3161 'http://timestamp.acs.microsoft.com' -TimestampDigest SHA256
+            -Files @(
+              (Resolve-Path publish/msi/AtlasScreenShot.exe).Path,
+              (Resolve-Path publish/portable/AtlasScreenShot.exe).Path
+            ) -FileDigest SHA256 -TimestampRfc3161 'http://timestamp.acs.microsoft.com' -TimestampDigest SHA256
 
       - name: CLI --version and --status smoke tests
         shell: pwsh
         run: |
-          $exe = "src/AtlasScreenShot/bin/Release/net48/AtlasScreenShot.exe"
+          $exe = "publish/msi/AtlasScreenShot.exe"
           $p = Start-Process -FilePath $exe -ArgumentList '--version' -PassThru -RedirectStandardOutput ver.txt -Wait
           $out = (Get-Content ver.txt -Raw).Trim()
           if ($p.ExitCode -ne 0 -or $out -ne $env:VERSION) { throw "Expected version $env:VERSION, got '$out'" }
@@ -86,17 +91,17 @@ jobs:
           $statusObj = (Get-Content status.json -Raw) | ConvertFrom-Json
           Write-Host "Status JSON OK: version=$($statusObj.version), autoUpdateMode=$($statusObj.autoUpdateMode)"
 
-      - name: Render real WPF interface screenshots
+      - name: Render real WPF interface screenshots (incl. Pre-Selection Capture HUD & Circular Loupe)
         shell: pwsh
         run: |
           $outDir = Join-Path $env:GITHUB_WORKSPACE "visual-checks"
-          $p = Start-Process -FilePath src/AtlasScreenShot/bin/Release/net48/AtlasScreenShot.exe -ArgumentList @('--snapshot', "`"$outDir`"") -PassThru -WindowStyle Hidden
+          $p = Start-Process -FilePath publish/msi/AtlasScreenShot.exe -ArgumentList @('--snapshot', "`"$outDir`"") -PassThru -WindowStyle Hidden
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Snapshot rendering timed out.' }
           if ($p.ExitCode -ne 0) {
             if (Test-Path "$outDir/error.txt") { Get-Content "$outDir/error.txt" -Raw | Write-Error }
             throw "Snapshot rendering failed with exit code $($p.ExitCode)"
           }
-          foreach ($f in 'dashboard-dark.png','dashboard-light.png','capture-editor.png','updates-intune.png','installer-wizard.png','settings-hotkeys.png','settings-capture.png') {
+          foreach ($f in 'dashboard-dark.png','dashboard-light.png','capture-hud.png','capture-editor.png','updates-intune.png','installer-wizard.png','settings-hotkeys.png','settings-capture.png') {
             if (-not (Test-Path "$outDir/$f")) { throw "Missing snapshot: $f" }
           }
           Get-ChildItem $outDir | Select-Object Name, Length
@@ -109,14 +114,17 @@ jobs:
           path: visual-checks/
           if-no-files-found: ignore
 
-      - name: Build x64 MSI installer with interactive WiX UI (WiX v5)
+      - name: Build Self-Contained x64 MSI installer (WiX v5)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           $msiOut = "dist/Atlas-ScreenShot-$env:VERSION-x64.msi"
-          wix build packaging/msi/AtlasScreenShot.wxs -ext WixToolset.UI.wixext -culture pt-BR -arch x64 -d Version=$env:VERSION -d PublishDir=src/AtlasScreenShot/bin/Release/net48 -o $msiOut
+          $pubFull = (Resolve-Path "publish/msi").Path
+          wix build packaging/msi/AtlasScreenShot.wxs -ext WixToolset.UI.wixext -culture pt-BR -arch x64 -b "PublishDir=$pubFull" -d Version=$env:VERSION -o $msiOut
           $msi = Get-Item $msiOut
-          Write-Host "MSI built: $($msi.Name) ($([math]::Round($msi.Length / 1KB, 1)) KB)"
+          $mb = [math]::Round($msi.Length / 1MB, 2)
+          Write-Host "Self-contained MSI built: $($msi.Name) ($mb MB)"
+          if ($msi.Length -lt 20MB) { throw "Expected self-contained MSI > 20 MB, got $mb MB" }
 
       - name: Optional Authenticode signing for MSI (Azure Artifact Signing)
         if: env.SIGNING_ACCOUNT != '' && github.event_name != 'pull_request'
@@ -133,7 +141,7 @@ jobs:
         shell: pwsh
         run: |
           $msiFull = (Resolve-Path "dist/Atlas-ScreenShot-$env:VERSION-x64.msi").Path
-          $instProc = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-install.log', 'AUTOSTART=1', 'REPLACEPRINTSCREEN=1', 'DEFAULTLANG=pt-BR', 'THEME=Dark', 'ACCENT=3B82F6', 'ENABLEAUTOUPDATE=1', 'AUTOUPDATEMODE=AutoInstall', 'PREVENTEXIT=1', 'ENABLEWATCHDOG=1') -Wait -PassThru
+          $instProc = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-install.log', 'AUTOSTART=1', 'REPLACEPRINTSCREEN=1', 'DEFAULTLANG=pt-BR', 'THEME=Dark', 'ACCENT=4F6BF6', 'ENABLEAUTOUPDATE=1', 'AUTOUPDATEMODE=AutoInstall', 'PREVENTEXIT=1', 'ENABLEWATCHDOG=1') -Wait -PassThru
           if ($instProc.ExitCode -ne 0) {
             Select-String -Path msi-install.log -Pattern 'Return value 3|Error |Note:' -Context 2,2 | Select-Object -First 40
             throw "MSI silent install failed with exit code $($instProc.ExitCode)"
@@ -164,7 +172,7 @@ jobs:
             throw "MSI silent uninstall failed with exit code $($uninstProc.ExitCode)"
           }
           if (Test-Path $installedExe) { throw "Executable still present after uninstall!" }
-          Write-Host "MSI silent install, Intune detection, health script, defaults & clean uninstall PASSED!"
+          Write-Host "Self-contained MSI silent install, Intune detection, health script, defaults & clean uninstall PASSED!"
 
       - name: Package release bundles & SHA256SUMS
         shell: pwsh
@@ -176,7 +184,7 @@ jobs:
           Compress-Archive -Path stage-admx/* -DestinationPath "dist/Atlas-ScreenShot-$env:VERSION-admx-policies.zip" -Force
 
           New-Item -ItemType Directory -Force stage-portable | Out-Null
-          Copy-Item src/AtlasScreenShot/bin/Release/net48/AtlasScreenShot.exe, LICENSE, NOTICE.md, README.md stage-portable/
+          Copy-Item publish/portable/AtlasScreenShot.exe, LICENSE, NOTICE.md, README.md stage-portable/
           Compress-Archive -Path stage-portable/* -DestinationPath "dist/Atlas-ScreenShot-$env:VERSION-portable-x64.zip" -Force
 
           git archive --format=zip --prefix="Atlas-ScreenShot-$env:VERSION/" -o "dist/Atlas-ScreenShot-$env:VERSION-source.zip" HEAD
@@ -209,20 +217,20 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           $notes = @"
-          ## Atlas ScreenShot $env:VERSION
+          ## Atlas ScreenShot $env:VERSION — Self-Contained .NET 8 Studio Suite
 
-          Captura de tela e anotação ultraleve em MSI para Windows 10/11 e Microsoft Intune, com atualização automática pelo GitHub gerenciável via ADMX/ADML.
+          Evolução completa para uma suíte nativa **100% independente (self-contained .NET 8 + SkiaSharp + ZXing + WinRT OCR)** com experiência visual de captura totalmente redesenhada, lupa óptica circular, Editor Studio com fundos gradientes e governança corporativa completa para Microsoft Intune.
 
           ### Destaques da $env:VERSION
-          - **Correção definitiva para múltiplos monitores e DPI misto (Per-Monitor V2):** captura física monitor a monitor via ``EnumDisplayMonitors`` + ``CreateDC("DISPLAY")``, janela overlay fixada em pixels físicos reais via ``SetWindowPos`` com bloqueio de redimensionamento ``WM_DPICHANGED`` / ``WM_GETMINMAXINFO``, barra superior e barra de anotações sempre centralizadas no monitor ativo (nunca divididas entre telas) e seleção visual de monitor por clique.
-          - **Proteção Corporativa Anti-Encerramento via ADMX/ADML (28 políticas):** novas políticas ``PreventUserExit`` (remove *Sair* da bandeja e bloqueia ``Alt+F4``/``--quit``), ``EnableWatchdogGuardian`` (processo guardião que reabre o app em <1s se encerrado no Gerenciador de Tarefas) e ``ProtectProcessDacl`` (endurecimento de DACL do processo preservando acesso de ``SYSTEM``/Administradores), além de script de Tarefa Agendada Intune (``Register-AtlasGuardianScheduledTask.ps1``).
-          - **Interface Fluent refinada e mais prática:** contornos nítidos de janela e cards, botões táteis elevados com contraste aprimorado, controles rápidos de 1 clique no painel (*Timer `0s/3s/5s/10s`*, stepper `- [ 1 ] +` e chip *Cursor*), controle segmentado `PT | ES | EN`, anel ativo nas cores de anotação, toggle visual `S/M/L`, alças de seleção e botão *Nova área (`Ctrl+R`)*.
-          - **Instalador MSI interativo e silencioso + Auto-Update pelo GitHub (SHA-256):** barra de progresso, auto-início, botão *Finalizar* com abertura imediata e implantação 100% silenciosa no Microsoft Intune.
+          - **Runtime 100% independente (.NET 8.0 x64 + SkiaSharp + ZXing):** instalador MSI completo e autossuficiente (> 50 MB, zero dependência de `.NET Framework` ou `powershell.exe`), inicialização instantânea e conformidade WDAC/AppLocker em `Program Files`.
+          - **HUD de captura totalmente redesenhado:** barra flutuante Obsidian-Glass espaçosa com **ícones vetoriais SVG sob medida** (zero glifos cortados), pílula de dicas separada e **Lupa Óptica Circular (`132×132`)** com mira de alto contraste e cápsula `#HEX · X, Y`.
+          - **Motor SkiaSharp + Novos Recursos Profissionais:** **Desfoque Gaussiano real (Skia)**, **OCR nativo WinRT em memória (< 60 ms)**, **Leitor de QR Code / Códigos de Barras offline (`ZXing.Net`)**, **Régua / Medidor em pixels (`px`)**, **Exportação em WebP/PNG/JPEG/BMP** e **Editor Studio** com 6 fundos gradientes, margem ajustável, sombras realistas e barra de janela estilo estúdio.
+          - **Multi-monitor Per-Monitor V2 DPI + 28 políticas ADMX/ADML:** incluindo proteção anti-encerramento (`PreventUserExit`, `EnableWatchdogGuardian`, `ProtectProcessDacl`), auto-update GitHub com SHA-256 e scripts Intune.
 
           ### Artefatos
-          - **``Atlas-ScreenShot-$env:VERSION-x64.msi``** — Instalador MSI corporativo e interativo (x64, sem pré-requisitos)
-          - **``Atlas-ScreenShot-$env:VERSION-admx-policies.zip``** — 28 políticas ``ADMX`` + ``ADML`` (``pt-BR``, ``es-ES``, ``en-US``) + scripts Intune (Detection, Proactive Remediations e Tarefa Agendada Guardiã)
-          - **``Atlas-ScreenShot-$env:VERSION-portable-x64.zip``** — Executável portátil com autoinstalador integrado
+          - **``Atlas-ScreenShot-$env:VERSION-x64.msi``** — Instalador MSI x64 completo e autossuficiente (.NET 8 + SkiaSharp + ADMX)
+          - **``Atlas-ScreenShot-$env:VERSION-admx-policies.zip``** — 28 políticas ``ADMX`` + ``ADML`` (``pt-BR``, ``es-ES``, ``en-US``) + scripts Intune
+          - **``Atlas-ScreenShot-$env:VERSION-portable-x64.zip``** — Executável único portátil self-contained com autoinstalador integrado
           - **``SHA256SUMS.txt``** — Hashes SHA-256 para auditoria de integridade
           "@
           $notes | Out-File release-notes.md -Encoding utf8

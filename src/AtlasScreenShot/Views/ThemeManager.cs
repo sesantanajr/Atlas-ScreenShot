@@ -71,12 +71,14 @@ namespace Atlas.ScreenShot.Views
                 ? "pack://application:,,,/AtlasScreenShot;component/Themes/Dark.xaml"
                 : "pack://application:,,,/AtlasScreenShot;component/Themes/Light.xaml";
 
+            var iconsDict = new ResourceDictionary { Source = new Uri("pack://application:,,,/AtlasScreenShot;component/Themes/Icons.xaml") };
             var themeDict = new ResourceDictionary { Source = new Uri(themeUri) };
             ApplyDynamicAccent(themeDict, accentHex, dark);
 
             var stylesDict = new ResourceDictionary { Source = new Uri("pack://application:,,,/AtlasScreenShot;component/Styles.xaml") };
 
             merged.Clear();
+            merged.Add(iconsDict);
             merged.Add(themeDict);
             merged.Add(stylesDict);
 

@@ -311,7 +311,7 @@ namespace Atlas.ScreenShot.Core
         {
             if (image == null) return null;
             string format = AppSettings.NormalizeImageFormat(formatOverride ?? ConfigStore.Effective.ImageFormat);
-            string ext = format == "JPEG" ? ".jpg" : format == "BMP" ? ".bmp" : ".png";
+            string ext = format == "JPEG" ? ".jpg" : format == "WEBP" ? ".webp" : format == "BMP" ? ".bmp" : ".png";
 
             string path = explicitPath;
             if (string.IsNullOrWhiteSpace(path))
@@ -332,13 +332,20 @@ namespace Atlas.ScreenShot.Core
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 var chosenExt = Path.GetExtension(path).ToLowerInvariant();
                 if (chosenExt == ".jpg" || chosenExt == ".jpeg") format = "JPEG";
+                else if (chosenExt == ".webp") format = "WEBP";
                 else if (chosenExt == ".bmp") format = "BMP";
                 else format = "PNG";
             }
 
+            if (format == "WEBP")
+            {
+                SkiaImageEngine.EncodeToFile(image, path, "WEBP", ConfigStore.Effective.JpegQuality);
+                return path;
+            }
+
             BitmapEncoder encoder;
             if (format == "JPEG")
-                encoder = new JpegBitmapEncoder { QualityLevel = 94 };
+                encoder = new JpegBitmapEncoder { QualityLevel = ConfigStore.Effective.JpegQuality };
             else if (format == "BMP")
                 encoder = new BmpBitmapEncoder();
             else

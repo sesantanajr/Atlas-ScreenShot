@@ -27,7 +27,7 @@
     <Property Id="REPLACEPRINTSCREEN" Value="1" Secure="yes" />
     <Property Id="DEFAULTLANG" Value="Auto" Secure="yes" />
     <Property Id="THEME" Value="System" Secure="yes" />
-    <Property Id="ACCENT" Value="3B82F6" Secure="yes" />
+    <Property Id="ACCENT" Value="4F6BF6" Secure="yes" />
     <Property Id="CAPTUREMODE" Value="Region" Secure="yes" />
     <Property Id="DELAYSECONDS" Value="0" Secure="yes" />
     <Property Id="ENABLEAUTOUPDATE" Value="1" Secure="yes" />
@@ -100,7 +100,7 @@
 
     <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
       <Component Id="MainExecutable" Guid="8A365F40-7C91-4E2B-9A15-365A71A50101">
-        <File Id="AtlasScreenShotExe" Source="$(var.PublishDir)\AtlasScreenShot.exe" KeyPath="yes" />
+        <File Id="AtlasScreenShotExe" Source="!(bindpath.PublishDir)\AtlasScreenShot.exe" KeyPath="yes" />
       </Component>
 
       <Component Id="LicenseDocs" Guid="8A365F40-7C91-4E2B-9A15-365A71A50102">
@@ -125,6 +125,14 @@
           <RegistryValue Name="ProtectProcessDacl" Type="string" Value="[PROTECTDACL]" />
         </RegistryKey>
       </Component>
+    </ComponentGroup>
+
+    <!-- Self-Contained .NET 8 Desktop Runtime, SkiaSharp & ZXing native payload (zero OS dependencies, WDAC/AppLocker safe) -->
+    <ComponentGroup Id="RuntimePayloadComponents" Directory="INSTALLFOLDER">
+      <Files Include="!(bindpath.PublishDir)\**">
+        <Exclude Files="!(bindpath.PublishDir)\AtlasScreenShot.exe" />
+        <Exclude Files="!(bindpath.PublishDir)\**\*.pdb" />
+      </Files>
     </ComponentGroup>
 
     <ComponentGroup Id="AutoStartComponents" Directory="INSTALLFOLDER">
@@ -194,6 +202,7 @@
              Level="1"
              AllowAbsent="no">
       <ComponentGroupRef Id="ProductComponents" />
+      <ComponentGroupRef Id="RuntimePayloadComponents" />
       <ComponentGroupRef Id="ShortcutComponents" />
       <ComponentGroupRef Id="PolicyTemplateComponents" />
 

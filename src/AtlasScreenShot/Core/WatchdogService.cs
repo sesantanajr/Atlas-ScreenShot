@@ -177,7 +177,7 @@ namespace Atlas.ScreenShot.Core
                     return;
                 }
 
-                string exePath = Process.GetCurrentProcess().MainModule?.FileName;
+                string exePath = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
                 if (string.IsNullOrEmpty(exePath)) return;
 
                 int myPid = Process.GetCurrentProcess().Id;
@@ -275,7 +275,7 @@ namespace Atlas.ScreenShot.Core
         {
             try
             {
-                string exePath = Process.GetCurrentProcess().MainModule?.FileName;
+                string exePath = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
                 if (string.IsNullOrEmpty(exePath)) return -1;
 
                 var proc = Process.Start(new ProcessStartInfo

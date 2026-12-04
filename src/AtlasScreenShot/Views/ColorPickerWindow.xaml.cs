@@ -69,8 +69,8 @@ namespace Atlas.ScreenShot.Views
                 double lx = pos.X + 24;
                 double ly = pos.Y + 24;
                 if (lx + 168 > monRect.Right - 8) lx = pos.X - 180;
-                if (ly + 195 > monRect.Bottom - 8) ly = pos.Y - 205;
-                var clamped = MultiMonitorHelper.ClampPopupToMonitor(lx, ly, 166, 192, monRect, 8.0);
+                if (ly + 206 > monRect.Bottom - 8) ly = pos.Y - 214;
+                var clamped = MultiMonitorHelper.ClampPopupToMonitor(lx, ly, 166, 204, monRect, 8.0);
                 Canvas.SetLeft(LoupeCard, clamped.X);
                 Canvas.SetTop(LoupeCard, clamped.Y);
                 LoupeCard.Visibility = Visibility.Visible;

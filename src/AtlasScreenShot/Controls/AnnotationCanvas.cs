@@ -86,6 +86,7 @@ namespace Atlas.ScreenShot.Controls
         public CaptureMode ClipMode { get; set; } = CaptureMode.Region;
         public List<Point> FreeformClipPolygon { get; set; }
         public bool AddPresentationFrame { get; set; }
+        public StudioFrameOptions StudioOptions { get; set; }
         public string WatermarkText { get; set; }
 
         public IReadOnlyList<AnnotationItem> Items => _items;
@@ -212,7 +213,7 @@ namespace Atlas.ScreenShot.Controls
             CommitInlineText();
             return AnnotationRenderer.RenderFinalBitmap(
                 _baseBitmap, _items, ClipMode, DimOpacity, FreeformClipPolygon,
-                AddPresentationFrame, WatermarkText);
+                AddPresentationFrame, WatermarkText, StudioOptions);
         }
 
         private void PushUndoSnapshot()
@@ -237,23 +238,22 @@ namespace Atlas.ScreenShot.Controls
             }
             try
             {
-                using (var bmp = ScreenCaptureService.FromBitmapSource(_baseBitmap))
+                using (var skBmp = SkiaImageEngine.ToSKBitmap(_baseBitmap))
                 {
                     foreach (var fx in pixelFx)
                     {
-                        var r = new System.Drawing.Rectangle(
+                        var r = new SkiaSharp.SKRectI(
                             Math.Max(0, (int)Math.Floor(Math.Min(fx.Start.X, fx.End.X))),
                             Math.Max(0, (int)Math.Floor(Math.Min(fx.Start.Y, fx.End.Y))),
-                            Math.Max(1, (int)Math.Ceiling(Math.Abs(fx.End.X - fx.Start.X))),
-                            Math.Max(1, (int)Math.Ceiling(Math.Abs(fx.End.Y - fx.Start.Y))));
-                        r = System.Drawing.Rectangle.Intersect(new System.Drawing.Rectangle(0, 0, bmp.Width, bmp.Height), r);
+                            Math.Min(skBmp.Width, (int)Math.Ceiling(Math.Max(fx.Start.X, fx.End.X))),
+                            Math.Min(skBmp.Height, (int)Math.Ceiling(Math.Max(fx.Start.Y, fx.End.Y))));
                         if (r.Width < 2 || r.Height < 2) continue;
                         if (fx.Tool == AnnotationTool.Blur)
-                            AnnotationRenderer.ApplyFastBoxBlur(bmp, r, fx.BlurStrength);
+                            SkiaImageEngine.ApplyGaussianBlur(skBmp, r, Math.Max(4f, fx.BlurStrength * 0.85f));
                         else
-                            AnnotationRenderer.ApplyMosaicPixelate(bmp, r, fx.BlurStrength);
+                            SkiaImageEngine.ApplyMosaicPixelate(skBmp, r, Math.Max(6, fx.BlurStrength));
                     }
-                    _pixelFxPreview = ScreenCaptureService.ToBitmapSource(bmp);
+                    _pixelFxPreview = SkiaImageEngine.ToBitmapSource(skBmp);
                 }
             }
             catch

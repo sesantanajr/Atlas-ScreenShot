@@ -25,7 +25,7 @@ namespace Atlas.ScreenShot
                 Loc.SetLanguage("pt-BR");
 
                 // 1. Dashboard Dark (pt-BR)
-                ThemeManager.Apply("Dark", "#3B82F6");
+                ThemeManager.Apply("Dark", "#4F6BF6");
                 RenderMainWindowSection("home", 1020, 730, Path.Combine(outputDir, "dashboard-dark.png"));
 
                 // 2. Settings - Updates & Intune Governance (Dark)
@@ -41,11 +41,14 @@ namespace Atlas.ScreenShot
                 RenderSetupWizardDemo(Path.Combine(outputDir, "installer-wizard.png"));
 
                 // 6. Dashboard Light (pt-BR)
-                ThemeManager.Apply("Light", "#2563EB");
+                ThemeManager.Apply("Light", "#3354E8");
                 RenderMainWindowSection("home", 1020, 730, Path.Combine(outputDir, "dashboard-light.png"));
 
-                // 7. Live Capture & Annotation Overlay Demo (Esmaecer, Blur, Arrow, Rect, Circle, Steps 3-4-5)
-                ThemeManager.Apply("Dark", "#3B82F6");
+                // 7. Pre-Selection Capture HUD + Circular Optical Loupe Demo (capture-hud.png)
+                ThemeManager.Apply("Dark", "#4F6BF6");
+                RenderCaptureHudDemo(Path.Combine(outputDir, "capture-hud.png"));
+
+                // 8. Live Capture & Annotation Overlay Demo (Esmaecer, Skia Blur, Measure, Arrow, Rect, Circle, Steps 3-4-5)
                 RenderCaptureOverlayDemo(Path.Combine(outputDir, "capture-editor.png"));
 
                 // Quick smoke render for ES and EN to verify zero binding/resource issues in all 3 languages
@@ -118,6 +121,58 @@ namespace Atlas.ScreenShot
             wizard.Close();
         }
 
+        private static void RenderCaptureHudDemo(string filePath)
+        {
+            int w = 1020, h = 680;
+            var syntheticWpf = BuildSyntheticIntuneDesktop(w, h);
+            using (var physBmp = ScreenCaptureService.FromBitmapSource(syntheticWpf))
+            {
+                var screenData = new CapturedScreenData
+                {
+                    PhysicalBitmap = physBmp,
+                    WpfBitmap = syntheticWpf,
+                    VirtualLeft = 0,
+                    VirtualTop = 0,
+                    VirtualWidth = w,
+                    VirtualHeight = h,
+                    Monitors = new List<NativeMethods.MonitorDescriptor>
+                    {
+                        new NativeMethods.MonitorDescriptor
+                        {
+                            Index = 1,
+                            IsPrimary = true,
+                            PhysicalBounds = new NativeMethods.RECT { Left = 0, Top = 0, Right = w, Bottom = h },
+                            WorkBounds = new NativeMethods.RECT { Left = 0, Top = 0, Right = w, Bottom = h },
+                            DpiX = 96,
+                            DpiY = 96
+                        }
+                    }
+                };
+
+                var overlay = new CaptureOverlayWindow(screenData, CaptureMode.Region, 1, isDemoSnapshot: true)
+                {
+                    Width = w,
+                    Height = h,
+                    Left = 0,
+                    Top = 0,
+                    ShowInTaskbar = false,
+                    ShowActivated = false
+                };
+
+                overlay.ConfigureDemoPreSelectionHud(new Point(290, 224), new Rect(248, 178, 694, 302));
+                overlay.Show();
+                overlay.UpdateLayout();
+                var root = overlay.Content as FrameworkElement ?? (FrameworkElement)overlay;
+                root.Width = w;
+                root.Height = h;
+                root.Measure(new Size(w, h));
+                root.Arrange(new Rect(0, 0, w, h));
+                root.UpdateLayout();
+                SaveVisualToPng(root, w, h, filePath);
+                overlay.Close();
+            }
+        }
+
         private static void RenderCaptureOverlayDemo(string filePath)
         {
             int w = 1020, h = 680;
@@ -168,12 +223,14 @@ namespace Atlas.ScreenShot
                     // Arrow pointing to ADMX active policies
                     new AnnotationItem { Tool = AnnotationTool.Arrow, Start = new Point(536, 404), End = new Point(428, 316), ColorHex = "#EF4444", Thickness = 4.0 },
                     // Circular callout highlight around 99.4% compliance ring
-                    new AnnotationItem { Tool = AnnotationTool.Ellipse, Start = new Point(718, 304), End = new Point(824, 410), ColorHex = "#22C55E", Thickness = 3.5 },
+                    new AnnotationItem { Tool = AnnotationTool.Ellipse, Start = new Point(718, 304), End = new Point(824, 410), ColorHex = "#10B981", Thickness = 3.5 },
+                    // Pixel ruler measurement demo
+                    new AnnotationItem { Tool = AnnotationTool.Measure, Start = new Point(206, 238), End = new Point(632, 238), ColorHex = "#38BDF8", Thickness = 2.5 },
                     // Sequential step markers starting at custom number 3 -> 3, 4, 5!
-                    new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(188, 180), End = new Point(188, 180), ColorHex = "#EF4444", Thickness = 3.5, StepNumber = 3 },
-                    new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(564, 406), End = new Point(564, 406), ColorHex = "#F97316", Thickness = 3.5, StepNumber = 4 },
-                    new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(844, 314), End = new Point(844, 314), ColorHex = "#22C55E", Thickness = 3.5, StepNumber = 5 },
-                    new AnnotationItem { Tool = AnnotationTool.Text, Start = new Point(224, 394), ColorHex = "#2563EB", FontSize = 14, Text = "MSI + ADMX Intune" }
+                    new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(188, 180), End = new Point(188, 180), ColorHex = "#F43F5E", Thickness = 3.5, StepNumber = 3 },
+                    new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(564, 406), End = new Point(564, 406), ColorHex = "#FB923C", Thickness = 3.5, StepNumber = 4 },
+                    new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(844, 314), End = new Point(844, 314), ColorHex = "#10B981", Thickness = 3.5, StepNumber = 5 },
+                    new AnnotationItem { Tool = AnnotationTool.Text, Start = new Point(224, 394), ColorHex = "#4F46E5", FontSize = 14, Text = "MSI + ADMX Intune" }
                 };
 
                 overlay.ConfigureDemoSnapshot(selRect, demoItems, displayNextStep: 6);
@@ -216,18 +273,18 @@ namespace Atlas.ScreenShot
                 }
 
                 // Content area cards
-                DrawDemoText(dc, "Atlas ScreenShot 1.2.0 — Multi-Monitor DPI, Guardian & ADMX", 248, 110, 18, Color.FromRgb(15, 23, 42), FontWeights.Bold);
+                DrawDemoText(dc, "Atlas ScreenShot 1.2.1 — Self-Contained .NET 8 Studio & Intune", 248, 110, 18, Color.FromRgb(15, 23, 42), FontWeights.Bold);
                 DrawDemoText(dc, "Managed deployment status across corporate Windows 10 & Windows 11 endpoints", 248, 138, 12.5, Color.FromRgb(100, 116, 139), FontWeights.Normal);
 
                 // MSI Package Row Card
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(248, 178, 694, 88), 10, 10);
-                DrawDemoText(dc, "Package: Atlas-ScreenShot-1.2.0-x64.msi  (Silent /qn · Auto-Update · Guardian)", 268, 194, 14.5, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
-                DrawDemoText(dc, "msiexec /i Atlas-ScreenShot-1.2.0-x64.msi /qn PREVENTEXIT=1 ENABLEWATCHDOG=1", 268, 224, 12, Color.FromRgb(71, 85, 105), FontWeights.Normal);
+                DrawDemoText(dc, "Package: Atlas-ScreenShot-1.2.1-x64.msi  (Self-Contained .NET 8 · SkiaSharp · OCR)", 268, 194, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
+                DrawDemoText(dc, "msiexec /i Atlas-ScreenShot-1.2.1-x64.msi /qn PREVENTEXIT=1 ENABLEWATCHDOG=1", 268, 224, 12, Color.FromRgb(71, 85, 105), FontWeights.Normal);
 
                 // ADMX Card + Compliance ring
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(248, 286, 434, 194), 10, 10);
                 DrawDemoText(dc, "ADMX Administrative Template — 28 Active Policies", 268, 302, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
-                DrawDemoText(dc, "• ReplacePrintScreen = Enabled (1)\n• PreventUserExit & WatchdogGuardian = Enabled (1)\n• EnableAutoUpdate = Enabled (AutoInstall)\n• ThemeAccentColor = #3B82F6 (Atlas Blue)\n• StartWithWindows = Enabled (1)", 268, 332, 12.5, Color.FromRgb(51, 65, 85), FontWeights.Normal);
+                DrawDemoText(dc, "• ReplacePrintScreen = Enabled (1)\n• PreventUserExit & WatchdogGuardian = Enabled (1)\n• EnableAutoUpdate = Enabled (AutoInstall)\n• ThemeAccentColor = #4F6BF6 (Atlas Indigo)\n• StartWithWindows = Enabled (1)", 268, 332, 12.5, Color.FromRgb(51, 65, 85), FontWeights.Normal);
 
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(698, 286, 244, 194), 10, 10);
                 DrawDemoText(dc, "Device Compliance", 720, 302, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);

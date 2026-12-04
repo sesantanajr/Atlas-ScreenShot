@@ -3,33 +3,42 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:Atlas.ScreenShot.Localization"
         WindowStyle="None" ResizeMode="NoResize" Topmost="True" ShowInTaskbar="False"
-        Background="#000000" Cursor="Cross" FontFamily="{StaticResource UiFont}">
+        Background="#000000" Cursor="Cross" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        FontFamily="{StaticResource UiFont}">
   <Grid>
-    <Image x:Name="BackdropImage" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+    <Image x:Name="BackdropImage" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor" SnapsToDevicePixels="True"/>
     <Canvas IsHitTestVisible="False">
-      <Border HorizontalAlignment="Center" Canvas.Top="18" Canvas.Left="24"
-              Background="#EB0B1222" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="10" Padding="14,7">
+      <Border Canvas.Top="20" Canvas.Left="24"
+              Background="#F212151E" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,7" Effect="{DynamicResource PopShadow}">
         <TextBlock Text="{l:T ColorPicker_Hint}" Foreground="#E2E8F0" FontSize="12.5" FontWeight="SemiBold"/>
       </Border>
-      <Border x:Name="LoupeCard" Background="#F00A1120" BorderBrush="#7038BDF8" BorderThickness="1.5"
-              CornerRadius="14" Padding="10" Visibility="Collapsed" Effect="{DynamicResource PopShadow}">
-        <StackPanel>
+      <StackPanel x:Name="LoupeCard" Visibility="Collapsed">
+        <Border Width="140" Height="140" CornerRadius="70" Background="#F412151E"
+                BorderBrush="#66FFFFFF" BorderThickness="2" HorizontalAlignment="Center" Effect="{DynamicResource PopShadow}">
           <Grid Width="132" Height="132">
+            <Grid.Clip>
+              <EllipseGeometry Center="66,66" RadiusX="66" RadiusY="66"/>
+            </Grid.Clip>
             <Image x:Name="LoupeImage" Width="132" Height="132" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
-            <Rectangle Stroke="#80FFFFFF" StrokeThickness="1" Width="132" Height="132"/>
-            <Line X1="66" Y1="0" X2="66" Y2="132" Stroke="#AA38BDF8" StrokeThickness="1"/>
-            <Line X1="0" Y1="66" X2="132" Y2="66" Stroke="#AA38BDF8" StrokeThickness="1"/>
-            <Rectangle Width="12" Height="12" Stroke="#FACC15" StrokeThickness="1.8"/>
+            <Line X1="66" Y1="4" X2="66" Y2="59" Stroke="#58FFFFFF" StrokeThickness="1"/>
+            <Line X1="66" Y1="73" X2="66" Y2="128" Stroke="#58FFFFFF" StrokeThickness="1"/>
+            <Line X1="4" Y1="66" X2="59" Y2="66" Stroke="#58FFFFFF" StrokeThickness="1"/>
+            <Line X1="73" Y1="66" X2="128" Y2="66" Stroke="#58FFFFFF" StrokeThickness="1"/>
+            <Border Width="12" Height="12" BorderBrush="#FFFFFF" BorderThickness="1.6" CornerRadius="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Border BorderBrush="#B8000000" BorderThickness="1" CornerRadius="1"/>
+            </Border>
           </Grid>
-          <StackPanel Orientation="Horizontal" Margin="0,8,0,0" HorizontalAlignment="Center">
-            <Border x:Name="ColorPreview" Width="18" Height="18" CornerRadius="9" BorderBrush="#FFFFFF" BorderThickness="1.5" Margin="0,0,8,0"/>
+        </Border>
+        <Border Background="#F412151E" BorderBrush="#38FFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,6" Margin="0,8,0,0" HorizontalAlignment="Center" Effect="{DynamicResource PopShadow}">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Border x:Name="ColorPreview" Width="18" Height="18" CornerRadius="9" BorderBrush="#CCFFFFFF" BorderThickness="1.5" Margin="0,0,9,0"/>
             <StackPanel>
               <TextBlock x:Name="TxtHex" Foreground="#FFFFFF" FontWeight="Bold" FontFamily="{StaticResource MonoFont}" FontSize="12.5"/>
-              <TextBlock x:Name="TxtRgb" Foreground="#94A3B8" FontFamily="{StaticResource MonoFont}" FontSize="11"/>
+              <TextBlock x:Name="TxtRgb" Foreground="#8E98AE" FontFamily="{StaticResource MonoFont}" FontSize="11"/>
             </StackPanel>
           </StackPanel>
-        </StackPanel>
-      </Border>
+        </Border>
+      </StackPanel>
     </Canvas>
   </Grid>
 </Window>

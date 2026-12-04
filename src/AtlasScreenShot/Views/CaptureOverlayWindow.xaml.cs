@@ -11,7 +11,6 @@ using Atlas.ScreenShot.Core;
 using Atlas.ScreenShot.Localization;
 using CaptureMode = Atlas.ScreenShot.Core.CaptureMode;
 using Microsoft.Win32;
-using Drawing = System.Drawing;
 
 namespace Atlas.ScreenShot.Views
 {
@@ -26,7 +25,8 @@ namespace Atlas.ScreenShot.Views
 
     public partial class CaptureOverlayWindow : Window
     {
-        private static readonly string[] Palette = { "#EF4444", "#F97316", "#FACC15", "#22C55E", "#06B6D4", "#3B82F6", "#A855F7", "#FFFFFF", "#0F172A" };
+        // Curated harmonious 9-color studio palette
+        private static readonly string[] Palette = { "#F43F5E", "#FB923C", "#FACC15", "#10B981", "#06B6D4", "#3B82F6", "#8B5CF6", "#F8FAFC", "#1E293B" };
 
         private readonly CapturedScreenData _screen;
         private readonly int _initialStepStart;
@@ -42,7 +42,7 @@ namespace Atlas.ScreenShot.Views
         private readonly List<Point> _freeformPoints = new List<Point>();
         private NativeMethods.WindowSnapshotInfo _hoveredWindow;
         private NativeMethods.MonitorDescriptor _hoveredMonitor;
-        private string _lastPixelHex = "#000000";
+        private string _lastPixelHex = "#0D1117";
         private bool _updatingStepBox;
         private double _scaleX = 1.0;
         private double _scaleY = 1.0;
@@ -66,7 +66,7 @@ namespace Atlas.ScreenShot.Views
             BuildColorSwatches();
 
             var eff = ConfigStore.Effective;
-            AnnotCanvas.CurrentColorHex = eff.StrokeColor;
+            AnnotCanvas.CurrentColorHex = eff.StrokeColor == "#EF4444" ? "#F43F5E" : eff.StrokeColor;
             AnnotCanvas.CurrentThickness = eff.StrokeThickness;
             AnnotCanvas.DimOpacity = eff.DimOpacity;
             AnnotCanvas.BlurStrength = eff.BlurStrength;
@@ -189,14 +189,33 @@ namespace Atlas.ScreenShot.Views
             _lastTopBarMonitorIndex = monIdx;
 
             TopModeBar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            double barW = TopModeBar.DesiredSize.Width > 10 ? TopModeBar.DesiredSize.Width : 640;
-            double barH = TopModeBar.DesiredSize.Height > 10 ? TopModeBar.DesiredSize.Height : 62;
+            double barW = TopModeBar.DesiredSize.Width > 10 ? TopModeBar.DesiredSize.Width : 660;
+            double barH = TopModeBar.DesiredSize.Height > 10 ? TopModeBar.DesiredSize.Height : 82;
 
             double desiredX = monRect.Left + (monRect.Width - barW) / 2.0;
             double desiredY = monRect.Top + 20.0;
             var clamped = MultiMonitorHelper.ClampPopupToMonitor(desiredX, desiredY, barW, barH, monRect, 12.0);
             Canvas.SetLeft(TopModeBar, clamped.X);
             Canvas.SetTop(TopModeBar, clamped.Y);
+        }
+
+        /// <summary>Used by SnapshotRunner to render the exact Pre-Selection Capture HUD + Circular Optical Loupe.</summary>
+        internal void ConfigureDemoPreSelectionHud(Point simulatedCursor, Rect activeDragPreview)
+        {
+            _scaleX = 1.0;
+            _scaleY = 1.0;
+            Width = _screen.VirtualWidth;
+            Height = _screen.VirtualHeight;
+            _selectionLocked = false;
+            TopModeBar.Visibility = Visibility.Visible;
+            AnnotationHostLayer.Visibility = Visibility.Collapsed;
+            ToolbarLayer.Visibility = Visibility.Collapsed;
+            PositionTopModeBarForPoint(simulatedCursor, force: true);
+            if (!activeDragPreview.IsEmpty)
+                ShowSelectionPreview(activeDragPreview);
+            else
+                UpdateDimVeil(Rect.Empty);
+            UpdateLoupe(simulatedCursor);
         }
 
         /// <summary>Used by SnapshotRunner to produce real CI screenshots of the active overlay with annotations.</summary>
@@ -210,10 +229,16 @@ namespace Atlas.ScreenShot.Views
             foreach (var item in demoItems)
                 AnnotCanvas.AddItemProgrammatically(item);
             AnnotCanvas.SetNextStepNumber(displayNextStep);
-            foreach (var b in new[] { BtnSelect, BtnSpotlight, BtnBlur, BtnPixelate, BtnArrow, BtnRect, BtnEllipse, BtnLine, BtnPen, BtnHighlight, BtnText, BtnStep })
+            foreach (var b in GetAllToolButtons())
                 b.IsChecked = ReferenceEquals(b, BtnStep);
             SyncStepTextBox();
         }
+
+        private ToggleButton[] GetAllToolButtons() => new[]
+        {
+            BtnSelect, BtnSpotlight, BtnBlur, BtnPixelate,
+            BtnArrow, BtnRect, BtnEllipse, BtnLine, BtnMeasure, BtnPen, BtnHighlight, BtnText, BtnStep
+        };
 
         private void BuildColorSwatches()
         {
@@ -223,9 +248,9 @@ namespace Atlas.ScreenShot.Views
             {
                 var dotBorder = new Border
                 {
-                    Width = 18,
-                    Height = 18,
-                    CornerRadius = new CornerRadius(9),
+                    Width = 17,
+                    Height = 17,
+                    CornerRadius = new CornerRadius(8.5),
                     Background = new SolidColorBrush(AnnotationRenderer.ParseColor(hex, Colors.Red)),
                     BorderBrush = new SolidColorBrush(Color.FromArgb(110, 255, 255, 255)),
                     BorderThickness = new Thickness(1)
@@ -264,10 +289,10 @@ namespace Atlas.ScreenShot.Views
             foreach (var pair in _swatchBorders)
             {
                 bool active = string.Equals(pair.Item1, activeHex, StringComparison.OrdinalIgnoreCase);
-                pair.Item2.Width = active ? 22 : 17;
-                pair.Item2.Height = active ? 22 : 17;
-                pair.Item2.CornerRadius = new CornerRadius(active ? 11 : 8.5);
-                pair.Item2.BorderBrush = active ? Brushes.White : new SolidColorBrush(Color.FromArgb(115, 255, 255, 255));
+                pair.Item2.Width = active ? 21 : 16;
+                pair.Item2.Height = active ? 21 : 16;
+                pair.Item2.CornerRadius = new CornerRadius(active ? 10.5 : 8);
+                pair.Item2.BorderBrush = active ? Brushes.White : new SolidColorBrush(Color.FromArgb(110, 255, 255, 255));
                 pair.Item2.BorderThickness = new Thickness(active ? 2.2 : 1.0);
             }
         }
@@ -328,6 +353,16 @@ namespace Atlas.ScreenShot.Views
             }
         }
 
+        private void CopyHoverColor_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Clipboard.SetText(_lastPixelHex);
+                TxtModeHint.Text = Loc.Format("ColorPicker_Copied", _lastPixelHex);
+            }
+            catch { }
+        }
+
         private void Reselect_Click(object sender, RoutedEventArgs e)
         {
             _selectionLocked = false;
@@ -378,8 +413,8 @@ namespace Atlas.ScreenShot.Views
             SetHandlesVisibility(Visibility.Visible);
             void Place(FrameworkElement h, double cx, double cy)
             {
-                Canvas.SetLeft(h, cx - 4);
-                Canvas.SetTop(h, cy - 4);
+                Canvas.SetLeft(h, cx - 4.5);
+                Canvas.SetTop(h, cy - 4.5);
             }
             Place(HandleNW, rect.Left, rect.Top);
             Place(HandleN, rect.Left + rect.Width / 2.0, rect.Top);
@@ -580,7 +615,7 @@ namespace Atlas.ScreenShot.Views
                 LogicalViewportWidth, LogicalViewportHeight, out _);
 
             double infoX = Math.Max(monRect.Left + 8, rect.X);
-            double infoY = rect.Y >= monRect.Top + 36 ? rect.Y - 32 : rect.Y + 8;
+            double infoY = rect.Y >= monRect.Top + 38 ? rect.Y - 34 : rect.Y + 10;
             Canvas.SetLeft(InfoPill, infoX);
             Canvas.SetTop(InfoPill, infoY);
         }
@@ -610,9 +645,10 @@ namespace Atlas.ScreenShot.Views
                 var pixel = _screen.PhysicalBitmap.GetPixel(px, py);
                 _lastPixelHex = $"#{pixel.R:X2}{pixel.G:X2}{pixel.B:X2}";
                 LoupeColorDot.Background = new SolidColorBrush(Color.FromRgb(pixel.R, pixel.G, pixel.B));
-                TxtLoupeInfo.Text = $"{px},{py} {_lastPixelHex}";
+                TxtLoupeHex.Text = _lastPixelHex;
+                TxtLoupeCoords.Text = $"{px}, {py}";
 
-                int half = 9;
+                int half = 8;
                 int rx = Math.Max(0, Math.Min(_screen.VirtualWidth - half * 2, px - half));
                 int ry = Math.Max(0, Math.Min(_screen.VirtualHeight - half * 2, py - half));
                 var cropped = new CroppedBitmap(_screen.WpfBitmap, new Int32Rect(rx, ry, Math.Min(half * 2, _screen.VirtualWidth - rx), Math.Min(half * 2, _screen.VirtualHeight - ry)));
@@ -624,9 +660,9 @@ namespace Atlas.ScreenShot.Views
 
                 double lx = pos.X + 24;
                 double ly = pos.Y + 24;
-                if (lx + 150 > monRect.Right - 8) lx = pos.X - 160;
-                if (ly + 165 > monRect.Bottom - 8) ly = pos.Y - 175;
-                var clamped = MultiMonitorHelper.ClampPopupToMonitor(lx, ly, 148, 162, monRect, 8.0);
+                if (lx + 172 > monRect.Right - 8) lx = pos.X - 178;
+                if (ly + 178 > monRect.Bottom - 8) ly = pos.Y - 184;
+                var clamped = MultiMonitorHelper.ClampPopupToMonitor(lx, ly, 168, 174, monRect, 8.0);
                 Canvas.SetLeft(LoupeCard, clamped.X);
                 Canvas.SetTop(LoupeCard, clamped.Y);
                 LoupeCard.Visibility = Visibility.Visible;
@@ -668,8 +704,8 @@ namespace Atlas.ScreenShot.Views
             }
 
             AnnotationFrame.CornerRadius = _mode == CaptureMode.Circular ? new CornerRadius(Math.Min(logicalRect.Width, logicalRect.Height) / 2.0) : new CornerRadius(0);
-            Canvas.SetLeft(AnnotationFrame, logicalRect.X - 2);
-            Canvas.SetTop(AnnotationFrame, logicalRect.Y - 2);
+            Canvas.SetLeft(AnnotationFrame, logicalRect.X - 1.75);
+            Canvas.SetTop(AnnotationFrame, logicalRect.Y - 1.75);
             AnnotationHostLayer.Visibility = Visibility.Visible;
 
             PositionFloatingToolbar(logicalRect);
@@ -680,10 +716,9 @@ namespace Atlas.ScreenShot.Views
         private void PositionFloatingToolbar(Rect rect)
         {
             FloatingToolbar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            double tbW = FloatingToolbar.DesiredSize.Width > 0 ? FloatingToolbar.DesiredSize.Width : 780;
-            double tbH = FloatingToolbar.DesiredSize.Height > 0 ? FloatingToolbar.DesiredSize.Height : 88;
+            double tbW = FloatingToolbar.DesiredSize.Width > 0 ? FloatingToolbar.DesiredSize.Width : 860;
+            double tbH = FloatingToolbar.DesiredSize.Height > 0 ? FloatingToolbar.DesiredSize.Height : 90;
 
-            // Anchor toolbar strictly within the monitor containing the bottom-right corner of the selection
             var anchorPoint = new Point(Math.Max(rect.Left, rect.Right - 4), Math.Max(rect.Top, rect.Bottom - 4));
             var monRect = MultiMonitorHelper.GetMonitorLogicalBoundsForPoint(
                 anchorPoint, _screen.Monitors, _screen.VirtualLeft, _screen.VirtualTop, _scaleX, _scaleY,
@@ -712,7 +747,7 @@ namespace Atlas.ScreenShot.Views
             }
             else if (!_selectionLocked && e.Key == Key.C)
             {
-                try { Clipboard.SetText(_lastPixelHex); } catch { }
+                CopyHoverColor_Click(null, null);
                 e.Handled = true;
             }
             else if (_selectionLocked && e.Key == Key.Enter && !(Keyboard.FocusedElement is TextBox))
@@ -764,7 +799,7 @@ namespace Atlas.ScreenShot.Views
         private void Tool_Click(object sender, RoutedEventArgs e)
         {
             if (!(sender is ToggleButton clicked)) return;
-            foreach (var btn in new[] { BtnSelect, BtnSpotlight, BtnBlur, BtnPixelate, BtnArrow, BtnRect, BtnEllipse, BtnLine, BtnPen, BtnHighlight, BtnText, BtnStep })
+            foreach (var btn in GetAllToolButtons())
                 btn.IsChecked = ReferenceEquals(btn, clicked);
             if (Enum.TryParse<AnnotationTool>(clicked.Tag?.ToString(), out var tool))
                 AnnotCanvas.CurrentTool = tool;
@@ -828,6 +863,22 @@ namespace Atlas.ScreenShot.Views
             }
         }
 
+        private void Qr_Click(object sender, RoutedEventArgs e)
+        {
+            var img = AnnotCanvas.ExportRenderedBitmap();
+            var codes = QrCodeService.DecodeAll(img);
+            if (codes.Count == 0)
+            {
+                MessageBox.Show(this, Loc.Get("Editor_QrEmpty"), Loc.Get("Editor_QrTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                string joined = string.Join(Environment.NewLine, codes);
+                try { Clipboard.SetText(joined); } catch { }
+                MessageBox.Show(this, $"{Loc.Get("Editor_QrCopied")}\n\n{joined}", Loc.Get("Editor_QrTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
         private void Pin_Click(object sender, RoutedEventArgs e)
         {
             ResultBitmap = AnnotCanvas.ExportRenderedBitmap();
@@ -847,7 +898,7 @@ namespace Atlas.ScreenShot.Views
             var img = AnnotCanvas.ExportRenderedBitmap();
             var dlg = new SaveFileDialog
             {
-                Filter = "PNG Image (*.png)|*.png|JPEG Image (*.jpg)|*.jpg|Bitmap (*.bmp)|*.bmp",
+                Filter = "PNG Image (*.png)|*.png|WebP Image (*.webp)|*.webp|JPEG Image (*.jpg)|*.jpg|Bitmap (*.bmp)|*.bmp",
                 FileName = ScreenCaptureService.BuildFileName(ConfigStore.Effective.FileNamePattern)
             };
             Topmost = false;

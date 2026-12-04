@@ -33,7 +33,7 @@ namespace Atlas.ScreenShot.Core
         {
             try
             {
-                string currentExe = Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
+                string currentExe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
                 string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
                 if (!string.IsNullOrEmpty(pf) && currentExe.StartsWith(pf, StringComparison.OrdinalIgnoreCase))
                     return true;
@@ -46,7 +46,7 @@ namespace Atlas.ScreenShot.Core
         public static string GetInstallScopeLabel()
         {
             if (IsMachineMsiInstalled()) return "MSI (Program Files · Intune / Per-Machine)";
-            string current = Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
+            string current = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
             if (current.StartsWith(PerUserInstallDir, StringComparison.OrdinalIgnoreCase))
                 return "Per-User (LocalAppData)";
             return "Portable";
@@ -55,7 +55,7 @@ namespace Atlas.ScreenShot.Core
         public static async Task<string> InstallAsync(InstallOptions options, Action<int, string> progress = null)
         {
             options = options ?? new InstallOptions();
-            string currentExe = Process.GetCurrentProcess().MainModule?.FileName;
+            string currentExe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
             string targetExe = IsMachineMsiInstalled() ? currentExe : PerUserExePath;
 
             progress?.Invoke(15, "Preparando diretório de instalação...");

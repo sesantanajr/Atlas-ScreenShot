@@ -46,19 +46,12 @@ namespace Atlas.ScreenShot.Core
 
         private static HttpClient CreateHttpClient()
         {
-            try
-            {
-                // Ensure TLS 1.2 & TLS 1.3 on .NET Framework 4.8
-                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12 | (SecurityProtocolType)12288;
-            }
-            catch { }
-
             var handler = new HttpClientHandler
             {
                 AllowAutoRedirect = true,
                 AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
             };
-            var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
+            var client = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(6) };
             client.DefaultRequestHeaders.UserAgent.ParseAdd($"AtlasScreenShot/{App.AppVersion}");
             client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
             return client;

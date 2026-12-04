@@ -25,30 +25,32 @@ namespace Atlas.ScreenShot.Core
             double dimOpacity,
             List<Point> freeformNormalizedPolygon = null,
             bool addPresentationFrame = false,
-            string watermarkText = null)
+            string watermarkText = null,
+            StudioFrameOptions studioOptions = null)
         {
             if (baseImage == null) return null;
             int w = baseImage.PixelWidth;
             int h = baseImage.PixelHeight;
             if (w <= 0 || h <= 0) return baseImage;
 
-            // Step 1: Apply pixel-level effects (Blur & Pixelate) onto a working bitmap
+            // Step 1: Apply SkiaSharp hardware-quality pixel effects (Gaussian Blur & Mosaic Pixelate)
             BitmapSource workingSource = baseImage;
             var pixelEffects = annotations?.Where(a => a.Tool == AnnotationTool.Blur || a.Tool == AnnotationTool.Pixelate).ToList();
             if (pixelEffects != null && pixelEffects.Count > 0)
             {
-                using (var bmp = ScreenCaptureService.FromBitmapSource(baseImage))
+                using (var skBmp = SkiaImageEngine.ToSKBitmap(baseImage))
                 {
                     foreach (var fx in pixelEffects)
                     {
                         var r = NormalizeRect(fx.Start, fx.End, w, h);
                         if (r.Width < 2 || r.Height < 2) continue;
+                        var skRect = new SkiaSharp.SKRectI(r.Left, r.Top, r.Right, r.Bottom);
                         if (fx.Tool == AnnotationTool.Blur)
-                            ApplyFastBoxBlur(bmp, r, Math.Max(4, fx.BlurStrength));
+                            SkiaImageEngine.ApplyGaussianBlur(skBmp, skRect, Math.Max(4f, fx.BlurStrength * 0.85f));
                         else
-                            ApplyMosaicPixelate(bmp, r, Math.Max(6, fx.BlurStrength));
+                            SkiaImageEngine.ApplyMosaicPixelate(skBmp, skRect, Math.Max(6, fx.BlurStrength));
                     }
-                    workingSource = ScreenCaptureService.ToBitmapSource(bmp);
+                    workingSource = SkiaImageEngine.ToBitmapSource(skBmp);
                 }
             }
 
@@ -95,6 +97,8 @@ namespace Atlas.ScreenShot.Core
             var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
             rtb.Render(visual);
             rtb.Freeze();
+            if (studioOptions != null && (studioOptions.Backdrop != StudioBackdropPreset.None || studioOptions.ShowWindowHeader))
+                return SkiaImageEngine.RenderStudioCanvas(rtb, studioOptions);
             return addPresentationFrame ? ApplyPresentationFrame(rtb) : rtb;
         }
 
@@ -115,40 +119,16 @@ namespace Atlas.ScreenShot.Core
             dc.DrawText(ft, new Point(x + padX, y + padY));
         }
 
-        /// <summary>Wraps a capture in a modern presentation frame with rounded corners, soft shadow, and Atlas sapphire gradient backdrop.</summary>
+        /// <summary>Wraps a capture in a modern SkiaSharp Studio presentation frame with rounded corners, realistic drop shadow, and gradient backdrop.</summary>
         public static BitmapSource ApplyPresentationFrame(BitmapSource inner)
         {
-            if (inner == null) return null;
-            int pad = 36;
-            int outW = inner.PixelWidth + pad * 2;
-            int outH = inner.PixelHeight + pad * 2;
-
-            var dv = new DrawingVisual();
-            using (var dc = dv.RenderOpen())
+            return SkiaImageEngine.RenderStudioCanvas(inner, new StudioFrameOptions
             {
-                var bg = new LinearGradientBrush(Color.FromRgb(12, 23, 52), Color.FromRgb(26, 62, 134), 38);
-                dc.DrawRectangle(bg, null, new Rect(0, 0, outW, outH));
-
-                // Soft multi-layer shadow behind the screenshot card
-                for (int i = 4; i >= 1; i--)
-                {
-                    byte a = (byte)(22 + (5 - i) * 14);
-                    dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(a, 2, 6, 16)), null,
-                        new Rect(pad - i * 2, pad + i * 3, inner.PixelWidth + i * 4, inner.PixelHeight + i * 4), 14, 14);
-                }
-
-                var cardRect = new Rect(pad, pad, inner.PixelWidth, inner.PixelHeight);
-                dc.PushClip(new RectangleGeometry(cardRect, 12, 12));
-                dc.DrawImage(inner, cardRect);
-                dc.Pop();
-
-                dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(115, 255, 255, 255)), 1.5), cardRect, 12, 12);
-            }
-
-            var rtb = new RenderTargetBitmap(outW, outH, 96, 96, PixelFormats.Pbgra32);
-            rtb.Render(dv);
-            rtb.Freeze();
-            return rtb;
+                Backdrop = StudioBackdropPreset.Aurora,
+                Padding = 42,
+                CornerRadius = 14f,
+                ShowWindowHeader = false
+            });
         }
 
         public static void DrawSpotlightDimLayer(DrawingContext dc, IList<AnnotationItem> annotations, Rect canvasBounds, double dimOpacity)
@@ -230,6 +210,10 @@ namespace Atlas.ScreenShot.Core
                     }
                 case AnnotationTool.Line:
                     dc.DrawLine(pen, item.Start, item.End);
+                    break;
+
+                case AnnotationTool.Measure:
+                    DrawMeasureRuler(dc, item.Start, item.End, brush, thickness, dpiScale);
                     break;
 
                 case AnnotationTool.Arrow:
@@ -314,6 +298,43 @@ namespace Atlas.ScreenShot.Core
             var outlinePen = new Pen(new SolidColorBrush(Color.FromArgb(200, 255, 255, 255)), 1.0);
             outlinePen.Freeze();
             dc.DrawGeometry(fill, outlinePen, geo);
+        }
+
+        public static void DrawMeasureRuler(DrawingContext dc, Point start, Point end, Brush accentBrush, double thickness, double dpiScale)
+        {
+            Vector dir = end - start;
+            double len = dir.Length;
+            if (len < 4) return;
+            dir.Normalize();
+            Vector perp = new Vector(-dir.Y, dir.X);
+
+            var linePen = new Pen(accentBrush, Math.Max(2.0, thickness * 0.75))
+            {
+                StartLineCap = PenLineCap.Round,
+                EndLineCap = PenLineCap.Round
+            };
+            linePen.Freeze();
+
+            // Main measurement line + perpendicular architectural end-caps
+            dc.DrawLine(linePen, start, end);
+            double capHalf = 8.0;
+            dc.DrawLine(linePen, start - perp * capHalf, start + perp * capHalf);
+            dc.DrawLine(linePen, end - perp * capHalf, end + perp * capHalf);
+
+            // Centered pixel distance pill
+            int dx = (int)Math.Round(Math.Abs(end.X - start.X));
+            int dy = (int)Math.Round(Math.Abs(end.Y - start.Y));
+            string label = (dx > 8 && dy > 8) ? $"{Math.Round(len)} px ({dx}×{dy})" : $"{Math.Round(len)} px";
+
+            var tf = new Typeface(new FontFamily("Cascadia Mono, Consolas, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+            var ft = new FormattedText(label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, tf, 11.5, Brushes.White, dpiScale);
+            Point mid = new Point((start.X + end.X) / 2.0, (start.Y + end.Y) / 2.0);
+            double bw = ft.Width + 14;
+            double bh = ft.Height + 6;
+            var pillRect = new Rect(mid.X - bw / 2.0, mid.Y - bh / 2.0, bw, bh);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(236, 15, 18, 28)),
+                new Pen(accentBrush, 1.25), pillRect, 7, 7);
+            dc.DrawText(ft, new Point(pillRect.X + 7, pillRect.Y + 3));
         }
 
         private static void DrawTextCallout(DrawingContext dc, AnnotationItem item, Color color, double dpiScale)

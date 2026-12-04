@@ -11,221 +11,259 @@
     <!-- Frozen full-virtual-screen image pinned 1:1 to physical virtual desktop pixels -->
     <Image x:Name="BackdropImage" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor" SnapsToDevicePixels="True"/>
 
-    <!-- Dimming veil with cutout around active selection -->
-    <Path x:Name="DimVeil" Fill="#88040812" IsHitTestVisible="False"/>
+    <!-- Pleasant neutral smoke dimming veil with cutout around active selection -->
+    <Path x:Name="DimVeil" Fill="#6E090B10" IsHitTestVisible="False"/>
 
-    <!-- Selection chrome, resize corner markers & hover indicators -->
+    <!-- Selection chrome, circular handles & circular optical precision loupe -->
     <Canvas x:Name="SelectionLayer" IsHitTestVisible="False">
-      <Rectangle x:Name="SelectionRectOutline" Stroke="#38BDF8" StrokeThickness="2" Visibility="Collapsed"/>
-      <Ellipse x:Name="SelectionEllipseOutline" Stroke="#38BDF8" StrokeThickness="2" Visibility="Collapsed"/>
-      <Polyline x:Name="FreeformOutline" Stroke="#38BDF8" StrokeThickness="2.2" StrokeDashArray="4 2" Visibility="Collapsed"/>
+      <Rectangle x:Name="SelectionRectOutline" Stroke="#60A5FA" StrokeThickness="1.75" Visibility="Collapsed"/>
+      <Ellipse x:Name="SelectionEllipseOutline" Stroke="#60A5FA" StrokeThickness="1.75" Visibility="Collapsed"/>
+      <Polyline x:Name="FreeformOutline" Stroke="#60A5FA" StrokeThickness="2.2" StrokeDashArray="4 2" Visibility="Collapsed"/>
 
-      <!-- 8 crisp selection corner/midpoint handles -->
-      <Rectangle x:Name="HandleNW" Width="8" Height="8" Fill="#FFFFFF" Stroke="#0284C7" StrokeThickness="1.5" Visibility="Collapsed"/>
-      <Rectangle x:Name="HandleN"  Width="8" Height="8" Fill="#FFFFFF" Stroke="#0284C7" StrokeThickness="1.5" Visibility="Collapsed"/>
-      <Rectangle x:Name="HandleNE" Width="8" Height="8" Fill="#FFFFFF" Stroke="#0284C7" StrokeThickness="1.5" Visibility="Collapsed"/>
-      <Rectangle x:Name="HandleE"  Width="8" Height="8" Fill="#FFFFFF" Stroke="#0284C7" StrokeThickness="1.5" Visibility="Collapsed"/>
-      <Rectangle x:Name="HandleSE" Width="8" Height="8" Fill="#FFFFFF" Stroke="#0284C7" StrokeThickness="1.5" Visibility="Collapsed"/>
-      <Rectangle x:Name="HandleS"  Width="8" Height="8" Fill="#FFFFFF" Stroke="#0284C7" StrokeThickness="1.5" Visibility="Collapsed"/>
-      <Rectangle x:Name="HandleSW" Width="8" Height="8" Fill="#FFFFFF" Stroke="#0284C7" StrokeThickness="1.5" Visibility="Collapsed"/>
-      <Rectangle x:Name="HandleW"  Width="8" Height="8" Fill="#FFFFFF" Stroke="#0284C7" StrokeThickness="1.5" Visibility="Collapsed"/>
+      <!-- 8 sleek circular selection corner/midpoint handles -->
+      <Ellipse x:Name="HandleNW" Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
+      <Ellipse x:Name="HandleN"  Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
+      <Ellipse x:Name="HandleNE" Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
+      <Ellipse x:Name="HandleE"  Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
+      <Ellipse x:Name="HandleSE" Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
+      <Ellipse x:Name="HandleS"  Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
+      <Ellipse x:Name="HandleSW" Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
+      <Ellipse x:Name="HandleW"  Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
 
       <!-- Dimension / Window / Monitor Title Pill -->
-      <Border x:Name="InfoPill" Background="#EE0B1222" BorderBrush="#5238BDF8" BorderThickness="1"
-              CornerRadius="7" Padding="10,4" Visibility="Collapsed">
-        <TextBlock x:Name="TxtSelectionInfo" Foreground="#FFFFFF" FontSize="12" FontWeight="SemiBold"/>
+      <Border x:Name="InfoPill" Background="#F012151E" BorderBrush="#38FFFFFF" BorderThickness="1"
+              CornerRadius="8" Padding="10,4" Visibility="Collapsed" Effect="{DynamicResource PopShadow}">
+        <TextBlock x:Name="TxtSelectionInfo" Foreground="#F8FAFC" FontSize="12" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}"/>
       </Border>
 
-      <!-- Magnifier Loupe while dragging/hovering (clamped cleanly inside active monitor) -->
-      <Border x:Name="LoupeCard" Background="#F00A1120" BorderBrush="#6638BDF8" BorderThickness="1.25"
-              CornerRadius="12" Padding="8" Visibility="Collapsed" Effect="{DynamicResource PopShadow}">
-        <StackPanel>
-          <Grid Width="116" Height="116">
-            <Image x:Name="LoupeImage" Width="116" Height="116" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
-            <Rectangle Stroke="#80FFFFFF" StrokeThickness="1" Width="116" Height="116"/>
-            <Line X1="58" Y1="0" X2="58" Y2="116" Stroke="#AA38BDF8" StrokeThickness="1"/>
-            <Line X1="0" Y1="58" X2="116" Y2="58" Stroke="#AA38BDF8" StrokeThickness="1"/>
-            <Rectangle Width="10" Height="10" Stroke="#FACC15" StrokeThickness="1.5"/>
+      <!-- Premium Circular Optical Magnifier Loupe (CleanShot X / macOS style) -->
+      <StackPanel x:Name="LoupeCard" Visibility="Collapsed">
+        <Border Width="132" Height="132" CornerRadius="66" Background="#F412151E"
+                BorderBrush="#66FFFFFF" BorderThickness="2" HorizontalAlignment="Center"
+                Effect="{DynamicResource PopShadow}">
+          <Grid Width="124" Height="124" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid.Clip>
+              <EllipseGeometry Center="62,62" RadiusX="62" RadiusY="62"/>
+            </Grid.Clip>
+            <Image x:Name="LoupeImage" Width="124" Height="124" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+            <!-- Subtle optical crosshair rays pausing at center pixel -->
+            <Line X1="62" Y1="4" X2="62" Y2="55" Stroke="#58FFFFFF" StrokeThickness="1"/>
+            <Line X1="62" Y1="69" X2="62" Y2="120" Stroke="#58FFFFFF" StrokeThickness="1"/>
+            <Line X1="4" Y1="62" X2="55" Y2="62" Stroke="#58FFFFFF" StrokeThickness="1"/>
+            <Line X1="69" Y1="62" X2="120" Y2="62" Stroke="#58FFFFFF" StrokeThickness="1"/>
+            <!-- High-contrast dual-ring center pixel reticle -->
+            <Border Width="10" Height="10" BorderBrush="#FFFFFF" BorderThickness="1.5" CornerRadius="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Border BorderBrush="#B8000000" BorderThickness="1" CornerRadius="1"/>
+            </Border>
           </Grid>
-          <StackPanel Orientation="Horizontal" Margin="0,6,0,0" HorizontalAlignment="Center">
-            <Border x:Name="LoupeColorDot" Width="12" Height="12" CornerRadius="6" BorderBrush="#FFFFFF" BorderThickness="1" Margin="0,0,6,0" VerticalAlignment="Center"/>
-            <TextBlock x:Name="TxtLoupeInfo" Foreground="#E2E8F0" FontSize="11" FontFamily="{StaticResource MonoFont}"/>
+        </Border>
+        <!-- Detached sleek capsule readout below optical lens -->
+        <Border Background="#F412151E" BorderBrush="#38FFFFFF" BorderThickness="1"
+                CornerRadius="11" Padding="10,4.5" Margin="0,7,0,0" HorizontalAlignment="Center"
+                Effect="{DynamicResource PopShadow}">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Border x:Name="LoupeColorDot" Width="12" Height="12" CornerRadius="6" BorderBrush="#CCFFFFFF" BorderThickness="1.2" Margin="0,0,7,0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="TxtLoupeHex" Foreground="#FFFFFF" FontSize="11.5" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center"/>
+            <TextBlock x:Name="TxtLoupeCoords" Foreground="#8E98AE" FontSize="11" FontFamily="{StaticResource MonoFont}" Margin="7,0,0,0" VerticalAlignment="Center"/>
           </StackPanel>
-        </StackPanel>
-      </Border>
+        </Border>
+      </StackPanel>
     </Canvas>
 
     <!-- Live interactive annotation canvas placed directly over the selected area -->
     <Canvas x:Name="AnnotationHostLayer" Visibility="Collapsed">
-      <Border x:Name="AnnotationFrame" BorderBrush="#38BDF8" BorderThickness="2">
+      <Border x:Name="AnnotationFrame" BorderBrush="#60A5FA" BorderThickness="1.75">
         <ctrl:AnnotationCanvas x:Name="AnnotCanvas"/>
       </Border>
     </Canvas>
 
-    <!-- Monitor-aware Top Mode Switcher Bar (positioned on active monitor, never split across dual-screen bezel) -->
+    <!-- Monitor-aware Pre-Selection Floating Mode Dock + Detached Whisper Hint Pill -->
     <Canvas x:Name="ChromeCanvas">
-      <Border x:Name="TopModeBar"
-              Background="#F20B1222" BorderBrush="#4593C5FD" BorderThickness="1" CornerRadius="13"
-              Padding="10,7" Effect="{DynamicResource PopShadow}">
-        <StackPanel>
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-            <ToggleButton x:Name="ModeRegionBtn" Style="{StaticResource OverlayToolButton}" Width="Auto" Padding="10,0" Click="ModeSwitch_Click" Tag="Region">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE739;" Style="{StaticResource Icon}" Margin="0,0,6,0"/>
-                <TextBlock Text="{l:T Mode_Region}" FontSize="12" VerticalAlignment="Center"/>
+      <StackPanel x:Name="TopModeBar">
+        <Border Background="#F412151E" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="16"
+                Padding="7,6" HorizontalAlignment="Center" Effect="{DynamicResource PopShadow}">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <ToggleButton x:Name="ModeRegionBtn" Style="{StaticResource OverlayModePill}" Click="ModeSwitch_Click" Tag="Region">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{DynamicResource Geo_Region}" Style="{StaticResource VectorIcon}" Width="15" Height="15" Margin="0,0,7,0"/>
+                <TextBlock Text="{l:T Overlay_ShortRegion}" VerticalAlignment="Center"/>
               </StackPanel>
             </ToggleButton>
-            <ToggleButton x:Name="ModeCircularBtn" Style="{StaticResource OverlayToolButton}" Width="Auto" Padding="10,0" Click="ModeSwitch_Click" Tag="Circular">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xEA3A;" Style="{StaticResource Icon}" Margin="0,0,6,0"/>
-                <TextBlock Text="{l:T Mode_Circular}" FontSize="12" VerticalAlignment="Center"/>
+            <ToggleButton x:Name="ModeCircularBtn" Style="{StaticResource OverlayModePill}" Click="ModeSwitch_Click" Tag="Circular">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{DynamicResource Geo_Circle}" Style="{StaticResource VectorIcon}" Width="15" Height="15" Margin="0,0,7,0"/>
+                <TextBlock Text="{l:T Overlay_ShortCircle}" VerticalAlignment="Center"/>
               </StackPanel>
             </ToggleButton>
-            <ToggleButton x:Name="ModeFreeformBtn" Style="{StaticResource OverlayToolButton}" Width="Auto" Padding="10,0" Click="ModeSwitch_Click" Tag="Freeform">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xEE56;" Style="{StaticResource Icon}" Margin="0,0,6,0"/>
-                <TextBlock Text="{l:T Mode_Freeform}" FontSize="12" VerticalAlignment="Center"/>
+            <ToggleButton x:Name="ModeFreeformBtn" Style="{StaticResource OverlayModePill}" Click="ModeSwitch_Click" Tag="Freeform">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{DynamicResource Geo_Lasso}" Style="{StaticResource VectorIcon}" Width="15" Height="15" Margin="0,0,7,0"/>
+                <TextBlock Text="{l:T Overlay_ShortLasso}" VerticalAlignment="Center"/>
               </StackPanel>
             </ToggleButton>
-            <ToggleButton x:Name="ModeWindowBtn" Style="{StaticResource OverlayToolButton}" Width="Auto" Padding="10,0" Click="ModeSwitch_Click" Tag="Window">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE737;" Style="{StaticResource Icon}" Margin="0,0,6,0"/>
-                <TextBlock Text="{l:T Mode_Window}" FontSize="12" VerticalAlignment="Center"/>
+            <ToggleButton x:Name="ModeWindowBtn" Style="{StaticResource OverlayModePill}" Click="ModeSwitch_Click" Tag="Window">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{DynamicResource Geo_Window}" Style="{StaticResource VectorIcon}" Width="15" Height="15" Margin="0,0,7,0"/>
+                <TextBlock Text="{l:T Overlay_ShortWindow}" VerticalAlignment="Center"/>
               </StackPanel>
             </ToggleButton>
-            <ToggleButton x:Name="ModeMonitorBtn" Style="{StaticResource OverlayToolButton}" Width="Auto" Padding="10,0" Click="ModeSwitch_Click" Tag="Monitor">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE7F4;" Style="{StaticResource Icon}" Margin="0,0,6,0"/>
-                <TextBlock Text="{l:T Mode_Monitor}" FontSize="12" VerticalAlignment="Center"/>
+            <ToggleButton x:Name="ModeMonitorBtn" Style="{StaticResource OverlayModePill}" Click="ModeSwitch_Click" Tag="Monitor">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{DynamicResource Geo_Monitor}" Style="{StaticResource VectorIcon}" Width="15" Height="15" Margin="0,0,7,0"/>
+                <TextBlock Text="{l:T Overlay_ShortMonitor}" VerticalAlignment="Center"/>
               </StackPanel>
             </ToggleButton>
-            <ToggleButton x:Name="ModeFullBtn" Style="{StaticResource OverlayToolButton}" Width="Auto" Padding="10,0" Click="ModeSwitch_Click" Tag="FullScreen">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE740;" Style="{StaticResource Icon}" Margin="0,0,6,0"/>
-                <TextBlock Text="{l:T Mode_FullScreen}" FontSize="12" VerticalAlignment="Center"/>
+            <ToggleButton x:Name="ModeFullBtn" Style="{StaticResource OverlayModePill}" Click="ModeSwitch_Click" Tag="FullScreen">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{DynamicResource Geo_AllScreens}" Style="{StaticResource VectorIcon}" Width="15" Height="15" Margin="0,0,7,0"/>
+                <TextBlock Text="{l:T Overlay_ShortFull}" VerticalAlignment="Center"/>
               </StackPanel>
             </ToggleButton>
-            <Rectangle Width="1" Height="20" Fill="#2DFFFFFF" Margin="6,0"/>
-            <Button Style="{StaticResource OverlayActionButton}" Click="Cancel_Click" ToolTip="{l:T Tool_Close}">
-              <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" Foreground="#FCA5A5"/>
+
+            <Rectangle Width="1" Height="22" Fill="#26FFFFFF" Margin="8,0"/>
+
+            <Button Style="{StaticResource OverlayActionButton}" Width="34" Height="34" MinWidth="34" Padding="0"
+                    Click="CopyHoverColor_Click" ToolTip="{l:T Mode_ColorPicker}">
+              <Path Data="{DynamicResource Geo_Eyedropper}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+            </Button>
+            <Button Style="{StaticResource OverlayActionButton}" Width="34" Height="34" MinWidth="34" Padding="0"
+                    Click="Cancel_Click" ToolTip="{l:T Tool_Close}" Foreground="#94A3B8">
+              <Path Data="{DynamicResource Geo_Close}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
             </Button>
           </StackPanel>
-          <TextBlock x:Name="TxtModeHint" Text="{l:T Overlay_DragHint}" Foreground="#94A3B8" FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,0"/>
-        </StackPanel>
-      </Border>
+        </Border>
+
+        <!-- Detached Whisper Hint Pill -->
+        <Border Background="#D812151E" BorderBrush="#24FFFFFF" BorderThickness="1" CornerRadius="10"
+                Padding="13,4.5" Margin="0,8,0,0" HorizontalAlignment="Center" IsHitTestVisible="False">
+          <TextBlock x:Name="TxtModeHint" Text="{l:T Overlay_DragHint}" Foreground="#B4BECD" FontSize="11.5" FontWeight="Medium"/>
+        </Border>
+      </StackPanel>
     </Canvas>
 
-    <!-- Floating Screenshot-HD-Style Annotation & Action Toolbar (clamped cleanly inside active monitor) -->
+    <!-- Redesigned Floating Studio Annotation & Action Dock (Obsidian Glass + Custom SVG Vector Icons) -->
     <Canvas x:Name="ToolbarLayer" Visibility="Collapsed">
-      <Border x:Name="FloatingToolbar" Background="#F40B1222" BorderBrush="#4893C5FD" BorderThickness="1"
-              CornerRadius="13" Padding="10,8" Effect="{DynamicResource PopShadow}">
+      <Border x:Name="FloatingToolbar" Background="#F512151E" BorderBrush="#33FFFFFF" BorderThickness="1"
+              CornerRadius="16" Padding="10,8" Effect="{DynamicResource PopShadow}">
         <StackPanel>
-          <!-- Row 1: Annotation tools + Actions -->
+          <!-- Row 1: Annotation tools (SVG vector icons) + Smart Actions -->
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <ToggleButton x:Name="BtnSelect" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Select" ToolTip="{l:T Tool_Select}">
-              <TextBlock Text="&#xE8B0;" Style="{StaticResource Icon}"/>
+              <Path Data="{DynamicResource Geo_Cursor}" Style="{StaticResource VectorIcon}"/>
             </ToggleButton>
             <ToggleButton x:Name="BtnSpotlight" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="SpotlightDim" ToolTip="{l:T Tool_SpotlightDim}">
-              <TextBlock Text="&#xE706;" Style="{StaticResource Icon}"/>
+              <Path Data="{DynamicResource Geo_Spotlight}" Style="{StaticResource VectorIcon}"/>
             </ToggleButton>
             <ToggleButton x:Name="BtnBlur" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Blur" ToolTip="{l:T Tool_Blur}">
-              <TextBlock Text="&#xEB42;" Style="{StaticResource Icon}"/>
+              <Path Data="{DynamicResource Geo_Blur}" Style="{StaticResource VectorIcon}"/>
             </ToggleButton>
             <ToggleButton x:Name="BtnPixelate" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Pixelate" ToolTip="{l:T Tool_Pixelate}">
-              <TextBlock Text="&#xE80A;" Style="{StaticResource Icon}"/>
+              <Path Data="{DynamicResource Geo_Pixelate}" Style="{StaticResource VectorIcon}"/>
             </ToggleButton>
-            <Rectangle Width="1" Height="22" Fill="#2BFFFFFF" Margin="5,0"/>
+            <Rectangle Width="1" Height="22" Fill="#24FFFFFF" Margin="5,0"/>
             <ToggleButton x:Name="BtnArrow" Style="{StaticResource OverlayToolButton}" IsChecked="True" Click="Tool_Click" Tag="Arrow" ToolTip="{l:T Tool_Arrow}">
-              <TextBlock Text="&#xE72A;" Style="{StaticResource Icon}"/>
+              <Path Data="{DynamicResource Geo_Arrow}" Style="{StaticResource VectorIcon}"/>
             </ToggleButton>
             <ToggleButton x:Name="BtnRect" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Rectangle" ToolTip="{l:T Tool_Rectangle}">
-              <TextBlock Text="&#xE739;" Style="{StaticResource Icon}"/>
+              <Path Data="{DynamicResource Geo_Rect}" Style="{StaticResource VectorIcon}"/>
             </ToggleButton>
             <ToggleButton x:Name="BtnEllipse" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Ellipse" ToolTip="{l:T Tool_Ellipse}">
-              <TextBlock Text="&#xEA3A;" Style="{StaticResource Icon}"/>
+              <Path Data="{DynamicResource Geo_Circle}" Style="{StaticResource VectorIcon}"/>
             </ToggleButton>
             <ToggleButton x:Name="BtnLine" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Line" ToolTip="{l:T Tool_Line}">
-              <TextBlock Text="&#xE94E;" Style="{StaticResource Icon}"/>
+              <Path Data="{DynamicResource Geo_Line}" Style="{StaticResource VectorIcon}"/>
+            </ToggleButton>
+            <ToggleButton x:Name="BtnMeasure" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Measure" ToolTip="{l:T Tool_Measure}">
+              <Path Data="{DynamicResource Geo_Ruler}" Style="{StaticResource VectorIcon}"/>
             </ToggleButton>
             <ToggleButton x:Name="BtnPen" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Pen" ToolTip="{l:T Tool_Pen}">
-              <TextBlock Text="&#xEE56;" Style="{StaticResource Icon}"/>
+              <Path Data="{DynamicResource Geo_Pen}" Style="{StaticResource VectorIcon}"/>
             </ToggleButton>
             <ToggleButton x:Name="BtnHighlight" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Highlighter" ToolTip="{l:T Tool_Highlighter}">
-              <TextBlock Text="&#xE7E6;" Style="{StaticResource Icon}"/>
+              <Path Data="{DynamicResource Geo_Highlight}" Style="{StaticResource VectorIcon}"/>
             </ToggleButton>
             <ToggleButton x:Name="BtnText" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Text" ToolTip="{l:T Tool_Text}">
-              <TextBlock Text="&#xE8D2;" Style="{StaticResource Icon}"/>
+              <Path Data="{DynamicResource Geo_Text}" Style="{StaticResource VectorIcon}"/>
             </ToggleButton>
             <ToggleButton x:Name="BtnStep" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="StepMarker" ToolTip="{l:T Tool_StepMarker}">
               <TextBlock Text="1·2" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center"/>
             </ToggleButton>
 
-            <Rectangle Width="1" Height="22" Fill="#2BFFFFFF" Margin="5,0"/>
-            <Button Style="{StaticResource OverlayActionButton}" Click="Reselect_Click" ToolTip="{l:T Overlay_Reselect}">
-              <TextBlock Text="&#xE7A8;" Style="{StaticResource Icon}"/>
+            <Rectangle Width="1" Height="22" Fill="#24FFFFFF" Margin="5,0"/>
+            <Button Style="{StaticResource OverlayActionButton}" Width="34" MinWidth="34" Padding="0" Click="Reselect_Click" ToolTip="{l:T Overlay_Reselect}">
+              <Path Data="{DynamicResource Geo_Reselect}" Style="{StaticResource VectorIcon}"/>
             </Button>
-            <Button Style="{StaticResource OverlayActionButton}" Click="Undo_Click" ToolTip="{l:T Tool_Undo}">
-              <TextBlock Text="&#xE7A7;" Style="{StaticResource Icon}"/>
+            <Button Style="{StaticResource OverlayActionButton}" Width="34" MinWidth="34" Padding="0" Click="Undo_Click" ToolTip="{l:T Tool_Undo}">
+              <Path Data="{DynamicResource Geo_Undo}" Style="{StaticResource VectorIcon}"/>
             </Button>
-            <Button Style="{StaticResource OverlayActionButton}" Click="Redo_Click" ToolTip="{l:T Tool_Redo}">
-              <TextBlock Text="&#xE7A6;" Style="{StaticResource Icon}"/>
+            <Button Style="{StaticResource OverlayActionButton}" Width="34" MinWidth="34" Padding="0" Click="Redo_Click" ToolTip="{l:T Tool_Redo}">
+              <Path Data="{DynamicResource Geo_Redo}" Style="{StaticResource VectorIcon}"/>
             </Button>
 
-            <Rectangle Width="1" Height="22" Fill="#2BFFFFFF" Margin="5,0"/>
-            <Button x:Name="BtnOcr" Style="{StaticResource OverlayActionButton}" Click="Ocr_Click" ToolTip="{l:T Tool_Ocr}">
-              <TextBlock Text="OCR" FontSize="11" FontWeight="Bold"/>
+            <Rectangle Width="1" Height="22" Fill="#24FFFFFF" Margin="5,0"/>
+            <Button x:Name="BtnOcr" Style="{StaticResource OverlayActionButton}" Padding="7,0" Click="Ocr_Click" ToolTip="{l:T Tool_Ocr}">
+              <TextBlock Text="OCR" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
             </Button>
-            <Button x:Name="BtnPin" Style="{StaticResource OverlayActionButton}" Click="Pin_Click" ToolTip="{l:T Tool_Pin}">
-              <TextBlock Text="&#xE718;" Style="{StaticResource Icon}"/>
+            <Button x:Name="BtnQr" Style="{StaticResource OverlayActionButton}" Width="34" MinWidth="34" Padding="0" Click="Qr_Click" ToolTip="{l:T Tool_Qr}">
+              <Path Data="{DynamicResource Geo_Qr}" Style="{StaticResource VectorIcon}"/>
             </Button>
-            <Button Style="{StaticResource OverlayActionButton}" Click="OpenEditor_Click" ToolTip="{l:T Tool_OpenEditor}">
-              <TextBlock Text="&#xE70F;" Style="{StaticResource Icon}"/>
+            <Button x:Name="BtnPin" Style="{StaticResource OverlayActionButton}" Width="34" MinWidth="34" Padding="0" Click="Pin_Click" ToolTip="{l:T Tool_Pin}">
+              <Path Data="{DynamicResource Geo_Pin}" Style="{StaticResource VectorIcon}"/>
             </Button>
-            <Button Style="{StaticResource OverlayActionButton}" Click="Save_Click" ToolTip="{l:T Tool_Save}">
-              <TextBlock Text="&#xE74E;" Style="{StaticResource Icon}"/>
+            <Button Style="{StaticResource OverlayActionButton}" Width="34" MinWidth="34" Padding="0" Click="OpenEditor_Click" ToolTip="{l:T Tool_OpenEditor}">
+              <Path Data="{DynamicResource Geo_Studio}" Style="{StaticResource VectorIcon}"/>
             </Button>
-            <Button Style="{StaticResource PrimaryButton}" MinHeight="32" Height="32" Padding="12,0" Margin="4,0,2,0" Click="Copy_Click" ToolTip="{l:T Tool_Copy}">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE73E;" Style="{StaticResource Icon}" FontSize="12.5" Margin="0,0,5,0"/>
-                <TextBlock Text="{l:T Home_Copy}" FontSize="12"/>
+            <Button Style="{StaticResource OverlayActionButton}" Width="34" MinWidth="34" Padding="0" Click="Save_Click" ToolTip="{l:T Tool_Save}">
+              <Path Data="{DynamicResource Geo_Save}" Style="{StaticResource VectorIcon}"/>
+            </Button>
+            <Button Style="{StaticResource PrimaryButton}" MinHeight="32" Height="32" Padding="13,0" Margin="5,0,2,0" Click="Copy_Click" ToolTip="{l:T Tool_Copy}">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{DynamicResource Geo_Check}" Style="{StaticResource VectorIcon}" Width="14" Height="14" Margin="0,0,6,0"/>
+                <TextBlock Text="{l:T Home_Copy}" FontSize="12" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
-            <Button Style="{StaticResource OverlayActionButton}" Click="Cancel_Click" ToolTip="{l:T Tool_Close}">
-              <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" Foreground="#FCA5A5"/>
+            <Button Style="{StaticResource OverlayActionButton}" Width="32" MinWidth="32" Padding="0" Click="Cancel_Click" ToolTip="{l:T Tool_Close}" Foreground="#94A3B8">
+              <Path Data="{DynamicResource Geo_Close}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
             </Button>
           </StackPanel>
 
-          <!-- Row 2: Active color swatches, active S/M/L stroke toggle, sequential step number, frame & watermark -->
-          <StackPanel Orientation="Horizontal" Margin="2,7,2,0" VerticalAlignment="Center">
+          <!-- Row 2: Curated studio palette, stroke size, sequential step counter, and labeled Studio Frame & Watermark chips -->
+          <StackPanel Orientation="Horizontal" Margin="2,8,2,0" VerticalAlignment="Center">
             <StackPanel x:Name="ColorSwatches" Orientation="Horizontal" VerticalAlignment="Center"/>
-            <Rectangle Width="1" Height="18" Fill="#2BFFFFFF" Margin="8,0"/>
+            <Rectangle Width="1" Height="18" Fill="#24FFFFFF" Margin="8,0"/>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <ToggleButton x:Name="BtnThickS" Style="{StaticResource OverlayToolButton}" Width="26" Height="24" Click="Thickness_Click" Tag="2" Content="S" FontSize="11" FontWeight="SemiBold"/>
-              <ToggleButton x:Name="BtnThickM" Style="{StaticResource OverlayToolButton}" Width="26" Height="24" Click="Thickness_Click" Tag="4" Content="M" FontSize="11" FontWeight="SemiBold"/>
-              <ToggleButton x:Name="BtnThickL" Style="{StaticResource OverlayToolButton}" Width="26" Height="24" Click="Thickness_Click" Tag="7" Content="L" FontSize="11" FontWeight="SemiBold"/>
+              <ToggleButton x:Name="BtnThickS" Style="{StaticResource OverlayChipToggle}" Width="28" Padding="0" Click="Thickness_Click" Tag="2" Content="S"/>
+              <ToggleButton x:Name="BtnThickM" Style="{StaticResource OverlayChipToggle}" Width="28" Padding="0" Click="Thickness_Click" Tag="4" Content="M"/>
+              <ToggleButton x:Name="BtnThickL" Style="{StaticResource OverlayChipToggle}" Width="28" Padding="0" Click="Thickness_Click" Tag="7" Content="L"/>
             </StackPanel>
-            <Rectangle Width="1" Height="18" Fill="#2BFFFFFF" Margin="8,0"/>
+            <Rectangle Width="1" Height="18" Fill="#24FFFFFF" Margin="8,0"/>
             <!-- Sequential Step Starting Number Control -->
-            <Border Background="#18263F" BorderBrush="#334B72" BorderThickness="1" CornerRadius="7" Padding="6,2" VerticalAlignment="Center">
+            <Border Background="#181D2B" BorderBrush="#2F374C" BorderThickness="1" CornerRadius="8" Padding="6,2" VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="{l:T Overlay_StepStartShort}" Foreground="#93C5FD" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="2,0,5,0"/>
+                <TextBlock Text="{l:T Overlay_StepStartShort}" Foreground="#9EB4FF" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="2,0,5,0"/>
                 <Button Style="{StaticResource OverlayActionButton}" Width="22" Height="22" MinWidth="22" Padding="0" Click="StepMinus_Click" Content="-"/>
-                <TextBox x:Name="TxtStepNum" Width="34" Height="22" Text="1" Foreground="#FFFFFF" Background="#0C1322"
-                         BorderBrush="#38BDF8" BorderThickness="1" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                <TextBox x:Name="TxtStepNum" Width="34" Height="22" Text="1" Foreground="#FFFFFF" Background="#0D1018"
+                         BorderBrush="#4F6BF6" BorderThickness="1" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                          FontWeight="Bold" FontSize="12" TextChanged="TxtStepNum_TextChanged"/>
                 <Button Style="{StaticResource OverlayActionButton}" Width="22" Height="22" MinWidth="22" Padding="0" Click="StepPlus_Click" Content="+"/>
                 <Button Style="{StaticResource OverlayActionButton}" Width="24" Height="22" MinWidth="24" Padding="0" Margin="2,0,0,0" Click="StepReset_Click" ToolTip="{l:T Tool_ResetStep}">
-                  <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="11"/>
+                  <Path Data="{DynamicResource Geo_Reset}" Style="{StaticResource VectorIcon}" Width="12" Height="12"/>
                 </Button>
               </StackPanel>
             </Border>
-            <Rectangle Width="1" Height="18" Fill="#2BFFFFFF" Margin="8,0"/>
-            <!-- Presentation Frame & Corporate Watermark quick toggles -->
-            <ToggleButton x:Name="BtnBeautyFrame" Style="{StaticResource OverlayToolButton}" Height="24" Width="28" Click="BeautyFrame_Click" ToolTip="{l:T Tool_BeautyFrame}">
-              <TextBlock Text="&#xE7C4;" Style="{StaticResource Icon}" FontSize="12"/>
+            <Rectangle Width="1" Height="18" Fill="#24FFFFFF" Margin="8,0"/>
+            <!-- Labeled Studio Frame & Corporate Watermark chips -->
+            <ToggleButton x:Name="BtnBeautyFrame" Style="{StaticResource OverlayChipToggle}" Click="BeautyFrame_Click" ToolTip="{l:T Tool_BeautyFrame}">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{DynamicResource Geo_Frame}" Style="{StaticResource VectorIcon}" Width="13" Height="13" Margin="0,0,6,0"/>
+                <TextBlock Text="{l:T Overlay_ChipFrame}" VerticalAlignment="Center"/>
+              </StackPanel>
             </ToggleButton>
-            <ToggleButton x:Name="BtnWatermark" Style="{StaticResource OverlayToolButton}" Height="24" Width="28" Click="Watermark_Click" ToolTip="{l:T Tool_Watermark}">
-              <TextBlock Text="&#xE8EC;" Style="{StaticResource Icon}" FontSize="12"/>
+            <ToggleButton x:Name="BtnWatermark" Style="{StaticResource OverlayChipToggle}" Click="Watermark_Click" ToolTip="{l:T Tool_Watermark}">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{DynamicResource Geo_Watermark}" Style="{StaticResource VectorIcon}" Width="13" Height="13" Margin="0,0,6,0"/>
+                <TextBlock Text="{l:T Overlay_ChipWatermark}" VerticalAlignment="Center"/>
+              </StackPanel>
             </ToggleButton>
           </StackPanel>
         </StackPanel>

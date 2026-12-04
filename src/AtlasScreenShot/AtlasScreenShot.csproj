@@ -2,7 +2,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net48</TargetFramework>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>disable</Nullable>
@@ -12,7 +13,7 @@
     <RootNamespace>Atlas.ScreenShot</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
     <FileVersion>$(Version).0</FileVersion>
     <Deterministic>true</Deterministic>
@@ -20,21 +21,17 @@
     <Authors>Sergio Sant'Ana Júnior</Authors>
     <Company>Jornada 365</Company>
     <Product>Atlas ScreenShot</Product>
-    <Description>Lightweight open-source Windows screenshot and annotation suite with MSI and Intune ADMX/ADML support.</Description>
+    <Description>Self-contained open-source Windows screen capture, Studio annotation, OCR &amp; QR suite with MSI and Intune ADMX/ADML support.</Description>
     <Copyright>Copyright (c) 2026 Sergio Sant'Ana Júnior - Jornada 365 - MIT License</Copyright>
     <PackageProjectUrl>https://github.com/sesantanajr/Atlas-ScreenShot</PackageProjectUrl>
     <NeutralLanguage>en</NeutralLanguage>
-    <PlatformTarget>AnyCPU</PlatformTarget>
-    <Prefer32Bit>false</Prefer32Bit>
     <DebugType>embedded</DebugType>
     <PathMap>$(MSBuildProjectDirectory)=src/AtlasScreenShot</PathMap>
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="System.Runtime.Serialization" />
-    <Reference Include="System.IO.Compression" />
-    <Reference Include="System.IO.Compression.FileSystem" />
-    <Reference Include="System.Net.Http" />
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
+    <PackageReference Include="ZXing.Net" Version="0.16.9" />
   </ItemGroup>
 
   <ItemGroup>

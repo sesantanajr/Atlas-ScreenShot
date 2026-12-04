@@ -25,6 +25,7 @@ namespace Atlas.ScreenShot.Core
         Rectangle,
         Ellipse,
         Line,
+        Measure,
         Pen,
         Highlighter,
         Text,
@@ -158,6 +159,7 @@ namespace Atlas.ScreenShot.Core
         {
             if (string.Equals(value, "JPEG", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(value, "JPG", StringComparison.OrdinalIgnoreCase)) return "JPEG";
+            if (string.Equals(value, "WEBP", StringComparison.OrdinalIgnoreCase)) return "WEBP";
             if (string.Equals(value, "BMP", StringComparison.OrdinalIgnoreCase)) return "BMP";
             return "PNG";
         }
