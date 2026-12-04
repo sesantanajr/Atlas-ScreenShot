@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using Atlas.ScreenShot.Localization;
@@ -12,6 +13,7 @@ namespace Atlas.ScreenShot.Core
         private WinForms.NotifyIcon _notifyIcon;
         private WinForms.Timer _singleClickTimer;
         private readonly Action<CaptureMode, int> _onCaptureRequested;
+        private readonly Action _onQuickOcrRequested;
         private readonly Action _onColorPickerRequested;
         private readonly Action _onOpenMainWindow;
         private readonly Action _onOpenSettings;
@@ -20,6 +22,7 @@ namespace Atlas.ScreenShot.Core
 
         public TrayService(
             Action<CaptureMode, int> onCaptureRequested,
+            Action onQuickOcrRequested,
             Action onColorPickerRequested,
             Action onOpenMainWindow,
             Action onOpenSettings,
@@ -27,6 +30,7 @@ namespace Atlas.ScreenShot.Core
             Action onExitRequested)
         {
             _onCaptureRequested = onCaptureRequested;
+            _onQuickOcrRequested = onQuickOcrRequested;
             _onColorPickerRequested = onColorPickerRequested;
             _onOpenMainWindow = onOpenMainWindow;
             _onOpenSettings = onOpenSettings;
@@ -89,12 +93,24 @@ namespace Atlas.ScreenShot.Core
                 delayMenu.DropDownItems.Add(CreateItem($"{capturedSec}s", () => _onCaptureRequested(eff.GetCaptureModeEnum(), capturedSec)));
             }
             menu.Items.Add(delayMenu);
+            if (!eff.DisableOcr && _onQuickOcrRequested != null)
+                menu.Items.Add(CreateItem(Loc.Get("Tray_QuickOcr"), _onQuickOcrRequested));
             menu.Items.Add(CreateItem(Loc.Get("Tray_ColorPicker"), _onColorPickerRequested));
 
             menu.Items.Add(new WinForms.ToolStripSeparator());
             menu.Items.Add(CreateItem(Loc.Get("Tray_OpenApp"), _onOpenMainWindow));
             menu.Items.Add(CreateItem(Loc.Get("Tray_Settings"), _onOpenSettings));
-            menu.Items.Add(CreateItem(Loc.Get("Tray_CheckUpdates"), _onCheckUpdates));
+            if (!eff.HideUpdateSettings)
+                menu.Items.Add(CreateItem(Loc.Get("Tray_CheckUpdates"), _onCheckUpdates));
+            if (!string.IsNullOrWhiteSpace(eff.CustomSupportUrl))
+            {
+                string supLabel = string.IsNullOrWhiteSpace(eff.CustomSupportLabel) ? Loc.Get("Header_SupportDefault") : eff.CustomSupportLabel;
+                string supUrl = eff.CustomSupportUrl;
+                menu.Items.Add(CreateItem(supLabel, () =>
+                {
+                    try { Process.Start(new ProcessStartInfo(supUrl) { UseShellExecute = true }); } catch { }
+                }));
+            }
             menu.Items.Add(new WinForms.ToolStripSeparator());
             if (eff.PreventUserExit)
             {
@@ -107,7 +123,10 @@ namespace Atlas.ScreenShot.Core
             }
 
             _notifyIcon.ContextMenuStrip = menu;
-            _notifyIcon.Text = $"Atlas ScreenShot ({eff.PrimaryPrintHotkey})";
+            string rawTip = string.IsNullOrWhiteSpace(eff.CompanyName)
+                ? $"Atlas ScreenShot ({eff.PrimaryPrintHotkey})"
+                : $"Atlas ScreenShot · {eff.CompanyName} ({eff.PrimaryPrintHotkey})";
+            _notifyIcon.Text = rawTip.Length > 63 ? rawTip.Substring(0, 62) + "…" : rawTip;
         }
 
         private WinForms.ToolStripMenuItem CreateItem(string text, Action action)

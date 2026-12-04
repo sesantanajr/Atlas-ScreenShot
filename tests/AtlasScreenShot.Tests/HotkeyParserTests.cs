@@ -7,12 +7,26 @@ namespace Atlas.ScreenShot.Tests
     {
         [Theory]
         [InlineData("PrintScreen", "PrintScreen")]
+        [InlineData("Print Screen", "PrintScreen")]
+        [InlineData("Print-Screen", "PrintScreen")]
+        [InlineData("Print", "PrintScreen")]
+        [InlineData("PrtSc", "PrintScreen")]
+        [InlineData("PrtScn", "PrintScreen")]
+        [InlineData("SysRq", "PrintScreen")]
+        [InlineData("Impr Pant", "PrintScreen")]
+        [InlineData("Fn+Print", "PrintScreen")]
+        [InlineData("Fn+PrintScreen", "PrintScreen")]
+        [InlineData("Print+Fn", "PrintScreen")]
+        [InlineData("Ctrl+Fn+Print", "Ctrl+PrintScreen")]
         [InlineData("Alt+PrintScreen", "Alt+PrintScreen")]
         [InlineData("Ctrl+PrintScreen", "Ctrl+PrintScreen")]
+        [InlineData("Shift+PrintScreen", "Shift+PrintScreen")]
         [InlineData("Ctrl+Shift+S", "Ctrl+Shift+S")]
+        [InlineData("Ctrl+Shift+O", "Ctrl+Shift+O")]
         [InlineData("Ctrl+Shift+C", "Ctrl+Shift+C")]
         [InlineData("Ctrl+Alt+PrintScreen", "Ctrl+Alt+PrintScreen")]
         [InlineData("Shift+F10", "Shift+F10")]
+        [InlineData("F12", "F12")]
         public void TryParseAndFormat_RoundTripsCleanly(string input, string expected)
         {
             Assert.True(HotkeyBinding.TryParse(input, out var binding));
@@ -25,6 +39,14 @@ namespace Atlas.ScreenShot.Tests
         {
             Assert.False(HotkeyBinding.TryParse("", out _));
             Assert.False(HotkeyBinding.TryParse("Ctrl+Shift", out _));
+            Assert.False(HotkeyBinding.TryParse("Ctrl+InvalidKeyName", out _));
+        }
+
+        [Fact]
+        public void NormalizeShortcutOrDefault_FallsBackCleanly()
+        {
+            Assert.Equal("PrintScreen", HotkeyBinding.NormalizeShortcutOrDefault("Fn + Print Screen", "F12"));
+            Assert.Equal("PrintScreen", HotkeyBinding.NormalizeShortcutOrDefault("invalid", "PrintScreen"));
         }
     }
 }

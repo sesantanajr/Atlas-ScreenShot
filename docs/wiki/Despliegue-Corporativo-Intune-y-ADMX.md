@@ -2,19 +2,23 @@
   <a href="Enterprise-Intune-and-ADMX-Policies">🇺🇸 English</a> · <a href="Implantacao-Corporativa-Intune-e-ADMX">🇧🇷 Português (Brasil)</a> · <strong>🇪🇸 Español</strong>
 </p>
 
-> [Inicio de la Wiki](Inicio-ES) › **Capítulo 5: Despliegue Corporativo (Intune y 28 ADMX)**
+> [Inicio de la Wiki](Inicio-ES) › **Capítulo 5: Despliegue Corporativo (Intune y 36 ADMX)**
 
-# 5. Despliegue Corporativo — Microsoft Intune y 28 Directivas ADMX
+# 5. Despliegue Corporativo — Microsoft Intune, Marca Corporativa y 36 Directivas ADMX
 
-Atlas ScreenShot ofrece un **MSI autocontenido compatible con WDAC/AppLocker** (`C:\Program Files\Atlas ScreenShot\`), **28 directivas ADMX/ADML trilíngues**, persistencia anti-cierre Watchdog y scripts de Intune Proactive Remediations.
+Atlas ScreenShot v1.2.2 ofrece un **MSI autocontenido compatible con WDAC/AppLocker** (`C:\Program Files\Atlas ScreenShot\`), **36 directivas ADMX/ADML trilingües con recarga en vivo cada 5 segundos**, personalización de marca empresarial (`CompanyName`, logotipo y enlace de Soporte TI), motor híbrido `PrintScreen` para portátiles y ventanas elevadas, persistencia anti-cierre Watchdog y scripts de Intune Proactive Remediations.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/corporate-branding.png" alt="Personalización Corporativa ADMX y Directivas Activas" width="100%">
+</p>
 
 ---
 
 ## 1. Despliegue Intune LOB MSI
 
 ```powershell
-# Instalación silenciosa MSI (Intune LOB / Win32 / SCCM)
-msiexec /i Atlas-ScreenShot-1.2.1-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=es-ES THEME=Dark ACCENT=4F6BF6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
+# Instalación silenciosa MSI con Marca Corporativa opcional (Intune LOB / Win32 / SCCM)
+msiexec /i Atlas-ScreenShot-1.2.2-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=es-ES THEME=Dark ACCENT=4F6BF6 WORKFLOW=Annotate COMPANYNAME="Contoso Enterprise" SUPPORTLABEL="Soporte TI" SUPPORTURL="https://soporte.contoso.com" ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
 ```
 
 | Propiedad MSI | Predeterminado | Valores |
@@ -27,9 +31,9 @@ msiexec /i Atlas-ScreenShot-1.2.1-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRIN
 
 ---
 
-## 2. Importación de las 28 Directivas ADMX / ADML
+## 2. Importación de las 36 Directivas ADMX / ADML
 
-Importa `AtlasScreenShot.admx` y `AtlasScreenShot.adml` (`en-US`, `pt-BR`, `es-ES`) en **Intune › Devices › Configuration › Import ADMX** o cópialos al Central Store de GPO (`SYSVOL\...\PolicyDefinitions\`).
+Importa `AtlasScreenShot.admx` y `AtlasScreenShot.adml` (`en-US`, `pt-BR`, `es-ES`) en **Intune › Devices › Configuration › Import ADMX** o cópialos al Central Store de GPO (`SYSVOL\...\PolicyDefinitions\`). Incluye la nueva categoría **Personalización Corporativa y Marca** (`CompanyName`, `CustomLogoPath`, `CustomSupportUrl`, `HideUpdateSettings`, `HideAboutSection`) y recarga automática cada 5 segundos sin reiniciar.
 
 ```mermaid
 flowchart LR

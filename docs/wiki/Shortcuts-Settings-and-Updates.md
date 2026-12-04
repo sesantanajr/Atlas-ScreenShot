@@ -10,15 +10,16 @@ Every setting in Atlas ScreenShot takes effect live in real time — no restart 
 
 ---
 
-## Global Hotkeys & PrintScreen Replacement
+## Global Hotkeys, Hybrid PrintScreen Engine & Laptop Profiles
 
-Open **Hotkeys** in the sidebar to remap any of the 9 global shortcuts. Click a box and press your new combination, or press **`Backspace`** to unbind it.
+Open **Shortcuts** in the top navigation bar to remap all **10 global shortcuts** or apply a 1-click keyboard profile (**Desktop `PrintScreen`** or **Laptop `Ctrl+Shift+S / F12`**). Click any keycap box and press your shortcut (including `Fn+Print`!), or press **`Backspace`** to clear it.
 
 ![Global Hotkeys Settings](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/settings-hotkeys.png)
 
 | Action | Default Shortcut |
 | --- | --- |
-| Primary capture (default mode) | `PrintScreen` |
+| Primary capture (default mode) | `PrintScreen` (`Fn+Print` / `Shift+Print`) |
+| Direct Screen OCR (copy text offline) | `Ctrl+Shift+O` |
 | Capture rectangular area | `Ctrl+Shift+S` |
 | Capture circular area | `Ctrl+Shift+C` |
 | Capture window | `Alt+PrintScreen` |
@@ -26,10 +27,10 @@ Open **Hotkeys** in the sidebar to remap any of the 9 global shortcuts. Click a 
 | Capture all screens | `Ctrl+PrintScreen` |
 | Capture with delay timer | `Ctrl+Shift+D` |
 | Open Color Picker (`#HEX` / `RGB`) | `Ctrl+Shift+P` |
-| Open Atlas ScreenShot dashboard | `Ctrl+Shift+A` |
+| Open Atlas ScreenShot Hub | `Ctrl+Shift+A` |
 
 > [!NOTE]
-> Enabling **Replace default Windows PrintScreen key** synchronizes `PrintScreenKeyForSnippingEnabled` and hooks `VK_SNAPSHOT` before Windows Snipping Tool runs. Disabling the switch restores your original Windows setting cleanly.
+> **Hybrid Engine (`Win32 RegisterHotKey` + `WH_KEYBOARD_LL`):** Starting in `v1.2.2`, `PrintScreen` works across UIPI even over elevated Admin windows (`gpedit.msc`, `regedit`, Task Manager), handles `WM_KEYUP` / `VK_PRINT` / `SysRq` laptop keyboards, broadcasts `WM_SETTINGCHANGE` to release Windows 11 Snipping Tool immediately, and live-reloads ADMX policies every 5 seconds.
 
 ---
 
@@ -40,22 +41,23 @@ Open **Hotkeys** in the sidebar to remap any of the 9 global shortcuts. Click a 
 - **Default Capture Mode & Delay (`0s–30s`):** use 2s–10s delays to expand menus or tooltips before freezing the screen.
 - **Auto-Copy & Auto-Save:** automatically copy every completed capture to the clipboard and/or write it straight to disk.
 - **Smart Save Path:** expands Windows environment variables such as `%USERPROFILE%\Pictures\Atlas ScreenShot` or `%OneDriveCommercial%\Pictures\Screenshots`.
-- **Filename Tokens:** `{date}`, `{time}`, `{seq}` (default: `Atlas_{date}_{time}_{seq}`).
+- **Post-Capture Workflow (`v1.2.2`):** choose whether releasing the mouse opens annotations (*Annotate*), copies immediately (*Quick Copy*), saves & copies (*Quick Save*), or opens *Studio* (hold `Ctrl` on release for instant copy or `Alt` to force annotations).
+- **Filename Tokens:** `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`, `{seq}` (default: `Atlas_{date}_{time}_{seq}`).
 - **Default Format:** `PNG`, `WebP`, `JPEG`, or `BMP`.
 
 ---
 
 ## Appearance, Themes & Instant Languages
 
-- **3 Live Languages:** switch anytime between **English (`EN`)**, **Português (`PT`)**, and **Español (`ES`)** from the bottom-left pill in the sidebar.
-- **Themes:** **Dark (Obsidian-Graphite)**, **Light (Alabaster)**, or **Follow Windows theme** (quick Sun/Moon button in the sidebar footer).
+- **3 Live Languages:** switch anytime between **English (`EN`)**, **Português (`PT`)**, and **Español (`ES`)** from the top bar.
+- **Themes:** **Dark (Obsidian-Graphite)**, **Light (Alabaster)**, or **Follow Windows theme** (quick Sun/Moon button in the top bar).
 - **Accent Color:** 6 harmonious studio presets (default `#4F6BF6`) or any custom `#RRGGBB` hex code.
 
 ---
 
 ## Cryptographic GitHub Automatic Updates (SHA-256)
 
-Open **Updates** in the sidebar to inspect your current version, run on-demand checks, or adjust automatic update policies:
+Open **System** in the top navigation bar to inspect your current version, run on-demand checks, or adjust automatic update policies:
 
 ![Automatic Updates Screen](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/updates-intune.png)
 

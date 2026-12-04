@@ -13,8 +13,14 @@ namespace Atlas.ScreenShot.Core
         public const int WM_SYSKEYDOWN = 0x0104;
         public const int WM_SYSKEYUP = 0x0105;
         public const int WM_HOTKEY = 0x0312;
+        public const int WM_SETTINGCHANGE = 0x001A;
 
+        public const int VK_PRINT = 0x2A;
         public const int VK_SNAPSHOT = 0x2C;
+        public const uint LLKHF_EXTENDED = 0x01;
+        public const uint SMTO_ABORTIFHUNG = 0x0002;
+        public static readonly IntPtr HWND_BROADCAST = new IntPtr(0xFFFF);
+        public static readonly IntPtr HWND_MESSAGE = new IntPtr(-3);
         public const int VK_CONTROL = 0x11;
         public const int VK_LCONTROL = 0xA2;
         public const int VK_RCONTROL = 0xA3;
@@ -162,6 +168,9 @@ namespace Atlas.ScreenShot.Core
         [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
 
         [DllImport("user32.dll")]
         public static extern int GetSystemMetrics(int nIndex);

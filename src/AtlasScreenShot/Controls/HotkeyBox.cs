@@ -25,6 +25,7 @@ namespace Atlas.ScreenShot.Controls
         }
 
         public event Action<string> ShortcutRecorded;
+        private bool _recordedPrintOnDown;
 
         public HotkeyBox()
         {
@@ -85,13 +86,43 @@ namespace Atlas.ScreenShot.Controls
             if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) mods |= NativeMethods.MOD_SHIFT;
             if ((Keyboard.Modifiers & ModifierKeys.Windows) != 0) mods |= NativeMethods.MOD_WIN;
 
-            uint vk = key == Key.Snapshot ? NativeMethods.VK_SNAPSHOT : (uint)KeyInterop.VirtualKeyFromKey(key);
+            uint vk = (key == Key.Snapshot || key == Key.Print) ? NativeMethods.VK_SNAPSHOT : (uint)KeyInterop.VirtualKeyFromKey(key);
             if (vk == 0) return;
+
+            if (vk == NativeMethods.VK_SNAPSHOT)
+                _recordedPrintOnDown = true;
 
             var binding = new HotkeyBinding(mods, vk);
             string formatted = binding.Format();
             ShortcutText = formatted;
             ShortcutRecorded?.Invoke(formatted);
+        }
+
+        protected override void OnPreviewKeyUp(KeyEventArgs e)
+        {
+            Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (key == Key.Snapshot || key == Key.Print)
+            {
+                e.Handled = true;
+                if (_recordedPrintOnDown)
+                {
+                    _recordedPrintOnDown = false;
+                    return;
+                }
+
+                uint mods = 0;
+                if ((Keyboard.Modifiers & ModifierKeys.Control) != 0) mods |= NativeMethods.MOD_CONTROL;
+                if ((Keyboard.Modifiers & ModifierKeys.Alt) != 0) mods |= NativeMethods.MOD_ALT;
+                if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) mods |= NativeMethods.MOD_SHIFT;
+                if ((Keyboard.Modifiers & ModifierKeys.Windows) != 0) mods |= NativeMethods.MOD_WIN;
+
+                var binding = new HotkeyBinding(mods, NativeMethods.VK_SNAPSHOT);
+                string formatted = binding.Format();
+                ShortcutText = formatted;
+                ShortcutRecorded?.Invoke(formatted);
+                return;
+            }
+            base.OnPreviewKeyUp(e);
         }
     }
 }

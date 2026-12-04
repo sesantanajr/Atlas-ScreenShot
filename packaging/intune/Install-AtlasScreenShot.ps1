@@ -20,6 +20,11 @@ param(
     [int]$AutoStart = 1,
     [ValidateSet(0, 1)]
     [int]$ReplacePrintScreen = 1,
+    [ValidateSet("Annotate", "QuickCopy", "QuickSaveAndCopy", "OpenStudio")]
+    [string]$Workflow = "Annotate",
+    [string]$CompanyName = "",
+    [string]$SupportLabel = "",
+    [string]$SupportUrl = "",
     [string]$LogPath = "$env:ProgramData\Microsoft\IntuneManagementExtension\Logs\AtlasScreenShot-Install.log"
 )
 
@@ -46,8 +51,27 @@ $argsList = @(
     "THEME=$Theme",
     "ACCENT=$cleanAccent",
     "CAPTUREMODE=$CaptureMode",
-    "DELAYSECONDS=$DelaySeconds"
+    "DELAYSECONDS=$DelaySeconds",
+    "WORKFLOW=$Workflow"
 )
+if (-not [string]::IsNullOrWhiteSpace($CompanyName)) { $argsList += "COMPANYNAME=`"$CompanyName`"" }
+if (-not [string]::IsNullOrWhiteSpace($SupportLabel)) { $argsList += "SUPPORTLABEL=`"$SupportLabel`"" }
+if (-not [string]::IsNullOrWhiteSpace($SupportUrl)) { $argsList += "SUPPORTURL=`"$SupportUrl`"" }
 
 $proc = Start-Process -FilePath "msiexec.exe" -ArgumentList $argsList -Wait -PassThru
+
+# Ensure PrintScreen works immediately without reboot if an interactive user session is active
+if ($proc.ExitCode -eq 0 -and $AutoStart -eq 1) {
+    try {
+        $guardian = Get-ScheduledTask -TaskPath "\AtlasScreenShot\" -TaskName "AtlasScreenShot-Guardian" -ErrorAction SilentlyContinue
+        if ($guardian) {
+            Start-ScheduledTask -TaskPath "\AtlasScreenShot\" -TaskName "AtlasScreenShot-Guardian" -ErrorAction SilentlyContinue
+        } elseif ([Environment]::UserInteractive -and $env:USERNAME -notlike "*$") {
+            $exe = Join-Path $env:ProgramFiles "Atlas ScreenShot\AtlasScreenShot.exe"
+            if (Test-Path $exe) {
+                Start-Process -FilePath $exe -ArgumentList "--background" -WindowStyle Hidden
+            }
+        }
+    } catch { }
+}
 exit $proc.ExitCode

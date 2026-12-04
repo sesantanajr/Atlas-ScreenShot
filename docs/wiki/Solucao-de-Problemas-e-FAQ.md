@@ -16,17 +16,19 @@ A partir da `v1.2.1`, o Atlas ScreenShot inclui o runtime **`.NET 8.0 x64` 100% 
 ### O Atlas ScreenShot envia capturas ou telemetria para a nuvem?
 **Não.** Zero telemetria, zero analytics e zero upload na nuvem. O OCR (`Windows.Media.Ocr`) e o leitor QR (`ZXing.Net`) rodam 100% offline na memória local. A internet só é consultada se a verificação de atualizações no GitHub estiver ativa.
 
-### Como atualizar com segurança da `v1.2.0` para a `v1.2.1`?
-Baixe **`Atlas-ScreenShot-1.2.1-x64.msi`** em [GitHub Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest) e execute diretamente (ou `msiexec /i Atlas-ScreenShot-1.2.1-x64.msi /passive`). A `v1.2.1` corrige definitivamente os loops de fechar/reabrir que existiam na `v1.2.0`.
+### Como atualizar com segurança para a `v1.2.2`?
+Baixe **`Atlas-ScreenShot-1.2.2-x64.msi`** em [GitHub Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest) e execute diretamente (ou `msiexec /i Atlas-ScreenShot-1.2.2-x64.msi /passive`). A `v1.2.2` traz o novo motor híbrido `PrintScreen`, recarga ADMX ao vivo, personalização corporativa (36 políticas) e o Hub Minimalista.
 
 ---
 
 ## Problemas Comuns e Soluções Rápidas
 
-### 1. A tecla `PrintScreen` ainda abre a Ferramenta de Captura ou o OneDrive
-- Abra **Atlas ScreenShot › Teclas de Atalho** e confirme que **Substituir o botão PrintScreen padrão do Windows** está **ativado**.
-- Em **Configurações do Windows › Acessibilidade › Teclado**, desative *"Usar a tecla Print Screen para abrir a captura de tela"*.
-- Se o **OneDrive** interceptar o atalho, abra Configurações do OneDrive › **Sincronização e backup** e desative *"Salvar capturas de tela no OneDrive"*.
+### 1. A tecla `PrintScreen`, `Fn+Print` ou `Ctrl+Fn+Print` não respondia após configurar política ADMX
+Na versão **`v1.2.2`**, o motor de atalhos foi completamente reconstruído com **dupla camada híbrida (`Win32 RegisterHotKey` + `WH_KEYBOARD_LL`)**:
+- **Funciona sobre janelas de Administrador (`gpedit.msc`, `regedit`, Gerenciador de Tarefas, PowerShell Admin):** a camada `Win32 RegisterHotKey` não é bloqueada pelo UIPI do Windows.
+- **Notebooks com `Fn+Print` / `Ctrl+Fn+Print`:** o hook agora trata eventos `WM_KEYUP` / `WM_SYSKEYUP`, `VK_PRINT` (`0x2A`) e scan codes `SysRq` (`0x54`), além de habilitar fallback automático em `Shift+PrintScreen`.
+- **Recarga ADMX ao vivo:** alterações no Registro (`HKLM\Software\Policies\AtlasScreenShot` / `HKCU\...`) são aplicadas automaticamente em até **5 segundos** após `gpupdate /force` ou sincronização do Intune, sem reiniciar o aplicativo.
+- **Verificação rápida:** abra a aba **Atalhos** e confirme o selo verde **`Win32 HotKey + Hook`**, ou rode `AtlasScreenShot.exe --status` para inspecionar `hotkeyEngine` e `osHotkeysRegistered`. Se o **OneDrive** ainda interceptar a tecla, desative *"Salvar capturas de tela no OneDrive"* nas configurações do OneDrive.
 
 ### 2. O OCR informa que nenhum texto foi encontrado
 O OCR usa `Windows.Media.Ocr` nativo do Windows 10/11, que exige pelo menos um pacote de idioma OCR instalado. Verifique no PowerShell:

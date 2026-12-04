@@ -35,16 +35,20 @@ Pulsa **`1·2`** para colocar marcadores numerados consecutivos:
 
 ---
 
-## Editor Studio y Pegar y Editar (`Ctrl+V`)
+## Atlas Studio sin Bordes, OCR Directo (`Ctrl+Shift+O`) y Pegar (`Ctrl+V`)
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/studio-editor.png" alt="Atlas Studio sin Bordes con Fondo Aurora y Panel OCR Inline" width="100%">
+</p>
 
 > [!TIP]
-> ¿Ya tienes una imagen en el portapapeles? Abre el panel de Atlas ScreenShot y presiona **`Ctrl+V`** (o haz clic en **Pegar y Editar**) para abrirla directamente en el **Atlas Studio Editor**.
+> Presiona **`Ctrl+Shift+O`** para arrastrar sobre cualquier texto en pantalla y copiarlo al instante mediante OCR WinRT offline (`< 60 ms`). ¿Ya tienes una imagen en el portapapeles? Presiona **`Ctrl+V`** en el Hub para abrirla directamente en **Atlas Studio**.
 
 | Opción | Opciones Disponibles |
 | --- | --- |
-| **Fondos Degradados** | `Ninguno`, `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset`, `Slate` |
+| **Fondos Degradados** | `Ninguno`, `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset`, `Slate` (configurable vía ADMX) |
 | **Margen (Padding)** | `0 px`, `24 px`, `44 px`, `68 px` |
-| **Barra de Ventana** | Puntos estilo estudio y sombra Skia realista |
+| **Barra de Ventana** | Puntos estilo estudio, Zoom (`- / 100% / +`) y sombra Skia realista |
 | **Fijar en Pantalla (`Pin`)** | Flota siempre encima (rueda del ratón ajusta opacidad, doble clic cierra) |
 | **Formatos de Exportación** | `PNG`, **`WebP`**, `JPEG`, `BMP` |
 

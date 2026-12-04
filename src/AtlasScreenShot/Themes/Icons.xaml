@@ -53,4 +53,15 @@
   <Geometry x:Key="Geo_Minimize">M 5 12 H 19</Geometry>
   <Geometry x:Key="Geo_Maximize">M 5 5 H 19 V 19 H 5 Z</Geometry>
   <Geometry x:Key="Geo_CursorArrow">M 5 3 L 19 11 L 12.5 13 L 9.5 19.5 Z</Geometry>
+
+  <!-- v1.2.2 Minimalist Hub, OCR, Notebook & Enterprise Icons -->
+  <Geometry x:Key="Geo_OcrScan">M 4 8 V 6 A 2 2 0 0 1 6 4 H 8 M 16 4 H 18 A 2 2 0 0 1 20 6 V 8 M 20 16 V 18 A 2 2 0 0 1 18 20 H 16 M 8 20 H 6 A 2 2 0 0 1 4 18 V 16 M 8 9 H 16 M 8 12.5 H 14 M 8 16 H 12</Geometry>
+  <Geometry x:Key="Geo_Building">M 4 21 V 5 A 2 2 0 0 1 6 3 H 14 A 2 2 0 0 1 16 5 V 21 M 16 11 H 18 A 2 2 0 0 1 20 13 V 21 M 2 21 H 22 M 8 7 H 8.01 M 12 7 H 12.01 M 8 11 H 8.01 M 12 11 H 12.01 M 8 15 H 8.01 M 12 15 H 12.01</Geometry>
+  <Geometry x:Key="Geo_Support">M 12 3 A 9 9 0 1 1 11.99 3 Z M 12 8 A 4 4 0 1 1 11.99 8 Z M 5.6 5.6 L 9.2 9.2 M 18.4 5.6 L 14.8 9.2 M 18.4 18.4 L 14.8 14.8 M 5.6 18.4 L 9.2 14.8</Geometry>
+  <Geometry x:Key="Geo_Sliders">M 4 6 H 20 M 4 12 H 20 M 4 18 H 20 M 9 4 V 8 M 15 10 V 14 M 8 16 V 20</Geometry>
+  <Geometry x:Key="Geo_Bolt">M 13 2 L 4 14 H 11 L 10 22 L 20 10 H 13 Z</Geometry>
+  <Geometry x:Key="Geo_Laptop">M 4 6 A 2 2 0 0 1 6 4 H 18 A 2 2 0 0 1 20 6 V 16 H 4 Z M 2 18 H 22</Geometry>
+  <Geometry x:Key="Geo_Lock">M 6 11 H 18 A 2 2 0 0 1 20 13 V 19 A 2 2 0 0 1 18 21 H 6 A 2 2 0 0 1 4 19 V 13 A 2 2 0 0 1 6 11 Z M 8 11 V 7 A 4 4 0 0 1 16 7 V 11</Geometry>
+  <Geometry x:Key="Geo_ZoomIn">M 11 4 A 7 7 0 1 1 10.99 4 Z M 20 20 L 16 16 M 11 8 V 14 M 8 11 H 14</Geometry>
+  <Geometry x:Key="Geo_ZoomOut">M 11 4 A 7 7 0 1 1 10.99 4 Z M 20 20 L 16 16 M 8 11 H 14</Geometry>
 </ResourceDictionary>

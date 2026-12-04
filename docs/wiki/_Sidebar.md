@@ -15,7 +15,7 @@
 - 2. [Modos de Captura e HUD](Modos-de-Captura-e-HUD)
 - 3. [Anotações, Studio, OCR e QR](Anotacoes-Editor-Studio-OCR-e-QR)
 - 4. [Atalhos, Config. e Atualizações](Atalhos-Configuracoes-e-Atualizacoes)
-- 5. [Intune e 28 Políticas ADMX](Implantacao-Corporativa-Intune-e-ADMX)
+- 5. [Intune e 36 Políticas ADMX](Implantacao-Corporativa-Intune-e-ADMX)
 - 6. [Solução de Problemas e FAQ](Solucao-de-Problemas-e-FAQ)
 
 ---
@@ -26,13 +26,13 @@
 - 2. [Modos de Captura y HUD](Modos-de-Captura-y-HUD)
 - 3. [Anotaciones, Studio, OCR y QR](Anotaciones-Editor-Studio-OCR-y-QR)
 - 4. [Atajos, Config. y Actualizaciones](Atajos-Configuracion-y-Actualizaciones)
-- 5. [Intune y 28 Directivas ADMX](Despliegue-Corporativo-Intune-y-ADMX)
+- 5. [Intune y 36 Directivas ADMX](Despliegue-Corporativo-Intune-y-ADMX)
 - 6. [Solución de Problemas y FAQ](Solucion-de-Problemas-y-FAQ)
 
 ---
 
 ### Downloads & Links
-- [Download MSI v1.2.1 (62 MB)](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.1/Atlas-ScreenShot-1.2.1-x64.msi)
+- [Download MSI v1.2.2 (62 MB)](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.2/Atlas-ScreenShot-1.2.2-x64.msi)
 - [All Release Assets](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest)
 - [Repository README](https://github.com/sesantanajr/Atlas-ScreenShot)
 - [Changelog](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/CHANGELOG.md)

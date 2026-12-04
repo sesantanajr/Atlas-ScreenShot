@@ -38,6 +38,14 @@ namespace Atlas.ScreenShot.Core
         SeedDefaults = 1
     }
 
+    public enum PostCaptureWorkflowMode
+    {
+        Annotate,
+        QuickCopy,
+        QuickSaveAndCopy,
+        OpenStudio
+    }
+
     public class AppSettings
     {
         public string Language { get; set; } = "Auto";
@@ -58,10 +66,13 @@ namespace Atlas.ScreenShot.Core
         public string MonitorHotkey { get; set; } = "Ctrl+Alt+PrintScreen";
         public string FullScreenHotkey { get; set; } = "Ctrl+PrintScreen";
         public string DelayedCaptureHotkey { get; set; } = "Ctrl+Shift+D";
+        public string QuickOcrHotkey { get; set; } = "Ctrl+Shift+O";
         public string ColorPickerHotkey { get; set; } = "Ctrl+Shift+P";
         public string OpenAppHotkey { get; set; } = "Ctrl+Shift+A";
+        public bool AllowPrintScreenFallbacks { get; set; } = true;
 
         public string DefaultCaptureMode { get; set; } = "Region";
+        public string PostCaptureWorkflow { get; set; } = "Annotate";
         public int DefaultDelaySeconds { get; set; } = 0;
         public bool IncludeCursor { get; set; } = false;
 
@@ -100,6 +111,16 @@ namespace Atlas.ScreenShot.Core
         public bool PreventUserExit { get; set; } = false;
         public bool EnableWatchdogGuardian { get; set; } = false;
         public bool ProtectProcessDacl { get; set; } = false;
+
+        // v1.2.2: Studio Defaults & Enterprise Customization (ADMX/ADML Branding)
+        public string DefaultStudioBackdrop { get; set; } = "None";
+        public string CompanyName { get; set; } = string.Empty;
+        public string CustomAppSubtitle { get; set; } = string.Empty;
+        public string CustomLogoPath { get; set; } = string.Empty;
+        public string CustomSupportLabel { get; set; } = string.Empty;
+        public string CustomSupportUrl { get; set; } = string.Empty;
+        public bool HideUpdateSettings { get; set; } = false;
+        public bool HideAboutSection { get; set; } = false;
 
         public AppSettings Clone()
         {
@@ -188,14 +209,77 @@ namespace Atlas.ScreenShot.Core
             return "Stable";
         }
 
-        public static string ExpandWatermark(string template, DateTime? timestamp = null)
+        public static string NormalizePostCaptureWorkflow(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return "Annotate";
+            var v = value.Trim();
+            if (v.Equals("QuickCopy", StringComparison.OrdinalIgnoreCase) || v.Equals("InstantCopy", StringComparison.OrdinalIgnoreCase))
+                return "QuickCopy";
+            if (v.Equals("QuickSaveAndCopy", StringComparison.OrdinalIgnoreCase) || v.Equals("InstantSave", StringComparison.OrdinalIgnoreCase))
+                return "QuickSaveAndCopy";
+            if (v.Equals("OpenStudio", StringComparison.OrdinalIgnoreCase) || v.Equals("Studio", StringComparison.OrdinalIgnoreCase))
+                return "OpenStudio";
+            return "Annotate";
+        }
+
+        public static PostCaptureWorkflowMode ParsePostCaptureWorkflow(string value)
+        {
+            string norm = NormalizePostCaptureWorkflow(value);
+            return Enum.TryParse<PostCaptureWorkflowMode>(norm, true, out var mode) ? mode : PostCaptureWorkflowMode.Annotate;
+        }
+
+        public static string NormalizeStudioBackdrop(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return "None";
+            var v = value.Trim();
+            foreach (var preset in new[] { "None", "Obsidian", "Aurora", "Oceanic", "Emerald", "Sunset", "Slate" })
+            {
+                if (v.Equals(preset, StringComparison.OrdinalIgnoreCase)) return preset;
+            }
+            return "None";
+        }
+
+        public static StudioBackdropPreset ParseStudioBackdrop(string value)
+        {
+            string norm = NormalizeStudioBackdrop(value);
+            return Enum.TryParse<StudioBackdropPreset>(norm, true, out var preset) ? preset : StudioBackdropPreset.None;
+        }
+
+        public static string NormalizeSafeSupportUrl(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+            var trimmed = value.Trim();
+            if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+            {
+                if (uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) ||
+                    uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) ||
+                    uri.Scheme.Equals("mailto", StringComparison.OrdinalIgnoreCase))
+                {
+                    return uri.AbsoluteUri;
+                }
+            }
+            return string.Empty;
+        }
+
+        public static string ExpandWatermark(string template, DateTime? timestamp = null, string companyOverride = null)
         {
             var raw = string.IsNullOrWhiteSpace(template) ? "{user} · {machine} · {date} {time}" : template;
             var dt = timestamp ?? DateTime.Now;
-            return raw.Replace("{user}", Environment.UserName ?? "user")
-                      .Replace("{machine}", Environment.MachineName ?? "PC")
-                      .Replace("{date}", dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
-                      .Replace("{time}", dt.ToString("HH:mm", CultureInfo.InvariantCulture));
+            string company = companyOverride ?? ConfigStore.Effective?.CompanyName ?? string.Empty;
+            company = company.Trim();
+
+            string expanded = raw.Replace("{company}", company)
+                                 .Replace("{user}", Environment.UserName ?? "user")
+                                 .Replace("{machine}", Environment.MachineName ?? "PC")
+                                 .Replace("{date}", dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+                                 .Replace("{time}", dt.ToString("HH:mm", CultureInfo.InvariantCulture));
+
+            while (expanded.Contains(" ·  · "))
+                expanded = expanded.Replace(" ·  · ", " · ");
+            expanded = expanded.Trim();
+            if (expanded.StartsWith("·")) expanded = expanded.TrimStart('·', ' ');
+            if (expanded.EndsWith("·")) expanded = expanded.TrimEnd('·', ' ');
+            return expanded;
         }
     }
 

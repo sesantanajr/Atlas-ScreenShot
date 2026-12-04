@@ -358,12 +358,17 @@ namespace Atlas.ScreenShot.Core
             return path;
         }
 
-        public static string BuildFileName(string pattern)
+        public static string BuildFileName(string pattern, string companyOverride = null)
         {
             _sequenceCounter++;
             var now = DateTime.Now;
             var name = string.IsNullOrWhiteSpace(pattern) ? "Atlas_{date}_{time}_{seq}" : pattern;
-            name = name.Replace("{date}", now.ToString("yyyy-MM-dd"))
+            string company = (companyOverride ?? ConfigStore.Effective?.CompanyName ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(company)) company = "Atlas";
+            name = name.Replace("{company}", company)
+                       .Replace("{user}", Environment.UserName ?? "user")
+                       .Replace("{machine}", Environment.MachineName ?? "PC")
+                       .Replace("{date}", now.ToString("yyyy-MM-dd"))
                        .Replace("{time}", now.ToString("HH-mm-ss"))
                        .Replace("{seq}", _sequenceCounter.ToString("D3"));
             foreach (char invalid in Path.GetInvalidFileNameChars())

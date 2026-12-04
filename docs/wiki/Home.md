@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.1/Atlas-ScreenShot-1.2.1-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-en.svg" alt="Download Atlas ScreenShot 1.2.1 MSI" width="350"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.2/Atlas-ScreenShot-1.2.2-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-en.svg" alt="Download Atlas ScreenShot 1.2.2 MSI" width="350"></a>
 </p>
 
 <p align="center">
@@ -39,13 +39,13 @@
     </td>
     <td width="50%" valign="top">
       <h3>4. <a href="Shortcuts-Settings-and-Updates">Shortcuts, Settings &amp; Automatic Updates</a></h3>
-      Customizing all 9 global hotkeys, Obsidian-Graphite Dark &amp; Alabaster Light themes, custom HEX accents, filename tokens, and SHA-256 verified GitHub updates.
+      Hybrid <code>Win32 RegisterHotKey + Hook</code> engine (Desktop, Laptop <code>Fn+Print</code> &amp; elevated Admin windows), 10 global shortcuts, Direct OCR (<code>Ctrl+Shift+O</code>), 1-click Post-Capture Workflows, and SHA-256 GitHub updates.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>5. <a href="Enterprise-Intune-and-ADMX-Policies">Enterprise Intune &amp; 28 ADMX Policies</a></h3>
-      Zero-touch Intune LOB MSI &amp; Win32 rollout, 12 MSI properties, importing the 28 ADMX/ADML policies, anti-termination Watchdog persistence, and Proactive Remediations.
+      <h3>5. <a href="Enterprise-Intune-and-ADMX-Policies">Enterprise Intune &amp; 36 ADMX Policies</a></h3>
+      Zero-touch Intune LOB MSI &amp; Win32 rollout, Corporate Branding (Company Name, Logo, IT Helpdesk), 36 live-reloading ADMX/ADML policies, anti-termination Watchdog persistence, and Proactive Remediations.
     </td>
     <td width="50%" valign="top">
       <h3>6. <a href="Troubleshooting-and-FAQ">Troubleshooting &amp; FAQ</a></h3>

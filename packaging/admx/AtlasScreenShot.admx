@@ -29,6 +29,9 @@
     <category name="Cat_SecurityPersistence" displayName="$(string.Cat_SecurityPersistence)" explainText="$(string.Cat_SecurityPersistence_Explain)">
       <parentCategory ref="Cat_AtlasScreenShot" />
     </category>
+    <category name="Cat_EnterpriseBranding" displayName="$(string.Cat_EnterpriseBranding)" explainText="$(string.Cat_EnterpriseBranding_Explain)">
+      <parentCategory ref="Cat_AtlasScreenShot" />
+    </category>
   </categories>
 
   <policies>
@@ -66,7 +69,7 @@
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
 
-    <!-- 3. Primary Print Hotkey -->
+    <!-- 3. Primary Print Hotkey (Verified Preset Dropdown + Optional Custom Override) -->
     <policy name="Pol_PrimaryPrintHotkey"
             class="Both"
             displayName="$(string.Pol_PrimaryPrintHotkey)"
@@ -76,7 +79,30 @@
       <parentCategory ref="Cat_CaptureHotkeys" />
       <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
       <elements>
-        <text id="El_PrimaryPrintHotkey" valueName="PrimaryPrintHotkey" required="true" maxLength="64" />
+        <enum id="El_PrimaryPrintHotkeyPreset" valueName="PrimaryPrintHotkeyPreset">
+          <item displayName="$(string.HkPreset_PrintScreen)">
+            <value><string>PrintScreen</string></value>
+          </item>
+          <item displayName="$(string.HkPreset_CtrlShiftS)">
+            <value><string>Ctrl+Shift+S</string></value>
+          </item>
+          <item displayName="$(string.HkPreset_F12)">
+            <value><string>F12</string></value>
+          </item>
+          <item displayName="$(string.HkPreset_AltPrint)">
+            <value><string>Alt+PrintScreen</string></value>
+          </item>
+          <item displayName="$(string.HkPreset_CtrlPrint)">
+            <value><string>Ctrl+PrintScreen</string></value>
+          </item>
+          <item displayName="$(string.HkPreset_ShiftPrint)">
+            <value><string>Shift+PrintScreen</string></value>
+          </item>
+          <item displayName="$(string.HkPreset_Custom)">
+            <value><string>Custom</string></value>
+          </item>
+        </enum>
+        <text id="El_PrimaryPrintHotkey" valueName="PrimaryPrintHotkey" required="false" maxLength="64" />
       </elements>
     </policy>
 
@@ -96,7 +122,9 @@
         <text id="El_MonitorHotkey" valueName="MonitorHotkey" maxLength="64" />
         <text id="El_FullScreenHotkey" valueName="FullScreenHotkey" maxLength="64" />
         <text id="El_DelayedCaptureHotkey" valueName="DelayedCaptureHotkey" maxLength="64" />
+        <text id="El_QuickOcrHotkey" valueName="QuickOcrHotkey" maxLength="64" />
         <text id="El_ColorPickerHotkey" valueName="ColorPickerHotkey" maxLength="64" />
+        <text id="El_OpenAppHotkey" valueName="OpenAppHotkey" maxLength="64" />
       </elements>
     </policy>
 
@@ -298,6 +326,9 @@
         <enum id="El_DefaultImageFormat" valueName="DefaultImageFormat">
           <item displayName="$(string.Fmt_PNG)">
             <value><string>PNG</string></value>
+          </item>
+          <item displayName="$(string.Fmt_WEBP)">
+            <value><string>WEBP</string></value>
           </item>
           <item displayName="$(string.Fmt_JPEG)">
             <value><string>JPEG</string></value>
@@ -513,6 +544,139 @@
             key="Software\Policies\AtlasScreenShot"
             valueName="ProtectProcessDacl">
       <parentCategory ref="Cat_SecurityPersistence" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 29. Allow Notebook & Compact Keyboard PrintScreen Fallback Combos -->
+    <policy name="Pol_AllowPrintScreenFallbacks"
+            class="Both"
+            displayName="$(string.Pol_AllowPrintScreenFallbacks)"
+            explainText="$(string.Pol_AllowPrintScreenFallbacks_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="AllowPrintScreenFallbacks">
+      <parentCategory ref="Cat_CaptureHotkeys" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 30. Default Post-Capture Workflow -->
+    <policy name="Pol_PostCaptureWorkflow"
+            class="Both"
+            displayName="$(string.Pol_PostCaptureWorkflow)"
+            explainText="$(string.Pol_PostCaptureWorkflow_Explain)"
+            presentation="$(presentation.Pres_PostCaptureWorkflow)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_CaptureHotkeys" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <enum id="El_PostCaptureWorkflow" valueName="PostCaptureWorkflow">
+          <item displayName="$(string.Wf_Annotate)">
+            <value><string>Annotate</string></value>
+          </item>
+          <item displayName="$(string.Wf_QuickCopy)">
+            <value><string>QuickCopy</string></value>
+          </item>
+          <item displayName="$(string.Wf_QuickSaveAndCopy)">
+            <value><string>QuickSaveAndCopy</string></value>
+          </item>
+          <item displayName="$(string.Wf_OpenStudio)">
+            <value><string>OpenStudio</string></value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+
+    <!-- 31. Default File Name Pattern -->
+    <policy name="Pol_DefaultFileNamePattern"
+            class="Both"
+            displayName="$(string.Pol_DefaultFileNamePattern)"
+            explainText="$(string.Pol_DefaultFileNamePattern_Explain)"
+            presentation="$(presentation.Pres_DefaultFileNamePattern)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_StartupStorage" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <text id="El_DefaultFileNamePattern" valueName="DefaultFileNamePattern" required="true" maxLength="120" />
+      </elements>
+    </policy>
+
+    <!-- 32. Default Studio Editor Gradient Backdrop -->
+    <policy name="Pol_DefaultStudioBackdrop"
+            class="Both"
+            displayName="$(string.Pol_DefaultStudioBackdrop)"
+            explainText="$(string.Pol_DefaultStudioBackdrop_Explain)"
+            presentation="$(presentation.Pres_DefaultStudioBackdrop)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_AppearanceLanguage" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <enum id="El_DefaultStudioBackdrop" valueName="DefaultStudioBackdrop">
+          <item displayName="$(string.StudioBg_None)"><value><string>None</string></value></item>
+          <item displayName="$(string.StudioBg_Obsidian)"><value><string>Obsidian</string></value></item>
+          <item displayName="$(string.StudioBg_Aurora)"><value><string>Aurora</string></value></item>
+          <item displayName="$(string.StudioBg_Oceanic)"><value><string>Oceanic</string></value></item>
+          <item displayName="$(string.StudioBg_Emerald)"><value><string>Emerald</string></value></item>
+          <item displayName="$(string.StudioBg_Sunset)"><value><string>Sunset</string></value></item>
+          <item displayName="$(string.StudioBg_Slate)"><value><string>Slate</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <!-- 33. Enterprise Company Branding (Name, Subtitle, Custom Logo) -->
+    <policy name="Pol_CompanyBranding"
+            class="Both"
+            displayName="$(string.Pol_CompanyBranding)"
+            explainText="$(string.Pol_CompanyBranding_Explain)"
+            presentation="$(presentation.Pres_CompanyBranding)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_EnterpriseBranding" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <text id="El_CompanyName" valueName="CompanyName" maxLength="64" />
+        <text id="El_CustomAppSubtitle" valueName="CustomAppSubtitle" maxLength="96" />
+        <text id="El_CustomLogoPath" valueName="CustomLogoPath" maxLength="260" />
+      </elements>
+    </policy>
+
+    <!-- 34. Corporate IT Helpdesk / Support Link -->
+    <policy name="Pol_CompanySupportLink"
+            class="Both"
+            displayName="$(string.Pol_CompanySupportLink)"
+            explainText="$(string.Pol_CompanySupportLink_Explain)"
+            presentation="$(presentation.Pres_CompanySupportLink)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_EnterpriseBranding" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <text id="El_CustomSupportLabel" valueName="CustomSupportLabel" maxLength="48" />
+        <text id="El_CustomSupportUrl" valueName="CustomSupportUrl" maxLength="260" />
+      </elements>
+    </policy>
+
+    <!-- 35. Hide GitHub Update Controls in Managed Environments -->
+    <policy name="Pol_HideUpdateSettings"
+            class="Both"
+            displayName="$(string.Pol_HideUpdateSettings)"
+            explainText="$(string.Pol_HideUpdateSettings_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="HideUpdateSettings">
+      <parentCategory ref="Cat_EnterpriseBranding" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 36. Hide About Section in Kiosk / Minimal Managed Environments -->
+    <policy name="Pol_HideAboutSection"
+            class="Both"
+            displayName="$(string.Pol_HideAboutSection)"
+            explainText="$(string.Pol_HideAboutSection_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="HideAboutSection">
+      <parentCategory ref="Cat_EnterpriseBranding" />
       <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>

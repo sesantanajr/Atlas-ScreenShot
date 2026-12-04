@@ -22,6 +22,8 @@
       <string id="Cat_UpdatesMaintenance_Explain">Administra actualizaciones automáticas silenciosas desde GitHub Releases, canal, intervalo y servidor espejo.</string>
       <string id="Cat_SecurityPersistence">Seguridad y Persistencia (Anti-Cierre)</string>
       <string id="Cat_SecurityPersistence_Explain">Controla directivas que impiden al usuario cerrar la aplicación, activan recuperación automática ante cierre forzado en el Administrador de tareas y endurecen la DACL del proceso.</string>
+      <string id="Cat_EnterpriseBranding">Personalización Corporativa y Marca</string>
+      <string id="Cat_EnterpriseBranding_Explain">Permite personalizar el nombre de la empresa, logotipo, enlace de Soporte TI, nombres de archivo y visibilidad de pestañas en equipos corporativos.</string>
 
       <string id="Pol_PolicyEnforcementMode">Modo de aplicación de directivas</string>
       <string id="Pol_PolicyEnforcementMode_Explain">Elige si las directivas serán obligatorias (bloqueando cambios del usuario) o valores iniciales predeterminados (permitiendo personalización).</string>
@@ -32,7 +34,14 @@
       <string id="Pol_ReplacePrintScreen_Explain">Habilita esta opción para interceptar la tecla PrintScreen antes de Recortes de Windows y abrir Atlas ScreenShot al instante.</string>
 
       <string id="Pol_PrimaryPrintHotkey">Atajo principal de captura</string>
-      <string id="Pol_PrimaryPrintHotkey_Explain">Define la combinación principal de teclado (ej.: PrintScreen, Ctrl+Shift+S, Alt+PrintScreen).</string>
+      <string id="Pol_PrimaryPrintHotkey_Explain">Selecciona un atajo predefinido verificado (ej.: PrintScreen, Ctrl+Shift+S, F12) o indica una combinación personalizada. Al elegir PrintScreen se activa automáticamente el motor híbrido Win32 RegisterHotKey + Hook (compatible con portátiles Fn+Print y ventanas elevadas).</string>
+      <string id="HkPreset_PrintScreen">PrintScreen (Recomendado — Escritorio y Portátil)</string>
+      <string id="HkPreset_CtrlShiftS">Ctrl+Shift+S (Ideal para portátiles compactos)</string>
+      <string id="HkPreset_F12">F12 (Tecla única)</string>
+      <string id="HkPreset_AltPrint">Alt+PrintScreen</string>
+      <string id="HkPreset_CtrlPrint">Ctrl+PrintScreen</string>
+      <string id="HkPreset_ShiftPrint">Shift+PrintScreen</string>
+      <string id="HkPreset_Custom">Usar campo personalizado abajo</string>
 
       <string id="Pol_SecondaryHotkeys">Atajos secundarios por modo de captura</string>
       <string id="Pol_SecondaryHotkeys_Explain">Personaliza los atajos globales para área rectangular, circular, ventana, monitor, pantalla completa y captura con retraso.</string>
@@ -86,6 +95,7 @@
       <string id="Pol_DefaultImageFormat">Formato de imagen predeterminado</string>
       <string id="Pol_DefaultImageFormat_Explain">Define el formato de archivo al guardar capturas (PNG, JPEG o BMP).</string>
       <string id="Fmt_PNG">PNG (sin pérdidas, admite transparencia)</string>
+      <string id="Fmt_WEBP">WebP (compresión moderna de alta eficiencia)</string>
       <string id="Fmt_JPEG">JPEG (compacto)</string>
       <string id="Fmt_BMP">BMP (mapa de bits)</string>
 
@@ -136,6 +146,41 @@
 
       <string id="Pol_ProtectProcessDacl">Restringir permiso de terminación del proceso (Hardening DACL)</string>
       <string id="Pol_ProtectProcessDacl_Explain">Habilita para retirar el permiso PROCESS_TERMINATE de usuarios estándar en la DACL del proceso, manteniendo control total para NT AUTHORITY\SYSTEM y Administradores.</string>
+
+      <string id="Pol_AllowPrintScreenFallbacks">Compatibilidad extendida de PrintScreen para portátiles (Fn+Print / Shift+Print)</string>
+      <string id="Pol_AllowPrintScreenFallbacks_Explain">Habilita (predeterminado) para garantizar la captura en portátiles donde PrintScreen requiere Fn+Print, Shift+Print o solo emite eventos KeyUp/VK_PRINT.</string>
+
+      <string id="Pol_PostCaptureWorkflow">Flujo predeterminado tras seleccionar el área</string>
+      <string id="Pol_PostCaptureWorkflow_Explain">Controla qué ocurre al soltar el ratón: abrir barra de anotaciones, copiar de inmediato, guardar y copiar automáticamente o abrir en Editor Studio.</string>
+      <string id="Wf_Annotate">Abrir barra flotante de anotaciones (predeterminado)</string>
+      <string id="Wf_QuickCopy">Copiar inmediatamente al portapapeles</string>
+      <string id="Wf_QuickSaveAndCopy">Guardar en disco y copiar inmediatamente</string>
+      <string id="Wf_OpenStudio">Abrir directamente en Editor Studio</string>
+
+      <string id="Pol_DefaultFileNamePattern">Patrón corporativo de nombre de archivo</string>
+      <string id="Pol_DefaultFileNamePattern_Explain">Define el formato de nombre de archivo al guardar capturas. Tokens admitidos: {company}, {user}, {machine}, {date}, {time}, {seq}.</string>
+
+      <string id="Pol_DefaultStudioBackdrop">Fondo degradado predeterminado de Editor Studio</string>
+      <string id="Pol_DefaultStudioBackdrop_Explain">Define el fondo de presentación inicial en Editor Studio para estandarizar capturas corporativas.</string>
+      <string id="StudioBg_None">Ninguno (imagen limpia)</string>
+      <string id="StudioBg_Obsidian">Obsidian (oscuro ejecutivo)</string>
+      <string id="StudioBg_Aurora">Aurora (índigo-cian)</string>
+      <string id="StudioBg_Oceanic">Oceanic (azul oceánico)</string>
+      <string id="StudioBg_Emerald">Emerald (verde esmeralda)</string>
+      <string id="StudioBg_Sunset">Sunset (ámbar-carmesí)</string>
+      <string id="StudioBg_Slate">Slate (gris claro limpio)</string>
+
+      <string id="Pol_CompanyBranding">Marca corporativa de la empresa (Nombre, Subtítulo y Logotipo)</string>
+      <string id="Pol_CompanyBranding_Explain">Muestra el nombre y el logotipo de tu empresa en la barra superior y la bandeja del sistema, y habilita el token {company} en marcas de agua y nombres de archivo.</string>
+
+      <string id="Pol_CompanySupportLink">Enlace de Soporte TI / Mesa de Ayuda</string>
+      <string id="Pol_CompanySupportLink_Explain">Muestra un botón de acceso rápido al portal de soporte TI en la cabecera y la bandeja (admite https://, http:// o mailto:).</string>
+
+      <string id="Pol_HideUpdateSettings">Ocultar controles de actualización de GitHub (Gestionado por Intune)</string>
+      <string id="Pol_HideUpdateSettings_Explain">Habilita para ocultar la tarjeta de actualización de GitHub y mostrar el aviso de gestión corporativa.</string>
+
+      <string id="Pol_HideAboutSection">Ocultar pestaña Acerca de (Modo corporativo minimalista)</string>
+      <string id="Pol_HideAboutSection_Explain">Habilita para ocultar la pestaña Acerca de en estaciones corporativas o kioscos.</string>
     </stringTable>
 
     <presentationTable>
@@ -143,9 +188,9 @@
         <dropdownList refId="El_PolicyEnforcementMode" defaultItem="0">Modo de aplicación:</dropdownList>
       </presentation>
       <presentation id="Pres_PrimaryPrintHotkey">
+        <dropdownList refId="El_PrimaryPrintHotkeyPreset" defaultItem="0">Atajo principal predefinido:</dropdownList>
         <textBox refId="El_PrimaryPrintHotkey">
-          <label>Atajo principal (ej.: PrintScreen o Ctrl+Shift+S):</label>
-          <defaultValue>PrintScreen</defaultValue>
+          <label>O atajo personalizado (opcional, ej.: PrintScreen, Ctrl+Shift+S, F12):</label>
         </textBox>
       </presentation>
       <presentation id="Pres_SecondaryHotkeys">
@@ -155,7 +200,9 @@
         <textBox refId="El_MonitorHotkey"><label>Monitor actual:</label><defaultValue>Ctrl+Alt+PrintScreen</defaultValue></textBox>
         <textBox refId="El_FullScreenHotkey"><label>Todas las pantallas:</label><defaultValue>Ctrl+PrintScreen</defaultValue></textBox>
         <textBox refId="El_DelayedCaptureHotkey"><label>Captura con retraso:</label><defaultValue>Ctrl+Shift+D</defaultValue></textBox>
+        <textBox refId="El_QuickOcrHotkey"><label>Extraer texto de pantalla (OCR directo):</label><defaultValue>Ctrl+Shift+O</defaultValue></textBox>
         <textBox refId="El_ColorPickerHotkey"><label>Cuentagotas de color (#HEX):</label><defaultValue>Ctrl+Shift+P</defaultValue></textBox>
+        <textBox refId="El_OpenAppHotkey"><label>Abrir panel de la aplicación:</label><defaultValue>Ctrl+Shift+A</defaultValue></textBox>
       </presentation>
       <presentation id="Pres_DefaultCaptureMode">
         <dropdownList refId="El_DefaultCaptureMode" defaultItem="0">Modo predeterminado:</dropdownList>
@@ -210,6 +257,27 @@
           <label>Repositorio o URL HTTPS personalizada (opcional):</label>
           <defaultValue>sesantanajr/Atlas-ScreenShot</defaultValue>
         </textBox>
+      </presentation>
+      <presentation id="Pres_PostCaptureWorkflow">
+        <dropdownList refId="El_PostCaptureWorkflow" defaultItem="0">Acción tras selección:</dropdownList>
+      </presentation>
+      <presentation id="Pres_DefaultFileNamePattern">
+        <textBox refId="El_DefaultFileNamePattern">
+          <label>Patrón de nombre ({company}, {user}, {date}, {time}, {seq}):</label>
+          <defaultValue>{company}_{date}_{time}_{seq}</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_DefaultStudioBackdrop">
+        <dropdownList refId="El_DefaultStudioBackdrop" defaultItem="0">Fondo Studio predeterminado:</dropdownList>
+      </presentation>
+      <presentation id="Pres_CompanyBranding">
+        <textBox refId="El_CompanyName"><label>Nombre de la empresa (ej.: Contoso S.A.):</label></textBox>
+        <textBox refId="El_CustomAppSubtitle"><label>Subtítulo personalizado (opcional, ej.: TI Corporativa):</label></textBox>
+        <textBox refId="El_CustomLogoPath"><label>Ruta del logotipo PNG/ICO (opcional, ej.: %ProgramData%\Empresa\logo.png):</label></textBox>
+      </presentation>
+      <presentation id="Pres_CompanySupportLink">
+        <textBox refId="El_CustomSupportLabel"><label>Texto del botón (ej.: Soporte TI):</label><defaultValue>Soporte TI</defaultValue></textBox>
+        <textBox refId="El_CustomSupportUrl"><label>URL del portal de soporte o mailto: (ej.: https://soporte.empresa.com):</label></textBox>
       </presentation>
     </presentationTable>
   </resources>

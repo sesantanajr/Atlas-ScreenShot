@@ -101,7 +101,7 @@ jobs:
             if (Test-Path "$outDir/error.txt") { Get-Content "$outDir/error.txt" -Raw | Write-Error }
             throw "Snapshot rendering failed with exit code $($p.ExitCode)"
           }
-          foreach ($f in 'dashboard-dark.png','dashboard-light.png','capture-hud.png','capture-editor.png','updates-intune.png','installer-wizard.png','settings-hotkeys.png','settings-capture.png') {
+          foreach ($f in 'dashboard-dark.png','dashboard-light.png','capture-hud.png','capture-editor.png','studio-editor.png','updates-intune.png','corporate-branding.png','installer-wizard.png','settings-hotkeys.png','settings-capture.png') {
             if (-not (Test-Path "$outDir/$f")) { throw "Missing snapshot: $f" }
           }
           Get-ChildItem $outDir | Select-Object Name, Length
@@ -218,19 +218,18 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           $notes = @"
-          ## Atlas ScreenShot $env:VERSION — Self-Contained .NET 8 Studio Suite
+          ## Atlas ScreenShot $env:VERSION — Hub Minimalista, PrintScreen Híbrido & Personalização Corporativa ADMX
 
-          Evolução completa para uma suíte nativa **100% independente (self-contained .NET 8 + SkiaSharp + ZXing + WinRT OCR)** com experiência visual de captura totalmente redesenhada, lupa óptica circular, Editor Studio com fundos gradientes e governança corporativa completa para Microsoft Intune.
+          Grande evolução de usabilidade, estabilidade e governança corporativa para **desktops pessoais, notebooks compactos e estações gerenciadas pelo Microsoft Intune**.
 
           ### Destaques da $env:VERSION
-          - **Correção definitiva do bug de fechar e abrir constantemente:** corrigidos o loop de auto-update MSI sem elevação UAC (`UpdateService`), o loop de recriação duplicada no `WatchdogService` (agora adota o PID ativo, respeita janela de manutenção entre processos e usa circuit breaker), o evento `QuitEvent` residual no `SingleInstanceManager` e o conflito de clique simples vs duplo clique na bandeja (`TrayService`).
-          - **Interface 100% modernizada com 41 ícones vetoriais SVG (zero glifos antigos):** novo HUD flutuante **Mica-Glass** com bordas especulares, alternador de atraso ao vivo (`0s / 3s / 5s`), guias de alinhamento tracejadas, arraste de seleção com **Barra de Espaço**, **Lupa Óptica Circular (`132×132`)** de duplo contraste, menu **Atualizações** mais limpo e atalho **Colar e Editar (`Ctrl+V`)** no painel principal.
-          - **Runtime 100% independente (.NET 8.0 x64 + SkiaSharp + ZXing):** instalador MSI completo e autossuficiente (~62 MB, zero dependência de `.NET Framework` ou `powershell.exe`), inicialização instantânea e conformidade WDAC/AppLocker em `Program Files`.
-          - **Motor SkiaSharp + Recursos Studio:** **Desfoque Gaussiano real (Skia)**, **OCR nativo WinRT em memória (< 60 ms)**, **Leitor de QR Code / Códigos de Barras offline (`ZXing.Net`)**, **Régua / Medidor em pixels (`px`)**, **Exportação em WebP/PNG/JPEG/BMP**, **Editor Studio** (6 fundos gradientes) e **28 políticas ADMX/ADML** para gerenciamento corporativo.
+          - **Solução definitiva para PrintScreen via ADMX e Notebooks (`Fn+Print` / `Ctrl+Fn+Print`):** novo **motor híbrido duplo (`Win32 RegisterHotKey` + `WH_KEYBOARD_LL`)** que funciona mesmo quando janelas elevadas (`gpedit.msc`, `regedit`, Gerenciador de Tarefas, PowerShell Admin) estão em foco, trata `WM_KEYUP` / `VK_PRINT` / `SysRq` de notebooks, envia broadcast `WM_SETTINGCHANGE` para liberar a tecla da Ferramenta de Captura do Windows 11, aceita aliases flexíveis em políticas ADMX (`PrintScreen`, `Print Screen`, `PrtScn`, `Fn+Print`) e recarrega políticas ADMX ao vivo a cada 5s (zero reinicialização).
+          - **Personalização Corporativa via ADMX/ADML (36 políticas):** nova categoria **Personalização Corporativa e Marca** permitindo às empresas configurar `CompanyName`, `CustomAppSubtitle`, `CustomLogoPath`, botão **Suporte TI / Helpdesk**, token `{company}` em nomes de arquivo e marcas d'água, `PostCaptureWorkflow`, `DefaultStudioBackdrop`, presets de `PrimaryPrintHotkey`, `WebP` e modo minimalista (`HideUpdateSettings` / `HideAboutSection`).
+          - **Nova interface moderna, minimalista e ultra-prática (`960×620`):** navegação superior em pílulas, zero barras de rolagem brancas, linhas de configuração horizontais limpas, **Fluxo Pós-Captura em 1 clique** (*Anotar / Copiar Direto / Salvar / Studio*), **OCR Direto da Tela (`Ctrl+Shift+O`)**, **Arrastar e Soltar** miniaturas direto para Teams/Slack/WhatsApp/E-mail, perfis rápidos *Desktop / Notebook Compacto*, **Atlas Studio sem bordas** e painel inline não-bloqueante de OCR/QR.
 
           ### Artefatos
-          - **``Atlas-ScreenShot-$env:VERSION-x64.msi``** — Instalador MSI x64 completo e autossuficiente (.NET 8 + SkiaSharp + ADMX)
-          - **``Atlas-ScreenShot-$env:VERSION-admx-policies.zip``** — 28 políticas ``ADMX`` + ``ADML`` (``pt-BR``, ``es-ES``, ``en-US``) + scripts Intune
+          - **``Atlas-ScreenShot-$env:VERSION-x64.msi``** — Instalador MSI x64 completo e autossuficiente (.NET 8 + SkiaSharp + 36 ADMX)
+          - **``Atlas-ScreenShot-$env:VERSION-admx-policies.zip``** — 36 políticas ``ADMX`` + ``ADML`` (``pt-BR``, ``es-ES``, ``en-US``) + scripts Intune
           - **``Atlas-ScreenShot-$env:VERSION-portable-x64.zip``** — Executável único portátil self-contained com autoinstalador integrado
           - **``SHA256SUMS.txt``** — Hashes SHA-256 para auditoria de integridade
           "@

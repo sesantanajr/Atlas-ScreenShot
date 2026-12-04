@@ -21,7 +21,7 @@ namespace Atlas.ScreenShot
             get
             {
                 var ver = Assembly.GetExecutingAssembly().GetName().Version;
-                return ver != null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.2.1";
+                return ver != null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.2.2";
             }
         }
 
@@ -33,6 +33,7 @@ namespace Atlas.ScreenShot
         private TrayService _trayService;
         private MainWindow _mainWindow;
         private DispatcherTimer _updateTimer;
+        private DispatcherTimer _policyWatchTimer;
         private bool _captureInProgress;
 
         protected override void OnStartup(StartupEventArgs e)
@@ -155,10 +156,12 @@ namespace Atlas.ScreenShot
 
             _hotkeyManager = new HotkeyManager();
             _hotkeyManager.HotkeyTriggered += HandleHotkeyAction;
+            _hotkeyManager.ExternalPolicyOrSettingChanged += SyncLivePoliciesIfChanged;
             _hotkeyManager.Start();
 
             _trayService = new TrayService(
                 onCaptureRequested: (mode, delay) => StartCapture(mode, delay),
+                onQuickOcrRequested: () => StartCapture(CaptureMode.Region, 0, quickOcrOnly: true),
                 onColorPickerRequested: () => StartColorPicker(),
                 onOpenMainWindow: () => ShowMainWindow(),
                 onOpenSettings: () => ShowMainWindow("capture"),
@@ -175,8 +178,10 @@ namespace Atlas.ScreenShot
                 WatchdogService.SyncGuardianFromMainProcess();
                 _hotkeyManager?.ReloadBindings();
                 _trayService?.RebuildMenu();
+                _mainWindow?.LoadSettingsIntoUi();
             };
 
+            StartLivePolicyWatcher();
             StartBackgroundUpdateScheduler();
 
             if (immediateCapture.HasValue)
@@ -205,6 +210,33 @@ namespace Atlas.ScreenShot
                 Console.Error.WriteLine(ex.Message);
                 Shutdown(1);
             }
+        }
+
+        private void StartLivePolicyWatcher()
+        {
+            _policyWatchTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            _policyWatchTimer.Tick += (s, e) =>
+            {
+                SyncLivePoliciesIfChanged();
+                _hotkeyManager?.EnsureHealthy();
+            };
+            _policyWatchTimer.Start();
+        }
+
+        private void SyncLivePoliciesIfChanged()
+        {
+            try
+            {
+                if (!PolicyManager.RefreshIfChanged()) return;
+                Loc.SetLanguage(ConfigStore.Effective.Language);
+                ThemeManager.Apply();
+                StartupManager.SyncWithSettings();
+                WatchdogService.SyncGuardianFromMainProcess();
+                _hotkeyManager?.ReloadBindings();
+                _trayService?.RebuildMenu();
+                _mainWindow?.LoadSettingsIntoUi();
+            }
+            catch { }
         }
 
         private void StartBackgroundUpdateScheduler()
@@ -296,6 +328,9 @@ namespace Atlas.ScreenShot
                 case HotkeyAction.MonitorCapture: StartCapture(CaptureMode.Monitor, 0); break;
                 case HotkeyAction.FullScreenCapture: StartCapture(CaptureMode.FullScreen, 0); break;
                 case HotkeyAction.DelayedCapture: StartCapture(eff.GetCaptureModeEnum(), Math.Max(3, eff.DefaultDelaySeconds)); break;
+                case HotkeyAction.QuickOcrCapture:
+                    if (!eff.DisableOcr) StartCapture(CaptureMode.Region, 0, quickOcrOnly: true);
+                    break;
                 case HotkeyAction.ColorPicker: StartColorPicker(); break;
                 case HotkeyAction.OpenApp: ShowMainWindow(); break;
             }
@@ -351,7 +386,7 @@ namespace Atlas.ScreenShot
             }
         }
 
-        public async void StartCapture(CaptureMode mode, int delaySeconds, int? stepStartOverride = null)
+        public async void StartCapture(CaptureMode mode, int delaySeconds, int? stepStartOverride = null, bool quickOcrOnly = false)
         {
             if (_captureInProgress) return;
             _captureInProgress = true;
@@ -377,11 +412,20 @@ namespace Atlas.ScreenShot
                 var screenData = ScreenCaptureService.CaptureVirtualScreen(ConfigStore.Effective.IncludeCursor);
                 int stepStart = stepStartOverride ?? ConfigStore.Effective.DefaultStepStartNumber;
 
-                var overlay = new CaptureOverlayWindow(screenData, mode, stepStart);
+                var overlay = new CaptureOverlayWindow(screenData, mode, stepStart, isDemoSnapshot: false, quickOcrMode: quickOcrOnly);
                 overlay.ShowDialog();
 
                 if (overlay.ResultBitmap != null)
-                    HandleCaptureOutput(overlay.ResultBitmap, overlay.FinalCaptureMode, overlay.ResultAction, overlay.SavedPath);
+                {
+                    if (overlay.ResultAction == CaptureResultAction.QuickOcr)
+                    {
+                        await RunQuickOcrOutputAsync(overlay.ResultBitmap);
+                    }
+                    else
+                    {
+                        HandleCaptureOutput(overlay.ResultBitmap, overlay.FinalCaptureMode, overlay.ResultAction, overlay.SavedPath);
+                    }
+                }
                 screenData.Dispose();
             }
             finally
@@ -392,16 +436,37 @@ namespace Atlas.ScreenShot
             }
         }
 
+        private async Task RunQuickOcrOutputAsync(BitmapSource bitmap)
+        {
+            if (bitmap == null) return;
+            try
+            {
+                string text = await OcrService.ExtractTextAsync(bitmap);
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    _trayService?.ShowNotification("Atlas ScreenShot · OCR", Loc.Get("Editor_OcrEmpty"));
+                }
+                else
+                {
+                    Clipboard.SetText(text);
+                    string preview = text.Replace("\r", " ").Replace("\n", " ").Trim();
+                    if (preview.Length > 120) preview = preview.Substring(0, 117) + "...";
+                    _trayService?.ShowNotification("Atlas ScreenShot · OCR", $"{Loc.Get("Editor_OcrCopied")}\n{preview}");
+                }
+            }
+            catch { }
+        }
+
         public void HandleCaptureOutput(BitmapSource bitmap, CaptureMode mode, CaptureResultAction action, string existingPath = null)
         {
             if (bitmap == null) return;
             var eff = ConfigStore.Effective;
             string savedPath = existingPath;
 
-            if (action == CaptureResultAction.Copy || eff.AutoCopyToClipboard)
+            if (action == CaptureResultAction.Copy || action == CaptureResultAction.SaveAndCopy || eff.AutoCopyToClipboard)
                 ScreenCaptureService.CopyToClipboard(bitmap);
 
-            if (string.IsNullOrEmpty(savedPath) && (action == CaptureResultAction.Save || eff.AutoSaveCaptures))
+            if (string.IsNullOrEmpty(savedPath) && (action == CaptureResultAction.Save || action == CaptureResultAction.SaveAndCopy || eff.AutoSaveCaptures))
                 savedPath = ScreenCaptureService.SaveBitmap(bitmap);
 
             int maxItems = eff.MaxHistoryItems;
@@ -442,6 +507,7 @@ namespace Atlas.ScreenShot
                 WatchdogService.NotifyAuthorizedInternalExit();
 
             WatchdogService.StopGuardianFromMainProcess();
+            _policyWatchTimer?.Stop();
             _updateTimer?.Stop();
             _hotkeyManager?.Dispose();
             _trayService?.Dispose();

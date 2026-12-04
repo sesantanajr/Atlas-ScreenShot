@@ -22,6 +22,8 @@
       <string id="Cat_UpdatesMaintenance_Explain">Gerencia atualização automática silenciosa pelo GitHub Releases, canal de lançamento, frequência e espelho corporativo.</string>
       <string id="Cat_SecurityPersistence">Segurança e Persistência (Anti-Encerramento)</string>
       <string id="Cat_SecurityPersistence_Explain">Controla políticas que impedem o usuário de fechar o aplicativo na bandeja, protegem contra encerramento forçado no Gerenciador de Tarefas e endurecem a DACL do processo.</string>
+      <string id="Cat_EnterpriseBranding">Personalização Corporativa e Marca</string>
+      <string id="Cat_EnterpriseBranding_Explain">Permite que empresas personalizem nome da organização, logotipo, link de Suporte TI, modelo de arquivos e visibilidade de seções da interface.</string>
 
       <string id="Pol_PolicyEnforcementMode">Modo de aplicação das políticas</string>
       <string id="Pol_PolicyEnforcementMode_Explain">Escolha se as políticas aplicadas serão obrigatórias (bloqueando edição pelo usuário) ou usadas apenas como valores padrão iniciais (permitindo personalização posterior).</string>
@@ -32,7 +34,14 @@
       <string id="Pol_ReplacePrintScreen_Explain">Habilite para interceptar a tecla PrintScreen antes da Ferramenta de Captura nativa do Windows e abrir diretamente o Atlas ScreenShot.</string>
 
       <string id="Pol_PrimaryPrintHotkey">Tecla de atalho principal de captura</string>
-      <string id="Pol_PrimaryPrintHotkey_Explain">Define a combinação padrão para iniciar a captura (ex.: PrintScreen, Ctrl+Shift+S, Alt+PrintScreen).</string>
+      <string id="Pol_PrimaryPrintHotkey_Explain">Escolha um atalho predefinido confiável (ex.: PrintScreen, Ctrl+Shift+S, F12) ou informe uma combinação personalizada. Quando PrintScreen for selecionado, a interceptação do PrintScreen do Windows é ativada automaticamente com motor híbrido Win32 HotKey + Hook (compatível com notebooks Fn+Print e janelas elevadas).</string>
+      <string id="HkPreset_PrintScreen">PrintScreen (Recomendado — Desktop e Notebook)</string>
+      <string id="HkPreset_CtrlShiftS">Ctrl+Shift+S (Ideal para notebooks compactos)</string>
+      <string id="HkPreset_F12">F12 (Tecla única)</string>
+      <string id="HkPreset_AltPrint">Alt+PrintScreen</string>
+      <string id="HkPreset_CtrlPrint">Ctrl+PrintScreen</string>
+      <string id="HkPreset_ShiftPrint">Shift+PrintScreen</string>
+      <string id="HkPreset_Custom">Usar campo personalizado abaixo</string>
 
       <string id="Pol_SecondaryHotkeys">Teclas de atalho secundárias por modo de captura</string>
       <string id="Pol_SecondaryHotkeys_Explain">Personalize os atalhos globais para área retangular, circular, janela, monitor, tela inteira e captura com atraso. Campos em branco mantêm o padrão.</string>
@@ -86,6 +95,7 @@
       <string id="Pol_DefaultImageFormat">Formato padrão de imagem</string>
       <string id="Pol_DefaultImageFormat_Explain">Define o formato de arquivo padrão ao salvar capturas (PNG, JPEG ou BMP).</string>
       <string id="Fmt_PNG">PNG (sem perdas, suporta transparência)</string>
+      <string id="Fmt_WEBP">WebP (compactação moderna alta qualidade)</string>
       <string id="Fmt_JPEG">JPEG (compacto)</string>
       <string id="Fmt_BMP">BMP (bitmap sem compressão)</string>
 
@@ -136,6 +146,41 @@
 
       <string id="Pol_ProtectProcessDacl">Restringir permissão de término do processo (Hardening DACL)</string>
       <string id="Pol_ProtectProcessDacl_Explain">Habilite para remover a permissão PROCESS_TERMINATE de usuários padrão na DACL do processo, preservando controle total para NT AUTHORITY\SYSTEM e Administradores (recomendado em conjunto com o Watchdog Guardian e a tarefa agendada do Intune).</string>
+
+      <string id="Pol_AllowPrintScreenFallbacks">Compatibilidade estendida de PrintScreen para notebooks (Fn+Print / Shift+Print)</string>
+      <string id="Pol_AllowPrintScreenFallbacks_Explain">Habilite (padrão) para garantir captura confiável em notebooks onde a tecla PrintScreen requer Fn+Print, Shift+Print ou envia somente evento KeyUp/VK_PRINT.</string>
+
+      <string id="Pol_PostCaptureWorkflow">Fluxo padrão após selecionar a área (Ação pós-captura)</string>
+      <string id="Pol_PostCaptureWorkflow_Explain">Define o comportamento imediato ao soltar o mouse após selecionar a tela: abrir barra de anotações, copiar diretamente em 1 passo, salvar e copiar automaticamente ou abrir no Editor Studio.</string>
+      <string id="Wf_Annotate">Abrir barra flutuante de anotações (padrão)</string>
+      <string id="Wf_QuickCopy">Copiar imediatamente para a área de transferência</string>
+      <string id="Wf_QuickSaveAndCopy">Salvar em disco e copiar imediatamente</string>
+      <string id="Wf_OpenStudio">Abrir diretamente no Editor Studio</string>
+
+      <string id="Pol_DefaultFileNamePattern">Padrão corporativo de nome de arquivo</string>
+      <string id="Pol_DefaultFileNamePattern_Explain">Define o modelo de nome de arquivo ao salvar capturas. Tokens aceitos: {company}, {user}, {machine}, {date}, {time}, {seq}.</string>
+
+      <string id="Pol_DefaultStudioBackdrop">Fundo gradiente padrão do Editor Studio</string>
+      <string id="Pol_DefaultStudioBackdrop_Explain">Define o fundo de apresentação inicial no Editor Studio para padronizar capturas corporativas.</string>
+      <string id="StudioBg_None">Nenhum (imagem limpa)</string>
+      <string id="StudioBg_Obsidian">Obsidian (escuro executivo)</string>
+      <string id="StudioBg_Aurora">Aurora (índigo-ciano)</string>
+      <string id="StudioBg_Oceanic">Oceanic (azul oceânico)</string>
+      <string id="StudioBg_Emerald">Emerald (verde esmeralda)</string>
+      <string id="StudioBg_Sunset">Sunset (âmbar-carmesim)</string>
+      <string id="StudioBg_Slate">Slate (cinza claro limpo)</string>
+
+      <string id="Pol_CompanyBranding">Personalização de marca da empresa (Nome, Subtítulo e Logotipo)</string>
+      <string id="Pol_CompanyBranding_Explain">Exibe o nome e o logotipo da sua empresa no cabeçalho do Atlas ScreenShot, na bandeja do sistema e habilita o token {company} em marcas d'água e nomes de arquivo.</string>
+
+      <string id="Pol_CompanySupportLink">Botão de Suporte TI / Helpdesk corporativo</string>
+      <string id="Pol_CompanySupportLink_Explain">Exibe um botão de acesso rápido ao portal de chamados ou e-mail do Suporte de TI no cabeçalho e na bandeja (aceita URLs https://, http:// ou mailto:).</string>
+
+      <string id="Pol_HideUpdateSettings">Ocultar controles de atualização pelo GitHub (Gerenciado via Intune)</string>
+      <string id="Pol_HideUpdateSettings_Explain">Habilite para ocultar a seção de atualização pelo GitHub na interface, exibindo apenas o aviso de gerenciamento corporativo.</string>
+
+      <string id="Pol_HideAboutSection">Ocultar aba Sobre (Modo corporativo minimalista)</string>
+      <string id="Pol_HideAboutSection_Explain">Habilite para ocultar a aba Sobre na barra superior do aplicativo em estações corporativas ou quiosques.</string>
     </stringTable>
 
     <presentationTable>
@@ -143,9 +188,9 @@
         <dropdownList refId="El_PolicyEnforcementMode" defaultItem="0">Modo de aplicação:</dropdownList>
       </presentation>
       <presentation id="Pres_PrimaryPrintHotkey">
+        <dropdownList refId="El_PrimaryPrintHotkeyPreset" defaultItem="0">Atalho principal predefinido:</dropdownList>
         <textBox refId="El_PrimaryPrintHotkey">
-          <label>Atalho principal (ex.: PrintScreen ou Ctrl+Shift+S):</label>
-          <defaultValue>PrintScreen</defaultValue>
+          <label>Ou informe um atalho personalizado (opcional, ex.: PrintScreen, Ctrl+Shift+S, F12):</label>
         </textBox>
       </presentation>
       <presentation id="Pres_SecondaryHotkeys">
@@ -155,7 +200,9 @@
         <textBox refId="El_MonitorHotkey"><label>Monitor atual:</label><defaultValue>Ctrl+Alt+PrintScreen</defaultValue></textBox>
         <textBox refId="El_FullScreenHotkey"><label>Todas as telas:</label><defaultValue>Ctrl+PrintScreen</defaultValue></textBox>
         <textBox refId="El_DelayedCaptureHotkey"><label>Captura com atraso:</label><defaultValue>Ctrl+Shift+D</defaultValue></textBox>
+        <textBox refId="El_QuickOcrHotkey"><label>Extrair texto da tela (OCR direto):</label><defaultValue>Ctrl+Shift+O</defaultValue></textBox>
         <textBox refId="El_ColorPickerHotkey"><label>Conta-gotas de cor (#HEX):</label><defaultValue>Ctrl+Shift+P</defaultValue></textBox>
+        <textBox refId="El_OpenAppHotkey"><label>Abrir painel do aplicativo:</label><defaultValue>Ctrl+Shift+A</defaultValue></textBox>
       </presentation>
       <presentation id="Pres_DefaultCaptureMode">
         <dropdownList refId="El_DefaultCaptureMode" defaultItem="0">Modo padrão de captura:</dropdownList>
@@ -210,6 +257,27 @@
           <label>Repositório ou URL HTTPS personalizada (opcional):</label>
           <defaultValue>sesantanajr/Atlas-ScreenShot</defaultValue>
         </textBox>
+      </presentation>
+      <presentation id="Pres_PostCaptureWorkflow">
+        <dropdownList refId="El_PostCaptureWorkflow" defaultItem="0">Ação após seleção:</dropdownList>
+      </presentation>
+      <presentation id="Pres_DefaultFileNamePattern">
+        <textBox refId="El_DefaultFileNamePattern">
+          <label>Padrão de nome ({company}, {user}, {date}, {time}, {seq}):</label>
+          <defaultValue>{company}_{date}_{time}_{seq}</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_DefaultStudioBackdrop">
+        <dropdownList refId="El_DefaultStudioBackdrop" defaultItem="0">Fundo Studio padrão:</dropdownList>
+      </presentation>
+      <presentation id="Pres_CompanyBranding">
+        <textBox refId="El_CompanyName"><label>Nome da empresa / organização (ex.: Contoso S.A.):</label></textBox>
+        <textBox refId="El_CustomAppSubtitle"><label>Subtítulo personalizado (opcional, ex.: TI Corporativa):</label></textBox>
+        <textBox refId="El_CustomLogoPath"><label>Caminho do logotipo PNG/ICO (opcional, ex.: %ProgramData%\Empresa\logo.png):</label></textBox>
+      </presentation>
+      <presentation id="Pres_CompanySupportLink">
+        <textBox refId="El_CustomSupportLabel"><label>Texto do botão (ex.: Suporte TI):</label><defaultValue>Suporte TI</defaultValue></textBox>
+        <textBox refId="El_CustomSupportUrl"><label>URL do portal de chamados ou mailto: (ex.: https://suporte.empresa.com):</label></textBox>
       </presentation>
     </presentationTable>
   </resources>

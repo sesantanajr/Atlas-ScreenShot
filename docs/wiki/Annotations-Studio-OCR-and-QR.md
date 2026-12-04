@@ -43,19 +43,23 @@ Click **`1·2`** to drop auto-incrementing numbered callouts:
 
 ---
 
-## Atlas Studio Editor & Paste-to-Edit (`Ctrl+V`)
+## Frameless Atlas Studio, Direct Screen OCR (`Ctrl+Shift+O`) & Paste (`Ctrl+V`)
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/studio-editor.png" alt="Frameless Atlas Studio with Aurora Backdrop and Inline OCR Drawer" width="100%">
+</p>
 
 > [!TIP]
-> Already copied a screenshot from another app? Open the Atlas ScreenShot Dashboard and press **`Ctrl+V`** (or click **Paste & Edit**) to open it directly inside the **Atlas Studio Editor**!
+> Need to extract text from a locked dialog, PDF, or video? Press **`Ctrl+Shift+O`** (or click **Screen OCR** in the Hub / **OCR** in the Capture HUD) and drag over any text to copy it offline in `< 60 ms`! Already copied an image? Press **`Ctrl+V`** in the Hub to polish it straight inside **Atlas Studio**!
 
-Inside the Studio Editor, use the live **Studio Backdrop Strip** to transform plain captures into presentation visuals:
+Inside the frameless Atlas Studio, combine live **Zoom (`- / 100% / +`)**, **Studio Gradient Backdrops**, and the non-blocking **inline OCR / QR Inspector Drawer**:
 
 | Option | Choices |
 | --- | --- |
-| **Backdrop Presets** | `None`, `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset`, `Slate` |
+| **Backdrop Presets** | `None`, `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset`, `Slate` (default configurable via ADMX) |
 | **Canvas Padding** | `0 px`, `24 px`, `44 px`, `68 px` |
 | **Studio Window Header** | Toggle optional studio titlebar dots & realistic Skia drop shadow |
-| **Compliance Watermark** | Optional or ADMX-enforced `{user} · {machine} · {date} {time}` stamp |
+| **Compliance Watermark** | Optional or ADMX-enforced `{company} · {user} · {machine} · {date} {time}` stamp |
 | **Export Formats** | `PNG`, **`WebP`** (crisp modern web compression), `JPEG`, `BMP` |
 
 ---

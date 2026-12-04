@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.1/Atlas-ScreenShot-1.2.1-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-es.svg" alt="Descargar Atlas ScreenShot 1.2.1 MSI" width="350"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.2/Atlas-ScreenShot-1.2.2-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-es.svg" alt="Descargar Atlas ScreenShot 1.2.2 MSI" width="350"></a>
 </p>
 
 <p align="center">
@@ -44,8 +44,8 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>5. <a href="Despliegue-Corporativo-Intune-y-ADMX">Despliegue Corporativo (Intune y 28 ADMX)</a></h3>
-      Despliegue Intune LOB MSI y Win32, 12 propiedades MSI, importación de las 28 directivas ADMX/ADML, persistencia Watchdog y Proactive Remediations.
+      <h3>5. <a href="Despliegue-Corporativo-Intune-y-ADMX">Despliegue Corporativo (Intune y 36 ADMX)</a></h3>
+      Despliegue Intune LOB MSI y Win32, Marca Corporativa (Empresa, Logo, Soporte TI), 36 directivas ADMX/ADML en vivo, persistencia Watchdog y Proactive Remediations.
     </td>
     <td width="50%" valign="top">
       <h3>6. <a href="Solucion-de-Problemas-y-FAQ">Solución de Problemas y FAQ</a></h3>

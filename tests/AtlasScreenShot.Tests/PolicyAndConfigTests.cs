@@ -89,5 +89,73 @@ namespace Atlas.ScreenShot.Tests
         {
             Assert.Equal(expected, AppSettings.NormalizeAccentColor(raw));
         }
+
+        [Fact]
+        public void AdmxPrimaryPrintScreen_AutoEnablesReplacePrintScreen_AndSupportsEnterpriseBranding()
+        {
+            var user = new AppSettings
+            {
+                ReplacePrintScreen = false,
+                PrimaryPrintHotkey = "F12",
+                PostCaptureWorkflow = "Annotate"
+            };
+
+            var hklm = new Dictionary<string, object>
+            {
+                ["PolicyEnforcementMode"] = 0,
+                ["PrimaryPrintHotkeyPreset"] = "PrintScreen",
+                ["PrimaryPrintHotkey"] = "Fn + Print Screen",
+                ["AllowPrintScreenFallbacks"] = 1,
+                ["PostCaptureWorkflow"] = "QuickCopy",
+                ["DefaultStudioBackdrop"] = "Aurora",
+                ["DefaultFileNamePattern"] = "{company}_{date}_{seq}",
+                ["CompanyName"] = "Contoso Enterprise",
+                ["CustomAppSubtitle"] = "TI Global",
+                ["CustomSupportLabel"] = "Suporte TI",
+                ["CustomSupportUrl"] = "https://servicedesk.contoso.com",
+                ["HideUpdateSettings"] = 1,
+                ["HideAboutSection"] = 1
+            };
+
+            PolicyManager.LoadFromDictionaries(hklm, null);
+            try
+            {
+                var eff = PolicyManager.ResolveEffective(user);
+                Assert.True(eff.ReplacePrintScreen);
+                Assert.Equal("PrintScreen", eff.PrimaryPrintHotkey);
+                Assert.True(eff.AllowPrintScreenFallbacks);
+                Assert.Equal("QuickCopy", eff.PostCaptureWorkflow);
+                Assert.Equal("Aurora", eff.DefaultStudioBackdrop);
+                Assert.Equal("{company}_{date}_{seq}", eff.FileNamePattern);
+                Assert.Equal("Contoso Enterprise", eff.CompanyName);
+                Assert.Equal("TI Global", eff.CustomAppSubtitle);
+                Assert.Equal("Suporte TI", eff.CustomSupportLabel);
+                Assert.Equal("https://servicedesk.contoso.com/", eff.CustomSupportUrl);
+                Assert.True(eff.HideUpdateSettings);
+                Assert.True(eff.HideAboutSection);
+                Assert.True(PolicyManager.IsSettingLocked("PrimaryPrintHotkey"));
+                Assert.True(PolicyManager.IsSettingLocked("CompanyName"));
+
+                string wm = AppSettings.ExpandWatermark("{company} · {user}", new System.DateTime(2026, 12, 4, 15, 0, 0), eff.CompanyName);
+                Assert.StartsWith("Contoso Enterprise · ", wm);
+
+                string fn = ScreenCaptureService.BuildFileName(eff.FileNamePattern, eff.CompanyName);
+                Assert.StartsWith("Contoso Enterprise_", fn);
+            }
+            finally
+            {
+                PolicyManager.LoadFromDictionaries(null, null);
+            }
+        }
+
+        [Theory]
+        [InlineData("https://support.contoso.com", "https://support.contoso.com/")]
+        [InlineData("mailto:ti@contoso.com", "mailto:ti@contoso.com")]
+        [InlineData("javascript:alert(1)", "")]
+        [InlineData("file:///C:/Windows/cmd.exe", "")]
+        public void SafeSupportUrl_AllowsOnlyHttpHttpsOrMailto(string raw, string expected)
+        {
+            Assert.Equal(expected, AppSettings.NormalizeSafeSupportUrl(raw));
+        }
     }
 }

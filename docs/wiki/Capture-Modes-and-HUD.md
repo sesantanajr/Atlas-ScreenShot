@@ -16,7 +16,7 @@ Pressing **`PrintScreen`** freezes your entire desktop at native 1:1 physical pi
 
 | Control | Purpose |
 | --- | --- |
-| **6 Mode Pills** | Switch live between **Region**, **Circle**, **Lasso**, **Window**, **Display**, and **All** |
+| **6 Mode Pills + OCR** | Switch live between **Region**, **Circle**, **Lasso**, **Window**, **Display**, **All**, or **Direct OCR** (`Ctrl+Shift+O`) |
 | **Live Delay Chip (`⏱ 0s`)** | Click directly inside the HUD to cycle **`0s` → `3s` → `5s` → `0s`** without opening Settings |
 | **Eyedropper Icon** | Copies the `#HEX` color magnified inside the circular loupe (same as pressing **`C`**) |
 | **Close (`×` / `Esc`)** | Cancels the capture without modifying the clipboard |
@@ -34,6 +34,7 @@ Pressing **`PrintScreen`** freezes your entire desktop at native 1:1 physical pi
 | **Window (`Window`)** | `Alt+PrintScreen` | Auto-detects the hovered window using clean DWM extended frame bounds (zero shadow bleed) |
 | **Single Monitor (`Monitor`)** | `Ctrl+Alt+PrintScreen` | Captures one complete monitor; on 2+ displays, hover over the target screen and click |
 | **All Monitors (`FullScreen`)** | `Ctrl+PrintScreen` | Captures the complete multi-monitor virtual desktop |
+| **Direct Screen OCR** | `Ctrl+Shift+O` / HUD `OCR` Pill | Drag over any text on screen to extract and copy it offline straight to the clipboard via native Windows OCR |
 | **Color Picker** | `Ctrl+Shift+P` | Dedicated `140×140` Circular Optical Loupe: **left-click** copies `#HEX`, **right-click** copies `rgb(r, g, b)` |
 
 ---
@@ -47,6 +48,7 @@ Pressing **`PrintScreen`** freezes your entire desktop at native 1:1 physical pi
 - **Dashed Alignment Hairlines:** horizontal and vertical alignment guides span the active monitor so you can line up UI borders before clicking.
 - **Hold `Shift` while dragging:** locks a **1:1 aspect ratio** (perfect square or perfect circle).
 - **Press `C` before locking:** copies the exact `#HEX` pixel color under the reticle.
+- **Hold `Ctrl` or `Alt` when releasing the mouse (`v1.2.2`):** override your default Post-Capture Workflow on the fly — hold **`Ctrl`** for instant copy to clipboard, or **`Alt`** to force the inline annotation bar.
 - **Press `Ctrl+R` after locking:** immediately resets selection on the same frozen capture.
 
 ---

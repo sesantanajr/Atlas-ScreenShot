@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.1/Atlas-ScreenShot-1.2.1-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-pt-BR.svg" alt="Baixar Atlas ScreenShot 1.2.1 MSI" width="350"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.2/Atlas-ScreenShot-1.2.2-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-pt-BR.svg" alt="Baixar Atlas ScreenShot 1.2.2 MSI" width="350"></a>
 </p>
 
 <p align="center">
@@ -39,13 +39,13 @@
     </td>
     <td width="50%" valign="top">
       <h3>4. <a href="Atalhos-Configuracoes-e-Atualizacoes">Atalhos, Configurações e Atualizações</a></h3>
-      Personalização dos 9 atalhos globais, temas Obsidian-Graphite e Alabaster, cores HEX, padrões de arquivo e atualizações GitHub verificadas por SHA-256.
+      Motor híbrido <code>Win32 RegisterHotKey + Hook</code> (Desktop, Notebook <code>Fn+Print</code> e janelas Admin), 10 atalhos globais, OCR Direto (<code>Ctrl+Shift+O</code>), Fluxo Pós-Captura em 1 clique e atualizações SHA-256.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>5. <a href="Implantacao-Corporativa-Intune-e-ADMX">Implantação Corporativa (Intune e 28 ADMX)</a></h3>
-      Implantação Intune LOB MSI e Win32, 12 propriedades MSI, importação das 28 políticas ADMX/ADML, persistência Watchdog e Proactive Remediations.
+      <h3>5. <a href="Implantacao-Corporativa-Intune-e-ADMX">Implantação Corporativa (Intune e 36 ADMX)</a></h3>
+      Implantação Intune LOB MSI e Win32, Personalização de Marca (Empresa, Logo, Suporte TI), 36 políticas ADMX/ADML com recarga ao vivo, persistência Watchdog e Proactive Remediations.
     </td>
     <td width="50%" valign="top">
       <h3>6. <a href="Solucao-de-Problemas-e-FAQ">Solução de Problemas e FAQ</a></h3>

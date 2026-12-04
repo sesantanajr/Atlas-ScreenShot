@@ -16,7 +16,7 @@ Al presionar **`PrintScreen`**, el escritorio se congela en resolución física 
 
 | Control | Función |
 | --- | --- |
-| **6 Píldoras de Modo** | Cambia al instante entre **Área**, **Círculo**, **Lazo**, **Ventana**, **Pantalla** y **Todas** |
+| **6 Píldoras de Modo + OCR** | Cambia al instante entre **Área**, **Círculo**, **Lazo**, **Ventana**, **Pantalla**, **Todas** o **OCR Directo** (`Ctrl+Shift+O`) |
 | **Selector de Retraso (`⏱ 0s`)** | Haz clic en el HUD para alternar **`0s` → `3s` → `5s` → `0s`** sin abrir Configuración |
 | **Cuentagotas** | Copia el `#HEX` ampliado en la lupa circular (igual que pulsar **`C`**) |
 | **Cerrar (`×` / `Esc`)** | Cancela la captura limpiamente |
@@ -34,6 +34,7 @@ Al presionar **`PrintScreen`**, el escritorio se congela en resolución física 
 | **Ventana (`Window`)** | `Alt+PrintScreen` | Detecta automáticamente la ventana bajo el cursor con bordes DWM limpios |
 | **Una Pantalla (`Monitor`)** | `Ctrl+Alt+PrintScreen` | Captura un monitor completo; con 2+ pantallas, pasa el cursor y haz clic |
 | **Todas las Pantallas (`FullScreen`)** | `Ctrl+PrintScreen` | Captura todo el escritorio virtual multimonitor |
+| **OCR Directo en Pantalla** | `Ctrl+Shift+O` / Píldora `OCR` del HUD | Arrastra sobre cualquier texto en pantalla para extraerlo y copiarlo sin conexión al portapapeles |
 | **Cuentagotas de Color** | `Ctrl+Shift+P` | Lupa óptica circular `140×140`: **clic izquierdo** copia `#HEX`, **clic derecho** copia `rgb(r, g, b)` |
 
 ---
@@ -47,6 +48,7 @@ Al presionar **`PrintScreen`**, el escritorio se congela en resolución física 
 - **Guías de Alineación Discontinuas:** líneas horizontales y verticales cruzan el monitor activo para alinear bordes con precisión.
 - **Mantén `Shift`:** bloquea proporción **1:1** (cuadrado o círculo perfecto).
 - **Pulsa `C`:** copia al instante el `#HEX` bajo la retícula.
+- **Mantén `Ctrl` o `Alt` al soltar el ratón (`v1.2.2`):** sobrescribe tu Flujo Post-Captura al vuelo — **`Ctrl`** copia inmediatamente al portapapeles y **`Alt`** abre la barra de anotaciones.
 - **Pulsa `Ctrl+R`:** vuelve a seleccionar otra área sobre la misma captura congelada.
 
 ---

@@ -2,6 +2,29 @@
 
 All notable changes to **Atlas ScreenShot** will be documented in this file.
 
+## [1.2.2] - 2026-12-04
+### Fixed — PrintScreen via ADMX, Laptop `Fn+Print` / `Ctrl+Fn+Print` & Elevated Windows
+- **Hybrid Dual-Layer Hotkey Engine (`Win32 RegisterHotKey` + Self-Healing `WH_KEYBOARD_LL`):**
+  - Added a hidden `HWND_MESSAGE` Win32 message sink using native `RegisterHotKey` (`WM_HOTKEY`) as Layer 1 so `PrintScreen`, `Ctrl+PrintScreen`, `Alt+PrintScreen`, `Shift+PrintScreen`, and all custom shortcuts work **across UIPI even when elevated Administrator windows (`gpedit.msc`, `regedit.exe`, Task Manager, Admin PowerShell) have focus** and never suffer from Windows `LowLevelHooksTimeout` drops.
+  - Added `WM_SETTINGCHANGE` broadcast (`SendMessageTimeout`) right after setting `PrintScreenKeyForSnippingEnabled = 0` so Windows 11 `explorer.exe` releases `VK_SNAPSHOT` immediately without requiring a sign-out/reboot.
+  - Added `WM_KEYUP` / `WM_SYSKEYUP` fallback handling and `VK_PRINT` (`0x2A`) / SysRq (`0x54`) scan-code normalization inside `HotkeyManager` and `HotkeyBox`, resolving laptops where `Fn+Print` or `Ctrl+Fn+Print` only emits KeyUp events or alternate scan codes.
+  - Expanded `HotkeyBinding.TryParse` to accept flexible ADMX strings (`PrintScreen`, `Print Screen`, `Print`, `PrtScn`, `SysRq`, `Impr Pant`, `Fn+Print`, `Ctrl+Fn+Print`), and automatically coupled ADMX `PrimaryPrintHotkey` (`VK_SNAPSHOT`) with `ReplacePrintScreen = true`.
+  - Added **Live ADMX Registry Policy Sync** (5-second fingerprint watcher + `WM_SETTINGCHANGE` listener) and `PowerModeChanged` (`Resume`) recovery so GPO (`gpupdate /force`) and Microsoft Intune policy pushes take effect in real time without restarting the app or rebooting.
+  - Updated MSI `ExitDialog` launch condition and Intune PowerShell installer/remediation wrappers so `AtlasScreenShot.exe --background` starts immediately in active interactive sessions after install/upgrade.
+
+### Changed — Minimalist Command Hub Redesign & Personal/Notebook/Enterprise Ergonomics
+- **Redesigned Minimalist Command Hub (`960×620`):** Replaced the wide sidebar layout with a compact frameless top segmented navigation bar (`Capturar`, `Ajustes`, `Atalhos`, `Sistema`, `Sobre`), clean horizontal Windows 11/Linear-style settings rows, sleek `6px` custom pill scrollbars (eliminating legacy white Win32 scrollbars), compact `3×2` capture tiles, and zero clipped buttons.
+- **Frameless Atlas Studio Editor (`EditorWindow`):** Upgraded to a modern frameless header with live Zoom (`- / 100% / +`), default Studio backdrop setting, single-key tool accelerators (`V, D, B, X, A, R, E, L, M, P, H, T, S, O`), and an inline non-blocking **OCR / QR Inspector Drawer** (replacing blocking Win32 `MessageBox` dialogs in both Capture Overlay and Studio).
+- **Notebook-Safe Compact Annotation Dock & Keyboard Profiles:** Tightened overlay toolbar sizing for `1366×768` / `1080p @ 150%` laptops and added 1-click **Desktop (`PrintScreen`)** and **Notebook (`Ctrl+Shift+S / F12`)** shortcut presets.
+
+### Added — Enterprise Customization (36 ADMX/ADML Policies) & Practical Productivity
+- **8 New Enterprise & Workflow ADMX/ADML Policies (36 total across `pt-BR`, `es-ES`, `en-US`):**
+  - New **Enterprise Branding (`Cat_EnterpriseBranding`)** category: `Pol_CompanyBranding` (`CompanyName`, `CustomAppSubtitle`, `CustomLogoPath`), `Pol_CompanySupportLink` (`CustomSupportLabel`, `CustomSupportUrl` with strict `https/http/mailto` validation), `Pol_HideUpdateSettings`, and `Pol_HideAboutSection`.
+  - Added `{company}` token support in watermarks and file names (`Pol_DefaultFileNamePattern`), `Pol_PostCaptureWorkflow` (`Annotate`, `QuickCopy`, `QuickSaveAndCopy`, `OpenStudio`), `Pol_DefaultStudioBackdrop`, `Pol_AllowPrintScreenFallbacks`, verified `PrimaryPrintHotkeyPreset` dropdown in `Pol_PrimaryPrintHotkey`, `QuickOcrHotkey` & `OpenAppHotkey` in `Pol_SecondaryHotkeys`, and `WEBP` in `Pol_DefaultImageFormat`.
+- **Direct Screen OCR (`Ctrl+Shift+O` + HUD `OCR` Pill + Hub `OCR Tela` Button):** Drag over any text on screen to extract and copy directly to the clipboard in `< 60 ms`.
+- **1-Click Post-Capture Workflows & Drag-and-Drop Shelf:** Switch between *Annotate*, *Quick Copy*, *Quick Save & Copy*, or *Open Studio* in 1 click (or hold `Ctrl` on mouse release for instant copy), and drag any recent capture thumbnail straight into Teams, Slack, WhatsApp, Outlook, or Browser.
+- **10 Automated Real WPF CI Screenshots:** Added `studio-editor.png` and `corporate-branding.png` to the CI visual verification suite.
+
 ## [1.2.1] - 2026-12-03
 ### Fixed — Stability & Constant Close/Reopen Bug
 - **Eliminated Constant Close/Reopen Loops (`UpdateService`, `WatchdogService`, `SingleInstanceManager`, `TrayService`):**

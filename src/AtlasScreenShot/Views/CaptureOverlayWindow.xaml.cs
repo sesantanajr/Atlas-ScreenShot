@@ -19,8 +19,10 @@ namespace Atlas.ScreenShot.Views
         None,
         Copy,
         Save,
+        SaveAndCopy,
         Pin,
-        OpenEditor
+        OpenEditor,
+        QuickOcr
     }
 
     public partial class CaptureOverlayWindow : Window
@@ -35,6 +37,7 @@ namespace Atlas.ScreenShot.Views
         private readonly bool _isDemoSnapshot;
 
         private CaptureMode _mode;
+        private bool _quickOcrMode;
         private bool _isSelecting;
         private bool _selectionLocked;
         private Point _dragStart;
@@ -54,11 +57,12 @@ namespace Atlas.ScreenShot.Views
         public CaptureResultAction ResultAction { get; private set; } = CaptureResultAction.None;
         public string SavedPath { get; private set; }
 
-        public CaptureOverlayWindow(CapturedScreenData screen, CaptureMode initialMode, int stepStartNumber, bool isDemoSnapshot = false)
+        public CaptureOverlayWindow(CapturedScreenData screen, CaptureMode initialMode, int stepStartNumber, bool isDemoSnapshot = false, bool quickOcrMode = false)
         {
             InitializeComponent();
             _screen = screen;
             _mode = initialMode;
+            _quickOcrMode = quickOcrMode;
             _initialStepStart = AppSettings.ClampStepStart(stepStartNumber);
             _isDemoSnapshot = isDemoSnapshot;
             _windows = isDemoSnapshot ? new List<NativeMethods.WindowSnapshotInfo>() : NativeMethods.EnumerateVisibleWindows(IntPtr.Zero);
@@ -82,6 +86,8 @@ namespace Atlas.ScreenShot.Views
             SyncThicknessButtons(AnnotCanvas.CurrentThickness);
 
             BtnOcr.Visibility = eff.DisableOcr ? Visibility.Collapsed : Visibility.Visible;
+            ModeOcrBtn.Visibility = eff.DisableOcr ? Visibility.Collapsed : Visibility.Visible;
+            ModeOcrBtn.IsChecked = _quickOcrMode;
             BtnPin.Visibility = eff.DisablePinToScreen ? Visibility.Collapsed : Visibility.Visible;
             if (TxtHudDelay != null) TxtHudDelay.Text = $"{eff.DefaultDelaySeconds}s";
 
@@ -315,11 +321,20 @@ namespace Atlas.ScreenShot.Views
             ModeWindowBtn.IsChecked = _mode == CaptureMode.Window;
             ModeMonitorBtn.IsChecked = _mode == CaptureMode.Monitor;
             ModeFullBtn.IsChecked = _mode == CaptureMode.FullScreen;
+            ModeOcrBtn.IsChecked = _quickOcrMode;
 
-            if (_mode == CaptureMode.Window) TxtModeHint.Text = Loc.Get("Overlay_WindowHint");
+            if (_quickOcrMode) TxtModeHint.Text = Loc.Get("Overlay_QuickOcrHint");
+            else if (_mode == CaptureMode.Window) TxtModeHint.Text = Loc.Get("Overlay_WindowHint");
             else if (_mode == CaptureMode.Freeform) TxtModeHint.Text = Loc.Get("Overlay_FreeformHint");
             else if (_mode == CaptureMode.Monitor && _screen.Monitors != null && _screen.Monitors.Count > 1) TxtModeHint.Text = Loc.Get("Overlay_MonitorHint");
             else TxtModeHint.Text = Loc.Get("Overlay_DragHint");
+        }
+
+        private void ModeOcr_Click(object sender, RoutedEventArgs e)
+        {
+            _quickOcrMode = ModeOcrBtn.IsChecked == true;
+            if (_quickOcrMode) _mode = CaptureMode.Region;
+            SyncModeButtons();
         }
 
         private void ModeSwitch_Click(object sender, RoutedEventArgs e)
@@ -723,15 +738,6 @@ namespace Atlas.ScreenShot.Views
         private void LockSelection(Rect logicalRect)
         {
             RefreshScaleFactors();
-            _selectionLocked = true;
-            _selectedLogicalRect = logicalRect;
-            Cursor = Cursors.Arrow;
-
-            TopModeBar.Visibility = Visibility.Collapsed;
-            LoupeCard.Visibility = Visibility.Collapsed;
-            HideCrosshairGuides();
-            FreeformOutline.Visibility = Visibility.Collapsed;
-            ShowSelectionPreview(logicalRect);
 
             var physRect = MultiMonitorHelper.LogicalToBitmapCropRect(
                 logicalRect, _screen.VirtualWidth, _screen.VirtualHeight, _scaleX, _scaleY);
@@ -744,15 +750,64 @@ namespace Atlas.ScreenShot.Views
                     .ToList();
             }
 
+            BitmapSource wpfCropped;
             using (var croppedBmp = ScreenCaptureService.CropBitmap(_screen.PhysicalBitmap, physRect, _mode, localFreeform))
+                wpfCropped = ScreenCaptureService.ToBitmapSource(croppedBmp);
+
+            // Direct Screen OCR mode: extract text immediately on selection release!
+            if (!_isDemoSnapshot && _quickOcrMode)
             {
-                var wpfCropped = ScreenCaptureService.ToBitmapSource(croppedBmp);
-                AnnotCanvas.ClipMode = _mode;
-                AnnotCanvas.FreeformClipPolygon = localFreeform;
-                AnnotCanvas.SetBaseImage(wpfCropped, _initialStepStart);
-                AnnotCanvas.Width = logicalRect.Width;
-                AnnotCanvas.Height = logicalRect.Height;
+                ResultBitmap = wpfCropped;
+                ResultAction = CaptureResultAction.QuickOcr;
+                Close();
+                return;
             }
+
+            // Practical 1-step workflows (Ctrl on release always copies immediately; Alt forces inline annotations)
+            if (!_isDemoSnapshot)
+            {
+                bool ctrlHeld = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+                bool altHeld = (Keyboard.Modifiers & ModifierKeys.Alt) == ModifierKeys.Alt;
+                var wf = AppSettings.ParsePostCaptureWorkflow(ConfigStore.Effective.PostCaptureWorkflow);
+
+                if (ctrlHeld || (!altHeld && wf == PostCaptureWorkflowMode.QuickCopy))
+                {
+                    ResultBitmap = ApplyDefaultPostEffects(wpfCropped, localFreeform);
+                    ResultAction = CaptureResultAction.Copy;
+                    Close();
+                    return;
+                }
+                if (!altHeld && wf == PostCaptureWorkflowMode.QuickSaveAndCopy)
+                {
+                    ResultBitmap = ApplyDefaultPostEffects(wpfCropped, localFreeform);
+                    ResultAction = CaptureResultAction.SaveAndCopy;
+                    Close();
+                    return;
+                }
+                if (!altHeld && wf == PostCaptureWorkflowMode.OpenStudio)
+                {
+                    ResultBitmap = wpfCropped;
+                    ResultAction = CaptureResultAction.OpenEditor;
+                    Close();
+                    return;
+                }
+            }
+
+            _selectionLocked = true;
+            _selectedLogicalRect = logicalRect;
+            Cursor = Cursors.Arrow;
+
+            TopModeBar.Visibility = Visibility.Collapsed;
+            LoupeCard.Visibility = Visibility.Collapsed;
+            HideCrosshairGuides();
+            FreeformOutline.Visibility = Visibility.Collapsed;
+            ShowSelectionPreview(logicalRect);
+
+            AnnotCanvas.ClipMode = _mode;
+            AnnotCanvas.FreeformClipPolygon = localFreeform;
+            AnnotCanvas.SetBaseImage(wpfCropped, _initialStepStart);
+            AnnotCanvas.Width = logicalRect.Width;
+            AnnotCanvas.Height = logicalRect.Height;
 
             AnnotationFrame.CornerRadius = _mode == CaptureMode.Circular ? new CornerRadius(Math.Min(logicalRect.Width, logicalRect.Height) / 2.0) : new CornerRadius(0);
             Canvas.SetLeft(AnnotationFrame, logicalRect.X - 1.75);
@@ -762,6 +817,14 @@ namespace Atlas.ScreenShot.Views
             PositionFloatingToolbar(logicalRect);
             ToolbarLayer.Visibility = Visibility.Visible;
             SyncStepTextBox();
+        }
+
+        private BitmapSource ApplyDefaultPostEffects(BitmapSource raw, List<Point> localFreeform)
+        {
+            var eff = ConfigStore.Effective;
+            if (!eff.BeautyFrameByDefault && !eff.EnableWatermark) return raw;
+            string wm = eff.EnableWatermark ? AppSettings.ExpandWatermark(eff.WatermarkTemplate) : null;
+            return AnnotationRenderer.RenderFinalBitmap(raw, new List<AnnotationItem>(), _mode, eff.DimOpacity, localFreeform, eff.BeautyFrameByDefault, wm, null);
         }
 
         private void PositionFloatingToolbar(Rect rect)
@@ -831,6 +894,35 @@ namespace Atlas.ScreenShot.Views
                 Reselect_Click(null, null);
                 e.Handled = true;
             }
+            else if (_selectionLocked && Keyboard.Modifiers == ModifierKeys.None && !(Keyboard.FocusedElement is TextBox))
+            {
+                switch (e.Key)
+                {
+                    case Key.V: SelectToolButton(BtnSelect, AnnotationTool.Select); e.Handled = true; break;
+                    case Key.D: SelectToolButton(BtnSpotlight, AnnotationTool.SpotlightDim); e.Handled = true; break;
+                    case Key.B: SelectToolButton(BtnBlur, AnnotationTool.Blur); e.Handled = true; break;
+                    case Key.X: SelectToolButton(BtnPixelate, AnnotationTool.Pixelate); e.Handled = true; break;
+                    case Key.A: SelectToolButton(BtnArrow, AnnotationTool.Arrow); e.Handled = true; break;
+                    case Key.R: SelectToolButton(BtnRect, AnnotationTool.Rectangle); e.Handled = true; break;
+                    case Key.E: SelectToolButton(BtnEllipse, AnnotationTool.Ellipse); e.Handled = true; break;
+                    case Key.L: SelectToolButton(BtnLine, AnnotationTool.Line); e.Handled = true; break;
+                    case Key.M: SelectToolButton(BtnMeasure, AnnotationTool.Measure); e.Handled = true; break;
+                    case Key.P: SelectToolButton(BtnPen, AnnotationTool.Pen); e.Handled = true; break;
+                    case Key.H: SelectToolButton(BtnHighlight, AnnotationTool.Highlighter); e.Handled = true; break;
+                    case Key.T: SelectToolButton(BtnText, AnnotationTool.Text); e.Handled = true; break;
+                    case Key.S: SelectToolButton(BtnStep, AnnotationTool.StepMarker); e.Handled = true; break;
+                    case Key.O:
+                        if (!ConfigStore.Effective.DisableOcr) { Ocr_Click(null, null); e.Handled = true; }
+                        break;
+                }
+            }
+        }
+
+        private void SelectToolButton(ToggleButton target, AnnotationTool tool)
+        {
+            foreach (var btn in GetAllToolButtons())
+                btn.IsChecked = ReferenceEquals(btn, target);
+            AnnotCanvas.CurrentTool = tool;
         }
 
         private static bool IsClickInsideElement(FrameworkElement element, MouseButtonEventArgs e)
@@ -900,12 +992,12 @@ namespace Atlas.ScreenShot.Views
                 string text = await OcrService.ExtractTextAsync(img);
                 if (string.IsNullOrWhiteSpace(text))
                 {
-                    MessageBox.Show(this, Loc.Get("Editor_OcrEmpty"), Loc.Get("Editor_OcrTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
+                    ShowInspectorToast(Loc.Get("Editor_OcrTitle"), Loc.Get("Editor_OcrEmpty"));
                 }
                 else
                 {
-                    Clipboard.SetText(text);
-                    MessageBox.Show(this, text, Loc.Get("Editor_OcrTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
+                    try { Clipboard.SetText(text); } catch { }
+                    ShowInspectorToast(Loc.Get("Editor_OcrCopied"), text);
                 }
             }
             finally
@@ -920,14 +1012,36 @@ namespace Atlas.ScreenShot.Views
             var codes = QrCodeService.DecodeAll(img);
             if (codes.Count == 0)
             {
-                MessageBox.Show(this, Loc.Get("Editor_QrEmpty"), Loc.Get("Editor_QrTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
+                ShowInspectorToast(Loc.Get("Editor_QrTitle"), Loc.Get("Editor_QrEmpty"));
             }
             else
             {
                 string joined = string.Join(Environment.NewLine, codes);
                 try { Clipboard.SetText(joined); } catch { }
-                MessageBox.Show(this, $"{Loc.Get("Editor_QrCopied")}\n\n{joined}", Loc.Get("Editor_QrTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
+                ShowInspectorToast(Loc.Get("Editor_QrCopied"), joined);
             }
+        }
+
+        private void ShowInspectorToast(string title, string body)
+        {
+            TxtInspectorTitle.Text = title;
+            TxtInspectorBody.Text = body;
+            InspectorToast.Visibility = Visibility.Visible;
+        }
+
+        private void CopyInspectorText_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(TxtInspectorBody.Text))
+                    Clipboard.SetText(TxtInspectorBody.Text);
+            }
+            catch { }
+        }
+
+        private void CloseInspector_Click(object sender, RoutedEventArgs e)
+        {
+            InspectorToast.Visibility = Visibility.Collapsed;
         }
 
         private void Pin_Click(object sender, RoutedEventArgs e)

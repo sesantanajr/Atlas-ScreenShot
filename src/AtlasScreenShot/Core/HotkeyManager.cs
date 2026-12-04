@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using Microsoft.Win32;
 
 namespace Atlas.ScreenShot.Core
@@ -17,6 +19,7 @@ namespace Atlas.ScreenShot.Core
         MonitorCapture,
         FullScreenCapture,
         DelayedCapture,
+        QuickOcrCapture,
         ColorPicker,
         OpenApp
     }
@@ -50,27 +53,57 @@ namespace Atlas.ScreenShot.Core
             return string.Join("+", parts);
         }
 
+        public static string NormalizeShortcutOrDefault(string raw, string fallback)
+        {
+            if (TryParse(raw, out var b)) return b.Format();
+            return fallback;
+        }
+
+        public static string NormalizeOptionalShortcut(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+            return TryParse(raw, out var b) ? b.Format() : string.Empty;
+        }
+
         public static bool TryParse(string text, out HotkeyBinding binding)
         {
             binding = default;
             if (string.IsNullOrWhiteSpace(text)) return false;
 
+            // Pre-normalize common multi-word PrintScreen names entered via ADMX / GPO
+            string normalized = text.Trim();
+            normalized = Regex.Replace(normalized, @"print[\s\-]+screen", "PrintScreen", RegexOptions.IgnoreCase);
+            normalized = Regex.Replace(normalized, @"prtsc[\s\-/]+sysrq", "PrintScreen", RegexOptions.IgnoreCase);
+            normalized = Regex.Replace(normalized, @"impr[\s\-]+pant", "PrintScreen", RegexOptions.IgnoreCase);
+            normalized = Regex.Replace(normalized, @"imp[\s\-]+pnt", "PrintScreen", RegexOptions.IgnoreCase);
+
             uint mods = 0;
             uint vk = 0;
-            var tokens = text.Split(new[] { '+' }, StringSplitOptions.RemoveEmptyEntries);
+            var tokens = normalized.Split(new[] { '+' }, StringSplitOptions.RemoveEmptyEntries);
             foreach (var raw in tokens)
             {
                 var token = raw.Trim();
+                if (string.IsNullOrEmpty(token)) continue;
+
+                // Hardware Fn key has no Win32 virtual modifier; ignore gracefully so "Fn+Print" / "Ctrl+Fn+Print" parse cleanly
+                if (token.Equals("Fn", StringComparison.OrdinalIgnoreCase) ||
+                    token.Equals("Function", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
                 if (token.Equals("Ctrl", StringComparison.OrdinalIgnoreCase) || token.Equals("Control", StringComparison.OrdinalIgnoreCase))
                     mods |= NativeMethods.MOD_CONTROL;
-                else if (token.Equals("Alt", StringComparison.OrdinalIgnoreCase))
+                else if (token.Equals("Alt", StringComparison.OrdinalIgnoreCase) || token.Equals("Menu", StringComparison.OrdinalIgnoreCase))
                     mods |= NativeMethods.MOD_ALT;
                 else if (token.Equals("Shift", StringComparison.OrdinalIgnoreCase))
                     mods |= NativeMethods.MOD_SHIFT;
-                else if (token.Equals("Win", StringComparison.OrdinalIgnoreCase) || token.Equals("Windows", StringComparison.OrdinalIgnoreCase))
+                else if (token.Equals("Win", StringComparison.OrdinalIgnoreCase) || token.Equals("Windows", StringComparison.OrdinalIgnoreCase) || token.Equals("Meta", StringComparison.OrdinalIgnoreCase))
                     mods |= NativeMethods.MOD_WIN;
                 else
-                    vk = ParseVirtualKey(token);
+                {
+                    uint parsedVk = ParseVirtualKey(token);
+                    if (parsedVk != 0) vk = parsedVk;
+                    else return false;
+                }
             }
 
             if (vk == 0) return false;
@@ -83,9 +116,15 @@ namespace Atlas.ScreenShot.Core
             if (string.IsNullOrWhiteSpace(token)) return 0;
             var t = token.Trim();
             if (t.Equals("PrintScreen", StringComparison.OrdinalIgnoreCase) ||
+                t.Equals("Print", StringComparison.OrdinalIgnoreCase) ||
                 t.Equals("PrtSc", StringComparison.OrdinalIgnoreCase) ||
+                t.Equals("PrtScn", StringComparison.OrdinalIgnoreCase) ||
                 t.Equals("PrtScr", StringComparison.OrdinalIgnoreCase) ||
-                t.Equals("Snapshot", StringComparison.OrdinalIgnoreCase))
+                t.Equals("PrtScSysRq", StringComparison.OrdinalIgnoreCase) ||
+                t.Equals("SysRq", StringComparison.OrdinalIgnoreCase) ||
+                t.Equals("Snapshot", StringComparison.OrdinalIgnoreCase) ||
+                t.Equals("ImprPant", StringComparison.OrdinalIgnoreCase) ||
+                t.Equals("ImpPnt", StringComparison.OrdinalIgnoreCase))
                 return NativeMethods.VK_SNAPSHOT;
 
             if (t.Length == 1)
@@ -100,6 +139,8 @@ namespace Atlas.ScreenShot.Core
 
             if (Enum.TryParse<Key>(t, true, out var wpfKey))
             {
+                if (wpfKey == Key.Snapshot || wpfKey == Key.Print)
+                    return NativeMethods.VK_SNAPSHOT;
                 int vk = KeyInterop.VirtualKeyFromKey(wpfKey);
                 return vk > 0 ? (uint)vk : 0;
             }
@@ -108,56 +149,187 @@ namespace Atlas.ScreenShot.Core
 
         public static string FormatVirtualKey(uint vk)
         {
-            if (vk == NativeMethods.VK_SNAPSHOT) return "PrintScreen";
+            if (vk == NativeMethods.VK_SNAPSHOT || vk == NativeMethods.VK_PRINT) return "PrintScreen";
             if (vk >= 'A' && vk <= 'Z') return ((char)vk).ToString();
             if (vk >= '0' && vk <= '9') return ((char)vk).ToString();
             if (vk >= 0x70 && vk <= 0x87) return "F" + (vk - 0x70 + 1);
             var key = KeyInterop.KeyFromVirtualKey((int)vk);
-            if (key == Key.Snapshot) return "PrintScreen";
+            if (key == Key.Snapshot || key == Key.Print) return "PrintScreen";
             return key.ToString();
         }
     }
 
     /// <summary>
-    /// Dual-layer global keyboard hook: intercepts PrintScreen (VK_SNAPSHOT) at the low-level input queue
-    /// before Windows Snipping Tool claims it, and handles all custom shortcuts cleanly in < 1ms.
+    /// Hybrid dual-layer global hotkey engine (v1.2.2):
+    /// Layer 1: Native Win32 RegisterHotKey on a hidden HWND_MESSAGE sink (works across UIPI even when elevated
+    ///          admin windows like gpedit.msc, regedit, or Task Manager are focused, and never suffers from hook timeouts).
+    /// Layer 2: Self-healing WH_KEYBOARD_LL fallback handling WM_KEYDOWN, WM_SYSKEYDOWN, AND WM_KEYUP/WM_SYSKEYUP
+    ///          for VK_SNAPSHOT / VK_PRINT / SysRq scan codes (solving notebook Fn+Print &amp; Ctrl+Fn+Print quirks).
     /// </summary>
     public sealed class HotkeyManager : IDisposable
     {
         private const string KeyboardRegPath = @"Control Panel\Keyboard";
         private const string SnippingRegValue = "PrintScreenKeyForSnippingEnabled";
 
+        public static string LastEngineSummary { get; private set; } = "Win32 HotKey + Hook";
+        public static int LastOsRegisteredCount { get; private set; }
+        public static int LastTotalBindingsCount { get; private set; }
+        public static bool LastPrimaryPrintActive { get; private set; } = true;
+
+        private HwndSource _hwndSource;
         private IntPtr _hookId = IntPtr.Zero;
         private NativeMethods.LowLevelKeyboardProc _hookProc;
+
         private readonly Dictionary<HotkeyBinding, HotkeyAction> _bindings = new Dictionary<HotkeyBinding, HotkeyAction>();
-        private DateTime _lastTriggerUtc = DateTime.MinValue;
+        private readonly Dictionary<int, HotkeyAction> _idToAction = new Dictionary<int, HotkeyAction>();
+        private readonly HashSet<HotkeyBinding> _osClaimedBindings = new HashSet<HotkeyBinding>();
+        private readonly List<int> _registeredIds = new List<int>();
+
+        private long _lastTriggerTick;
+        private long _lastSettingBroadcastTick;
+        private bool _snapshotHandledOnKeyDown;
+        private bool _powerEventsSubscribed;
+        private bool _disposed;
 
         public bool IsSuspended { get; set; }
         public event Action<HotkeyAction> HotkeyTriggered;
+        public event Action ExternalPolicyOrSettingChanged;
 
         public void Start()
         {
+            EnsureMessageWindow();
+            InstallHookIfNeeded(forceReinstall: false);
             ReloadBindings();
+
+            if (!_powerEventsSubscribed)
+            {
+                _powerEventsSubscribed = true;
+                try
+                {
+                    SystemEvents.PowerModeChanged += OnPowerModeChanged;
+                    SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+                }
+                catch { }
+            }
+        }
+
+        private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+        {
+            if (e.Mode == PowerModes.Resume)
+            {
+                Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_disposed) return;
+                    InstallHookIfNeeded(forceReinstall: true);
+                    ReloadBindings();
+                }));
+            }
+        }
+
+        private void OnDisplaySettingsChanged(object sender, EventArgs e)
+        {
+            Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_disposed) return;
+                EnsureHealthy();
+            }));
+        }
+
+        public void EnsureHealthy()
+        {
+            if (_disposed) return;
+            EnsureMessageWindow();
+            if (_hookId == IntPtr.Zero)
+                InstallHookIfNeeded(forceReinstall: true);
+        }
+
+        private void EnsureMessageWindow()
+        {
+            if (_hwndSource != null && !_hwndSource.IsDisposed) return;
+            try
+            {
+                var p = new HwndSourceParameters("AtlasScreenShot_HotkeySink")
+                {
+                    Width = 0,
+                    Height = 0,
+                    WindowStyle = 0,
+                    ParentWindow = NativeMethods.HWND_MESSAGE
+                };
+                _hwndSource = new HwndSource(p);
+                _hwndSource.AddHook(WndProc);
+            }
+            catch
+            {
+                _hwndSource = null;
+            }
+        }
+
+        private void InstallHookIfNeeded(bool forceReinstall)
+        {
+            if (forceReinstall && _hookId != IntPtr.Zero)
+            {
+                try { NativeMethods.UnhookWindowsHookEx(_hookId); } catch { }
+                _hookId = IntPtr.Zero;
+            }
             if (_hookId != IntPtr.Zero) return;
 
             _hookProc = HookCallback;
-            using (var curProcess = Process.GetCurrentProcess())
-            using (var curModule = curProcess.MainModule)
+            try
             {
-                IntPtr hMod = curModule != null ? NativeMethods.GetModuleHandle(curModule.ModuleName) : IntPtr.Zero;
-                _hookId = NativeMethods.SetWindowsHookEx(NativeMethods.WH_KEYBOARD_LL, _hookProc, hMod, 0);
+                using (var curProcess = Process.GetCurrentProcess())
+                using (var curModule = curProcess.MainModule)
+                {
+                    IntPtr hMod = curModule != null ? NativeMethods.GetModuleHandle(curModule.ModuleName) : IntPtr.Zero;
+                    _hookId = NativeMethods.SetWindowsHookEx(NativeMethods.WH_KEYBOARD_LL, _hookProc, hMod, 0);
+                }
             }
+            catch { }
+
+            if (_hookId == IntPtr.Zero)
+            {
+                try { _hookId = NativeMethods.SetWindowsHookEx(NativeMethods.WH_KEYBOARD_LL, _hookProc, IntPtr.Zero, 0); }
+                catch { }
+            }
+        }
+
+        private void UnregisterAllOsHotkeys()
+        {
+            if (_hwndSource != null && !_hwndSource.IsDisposed && _hwndSource.Handle != IntPtr.Zero)
+            {
+                foreach (int id in _registeredIds)
+                {
+                    try { NativeMethods.UnregisterHotKey(_hwndSource.Handle, id); } catch { }
+                }
+            }
+            _registeredIds.Clear();
+            _idToAction.Clear();
+            _osClaimedBindings.Clear();
         }
 
         public void ReloadBindings()
         {
             var s = ConfigStore.Effective;
+            EnsureMessageWindow();
+            UnregisterAllOsHotkeys();
             _bindings.Clear();
 
+            // Sync Windows 11 PrintScreen Snipping Tool registry & broadcast WM_SETTINGCHANGE BEFORE RegisterHotKey!
+            SyncWindowsPrintScreenSetting(s.ReplacePrintScreen);
+
+            bool primaryIsBarePrint = HotkeyBinding.TryParse(s.PrimaryPrintHotkey, out var parsedPrimary) &&
+                                      parsedPrimary.Modifiers == 0 &&
+                                      parsedPrimary.VirtualKey == NativeMethods.VK_SNAPSHOT;
+
             if (s.ReplacePrintScreen)
+            {
                 RegisterBinding(s.PrimaryPrintHotkey, HotkeyAction.PrimaryPrint);
-            else if (!string.Equals(s.PrimaryPrintHotkey, "PrintScreen", StringComparison.OrdinalIgnoreCase))
+                if (!primaryIsBarePrint && s.AllowPrintScreenFallbacks)
+                    RegisterBinding("PrintScreen", HotkeyAction.PrimaryPrint);
+            }
+            else if (!primaryIsBarePrint)
+            {
                 RegisterBinding(s.PrimaryPrintHotkey, HotkeyAction.PrimaryPrint);
+            }
 
             RegisterBinding(s.RegionHotkey, HotkeyAction.RegionCapture);
             RegisterBinding(s.CircularHotkey, HotkeyAction.CircularCapture);
@@ -165,10 +337,58 @@ namespace Atlas.ScreenShot.Core
             RegisterBinding(s.MonitorHotkey, HotkeyAction.MonitorCapture);
             RegisterBinding(s.FullScreenHotkey, HotkeyAction.FullScreenCapture);
             RegisterBinding(s.DelayedCaptureHotkey, HotkeyAction.DelayedCapture);
+            if (!s.DisableOcr)
+                RegisterBinding(s.QuickOcrHotkey, HotkeyAction.QuickOcrCapture);
             RegisterBinding(s.ColorPickerHotkey, HotkeyAction.ColorPicker);
             RegisterBinding(s.OpenAppHotkey, HotkeyAction.OpenApp);
 
-            SyncWindowsPrintScreenSetting(s.ReplacePrintScreen);
+            // Notebook keyboard resilience: ensure Shift+PrintScreen (and Ctrl+PrintScreen if unbound) also trigger PrimaryPrint
+            if (s.ReplacePrintScreen && s.AllowPrintScreenFallbacks)
+            {
+                var shiftPrint = new HotkeyBinding(NativeMethods.MOD_SHIFT, NativeMethods.VK_SNAPSHOT);
+                if (!_bindings.ContainsKey(shiftPrint))
+                    _bindings[shiftPrint] = HotkeyAction.PrimaryPrint;
+
+                var ctrlPrint = new HotkeyBinding(NativeMethods.MOD_CONTROL, NativeMethods.VK_SNAPSHOT);
+                if (!_bindings.ContainsKey(ctrlPrint))
+                    _bindings[ctrlPrint] = HotkeyAction.PrimaryPrint;
+            }
+
+            // Layer 1: Register every active binding directly with Win32 RegisterHotKey (works across UIPI!)
+            int nextId = 0x4100;
+            IntPtr hwnd = (_hwndSource != null && !_hwndSource.IsDisposed) ? _hwndSource.Handle : IntPtr.Zero;
+            if (hwnd != IntPtr.Zero)
+            {
+                foreach (var kv in _bindings)
+                {
+                    int id = nextId++;
+                    bool ok = NativeMethods.RegisterHotKey(hwnd, id, kv.Key.Modifiers | NativeMethods.MOD_NOREPEAT, kv.Key.VirtualKey);
+                    if (!ok)
+                        ok = NativeMethods.RegisterHotKey(hwnd, id, kv.Key.Modifiers, kv.Key.VirtualKey);
+
+                    if (ok)
+                    {
+                        _registeredIds.Add(id);
+                        _idToAction[id] = kv.Value;
+                        _osClaimedBindings.Add(kv.Key);
+                    }
+                }
+            }
+
+            InstallHookIfNeeded(forceReinstall: false);
+
+            LastOsRegisteredCount = _osClaimedBindings.Count;
+            LastTotalBindingsCount = _bindings.Count;
+            LastPrimaryPrintActive = _bindings.ContainsValue(HotkeyAction.PrimaryPrint);
+            bool hookActive = _hookId != IntPtr.Zero;
+            if (_osClaimedBindings.Count > 0 && hookActive)
+                LastEngineSummary = $"Win32 HotKey ({_osClaimedBindings.Count}/{_bindings.Count}) + Hook";
+            else if (_osClaimedBindings.Count > 0)
+                LastEngineSummary = $"Win32 HotKey ({_osClaimedBindings.Count}/{_bindings.Count})";
+            else if (hookActive)
+                LastEngineSummary = "LowLevelHook (Fallback)";
+            else
+                LastEngineSummary = "Inactive";
         }
 
         private void RegisterBinding(string shortcut, HotkeyAction action)
@@ -184,10 +404,11 @@ namespace Atlas.ScreenShot.Core
         {
             try
             {
-                using (var key = Registry.CurrentUser.OpenSubKey(KeyboardRegPath, writable: true))
+                using (var key = Registry.CurrentUser.CreateSubKey(KeyboardRegPath))
                 {
                     if (key == null) return;
                     var currentVal = key.GetValue(SnippingRegValue);
+                    bool changed = false;
                     if (replacePrintScreen)
                     {
                         if (!ConfigStore.UserSettings.PreviousWindowsSnippingSetting.HasValue && currentVal is int curInt)
@@ -196,15 +417,93 @@ namespace Atlas.ScreenShot.Core
                             ConfigStore.Save(raiseEvent: false);
                         }
                         if (!(currentVal is int v) || v != 0)
+                        {
                             key.SetValue(SnippingRegValue, 0, RegistryValueKind.DWord);
+                            changed = true;
+                        }
                     }
                     else if (ConfigStore.UserSettings.PreviousWindowsSnippingSetting.HasValue)
                     {
-                        key.SetValue(SnippingRegValue, ConfigStore.UserSettings.PreviousWindowsSnippingSetting.Value, RegistryValueKind.DWord);
+                        int restore = ConfigStore.UserSettings.PreviousWindowsSnippingSetting.Value;
+                        if (!(currentVal is int v) || v != restore)
+                        {
+                            key.SetValue(SnippingRegValue, restore, RegistryValueKind.DWord);
+                            changed = true;
+                        }
+                    }
+
+                    if (changed)
+                    {
+                        // Notify Windows Explorer / Shell immediately so Windows 11 releases VK_SNAPSHOT without reboot
+                        NativeMethods.SendMessageTimeout(
+                            NativeMethods.HWND_BROADCAST,
+                            NativeMethods.WM_SETTINGCHANGE,
+                            UIntPtr.Zero,
+                            KeyboardRegPath,
+                            NativeMethods.SMTO_ABORTIFHUNG,
+                            180,
+                            out _);
                     }
                 }
             }
             catch { }
+        }
+
+        private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == NativeMethods.WM_HOTKEY && !IsSuspended)
+            {
+                int id = wParam.ToInt32();
+                if (_idToAction.TryGetValue(id, out var action))
+                {
+                    TriggerAction(action);
+                    handled = true;
+                }
+            }
+            else if (msg == NativeMethods.WM_SETTINGCHANGE)
+            {
+                long now = Environment.TickCount64;
+                if (now - _lastSettingBroadcastTick > 1500)
+                {
+                    _lastSettingBroadcastTick = now;
+                    Application.Current?.Dispatcher.BeginInvoke(new Action(() => ExternalPolicyOrSettingChanged?.Invoke()));
+                }
+            }
+            return IntPtr.Zero;
+        }
+
+        private void TriggerAction(HotkeyAction action)
+        {
+            long now = Environment.TickCount64;
+            if (now - _lastTriggerTick <= 260) return;
+            _lastTriggerTick = now;
+            Application.Current?.Dispatcher.BeginInvoke(new Action(() => HotkeyTriggered?.Invoke(action)));
+        }
+
+        private static uint NormalizeHookVirtualKey(NativeMethods.KBDLLHOOKSTRUCT kb)
+        {
+            uint vk = kb.vkCode;
+            if (vk == NativeMethods.VK_PRINT ||
+                kb.scanCode == 0x54 ||
+                (kb.scanCode == 0x37 && (kb.flags & NativeMethods.LLKHF_EXTENDED) != 0 && (vk == NativeMethods.VK_SNAPSHOT || vk == NativeMethods.VK_PRINT)))
+            {
+                return NativeMethods.VK_SNAPSHOT;
+            }
+            return vk;
+        }
+
+        private static uint ReadCurrentModifiers()
+        {
+            uint mods = 0;
+            if (NativeMethods.IsKeyPressed(NativeMethods.VK_CONTROL) || NativeMethods.IsKeyPressed(NativeMethods.VK_LCONTROL) || NativeMethods.IsKeyPressed(NativeMethods.VK_RCONTROL))
+                mods |= NativeMethods.MOD_CONTROL;
+            if (NativeMethods.IsKeyPressed(NativeMethods.VK_MENU) || NativeMethods.IsKeyPressed(NativeMethods.VK_LMENU) || NativeMethods.IsKeyPressed(NativeMethods.VK_RMENU))
+                mods |= NativeMethods.MOD_ALT;
+            if (NativeMethods.IsKeyPressed(NativeMethods.VK_SHIFT) || NativeMethods.IsKeyPressed(NativeMethods.VK_LSHIFT) || NativeMethods.IsKeyPressed(NativeMethods.VK_RSHIFT))
+                mods |= NativeMethods.MOD_SHIFT;
+            if (NativeMethods.IsKeyPressed(NativeMethods.VK_LWIN) || NativeMethods.IsKeyPressed(NativeMethods.VK_RWIN))
+                mods |= NativeMethods.MOD_WIN;
+            return mods;
         }
 
         private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
@@ -215,29 +514,52 @@ namespace Atlas.ScreenShot.Core
                 if (msg == NativeMethods.WM_KEYDOWN || msg == NativeMethods.WM_SYSKEYDOWN)
                 {
                     var kb = (NativeMethods.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(NativeMethods.KBDLLHOOKSTRUCT));
-                    uint vk = kb.vkCode;
-
-                    uint mods = 0;
-                    if (NativeMethods.IsKeyPressed(NativeMethods.VK_CONTROL) || NativeMethods.IsKeyPressed(NativeMethods.VK_LCONTROL) || NativeMethods.IsKeyPressed(NativeMethods.VK_RCONTROL))
-                        mods |= NativeMethods.MOD_CONTROL;
-                    if (NativeMethods.IsKeyPressed(NativeMethods.VK_MENU) || NativeMethods.IsKeyPressed(NativeMethods.VK_LMENU) || NativeMethods.IsKeyPressed(NativeMethods.VK_RMENU))
-                        mods |= NativeMethods.MOD_ALT;
-                    if (NativeMethods.IsKeyPressed(NativeMethods.VK_SHIFT) || NativeMethods.IsKeyPressed(NativeMethods.VK_LSHIFT) || NativeMethods.IsKeyPressed(NativeMethods.VK_RSHIFT))
-                        mods |= NativeMethods.MOD_SHIFT;
-                    if (NativeMethods.IsKeyPressed(NativeMethods.VK_LWIN) || NativeMethods.IsKeyPressed(NativeMethods.VK_RWIN))
-                        mods |= NativeMethods.MOD_WIN;
+                    uint vk = NormalizeHookVirtualKey(kb);
+                    uint mods = ReadCurrentModifiers();
 
                     var candidate = new HotkeyBinding(mods, vk);
                     if (_bindings.TryGetValue(candidate, out var action))
                     {
-                        var now = DateTime.UtcNow;
-                        if ((now - _lastTriggerUtc).TotalMilliseconds > 220)
+                        if (vk == NativeMethods.VK_SNAPSHOT)
+                            _snapshotHandledOnKeyDown = true;
+
+                        TriggerAction(action);
+
+                        // Suppress default Windows handler (e.g., Snipping Tool / OneDrive PrintScreen)
+                        if (vk == NativeMethods.VK_SNAPSHOT || !_osClaimedBindings.Contains(candidate))
+                            return (IntPtr)1;
+                    }
+                }
+                else if (msg == NativeMethods.WM_KEYUP || msg == NativeMethods.WM_SYSKEYUP)
+                {
+                    var kb = (NativeMethods.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(NativeMethods.KBDLLHOOKSTRUCT));
+                    uint vk = NormalizeHookVirtualKey(kb);
+                    if (vk == NativeMethods.VK_SNAPSHOT)
+                    {
+                        if (_snapshotHandledOnKeyDown)
                         {
-                            _lastTriggerUtc = now;
-                            Application.Current?.Dispatcher.BeginInvoke(new Action(() => HotkeyTriggered?.Invoke(action)));
+                            _snapshotHandledOnKeyDown = false;
+                            return (IntPtr)1;
                         }
-                        // Suppress default Windows handler (e.g. PrintScreen / Snipping Tool)
-                        return (IntPtr)1;
+
+                        // Critical Notebook Fn+Print / OS KeyDown-Swallow fallback:
+                        // Many laptop EC controllers & Windows Snipping states emit ONLY WM_KEYUP for VK_SNAPSHOT!
+                        uint mods = ReadCurrentModifiers();
+                        var candidate = new HotkeyBinding(mods, NativeMethods.VK_SNAPSHOT);
+                        if (_bindings.TryGetValue(candidate, out var action))
+                        {
+                            TriggerAction(action);
+                            return (IntPtr)1;
+                        }
+                        if (ConfigStore.Effective.ReplacePrintScreen && ConfigStore.Effective.AllowPrintScreenFallbacks)
+                        {
+                            var bare = new HotkeyBinding(0, NativeMethods.VK_SNAPSHOT);
+                            if (_bindings.TryGetValue(bare, out var bareAction))
+                            {
+                                TriggerAction(bareAction);
+                                return (IntPtr)1;
+                            }
+                        }
                     }
                 }
             }
@@ -246,9 +568,34 @@ namespace Atlas.ScreenShot.Core
 
         public void Dispose()
         {
+            _disposed = true;
+            if (_powerEventsSubscribed)
+            {
+                _powerEventsSubscribed = false;
+                try
+                {
+                    SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+                    SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+                }
+                catch { }
+            }
+
+            UnregisterAllOsHotkeys();
+
+            if (_hwndSource != null)
+            {
+                try
+                {
+                    _hwndSource.RemoveHook(WndProc);
+                    _hwndSource.Dispose();
+                }
+                catch { }
+                _hwndSource = null;
+            }
+
             if (_hookId != IntPtr.Zero)
             {
-                NativeMethods.UnhookWindowsHookEx(_hookId);
+                try { NativeMethods.UnhookWindowsHookEx(_hookId); } catch { }
                 _hookId = IntPtr.Zero;
             }
         }

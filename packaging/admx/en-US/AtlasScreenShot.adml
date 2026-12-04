@@ -22,6 +22,8 @@
       <string id="Cat_UpdatesMaintenance_Explain">Manage silent automatic updates from GitHub Releases, release channel, check cadence, and enterprise mirror URL.</string>
       <string id="Cat_SecurityPersistence">Security and Persistence (Anti-Termination)</string>
       <string id="Cat_SecurityPersistence_Explain">Controls enterprise policies that prevent users from exiting the tray agent, auto-recover from forced Task Manager termination via Watchdog Guardian, and harden process DACL permissions.</string>
+      <string id="Cat_EnterpriseBranding">Enterprise Branding and Customization</string>
+      <string id="Cat_EnterpriseBranding_Explain">Customize organization name, custom corporate logo, IT Helpdesk link, file naming conventions, and minimal managed UI visibility.</string>
 
       <string id="Pol_PolicyEnforcementMode">Policy enforcement mode</string>
       <string id="Pol_PolicyEnforcementMode_Explain">Choose whether configured policies are enforced (locking controls in the UI) or applied only as initial defaults (allowing users to personalize later).</string>
@@ -32,7 +34,14 @@
       <string id="Pol_ReplacePrintScreen_Explain">Enable to intercept the PrintScreen key before Windows Snipping Tool and launch Atlas ScreenShot directly.</string>
 
       <string id="Pol_PrimaryPrintHotkey">Primary capture hotkey</string>
-      <string id="Pol_PrimaryPrintHotkey_Explain">Specifies the primary keyboard shortcut for capturing (e.g., PrintScreen, Ctrl+Shift+S, Alt+PrintScreen).</string>
+      <string id="Pol_PrimaryPrintHotkey_Explain">Select a verified primary shortcut preset (e.g., PrintScreen, Ctrl+Shift+S, F12) or enter a custom combination. Selecting PrintScreen automatically enables Windows PrintScreen interception using the hybrid Win32 RegisterHotKey + Hook engine (compatible with Fn+Print laptops and elevated windows).</string>
+      <string id="HkPreset_PrintScreen">PrintScreen (Recommended — Desktop &amp; Laptop)</string>
+      <string id="HkPreset_CtrlShiftS">Ctrl+Shift+S (Compact laptop friendly)</string>
+      <string id="HkPreset_F12">F12 (Single key)</string>
+      <string id="HkPreset_AltPrint">Alt+PrintScreen</string>
+      <string id="HkPreset_CtrlPrint">Ctrl+PrintScreen</string>
+      <string id="HkPreset_ShiftPrint">Shift+PrintScreen</string>
+      <string id="HkPreset_Custom">Use custom hotkey text below</string>
 
       <string id="Pol_SecondaryHotkeys">Secondary hotkeys per capture mode</string>
       <string id="Pol_SecondaryHotkeys_Explain">Customize global shortcuts for rectangular area, circular area, window, single monitor, full screen, and delayed capture.</string>
@@ -86,6 +95,7 @@
       <string id="Pol_DefaultImageFormat">Default image format</string>
       <string id="Pol_DefaultImageFormat_Explain">Sets the default image format when saving screenshots (PNG, JPEG, or BMP).</string>
       <string id="Fmt_PNG">PNG (lossless, transparency support)</string>
+      <string id="Fmt_WEBP">WebP (modern high-efficiency compression)</string>
       <string id="Fmt_JPEG">JPEG (compact)</string>
       <string id="Fmt_BMP">BMP (uncompressed bitmap)</string>
 
@@ -136,6 +146,41 @@
 
       <string id="Pol_ProtectProcessDacl">Restrict process termination rights (DACL Hardening)</string>
       <string id="Pol_ProtectProcessDacl_Explain">Enable to remove PROCESS_TERMINATE from standard non-admin ACEs on the process DACL while preserving full access for NT AUTHORITY\SYSTEM and Administrators.</string>
+
+      <string id="Pol_AllowPrintScreenFallbacks">Extended laptop PrintScreen compatibility (Fn+Print / Shift+Print)</string>
+      <string id="Pol_AllowPrintScreenFallbacks_Explain">Enable (default) to ensure reliable capture on laptops where PrintScreen requires Fn+Print, Shift+Print, or emits KeyUp-only / VK_PRINT signals.</string>
+
+      <string id="Pol_PostCaptureWorkflow">Default post-capture workflow</string>
+      <string id="Pol_PostCaptureWorkflow_Explain">Controls what happens immediately after dragging a selection: open inline annotation toolbar, instant copy, instant save and copy, or open directly in Studio Editor.</string>
+      <string id="Wf_Annotate">Open inline annotation toolbar (default)</string>
+      <string id="Wf_QuickCopy">Copy immediately to clipboard</string>
+      <string id="Wf_QuickSaveAndCopy">Save to disk and copy immediately</string>
+      <string id="Wf_OpenStudio">Open directly in Studio Editor</string>
+
+      <string id="Pol_DefaultFileNamePattern">Corporate file naming pattern</string>
+      <string id="Pol_DefaultFileNamePattern_Explain">Sets the default file name pattern when saving captures. Supported tokens: {company}, {user}, {machine}, {date}, {time}, {seq}.</string>
+
+      <string id="Pol_DefaultStudioBackdrop">Default Studio Editor gradient backdrop</string>
+      <string id="Pol_DefaultStudioBackdrop_Explain">Sets the initial presentation backdrop in Studio Editor to standardize corporate documentation screenshots.</string>
+      <string id="StudioBg_None">None (clean screenshot)</string>
+      <string id="StudioBg_Obsidian">Obsidian (executive dark)</string>
+      <string id="StudioBg_Aurora">Aurora (indigo-cyan)</string>
+      <string id="StudioBg_Oceanic">Oceanic (deep ocean blue)</string>
+      <string id="StudioBg_Emerald">Emerald (teal emerald)</string>
+      <string id="StudioBg_Sunset">Sunset (amber-crimson)</string>
+      <string id="StudioBg_Slate">Slate (clean light gray)</string>
+
+      <string id="Pol_CompanyBranding">Enterprise company branding (Name, Subtitle &amp; Logo)</string>
+      <string id="Pol_CompanyBranding_Explain">Displays your company name and optional logo in the Atlas ScreenShot header and system tray, and enables the {company} token in watermarks and file names.</string>
+
+      <string id="Pol_CompanySupportLink">Corporate IT Support / Helpdesk link</string>
+      <string id="Pol_CompanySupportLink_Explain">Displays a one-click IT Support button in the application header and tray menu (supports https://, http://, or mailto: links).</string>
+
+      <string id="Pol_HideUpdateSettings">Hide GitHub update controls (Managed via Intune)</string>
+      <string id="Pol_HideUpdateSettings_Explain">Enable to hide the GitHub auto-update UI card and display a managed-by-organization notice instead.</string>
+
+      <string id="Pol_HideAboutSection">Hide About tab (Minimal enterprise mode)</string>
+      <string id="Pol_HideAboutSection_Explain">Enable to hide the About tab in the top navigation bar on managed corporate workstations.</string>
     </stringTable>
 
     <presentationTable>
@@ -143,9 +188,9 @@
         <dropdownList refId="El_PolicyEnforcementMode" defaultItem="0">Enforcement mode:</dropdownList>
       </presentation>
       <presentation id="Pres_PrimaryPrintHotkey">
+        <dropdownList refId="El_PrimaryPrintHotkeyPreset" defaultItem="0">Primary hotkey preset:</dropdownList>
         <textBox refId="El_PrimaryPrintHotkey">
-          <label>Primary hotkey (e.g., PrintScreen or Ctrl+Shift+S):</label>
-          <defaultValue>PrintScreen</defaultValue>
+          <label>Or custom hotkey override (optional, e.g., PrintScreen, Ctrl+Shift+S, F12):</label>
         </textBox>
       </presentation>
       <presentation id="Pres_SecondaryHotkeys">
@@ -155,7 +200,9 @@
         <textBox refId="El_MonitorHotkey"><label>Single monitor:</label><defaultValue>Ctrl+Alt+PrintScreen</defaultValue></textBox>
         <textBox refId="El_FullScreenHotkey"><label>All screens:</label><defaultValue>Ctrl+PrintScreen</defaultValue></textBox>
         <textBox refId="El_DelayedCaptureHotkey"><label>Delayed capture:</label><defaultValue>Ctrl+Shift+D</defaultValue></textBox>
+        <textBox refId="El_QuickOcrHotkey"><label>Quick screen OCR:</label><defaultValue>Ctrl+Shift+O</defaultValue></textBox>
         <textBox refId="El_ColorPickerHotkey"><label>Color picker (#HEX):</label><defaultValue>Ctrl+Shift+P</defaultValue></textBox>
+        <textBox refId="El_OpenAppHotkey"><label>Open application hub:</label><defaultValue>Ctrl+Shift+A</defaultValue></textBox>
       </presentation>
       <presentation id="Pres_DefaultCaptureMode">
         <dropdownList refId="El_DefaultCaptureMode" defaultItem="0">Default capture mode:</dropdownList>
@@ -210,6 +257,27 @@
           <label>Custom GitHub repo or HTTPS URL (optional):</label>
           <defaultValue>sesantanajr/Atlas-ScreenShot</defaultValue>
         </textBox>
+      </presentation>
+      <presentation id="Pres_PostCaptureWorkflow">
+        <dropdownList refId="El_PostCaptureWorkflow" defaultItem="0">Post-capture action:</dropdownList>
+      </presentation>
+      <presentation id="Pres_DefaultFileNamePattern">
+        <textBox refId="El_DefaultFileNamePattern">
+          <label>File name pattern ({company}, {user}, {date}, {time}, {seq}):</label>
+          <defaultValue>{company}_{date}_{time}_{seq}</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_DefaultStudioBackdrop">
+        <dropdownList refId="El_DefaultStudioBackdrop" defaultItem="0">Default Studio backdrop:</dropdownList>
+      </presentation>
+      <presentation id="Pres_CompanyBranding">
+        <textBox refId="El_CompanyName"><label>Company / organization name (e.g., Contoso Enterprise):</label></textBox>
+        <textBox refId="El_CustomAppSubtitle"><label>Custom subtitle (optional, e.g., Corporate IT):</label></textBox>
+        <textBox refId="El_CustomLogoPath"><label>Custom PNG/ICO logo path (optional, e.g., %ProgramData%\Company\logo.png):</label></textBox>
+      </presentation>
+      <presentation id="Pres_CompanySupportLink">
+        <textBox refId="El_CustomSupportLabel"><label>Button label (e.g., IT Support):</label><defaultValue>IT Support</defaultValue></textBox>
+        <textBox refId="El_CustomSupportUrl"><label>Helpdesk URL or mailto: (e.g., https://support.company.com):</label></textBox>
       </presentation>
     </presentationTable>
   </resources>

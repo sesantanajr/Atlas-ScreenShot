@@ -16,17 +16,19 @@ Starting in `v1.2.1`, Atlas ScreenShot ships as a **100% self-contained `.NET 8.
 ### Does Atlas ScreenShot upload any screenshots or telemetry?
 **No.** Zero telemetry, zero analytics, and zero cloud uploading. OCR (`Windows.Media.Ocr`) and QR scanning (`ZXing.Net`) run strictly offline in local memory. Network access is used exclusively when checking GitHub Releases for updates.
 
-### How do I upgrade smoothly from `v1.2.0` to `v1.2.1`?
-Download **`Atlas-ScreenShot-1.2.1-x64.msi`** from [GitHub Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest) and run it directly (or run `msiexec /i Atlas-ScreenShot-1.2.1-x64.msi /passive`). `v1.2.1` permanently eliminates the auto-update & watchdog close/reopen loops present in `v1.2.0`.
+### How do I upgrade smoothly to `v1.2.2`?
+Download **`Atlas-ScreenShot-1.2.2-x64.msi`** from [GitHub Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest) and run it directly (or run `msiexec /i Atlas-ScreenShot-1.2.2-x64.msi /passive`). `v1.2.2` brings the hybrid `PrintScreen` engine, live ADMX reload, 36 enterprise branding policies, and the Minimalist Command Hub.
 
 ---
 
 ## Common Issues & Quick Fixes
 
-### 1. Pressing `PrintScreen` still opens Windows Snipping Tool or OneDrive
-- Open **Atlas ScreenShot › Hotkeys** and verify **Replace default Windows PrintScreen key** is **ON**.
-- In **Windows Settings › Accessibility › Keyboard**, switch **OFF** *"Use the Print screen key to open screen capture"*.
-- If **OneDrive** intercepts `PrintScreen`, open OneDrive Settings › **Sync and backup** and disable *"Save screenshots I capture to OneDrive"*.
+### 1. `PrintScreen`, `Fn+Print`, or `Ctrl+Fn+Print` did not respond after setting ADMX policies
+In **`v1.2.2`**, the global hotkey engine was rebuilt as a **dual-layer hybrid (`Win32 RegisterHotKey` + `WH_KEYBOARD_LL`)**:
+- **Works over elevated Administrator windows (`gpedit.msc`, `regedit`, Task Manager, Admin PowerShell):** native Win32 `RegisterHotKey` bypasses Windows UIPI hook blocks.
+- **Compact laptops (`Fn+Print` / `Ctrl+Fn+Print`):** handles `WM_KEYUP` / `WM_SYSKEYUP`-only hardware, `VK_PRINT` (`0x2A`), `SysRq` (`0x54`) scan codes, and optional `Shift+PrintScreen` fallbacks.
+- **Live ADMX reload:** changes pushed via `gpupdate /force` or Intune MDM are detected and reloaded automatically within **5 seconds** — zero restart required.
+- **Quick check:** open the **Shortcuts** tab and verify the green **`Win32 HotKey + Hook`** badge, or run `AtlasScreenShot.exe --status` to inspect `hotkeyEngine` and `osHotkeysRegistered`. If **OneDrive** still intercepts `PrintScreen`, disable *"Save screenshots I capture to OneDrive"* in OneDrive settings.
 
 ### 2. OCR returns "No readable text detected"
 Atlas ScreenShot uses Windows 10/11's built-in `Windows.Media.Ocr`, which requires at least one Windows Language OCR capability installed. Check installed packs in PowerShell:

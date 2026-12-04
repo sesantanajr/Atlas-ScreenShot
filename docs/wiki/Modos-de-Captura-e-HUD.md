@@ -16,7 +16,7 @@ Ao pressionar **`PrintScreen`**, toda a área de trabalho é congelada em resolu
 
 | Controle | Finalidade |
 | --- | --- |
-| **6 Pílulas de Modo** | Alternância instantânea entre **Área**, **Círculo**, **Laço**, **Janela**, **Tela** e **Todas** |
+| **6 Pílulas de Modo + OCR** | Alternância instantânea entre **Área**, **Círculo**, **Laço**, **Janela**, **Tela**, **Todas** ou **OCR Direto** (`Ctrl+Shift+O`) |
 | **Chip de Atraso ao Vivo (`⏱ 0s`)** | Clique direto no HUD para alternar **`0s` → `3s` → `5s` → `0s`** sem abrir as Configurações |
 | **Ícone Conta-gotas** | Copia a cor `#HEX` ampliada na lupa circular (igual à tecla **`C`**) |
 | **Fechar (`×` / `Esc`)** | Cancela a captura sem alterar sua área de transferência |
@@ -34,6 +34,7 @@ Ao pressionar **`PrintScreen`**, toda a área de trabalho é congelada em resolu
 | **Janela (`Window`)** | `Alt+PrintScreen` | Detecta automaticamente a janela sob o cursor com bordas DWM limpas (sem sobra de sombra) |
 | **Uma Tela / Monitor (`Monitor`)** | `Ctrl+Alt+PrintScreen` | Captura um monitor inteiro; em setups com 2+ telas, aponte o mouse para o monitor desejado e clique |
 | **Todas as Telas (`FullScreen`)** | `Ctrl+PrintScreen` | Captura toda a área de trabalho virtual multi-monitor |
+| **OCR Direto na Tela** | `Ctrl+Shift+O` / Pílula `OCR` no HUD | Arraste sobre qualquer texto da tela para extrair e copiar offline diretamente na área de transferência |
 | **Conta-gotas de Cor** | `Ctrl+Shift+P` | Lupa óptica circular dedicada `140×140`: **clique esquerdo** copia `#HEX`, **clique direito** copia `rgb(r, g, b)` |
 
 ---
@@ -47,6 +48,7 @@ Ao pressionar **`PrintScreen`**, toda a área de trabalho é congelada em resolu
 - **Guias de Alinhamento Tracejadas:** linhas horizontais e verticais percorrem o monitor ativo para alinhar cantos com exatidão de pixel.
 - **Segure `Shift` ao arrastar:** trava proporção **1:1** (quadrado perfeito ou círculo perfeito).
 - **Pressione `C` antes de confirmar:** copia imediatamente o código `#HEX` do pixel central.
+- **Segure `Ctrl` ou `Alt` ao soltar o mouse (`v1.2.2`):** substitua seu Fluxo Pós-Captura na hora — segure **`Ctrl`** para copiar imediatamente ou **`Alt`** para abrir a barra de anotações.
 - **Pressione `Ctrl+R` após confirmar:** refaz a seleção sobre a mesma imagem congelada.
 
 ---

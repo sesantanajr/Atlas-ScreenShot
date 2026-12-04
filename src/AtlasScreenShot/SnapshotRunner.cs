@@ -13,7 +13,7 @@ namespace Atlas.ScreenShot
 {
     /// <summary>
     /// Deterministic headless/CI screenshot generator (--snapshot <outputDir>) sized cleanly within the
-    /// 1024x768 Windows runner screen so every screenshot renders edge-to-edge with zero Win32 clipping.
+    /// 1024x768 Windows runner screen so all 10 real WPF screenshots render edge-to-edge with zero Win32 clipping.
     /// </summary>
     public static class SnapshotRunner
     {
@@ -24,38 +24,50 @@ namespace Atlas.ScreenShot
                 Directory.CreateDirectory(outputDir);
                 Loc.SetLanguage("pt-BR");
 
-                // 1. Dashboard Dark (pt-BR)
+                // Seed 3 crisp demo recent captures so the Minimalist Hub shelf showcases Drag-and-Drop previews cleanly
+                SeedDemoRecentCaptures();
+
+                // 1. Minimalist Command Hub — Dark (pt-BR)
                 ThemeManager.Apply("Dark", "#4F6BF6");
-                RenderMainWindowSection("home", 1020, 730, Path.Combine(outputDir, "dashboard-dark.png"));
+                RenderMainWindowSection("home", 960, 620, Path.Combine(outputDir, "dashboard-dark.png"));
 
-                // 2. Settings - Updates & Intune Governance (Dark)
-                RenderMainWindowSection("updates", 1020, 730, Path.Combine(outputDir, "updates-intune.png"));
+                // 2. Settings — Unified Preferences & Studio (Dark)
+                RenderMainWindowSection("capture", 960, 620, Path.Combine(outputDir, "settings-capture.png"));
 
-                // 3. Settings - Hotkeys & PrintScreen (Dark)
-                RenderMainWindowSection("hotkeys", 1020, 730, Path.Combine(outputDir, "settings-hotkeys.png"));
+                // 3. Settings — Hotkeys, PrintScreen Hybrid Engine & Notebook Profiles (Dark)
+                RenderMainWindowSection("hotkeys", 960, 620, Path.Combine(outputDir, "settings-hotkeys.png"));
 
-                // 4. Settings - Capture & Timer (Dark)
-                RenderMainWindowSection("capture", 1020, 730, Path.Combine(outputDir, "settings-capture.png"));
+                // 4. Governance — Updates SHA-256 & Security Persistence (Dark)
+                RenderMainWindowSection("updates", 960, 620, Path.Combine(outputDir, "updates-intune.png"));
 
-                // 5. Setup / Installer Completion Wizard (Dark)
+                // 5. Enterprise Branding & ADMX Governance Showcase (corporate-branding.png)
+                RenderCorporateBrandingDemo(Path.Combine(outputDir, "corporate-branding.png"));
+
+                // 6. Setup / Installer Completion Wizard (Dark)
                 RenderSetupWizardDemo(Path.Combine(outputDir, "installer-wizard.png"));
 
-                // 6. Dashboard Light (pt-BR)
+                // 7. Minimalist Command Hub — Light (pt-BR)
                 ThemeManager.Apply("Light", "#3354E8");
-                RenderMainWindowSection("home", 1020, 730, Path.Combine(outputDir, "dashboard-light.png"));
+                RenderMainWindowSection("home", 960, 620, Path.Combine(outputDir, "dashboard-light.png"));
 
-                // 7. Pre-Selection Capture HUD + Circular Optical Loupe Demo (capture-hud.png)
+                // Clear seeded demo items
+                App.CurrentApp?.RecentCaptures.Clear();
+
+                // 8. Pre-Selection Capture HUD + Direct OCR Pill + Circular Optical Loupe (capture-hud.png)
                 ThemeManager.Apply("Dark", "#4F6BF6");
                 RenderCaptureHudDemo(Path.Combine(outputDir, "capture-hud.png"));
 
-                // 8. Live Capture & Annotation Overlay Demo (Esmaecer, Skia Blur, Measure, Arrow, Rect, Circle, Steps 3-4-5)
+                // 9. Compact Floating Annotation Dock Demo (capture-editor.png)
                 RenderCaptureOverlayDemo(Path.Combine(outputDir, "capture-editor.png"));
+
+                // 10. Frameless Atlas Studio Editor + Aurora Gradient + Inline OCR Drawer (studio-editor.png)
+                RenderStudioEditorDemo(Path.Combine(outputDir, "studio-editor.png"));
 
                 // Quick smoke render for ES and EN to verify zero binding/resource issues in all 3 languages
                 Loc.SetLanguage("es-ES");
-                RenderMainWindowSection("updates", 1020, 730, Path.Combine(outputDir, "updates-es.png"));
+                RenderMainWindowSection("updates", 960, 620, Path.Combine(outputDir, "updates-es.png"));
                 Loc.SetLanguage("en-US");
-                RenderMainWindowSection("updates", 1020, 730, Path.Combine(outputDir, "updates-en.png"));
+                RenderMainWindowSection("updates", 960, 620, Path.Combine(outputDir, "updates-en.png"));
 
                 File.WriteAllText(Path.Combine(outputDir, "snapshot-ok.txt"), "OK");
                 return 0;
@@ -68,14 +80,99 @@ namespace Atlas.ScreenShot
             }
         }
 
+        private static void SeedDemoRecentCaptures()
+        {
+            if (App.CurrentApp == null) return;
+            App.CurrentApp.RecentCaptures.Clear();
+            var dt = new DateTime(2026, 12, 4, 14, 25, 10);
+            App.CurrentApp.RecentCaptures.Add(new CaptureHistoryItem
+            {
+                Mode = "Área Retangular",
+                Width = 1280,
+                Height = 720,
+                CapturedAt = dt,
+                Preview = BuildMiniCardPreview("#1D3382", "#06B6D4", "Intune ADMX · 36 Políticas")
+            });
+            App.CurrentApp.RecentCaptures.Add(new CaptureHistoryItem
+            {
+                Mode = "Janela",
+                Width = 960,
+                Height = 620,
+                CapturedAt = dt.AddMinutes(-4),
+                Preview = BuildMiniCardPreview("#064E3B", "#10B981", "Win32 HotKey · PrtSc OK")
+            });
+            App.CurrentApp.RecentCaptures.Add(new CaptureHistoryItem
+            {
+                Mode = "Studio",
+                Width = 1440,
+                Height = 900,
+                CapturedAt = dt.AddMinutes(-12),
+                Preview = BuildMiniCardPreview("#4F46E5", "#F43F5E", "Atlas Studio · Aurora")
+            });
+        }
+
+        private static BitmapSource BuildMiniCardPreview(string hex1, string hex2, string label)
+        {
+            int w = 260, h = 110;
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                var c1 = AnnotationRenderer.ParseColor(hex1, Colors.DarkBlue);
+                var c2 = AnnotationRenderer.ParseColor(hex2, Colors.Teal);
+                dc.DrawRectangle(new LinearGradientBrush(c1, c2, 35), null, new Rect(0, 0, w, h));
+                dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(230, 15, 23, 42)), new Pen(new SolidColorBrush(Color.FromArgb(90, 255, 255, 255)), 1), new Rect(16, 14, w - 32, h - 28), 8, 8);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(255, 95, 86)), null, new Point(28, 25), 3.5, 3.5);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(255, 189, 46)), null, new Point(39, 25), 3.5, 3.5);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(39, 201, 63)), null, new Point(50, 25), 3.5, 3.5);
+                DrawDemoText(dc, label, 28, 46, 12.5, Colors.White, FontWeights.SemiBold);
+                DrawDemoText(dc, "Atlas ScreenShot v1.2.2", 28, 66, 10.5, Color.FromRgb(148, 163, 184), FontWeights.Normal);
+            }
+            var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(dv);
+            rtb.Freeze();
+            return rtb;
+        }
+
+        private static void RenderCorporateBrandingDemo(string filePath)
+        {
+            var hklmDemo = new Dictionary<string, object>
+            {
+                ["PolicyEnforcementMode"] = 0,
+                ["CompanyName"] = "Contoso Enterprise",
+                ["CustomAppSubtitle"] = "TI Corporativa · Padrão Global",
+                ["CustomSupportLabel"] = "Suporte TI",
+                ["CustomSupportUrl"] = "https://servicedesk.contoso.com",
+                ["ReplacePrintScreen"] = 1,
+                ["PrimaryPrintHotkey"] = "PrintScreen",
+                ["AllowPrintScreenFallbacks"] = 1,
+                ["PostCaptureWorkflow"] = "Annotate",
+                ["EnforceWatermark"] = 1,
+                ["WatermarkTemplate"] = "{company} · {user} · {date}",
+                ["HideUpdateSettings"] = 1,
+                ["PreventUserExit"] = 1,
+                ["EnableWatchdogGuardian"] = 1
+            };
+            try
+            {
+                PolicyManager.LoadFromDictionaries(hklmDemo, null);
+                ThemeManager.Apply("Dark", "#06B6D4");
+                RenderMainWindowSection("updates", 960, 620, filePath);
+            }
+            finally
+            {
+                PolicyManager.LoadFromDictionaries(null, null);
+                ThemeManager.Apply("Dark", "#4F6BF6");
+            }
+        }
+
         private static void RenderMainWindowSection(string section, int width, int height, string filePath)
         {
             var win = new MainWindow
             {
                 Width = width,
                 Height = height,
-                MinWidth = 900,
-                MinHeight = 600,
+                MinWidth = 820,
+                MinHeight = 540,
                 WindowStyle = WindowStyle.None,
                 ResizeMode = ResizeMode.NoResize,
                 Left = 0,
@@ -119,6 +216,75 @@ namespace Atlas.ScreenShot
             content.UpdateLayout();
             SaveVisualToPng(content, w, h, filePath);
             wizard.Close();
+        }
+
+        private static void RenderStudioEditorDemo(string filePath)
+        {
+            int w = 980, h = 640;
+            var shot = BuildCompactStudioCard(620, 340);
+            var editor = new EditorWindow(shot, CaptureMode.Region, 1)
+            {
+                Width = w,
+                Height = h,
+                MinWidth = 820,
+                MinHeight = 520,
+                WindowStyle = WindowStyle.None,
+                ResizeMode = ResizeMode.NoResize,
+                Left = 0,
+                Top = 0,
+                ShowInTaskbar = false,
+                ShowActivated = false
+            };
+
+            var demoItems = new List<AnnotationItem>
+            {
+                new AnnotationItem { Tool = AnnotationTool.Rectangle, Start = new Point(26, 92), End = new Point(594, 166), ColorHex = "#38BDF8", Thickness = 3.0 },
+                new AnnotationItem { Tool = AnnotationTool.Arrow, Start = new Point(445, 255), End = new Point(352, 174), ColorHex = "#F43F5E", Thickness = 3.5 },
+                new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(40, 128), End = new Point(40, 128), ColorHex = "#F43F5E", Thickness = 3.5, StepNumber = 1 },
+                new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(468, 258), End = new Point(468, 258), ColorHex = "#10B981", Thickness = 3.5, StepNumber = 2 }
+            };
+
+            editor.ConfigureDemoStudioSnapshot(
+                StudioBackdropPreset.Aurora,
+                padding: 36,
+                showHeader: true,
+                demoItems: demoItems,
+                ocrSample: "Atlas ScreenShot v1.2.2\nMotor Híbrido Win32 RegisterHotKey + Hook\n36 Políticas Corporativas ADMX/ADML");
+
+            editor.Show();
+            editor.UpdateLayout();
+            var content = editor.Content as FrameworkElement ?? (FrameworkElement)editor;
+            content.Width = w;
+            content.Height = h;
+            content.Measure(new Size(w, h));
+            content.Arrange(new Rect(0, 0, w, h));
+            content.UpdateLayout();
+            SaveVisualToPng(content, w, h, filePath);
+            editor.Close();
+        }
+
+        private static BitmapSource BuildCompactStudioCard(int w, int h)
+        {
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(248, 250, 252)), null, new Rect(0, 0, w, h));
+                dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(15, 23, 42)), null, new Rect(0, 0, w, 44));
+                DrawDemoText(dc, "Atlas ScreenShot 1.2.2  ·  Estação Desktop / Notebook / Intune", 20, 13, 13.5, Colors.White, FontWeights.SemiBold);
+
+                DrawDemoText(dc, "Captura Minimalista + Personalização Corporativa ADMX", 24, 62, 16, Color.FromRgb(15, 23, 42), FontWeights.Bold);
+                dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(203, 213, 225)), 1), new Rect(24, 96, w - 48, 66), 8, 8);
+                DrawDemoText(dc, "PrintScreen Híbrido (Win32 HotKey + WM_KEYUP Fn+Print)", 48, 108, 13.5, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
+                DrawDemoText(dc, "Funciona sobre gpedit.msc, regedit, notebooks compactos e recarrega ADMX ao vivo.", 48, 132, 11.5, Color.FromRgb(71, 85, 105), FontWeights.Normal);
+
+                dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(203, 213, 225)), 1), new Rect(24, 180, w - 48, 134), 8, 8);
+                DrawDemoText(dc, "Destaques v1.2.2", 42, 194, 13.5, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
+                DrawDemoText(dc, "• Hub Minimalista 960×620 com Fluxo Rápido (Anotar / Copiar / Salvar / Studio)\n• OCR Direto da Tela (Ctrl+Shift+O) + Leitor QR offline sem popups bloqueantes\n• Arrastar e Soltar miniaturas direto para Teams, Slack, WhatsApp ou E-mail\n• 36 Políticas ADMX/ADML: Marca da Empresa, Logo, Suporte TI e Presets de Atalho", 42, 220, 11.5, Color.FromRgb(51, 65, 85), FontWeights.Normal);
+            }
+            var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(dv);
+            rtb.Freeze();
+            return rtb;
         }
 
         private static void RenderCaptureHudDemo(string filePath)
@@ -214,19 +380,12 @@ namespace Atlas.ScreenShot
                 var selRect = new Rect(44, 42, 932, 488);
                 var demoItems = new List<AnnotationItem>
                 {
-                    // Esmaecer / Spotlight focusing on MSI + ADMX + Compliance cards
                     new AnnotationItem { Tool = AnnotationTool.SpotlightDim, Start = new Point(194, 128), End = new Point(910, 444), IsSpotlight = true },
-                    // Blur sensitive Tenant ID value inside top header bar
                     new AnnotationItem { Tool = AnnotationTool.Blur, Start = new Point(628, 12), End = new Point(908, 38), BlurStrength = 10 },
-                    // Highlight rectangle around MSI package row
                     new AnnotationItem { Tool = AnnotationTool.Rectangle, Start = new Point(206, 138), End = new Point(896, 224), ColorHex = "#38BDF8", Thickness = 3.5 },
-                    // Arrow pointing to ADMX active policies
                     new AnnotationItem { Tool = AnnotationTool.Arrow, Start = new Point(536, 404), End = new Point(428, 316), ColorHex = "#EF4444", Thickness = 4.0 },
-                    // Circular callout highlight around 99.4% compliance ring
                     new AnnotationItem { Tool = AnnotationTool.Ellipse, Start = new Point(718, 304), End = new Point(824, 410), ColorHex = "#10B981", Thickness = 3.5 },
-                    // Pixel ruler measurement demo
                     new AnnotationItem { Tool = AnnotationTool.Measure, Start = new Point(206, 238), End = new Point(632, 238), ColorHex = "#38BDF8", Thickness = 2.5 },
-                    // Sequential step markers starting at custom number 3 -> 3, 4, 5!
                     new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(188, 180), End = new Point(188, 180), ColorHex = "#F43F5E", Thickness = 3.5, StepNumber = 3 },
                     new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(564, 406), End = new Point(564, 406), ColorHex = "#FB923C", Thickness = 3.5, StepNumber = 4 },
                     new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(844, 314), End = new Point(844, 314), ColorHex = "#10B981", Thickness = 3.5, StepNumber = 5 },
@@ -254,42 +413,36 @@ namespace Atlas.ScreenShot
             {
                 dc.DrawRectangle(new LinearGradientBrush(Color.FromRgb(12, 22, 46), Color.FromRgb(22, 48, 92), 45), null, new Rect(0, 0, w, h));
 
-                // Simulated modern SaaS Workspace window (clean product showcase)
                 var winRect = new Rect(44, 42, 932, 540);
                 dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(248, 250, 252)), new Pen(new SolidColorBrush(Color.FromRgb(203, 213, 225)), 1), winRect, 12, 12);
 
-                // Top header bar
                 dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(15, 23, 42)), null, new Rect(44, 42, 932, 48), 12, 12);
-                DrawDemoText(dc, "Atlas Cloud Studio  ·  Projetos > Arquitetura > Release 1.2.1", 68, 57, 14, Colors.White, FontWeights.SemiBold);
+                DrawDemoText(dc, "Atlas Cloud Studio  ·  Projetos > Arquitetura > Release 1.2.2", 68, 57, 14, Colors.White, FontWeights.SemiBold);
                 DrawDemoText(dc, "API Token: sk_live_8a365f40_xxxx_4e2b_j365", 614, 59, 12.5, Color.FromRgb(148, 163, 184), FontWeights.Normal);
 
-                // Left nav rail
                 dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(241, 245, 249)), null, new Rect(44, 90, 178, 492));
-                string[] navs = { "Visão Geral", "Painéis", "Capturas", "Releases", "Políticas ADMX", "Segurança", "Relatórios" };
+                string[] navs = { "Visão Geral", "Painéis", "Capturas", "Releases", "Políticas ADMX", "Marca Empresa", "Relatórios" };
                 for (int i = 0; i < navs.Length; i++)
                 {
                     if (i == 3) dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(219, 234, 254)), null, new Rect(54, 112 + i * 38, 158, 32), 7, 7);
                     DrawDemoText(dc, navs[i], 68, 119 + i * 38, 13, i == 3 ? Color.FromRgb(29, 78, 216) : Color.FromRgb(51, 65, 85), i == 3 ? FontWeights.SemiBold : FontWeights.Normal);
                 }
 
-                // Content area cards
-                DrawDemoText(dc, "Atlas ScreenShot 1.2.1 — Suíte Studio Self-Contained .NET 8", 248, 110, 18, Color.FromRgb(15, 23, 42), FontWeights.Bold);
-                DrawDemoText(dc, "Captura de precisão multi-monitor, motor SkiaSharp, OCR nativo e leitor QR offline", 248, 138, 12.5, Color.FromRgb(100, 116, 139), FontWeights.Normal);
+                DrawDemoText(dc, "Atlas ScreenShot 1.2.2 — Hub Minimalista & Personalização Corporativa", 248, 110, 18, Color.FromRgb(15, 23, 42), FontWeights.Bold);
+                DrawDemoText(dc, "Motor Híbrido PrintScreen (Desktop, Notebook Fn+Print e UIPI), OCR Direto e 36 Políticas ADMX", 248, 138, 12.5, Color.FromRgb(100, 116, 139), FontWeights.Normal);
 
-                // Package Row Card
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(248, 178, 694, 88), 10, 10);
-                DrawDemoText(dc, "Pacote: Atlas-ScreenShot-1.2.1-x64.msi  (Self-Contained .NET 8 · SkiaSharp · WinRT OCR)", 268, 194, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
-                DrawDemoText(dc, "SHA-256 verificado · Exportação PNG / WebP / JPEG · 6 Fundos Studio Gradientes", 268, 224, 12, Color.FromRgb(71, 85, 105), FontWeights.Normal);
+                DrawDemoText(dc, "Pacote: Atlas-ScreenShot-1.2.2-x64.msi  (Self-Contained .NET 8 · SkiaSharp · WinRT OCR)", 268, 194, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
+                DrawDemoText(dc, "Win32 RegisterHotKey + Hook · Sincronização ADMX ao vivo · 36 Políticas + Marca da Empresa", 268, 224, 12, Color.FromRgb(71, 85, 105), FontWeights.Normal);
 
-                // Highlights Card + Performance ring
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(248, 286, 434, 194), 10, 10);
-                DrawDemoText(dc, "Recursos Integrados — 100% Independentes", 268, 302, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
-                DrawDemoText(dc, "• HUD Obsidian-Glass + Lupa Óptica Circular (132×132)\n• Desfoque Gaussiano SkiaSharp + Régua em pixels (px)\n• OCR Nativo WinRT (< 60 ms) + QR Code Offline\n• Atualização automática GitHub com validação SHA-256\n• 28 Políticas ADMX/ADML + Proteção Watchdog", 268, 332, 12.5, Color.FromRgb(51, 65, 85), FontWeights.Normal);
+                DrawDemoText(dc, "Recursos Integrados — Desktop, Notebook e Empresa", 268, 302, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
+                DrawDemoText(dc, "• PrintScreen confiável sobre janelas Admin e notebooks Fn+Print\n• Hub Minimalista + Fluxo Rápido (Anotar / Copiar / Salvar / Studio)\n• OCR Direto da Tela (Ctrl+Shift+O) + QR Code 100% offline\n• Arrastar e Soltar miniaturas direto para Teams, Slack e E-mail\n• 36 Políticas ADMX/ADML com Personalização Corporativa", 268, 332, 12.5, Color.FromRgb(51, 65, 85), FontWeights.Normal);
 
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(698, 286, 244, 194), 10, 10);
                 DrawDemoText(dc, "Qualidade Visual", 720, 302, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
                 dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(220, 252, 231)), new Pen(new SolidColorBrush(Color.FromRgb(22, 163, 74)), 9), new Point(816, 398), 42, 42);
-                DrawDemoText(dc, "99.4%", 788, 386, 18, Color.FromRgb(21, 128, 61), FontWeights.Bold);
+                DrawDemoText(dc, "99.8%", 788, 386, 18, Color.FromRgb(21, 128, 61), FontWeights.Bold);
             }
 
             var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);

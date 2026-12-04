@@ -200,9 +200,14 @@ namespace Atlas.ScreenShot.Core
             sb.AppendLine($"  \"accentColor\": \"{EscapeJson(eff.AccentColor)}\",");
             sb.AppendLine($"  \"startWithWindows\": {eff.StartWithWindows.ToString().ToLowerInvariant()},");
             sb.AppendLine($"  \"replacePrintScreen\": {eff.ReplacePrintScreen.ToString().ToLowerInvariant()},");
+            sb.AppendLine($"  \"allowPrintScreenFallbacks\": {eff.AllowPrintScreenFallbacks.ToString().ToLowerInvariant()},");
             sb.AppendLine($"  \"primaryHotkey\": \"{EscapeJson(eff.PrimaryPrintHotkey)}\",");
+            sb.AppendLine($"  \"hotkeyEngine\": \"{EscapeJson(HotkeyManager.LastEngineSummary)}\",");
+            sb.AppendLine($"  \"osHotkeysRegistered\": {HotkeyManager.LastOsRegisteredCount},");
             sb.AppendLine($"  \"defaultCaptureMode\": \"{EscapeJson(eff.DefaultCaptureMode)}\",");
+            sb.AppendLine($"  \"postCaptureWorkflow\": \"{EscapeJson(eff.PostCaptureWorkflow)}\",");
             sb.AppendLine($"  \"defaultDelaySeconds\": {eff.DefaultDelaySeconds},");
+            sb.AppendLine($"  \"companyName\": \"{EscapeJson(eff.CompanyName)}\",");
             sb.AppendLine($"  \"enableAutoUpdate\": {eff.EnableAutoUpdate.ToString().ToLowerInvariant()},");
             sb.AppendLine($"  \"autoUpdateMode\": \"{EscapeJson(eff.AutoUpdateMode)}\",");
             sb.AppendLine($"  \"updateChannel\": \"{EscapeJson(eff.UpdateChannel)}\",");

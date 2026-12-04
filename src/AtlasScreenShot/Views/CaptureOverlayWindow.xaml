@@ -126,9 +126,16 @@
               </StackPanel>
             </ToggleButton>
 
-            <Rectangle Width="1" Height="22" Fill="#26FFFFFF" Margin="8,0"/>
+            <Rectangle Width="1" Height="22" Fill="#26FFFFFF" Margin="6,0"/>
 
-            <Button x:Name="BtnHudDelay" Style="{StaticResource OverlayActionButton}" Height="34" Padding="10,0"
+            <ToggleButton x:Name="ModeOcrBtn" Style="{StaticResource OverlayModePill}" Padding="10,0" Click="ModeOcr_Click" ToolTip="{l:T Overlay_QuickOcrTip}">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{DynamicResource Geo_OcrScan}" Style="{StaticResource VectorIcon}" Width="14" Height="14" Margin="0,0,5,0"/>
+                <TextBlock Text="OCR" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              </StackPanel>
+            </ToggleButton>
+
+            <Button x:Name="BtnHudDelay" Style="{StaticResource OverlayActionButton}" Height="34" Padding="9,0"
                     Click="CycleHudDelay_Click" ToolTip="{l:T Overlay_DelayTip}">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Path Data="{DynamicResource Geo_Timer}" Style="{StaticResource VectorIcon}" Width="14" Height="14" Margin="0,0,5,0"/>
@@ -154,10 +161,10 @@
       </StackPanel>
     </Canvas>
 
-    <!-- Redesigned Floating Studio Annotation & Action Dock (Obsidian Glass + Custom SVG Vector Icons) -->
+    <!-- Redesigned Floating Studio Annotation & Action Dock (Compact Notebook-Safe Obsidian Glass) -->
     <Canvas x:Name="ToolbarLayer" Visibility="Collapsed">
       <Border x:Name="FloatingToolbar" Background="{DynamicResource GlassDockBg}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
-              CornerRadius="18" Padding="10,8" Effect="{DynamicResource PopShadow}">
+              CornerRadius="16" Padding="8,7" Effect="{DynamicResource PopShadow}">
         <StackPanel>
           <!-- Row 1: Annotation tools (SVG vector icons) + Smart Actions -->
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -202,41 +209,41 @@
               <TextBlock Text="1·2" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center"/>
             </ToggleButton>
 
-            <Rectangle Width="1" Height="22" Fill="#24FFFFFF" Margin="5,0"/>
-            <Button Style="{StaticResource OverlayActionButton}" Width="34" MinWidth="34" Padding="0" Click="Reselect_Click" ToolTip="{l:T Overlay_Reselect}">
-              <Path Data="{DynamicResource Geo_Reselect}" Style="{StaticResource VectorIcon}"/>
+            <Rectangle Width="1" Height="20" Fill="#24FFFFFF" Margin="4,0"/>
+            <Button Style="{StaticResource OverlayActionButton}" Width="31" Height="31" MinWidth="31" Padding="0" Click="Reselect_Click" ToolTip="{l:T Overlay_Reselect}">
+              <Path Data="{DynamicResource Geo_Reselect}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
             </Button>
-            <Button Style="{StaticResource OverlayActionButton}" Width="34" MinWidth="34" Padding="0" Click="Undo_Click" ToolTip="{l:T Tool_Undo}">
-              <Path Data="{DynamicResource Geo_Undo}" Style="{StaticResource VectorIcon}"/>
+            <Button Style="{StaticResource OverlayActionButton}" Width="31" Height="31" MinWidth="31" Padding="0" Click="Undo_Click" ToolTip="{l:T Tool_Undo}">
+              <Path Data="{DynamicResource Geo_Undo}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
             </Button>
-            <Button Style="{StaticResource OverlayActionButton}" Width="34" MinWidth="34" Padding="0" Click="Redo_Click" ToolTip="{l:T Tool_Redo}">
-              <Path Data="{DynamicResource Geo_Redo}" Style="{StaticResource VectorIcon}"/>
+            <Button Style="{StaticResource OverlayActionButton}" Width="31" Height="31" MinWidth="31" Padding="0" Click="Redo_Click" ToolTip="{l:T Tool_Redo}">
+              <Path Data="{DynamicResource Geo_Redo}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
             </Button>
 
-            <Rectangle Width="1" Height="22" Fill="#24FFFFFF" Margin="5,0"/>
-            <Button x:Name="BtnOcr" Style="{StaticResource OverlayActionButton}" Padding="7,0" Click="Ocr_Click" ToolTip="{l:T Tool_Ocr}">
-              <TextBlock Text="OCR" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+            <Rectangle Width="1" Height="20" Fill="#24FFFFFF" Margin="4,0"/>
+            <Button x:Name="BtnOcr" Style="{StaticResource OverlayActionButton}" Height="31" Padding="6,0" Click="Ocr_Click" ToolTip="{l:T Tool_Ocr}">
+              <TextBlock Text="OCR" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
             </Button>
-            <Button x:Name="BtnQr" Style="{StaticResource OverlayActionButton}" Width="34" MinWidth="34" Padding="0" Click="Qr_Click" ToolTip="{l:T Tool_Qr}">
-              <Path Data="{DynamicResource Geo_Qr}" Style="{StaticResource VectorIcon}"/>
+            <Button x:Name="BtnQr" Style="{StaticResource OverlayActionButton}" Width="31" Height="31" MinWidth="31" Padding="0" Click="Qr_Click" ToolTip="{l:T Tool_Qr}">
+              <Path Data="{DynamicResource Geo_Qr}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
             </Button>
-            <Button x:Name="BtnPin" Style="{StaticResource OverlayActionButton}" Width="34" MinWidth="34" Padding="0" Click="Pin_Click" ToolTip="{l:T Tool_Pin}">
-              <Path Data="{DynamicResource Geo_Pin}" Style="{StaticResource VectorIcon}"/>
+            <Button x:Name="BtnPin" Style="{StaticResource OverlayActionButton}" Width="31" Height="31" MinWidth="31" Padding="0" Click="Pin_Click" ToolTip="{l:T Tool_Pin}">
+              <Path Data="{DynamicResource Geo_Pin}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
             </Button>
-            <Button Style="{StaticResource OverlayActionButton}" Width="34" MinWidth="34" Padding="0" Click="OpenEditor_Click" ToolTip="{l:T Tool_OpenEditor}">
-              <Path Data="{DynamicResource Geo_Studio}" Style="{StaticResource VectorIcon}"/>
+            <Button Style="{StaticResource OverlayActionButton}" Width="31" Height="31" MinWidth="31" Padding="0" Click="OpenEditor_Click" ToolTip="{l:T Tool_OpenEditor}">
+              <Path Data="{DynamicResource Geo_Studio}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
             </Button>
-            <Button Style="{StaticResource OverlayActionButton}" Width="34" MinWidth="34" Padding="0" Click="Save_Click" ToolTip="{l:T Tool_Save}">
-              <Path Data="{DynamicResource Geo_Save}" Style="{StaticResource VectorIcon}"/>
+            <Button Style="{StaticResource OverlayActionButton}" Width="31" Height="31" MinWidth="31" Padding="0" Click="Save_Click" ToolTip="{l:T Tool_Save}">
+              <Path Data="{DynamicResource Geo_Save}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
             </Button>
-            <Button Style="{StaticResource PrimaryButton}" MinHeight="32" Height="32" Padding="13,0" Margin="5,0,2,0" Click="Copy_Click" ToolTip="{l:T Tool_Copy}">
+            <Button Style="{StaticResource PrimaryButton}" MinHeight="31" Height="31" Padding="11,0" Margin="4,0,2,0" Click="Copy_Click" ToolTip="{l:T Tool_Copy}">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Path Data="{DynamicResource Geo_Check}" Style="{StaticResource VectorIcon}" Width="14" Height="14" Margin="0,0,6,0"/>
-                <TextBlock Text="{l:T Home_Copy}" FontSize="12" VerticalAlignment="Center"/>
+                <Path Data="{DynamicResource Geo_Check}" Style="{StaticResource VectorIcon}" Width="13" Height="13" Margin="0,0,5,0"/>
+                <TextBlock Text="{l:T Home_Copy}" FontSize="11.5" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
-            <Button Style="{StaticResource OverlayActionButton}" Width="32" MinWidth="32" Padding="0" Click="Cancel_Click" ToolTip="{l:T Tool_Close}" Foreground="#94A3B8">
-              <Path Data="{DynamicResource Geo_Close}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
+            <Button Style="{StaticResource OverlayActionButton}" Width="30" Height="31" MinWidth="30" Padding="0" Click="Cancel_Click" ToolTip="{l:T Tool_Close}" Foreground="#94A3B8">
+              <Path Data="{DynamicResource Geo_Close}" Style="{StaticResource VectorIcon}" Width="13" Height="13"/>
             </Button>
           </StackPanel>
 
@@ -282,5 +289,25 @@
         </StackPanel>
       </Border>
     </Canvas>
+
+    <!-- Inline Non-Blocking OCR & QR Inspector Glass Card (replaces legacy MessageBox) -->
+    <Border x:Name="InspectorToast" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,24,0,0"
+            MaxWidth="520" MinWidth="340" Background="{DynamicResource GlassDockBg}" BorderBrush="{DynamicResource GlassBorderBrush}"
+            BorderThickness="1" CornerRadius="14" Padding="14,12" Effect="{DynamicResource PopShadow}">
+      <StackPanel>
+        <DockPanel Margin="0,0,0,8">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button Style="{StaticResource PrimaryButton}" MinHeight="26" Height="26" Padding="10,0" FontSize="11.5" Margin="0,0,6,0" Click="CopyInspectorText_Click" Content="{l:T Home_Copy}"/>
+            <Button Style="{StaticResource OverlayActionButton}" Width="26" Height="26" MinWidth="26" Padding="0" Click="CloseInspector_Click">
+              <Path Data="{DynamicResource Geo_Close}" Style="{StaticResource VectorIcon}" Width="12" Height="12"/>
+            </Button>
+          </StackPanel>
+          <TextBlock x:Name="TxtInspectorTitle" Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </DockPanel>
+        <TextBox x:Name="TxtInspectorBody" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="160" VerticalScrollBarVisibility="Auto"
+                 Background="#14FFFFFF" Foreground="#F1F5F9" BorderBrush="#28FFFFFF" BorderThickness="1" Padding="10,8"
+                 FontFamily="{StaticResource MonoFont}" FontSize="12"/>
+      </StackPanel>
+    </Border>
   </Grid>
 </Window>

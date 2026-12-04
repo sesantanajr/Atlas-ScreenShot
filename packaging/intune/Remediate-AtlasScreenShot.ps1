@@ -13,5 +13,13 @@ if (-not (Test-Path $exe)) {
 }
 
 $p = Start-Process -FilePath $exe -ArgumentList "--update", "--silent" -Wait -PassThru -WindowStyle Hidden
+if ($p.ExitCode -eq 0) {
+    try {
+        $guardian = Get-ScheduledTask -TaskPath "\AtlasScreenShot\" -TaskName "AtlasScreenShot-Guardian" -ErrorAction SilentlyContinue
+        if ($guardian) {
+            Start-ScheduledTask -TaskPath "\AtlasScreenShot\" -TaskName "AtlasScreenShot-Guardian" -ErrorAction SilentlyContinue
+        }
+    } catch { }
+}
 Write-Output "Silent update finished with exit code $($p.ExitCode)."
 exit $p.ExitCode

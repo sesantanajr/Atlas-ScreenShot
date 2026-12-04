@@ -16,17 +16,15 @@ Desde `v1.2.1`, Atlas ScreenShot incluye **`.NET 8.0 x64` autocontenido**, **`Sk
 ### ¿Atlas ScreenShot envía capturas o telemetría a la nube?
 **No.** Cero telemetría y cero carga a la nube. El OCR (`Windows.Media.Ocr`) y el escáner QR (`ZXing.Net`) funcionan 100% offline en memoria local.
 
-### ¿Cómo actualizar desde `v1.2.0` a `v1.2.1` sin incidentes?
-Descarga **`Atlas-ScreenShot-1.2.1-x64.msi`** desde [GitHub Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest) y ejecútalo directamente (o `msiexec /i Atlas-ScreenShot-1.2.1-x64.msi /passive`). La `v1.2.1` corrige definitivamente los bucles de cierre/apertura de versiones anteriores.
+### ¿Cómo actualizar a `v1.2.2` sin incidentes?
+Descarga **`Atlas-ScreenShot-1.2.2-x64.msi`** desde [GitHub Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest) y ejecútalo directamente (o `msiexec /i Atlas-ScreenShot-1.2.2-x64.msi /passive`). La `v1.2.2` incluye el motor híbrido `PrintScreen` para portátiles y ventanas de Administrador, recarga ADMX en vivo, 36 directivas de marca empresarial y el nuevo Hub Minimalista.
 
 ---
 
 ## Problemas Comunes y Soluciones
 
-### 1. `PrintScreen` sigue abriendo Recortes de Windows o OneDrive
-- Abre **Atlas ScreenShot › Atajos de Teclado** y verifica que **Reemplazar la tecla PrintScreen predeterminada** esté activado.
-- En **Configuración de Windows › Accesibilidad › Teclado**, desactiva *"Usar la tecla Imprimir pantalla para abrir captura de pantalla"*.
-- En OneDrive › **Sincronización y copia de seguridad**, desactiva *"Guardar automáticamente las capturas de pantalla en OneDrive"*.
+### 1. `PrintScreen`, `Fn+Print` o `Ctrl+Fn+Print` no respondía con directivas ADMX
+En **`v1.2.2`**, el motor de atajos usa **doble capa híbrida (`Win32 RegisterHotKey` + `WH_KEYBOARD_LL`)**: funciona incluso sobre ventanas de Administrador (`gpedit.msc`, `regedit`), soporta eventos `WM_KEYUP` / `VK_PRINT` / `SysRq` de portátiles y recarga directivas ADMX automáticamente cada 5 segundos sin reiniciar. Verifica el indicador verde **`Win32 HotKey + Hook`** en la pestaña **Atajos** o ejecuta `AtlasScreenShot.exe --status`.
 
 ### 2. El OCR no detecta texto
 Comprueba que exista al menos un paquete OCR de Windows instalado en PowerShell:

@@ -43,19 +43,23 @@ Clique em **`1·2`** para marcar etapas numeradas em sequência:
 
 ---
 
-## Editor Studio e Colar e Editar (`Ctrl+V`)
+## Atlas Studio sem Bordas, OCR Direto (`Ctrl+Shift+O`) e Colar (`Ctrl+V`)
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/studio-editor.png" alt="Atlas Studio sem Bordas com Fundo Aurora e Painel OCR Inline" width="100%">
+</p>
 
 > [!TIP]
-> Já copiou uma imagem de outro aplicativo? Abra o painel do Atlas ScreenShot e pressione **`Ctrl+V`** (ou clique em **Colar e Editar**) para editá-la direto no **Atlas Studio Editor**!
+> Precisa copiar texto de uma imagem, vídeo ou janela bloqueada? Pressione **`Ctrl+Shift+O`** (ou clique em **OCR Tela** no Hub / botão **OCR** no HUD) e arraste sobre o texto para copiá-lo em `< 60 ms` offline! Já copiou uma imagem? Pressione **`Ctrl+V`** no Hub para editá-la direto no **Atlas Studio**!
 
-No Editor Studio, use a faixa interativa **Fundo Studio** para transformar capturas simples em materiais de apresentação:
+No Atlas Studio sem bordas, use a faixa interativa **Fundo Studio**, o zoom (`- / 100% / +`) e o painel **OCR/QR inline** (sem janelas popup bloqueantes):
 
 | Recurso | Opções |
 | --- | --- |
-| **Fundos Gradientes** | `Nenhum`, `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset`, `Slate` |
+| **Fundos Gradientes** | `Nenhum`, `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset`, `Slate` (padrão configurável via ADMX) |
 | **Margem (Padding)** | `0 px`, `24 px`, `44 px`, `68 px` |
 | **Barra de Janela** | Pontos de janela estilo estúdio e sombra Skia realista |
-| **Marca d'água** | Carimbo opcional ou via ADMX com `{user} · {machine} · {date} {time}` |
+| **Marca d'água** | Carimbo opcional ou via ADMX com `{company} · {user} · {machine} · {date} {time}` |
 | **Exportação** | `PNG`, **`WebP`** (compressão moderna e leve), `JPEG`, `BMP` |
 
 ---

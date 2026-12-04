@@ -35,6 +35,10 @@
     <Property Id="PREVENTEXIT" Value="0" Secure="yes" />
     <Property Id="ENABLEWATCHDOG" Value="0" Secure="yes" />
     <Property Id="PROTECTDACL" Value="0" Secure="yes" />
+    <Property Id="WORKFLOW" Value="Annotate" Secure="yes" />
+    <Property Id="COMPANYNAME" Secure="yes" />
+    <Property Id="SUPPORTLABEL" Secure="yes" />
+    <Property Id="SUPPORTURL" Secure="yes" />
 
     <!-- Interactive WiX v5 Wizard (Welcome -> License -> Feature Tree incl. AutoStart & Desktop -> Progress Bar -> Completion with Launch Checkbox & Finalizar) -->
     <!-- Automatically bypassed when running silently via Intune (msiexec /i ... /qn) -->
@@ -74,7 +78,7 @@
                Event="DoAction"
                Value="LaunchApplication"
                Order="1"
-               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT REMOVE" />
     </UI>
 
     <InstallExecuteSequence>
@@ -123,6 +127,10 @@
           <RegistryValue Name="PreventUserExit" Type="string" Value="[PREVENTEXIT]" />
           <RegistryValue Name="EnableWatchdogGuardian" Type="string" Value="[ENABLEWATCHDOG]" />
           <RegistryValue Name="ProtectProcessDacl" Type="string" Value="[PROTECTDACL]" />
+          <RegistryValue Name="PostCaptureWorkflow" Type="string" Value="[WORKFLOW]" />
+          <RegistryValue Name="CompanyName" Type="string" Value="[COMPANYNAME]" />
+          <RegistryValue Name="CustomSupportLabel" Type="string" Value="[SUPPORTLABEL]" />
+          <RegistryValue Name="CustomSupportUrl" Type="string" Value="[SUPPORTURL]" />
         </RegistryKey>
       </Component>
     </ComponentGroup>

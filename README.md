@@ -5,12 +5,12 @@
 </p>
 
 <p align="center">
-  <b>Precision capture. Studio-grade polish. Zero external dependencies.</b><br>
-  A 100% self-contained (<code>.NET 8 + SkiaSharp + ZXing + WinRT OCR</code>) open-source screen capture, annotation, and enterprise governance suite for Windows 10 &amp; Windows 11.
+  <b>Minimalist speed. Studio-grade polish. Built for Personal Desktop, Laptop &amp; Enterprise.</b><br>
+  A 100% self-contained (<code>.NET 8 + SkiaSharp + ZXing + WinRT OCR</code>) open-source screen capture, annotation, and enterprise customization suite for Windows 10 &amp; Windows 11.
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.1/Atlas-ScreenShot-1.2.1-x64.msi"><img src="docs/assets/download-msi-en.svg" alt="Download Atlas ScreenShot 1.2.1 — Windows x64 MSI" width="360"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.2/Atlas-ScreenShot-1.2.2-x64.msi"><img src="docs/assets/download-msi-en.svg" alt="Download Atlas ScreenShot 1.2.2 — Windows x64 MSI" width="360"></a>
   &nbsp;
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki"><img src="docs/assets/open-wiki-en.svg" alt="Open Atlas ScreenShot Wiki and User Manual" width="340"></a>
 </p>
@@ -20,8 +20,8 @@
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki"><b>Wiki &amp; User Manual</b></a> ·
   <a href="#shortcuts-and-quick-start">Shortcuts</a> ·
   <a href="#installation-and-auto-updates">Silent Install &amp; Auto-Update</a> ·
-  <a href="#microsoft-intune-deployment">Microsoft Intune &amp; 28 ADMX</a> ·
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/tag/v1.2.1">Release Notes (v1.2.1)</a>
+  <a href="#microsoft-intune-deployment">Microsoft Intune &amp; 36 ADMX</a> ·
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/tag/v1.2.2">Release Notes (v1.2.2)</a>
 </p>
 
 <p align="center">
@@ -30,122 +30,118 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0EA5E9?style=flat-square" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/.NET%208-Self--Contained-6366F1?style=flat-square" alt="Self-Contained .NET 8">
-  <img src="https://img.shields.io/badge/Intune-MSI%20%2B%2028%20ADMX-D99B26?style=flat-square" alt="Microsoft Intune MSI + 28 ADMX">
+  <img src="https://img.shields.io/badge/Intune-MSI%20%2B%2036%20ADMX-D99B26?style=flat-square" alt="Microsoft Intune MSI + 36 ADMX">
 </p>
 
 <p align="center">
-  <img src="docs/assets/metrics-en.svg" alt="Atlas ScreenShot v1.2.1 Key Capabilities" width="100%">
+  <img src="docs/assets/metrics-en.svg" alt="Atlas ScreenShot v1.2.2 Key Capabilities" width="100%">
 </p>
 
 ---
 
-## Engineered for everyday speed and enterprise control
+## Engineered for everyday speed, laptops &amp; enterprise customization
 
-**Atlas ScreenShot** replaces the default Windows `PrintScreen` flow with a modern, responsive studio workspace. Press one key to freeze single or mixed-DPI multi-monitor screens at 1:1 physical resolution, annotate with vector clarity, blur sensitive tokens with native **SkiaSharp**, extract text or QR codes 100% offline, and frame visuals for documentation in seconds.
+**Atlas ScreenShot v1.2.2** delivers a sleek, minimalist command hub (`960×620`) paired with a rock-solid **Hybrid Win32 `RegisterHotKey` + `WH_KEYBOARD_LL`** capture engine. Press `PrintScreen` (or laptop `Fn+Print` / `Ctrl+Fn+Print`, even over elevated Admin windows like `gpedit.msc` or Task Manager), extract text directly from your screen (`Ctrl+Shift+O`), drag recent thumbnails straight into Teams, Slack, or Email, polish screenshots in **Frameless Atlas Studio**, or customize company branding, logo, and IT Helpdesk links via **36 live-reloading ADMX/ADML policies**.
 
-| Zero-Dependency Native Engine | Studio-Grade Capture &amp; Editing | Zero-Touch Enterprise Governance |
+| Hybrid PrintScreen &amp; Laptop Engine | Minimalist Hub &amp; Frameless Studio | Enterprise Customization (36 ADMX) |
 | --- | --- | --- |
-| Ships with **`.NET 8.0 x64`**, **`SkiaSharp`**, and **`ZXing.Net`** self-contained inside a ~62 MB MSI. No runtime downloads, no `powershell.exe` calls, no cloud telemetry. | **Mica-Glass Command Dock** with **41 custom SVG icons**, **132×132 Circular Optical Loupe**, live `0s/3s/5s` timer, alignment hairlines, Spacebar drag, **6 Studio gradient backdrops**, Pixel Ruler (`px`), `1·2·3` steps, `Ctrl+V` Paste &amp; Edit, and `WebP/PNG/JPEG/BMP` export. | Interactive and silent `/qn` WDAC/AppLocker-friendly MSI, **28 ADMX/ADML policies** (`en-US`, `pt-BR`, `es-ES`), anti-termination + Watchdog Guardian persistence, SHA-256 GitHub updates, and Intune Proactive Remediations. |
+| **Dual-layer `Win32 RegisterHotKey` + `WH_KEYBOARD_LL`** works across UIPI over elevated Admin windows, handles `WM_KEYUP` / `VK_PRINT` / `SysRq` laptops (`Fn+Print`), broadcasts `WM_SETTINGCHANGE`, and recovers after Sleep. | Compact `960×620` top-nav Hub, **1-click Post-Capture Workflows** (*Annotate / Quick Copy / Save / Studio*), **Direct Screen OCR (`Ctrl+Shift+O`)**, **Drag-and-Drop Shelf**, Mica-Glass HUD, 132×132 Optical Loupe, **6 Studio Gradients** &amp; `WebP/PNG/JPEG/BMP`. | Self-contained `.NET 8 + SkiaSharp` MSI (~62 MB), **36 live-reloading ADMX/ADML policies** (`en-US`, `pt-BR`, `es-ES`), **Corporate Branding** (`CompanyName`, custom logo, IT Support button, `{company}` token), Watchdog persistence &amp; SHA-256 updates. |
 
 ---
 
 <a id="explore-the-experience"></a>
 ## Explore the experience
 
-Every image below is rendered directly from the compiled Windows `v1.2.1` executable during CI. Click any screenshot to inspect full resolution.
+Every screenshot below is rendered directly from the compiled Windows `v1.2.2` executable during CI. Click any image to view full resolution.
 
-### 01 · Precision capture &amp; Mica-Glass HUD across multi-monitor setups
+### 01 · Redesigned Minimalist Command Hub (Dark &amp; Light)
 
-Press **`PrintScreen`** to freeze your entire virtual desktop at physical 1:1 resolution (`EnumDisplayMonitors` + `SetWindowPos`, zero distortion even when pairing a 150% laptop screen with a 100% external monitor). Switch seamlessly between **Region**, **Circle**, **Lasso**, **Window**, **Display**, and **All**, toggle capture delay (`0s / 3s / 5s`) directly inside the HUD, hold **`Space`** to slide your selection box mid-drag, or press **`C`** to copy the `#HEX` pixel color magnified inside the **132×132 Circular Optical Loupe**.
-
-<a href="docs/screenshots/capture-hud.png"><img src="docs/screenshots/capture-hud.png" alt="Mica-Glass Capture HUD, dashed alignment hairlines, and 132x132 Circular Optical Loupe" width="100%"></a>
-
----
-
-### 02 · Annotate, redact, measure &amp; scan OCR / QR in milliseconds
-
-Release the mouse to reveal the **Floating Studio Annotation Dock** anchored cleanly inside your active monitor. Highlight focus areas with **Spotlight Dim**, redact API tokens and PII with true **SkiaSharp Gaussian Blur** or **Mosaic Pixelate**, measure exact distances with the **Architectural Pixel Ruler (`px`)**, stamp **sequential `1 · 2 · 3` markers** starting at any custom number (`3 · 4 · 5...`), extract text offline in **`< 60 ms`** via native WinRT OCR, or decode QR codes and barcodes via **`ZXing.Net`**.
-
-<a href="docs/screenshots/capture-editor.png"><img src="docs/screenshots/capture-editor.png" alt="Floating Studio Annotation Dock with SkiaSharp Blur, 426px Pixel Ruler, Spotlight, Arrows, and Steps 3-4-5" width="100%"></a>
-
----
-
-### 03 · Crafted for Obsidian-Graphite Dark &amp; Alabaster Light workspaces
-
-Enjoy a calm, frameless Fluent dashboard powered by **41 custom Lucide-inspired SVG vector icons**, 1-click timer pills (`0s / 3s / 5s / 10s`), inline step-start stepper (`- [ 1 ] +`), **Paste &amp; Edit (`Ctrl+V`)** to open clipboard images straight into the Studio Editor, a dedicated `140×140` **Color Picker**, and live switching between **English**, **Português**, and **Español**.
+No bloated sidebars or cluttered dashboards. Enjoy a razor-sharp `960×620` frameless hub with segmented top pills, **1-click Post-Capture Workflow** selector (*Annotate*, *Quick Copy*, *Save*, *Studio*), **Direct Screen OCR**, `Ctrl+V` Paste &amp; Edit, `#HEX` Color Picker, compact `3×2` capture mode tiles, and a **Drag-and-Drop Recent Captures shelf** to drag thumbnails directly into Teams, Slack, WhatsApp, or Email.
 
 <table>
   <tr>
-    <td width="50%"><b>Obsidian-Graphite Dark Theme</b><br><a href="docs/screenshots/dashboard-dark.png"><img src="docs/screenshots/dashboard-dark.png" alt="Atlas ScreenShot Dark Dashboard" width="100%"></a></td>
-    <td width="50%"><b>Alabaster Light Theme</b><br><a href="docs/screenshots/dashboard-light.png"><img src="docs/screenshots/dashboard-light.png" alt="Atlas ScreenShot Light Dashboard" width="100%"></a></td>
+    <td width="50%"><b>Minimalist Hub — Obsidian Dark</b><br><a href="docs/screenshots/dashboard-dark.png"><img src="docs/screenshots/dashboard-dark.png" alt="Minimalist Command Hub Dark Theme" width="100%"></a></td>
+    <td width="50%"><b>Minimalist Hub — Alabaster Light</b><br><a href="docs/screenshots/dashboard-light.png"><img src="docs/screenshots/dashboard-light.png" alt="Minimalist Command Hub Light Theme" width="100%"></a></td>
   </tr>
 </table>
 
 ---
 
-### 04 · Custom global hotkeys, PrintScreen replacement &amp; smart output rules
+### 02 · Precision Capture HUD, Direct OCR &amp; Circular Optical Loupe
 
-Intercept **`PrintScreen`** at the low-level input hook (`WH_KEYBOARD_LL`) before Windows Snipping Tool launches, customize all **9 global shortcuts**, configure `0–30s` countdown delays, enable auto-copy/auto-save with environment variables (`%OneDriveCommercial%`, `%USERPROFILE%`), and export natively to **`PNG`**, **`WebP`**, **`JPEG`**, or **`BMP`**.
+Press **`PrintScreen`** to freeze single or mixed-DPI multi-monitor setups at 1:1 physical resolution. Switch between **Region**, **Circle**, **Lasso**, **Window**, **Display**, **All**, or **Direct OCR** directly inside the Mica-Glass HUD, hold **`Space`** to nudge your selection mid-drag, hold **`Ctrl`** on release to copy instantly in 1 step, or press **`C`** to copy the `#HEX` magnified in the **132×132 Circular Optical Loupe**.
+
+<a href="docs/screenshots/capture-hud.png"><img src="docs/screenshots/capture-hud.png" alt="Mica-Glass Capture HUD with Direct OCR pill and 132x132 Circular Optical Loupe" width="100%"></a>
+
+---
+
+### 03 · Compact Floating Annotation Dock &amp; Frameless Atlas Studio
+
+Annotate immediately on the frozen screen (with single-key accelerators `A` Arrow, `R` Rect, `B` Blur, `S` Steps `1·2·3`, `M` Ruler, `O` OCR) or open the **Frameless Atlas Studio** with live zoom, **6 SkiaSharp gradient backdrops**, window header chrome, and a non-blocking **inline OCR / QR Inspector Drawer**.
 
 <table>
   <tr>
-    <td width="50%"><b>Global Hotkeys &amp; PrintScreen Replacement</b><br><a href="docs/screenshots/settings-hotkeys.png"><img src="docs/screenshots/settings-hotkeys.png" alt="Global Hotkeys Configuration" width="100%"></a></td>
-    <td width="50%"><b>Default Mode, Delay Timer &amp; File Rules</b><br><a href="docs/screenshots/settings-capture.png"><img src="docs/screenshots/settings-capture.png" alt="Capture Modes and Output Format Settings" width="100%"></a></td>
+    <td width="50%"><b>Compact Annotation Dock (Notebook-Safe)</b><br><a href="docs/screenshots/capture-editor.png"><img src="docs/screenshots/capture-editor.png" alt="Floating Annotation Dock with SkiaSharp Blur, Ruler, Spotlight and Steps 3-4-5" width="100%"></a></td>
+    <td width="50%"><b>Frameless Atlas Studio &amp; Inline OCR Drawer</b><br><a href="docs/screenshots/studio-editor.png"><img src="docs/screenshots/studio-editor.png" alt="Frameless Atlas Studio with Aurora Gradient Backdrop and Inline OCR Inspector" width="100%"></a></td>
   </tr>
 </table>
 
 ---
 
-### 05 · Guided installation wizard &amp; cryptographic SHA-256 GitHub updates
+### 04 · Hybrid PrintScreen Engine (Desktop, Laptop `Fn+Print` &amp; UIPI) &amp; Clean Settings
 
-Install interactively via the branded MSI wizard (progress bar, *Start with Windows*, *Desktop Shortcut*, and *Open &amp; run now*) or silently via `/qn`. Built-in GitHub updates validate **`SHA256SUMS.txt`** cryptographically, handle Windows UAC gracefully without restart loops, and coordinate maintenance windows with the Watchdog engine.
+Built to work reliably across personal desktops, compact laptops, and managed workstations: **Win32 `RegisterHotKey` + `WH_KEYBOARD_LL` (`WM_KEYUP` / `VK_PRINT` / `SysRq`)**, 1-click **Desktop (`PrintScreen`)** and **Laptop (`Ctrl+Shift+S / F12`)** keyboard profiles, clean horizontal preference rows, and `PNG / WebP / JPEG / BMP` output rules.
 
 <table>
   <tr>
-    <td width="50%"><b>Setup Wizard (Progress, Auto-Start &amp; Finish)</b><br><a href="docs/screenshots/installer-wizard.png"><img src="docs/screenshots/installer-wizard.png" alt="Interactive Setup Completion Screen" width="100%"></a></td>
-    <td width="50%"><b>Automatic GitHub Updates &amp; Diagnostics</b><br><a href="docs/screenshots/updates-intune.png"><img src="docs/screenshots/updates-intune.png" alt="Automatic Updates and Diagnostics" width="100%"></a></td>
+    <td width="50%"><b>Hybrid Hotkeys &amp; Laptop Profiles</b><br><a href="docs/screenshots/settings-hotkeys.png"><img src="docs/screenshots/settings-hotkeys.png" alt="Hybrid Hotkeys and Laptop Compatibility Profiles" width="100%"></a></td>
+    <td width="50%"><b>Clean Horizontal Preferences &amp; Workflows</b><br><a href="docs/screenshots/settings-capture.png"><img src="docs/screenshots/settings-capture.png" alt="Clean Horizontal Capture and Style Preferences" width="100%"></a></td>
   </tr>
 </table>
 
 ---
 
-### 06 · Atlas Studio Editor, Pin-to-Screen &amp; Presentation Framing
+### 05 · Enterprise Branding via ADMX/ADML, Governance &amp; Guided Setup
 
-Click **Studio** on the annotation dock — or press **`Ctrl+V`** in the Dashboard — to polish any screenshot for blogs, documentation, or executive slides:
-- **6 Gradient Backdrops:** `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset`, and `Slate` (plus `None`)
-- **Adjustable Padding &amp; Drop Shadows:** `0`, `24`, `44`, or `68 px` margins with hardware-smooth SkiaSharp drop shadows and optional studio window titlebar dots
-- **Pin to Screen:** float any capture always-on-top over other windows, scroll the mouse wheel to adjust opacity, drag to reposition, or double-click to dismiss
-- **Compliance Watermark:** optional or ADMX-enforced stamp supporting `{user}`, `{machine}`, `{date}`, and `{time}`
+Organizations can optionally white-label and govern Atlas ScreenShot via **36 live-reloading ADMX/ADML policies** (reloaded every 5s — zero restart required): inject company name, custom PNG/ICO logo, a 1-click **IT Support / Helpdesk** button, `{company}` filename/watermark tokens, enforced workflows, Watchdog persistence, or hide GitHub updates when managed exclusively through Intune.
+
+<table>
+  <tr>
+    <td width="50%"><b>Enterprise Branding &amp; Live ADMX Policies</b><br><a href="docs/screenshots/corporate-branding.png"><img src="docs/screenshots/corporate-branding.png" alt="Enterprise ADMX Branding with Company Badge, IT Support Button and Active Policy Table" width="100%"></a></td>
+    <td width="50%"><b>SHA-256 Updates, Persistence &amp; Diagnostics</b><br><a href="docs/screenshots/updates-intune.png"><img src="docs/screenshots/updates-intune.png" alt="System Updates, Watchdog Persistence and Diagnostics" width="100%"></a></td>
+  </tr>
+</table>
+
+<details>
+<summary><b>View Interactive Setup Wizard (v1.2.2)</b></summary>
+<br>
+<a href="docs/screenshots/installer-wizard.png"><img src="docs/screenshots/installer-wizard.png" alt="Interactive Setup Completion Wizard" width="620"></a>
+</details>
 
 ---
 
 <a id="shortcuts-and-quick-start"></a>
 ## Get started in three steps &amp; keyboard shortcuts
 
-1. **Install:** Click **Download MSI 1.2.1** above and complete the guided wizard (or extract the portable ZIP).
-2. **Capture:** Press **`PrintScreen`** anywhere — drag to select, hold **`Space`** to nudge the frame, or press **`C`** to copy `#HEX`.
-3. **Deliver:** Annotate, blur, or run OCR/QR, then press **`Enter`** to copy or **`Ctrl+S`** to save (`PNG`, `WebP`, `JPEG`, `BMP`).
+1. **Install:** Click **Download MSI 1.2.2** above and complete the guided wizard (or extract the portable ZIP).
+2. **Capture or Extract Text:** Press **`PrintScreen`** (`Fn+Print` on laptops) to capture, or **`Ctrl+Shift+O`** to drag over any text on screen and copy it via offline WinRT OCR.
+3. **Deliver:** Annotate (`A`, `R`, `B`, `S`), hold **`Ctrl`** on mouse release for instant 1-step copy, press **`Enter`** to copy, **`Ctrl+S`** to save, or drag thumbnails straight into Teams, Slack, or Email.
 
 <details>
-<summary><b>View complete keyboard shortcut reference (15 shortcuts)</b></summary>
+<summary><b>View complete keyboard shortcut reference (20+ shortcuts)</b></summary>
 
 | Action | Default Shortcut | Context |
 | --- | --- | --- |
-| Primary capture (default mode) | `PrintScreen` | Global |
-| Rectangular area capture | `Ctrl+Shift+S` | Global |
-| Circular area capture (transparent PNG) | `Ctrl+Shift+C` | Global |
-| Active / hovered window capture | `Alt+PrintScreen` | Global |
-| Single monitor capture | `Ctrl+Alt+PrintScreen` | Global |
-| All screens capture | `Ctrl+PrintScreen` | Global |
-| Delayed capture (timer) | `Ctrl+Shift+D` | Global |
-| Color Picker (`#HEX` / `RGB`) | `Ctrl+Shift+P` | Global |
-| Open Atlas ScreenShot dashboard | `Ctrl+Shift+A` | Global |
-| Paste clipboard image into Studio Editor | `Ctrl+V` | Dashboard |
-| Reposition selection box mid-drag | Hold `Space` | Capture HUD |
-| Lock 1:1 square / perfect circle | Hold `Shift` | Capture HUD |
-| Copy hovered `#HEX` pixel color | `C` | Capture HUD |
-| Reselect area on frozen screen | `Ctrl+R` | Annotation Dock |
-| Copy / Save / Undo / Redo / Cancel | `Enter` · `Ctrl+S` · `Ctrl+Z` · `Ctrl+Y` · `Esc` | Annotation Dock |
+| Primary capture (default mode) | `PrintScreen` (`Fn+Print` / `Shift+Print`) | Global (Win32 HotKey + Hook) |
+| Direct Screen Text Extraction (Offline OCR) | `Ctrl+Shift+O` | Global |
+| Rectangular / Circular area capture | `Ctrl+Shift+S` · `Ctrl+Shift+C` | Global |
+| Window / Single Monitor / All Screens | `Alt+PrintScreen` · `Ctrl+Alt+PrintScreen` · `Ctrl+PrintScreen` | Global |
+| Delayed capture / Color Picker / Open Hub | `Ctrl+Shift+D` · `Ctrl+Shift+P` · `Ctrl+Shift+A` | Global |
+| Paste clipboard image into Atlas Studio | `Ctrl+V` | Command Hub |
+| Move selection mid-drag / Lock 1:1 / Copy `#HEX` | Hold `Space` · Hold `Shift` · `C` | Capture HUD |
+| Instant 1-step Copy / Force Annotate on release | Hold `Ctrl` · Hold `Alt` | Capture HUD |
+| Single-key annotation tools | `V` Select · `D` Dim · `B` Blur · `X` Pixelate · `A` Arrow · `R` Rect · `E` Ellipse · `L` Line · `M` Ruler · `P` Pen · `H` Highlight · `T` Text · `S` Steps · `O` OCR | Overlay &amp; Studio |
+| Copy / Save / Reselect / Undo / Redo / Cancel | `Enter` · `Ctrl+S` · `Ctrl+R` · `Ctrl+Z` · `Ctrl+Y` · `Esc` | Overlay &amp; Studio |
 
 </details>
 
@@ -153,22 +149,22 @@ Click **Studio** on the annotation dock — or press **`Ctrl+V`** in the Dashboa
 
 <a id="installation-and-auto-updates"></a>
 <a id="microsoft-intune-deployment"></a>
-## 07 · Enterprise deployment — Microsoft Intune &amp; 28 ADMX policies
+## 06 · Enterprise deployment — Microsoft Intune &amp; 36 ADMX policies
 
 ```mermaid
 flowchart LR
   A["HKLM Policy<br/>(Intune Device / GPO)"] --> B["HKCU Policy<br/>(Intune User / GPO)"]
   B --> C["MSI Machine Defaults<br/>(HKLM\Software\AtlasScreenShot\Defaults)"]
   C --> D["Local User Settings<br/>(%AppData%\AtlasScreenShot\settings.json)"]
-  D --> E["Effective Runtime Config<br/>(Enforced or SeedDefaults)"]
+  D --> E["Live-Synced Effective Config<br/>(Auto-reloads every 5s · Zero restart)"]
 ```
 
 ```powershell
-# Silent per-machine MSI install (Intune LOB / Win32 / SCCM)
-msiexec /i Atlas-ScreenShot-1.2.1-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=en-US THEME=Dark ACCENT=4F6BF6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
+# Silent per-machine MSI install with optional Enterprise Branding (Intune LOB / Win32 / SCCM)
+msiexec /i Atlas-ScreenShot-1.2.2-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=en-US THEME=Dark ACCENT=4F6BF6 WORKFLOW=Annotate COMPANYNAME="Contoso Enterprise" SUPPORTLABEL="IT Support" SUPPORTURL="https://support.contoso.com" ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
 
 # Interactive upgrade with clean progress bar
-msiexec /i Atlas-ScreenShot-1.2.1-x64.msi /passive /norestart
+msiexec /i Atlas-ScreenShot-1.2.2-x64.msi /passive /norestart
 
 # Silent SHA-256 verified update & JSON health diagnostics (Intune Proactive Remediations)
 AtlasScreenShot.exe --update --silent
@@ -177,30 +173,10 @@ AtlasScreenShot.exe --status
 
 | Deployment Channel | Included Files &amp; Usage |
 | --- | --- |
-| **Intune LOB (MSI)** | Upload `Atlas-ScreenShot-1.2.1-x64.msi` with silent properties (`AUTOSTART`, `REPLACEPRINTSCREEN`, `PREVENTEXIT`, `ENABLEWATCHDOG`, `PROTECTDACL`) |
-| **Intune Win32 (`.intunewin`)** | Wrapper scripts in [`packaging/intune/`](packaging/intune/) (`Install-AtlasScreenShot.ps1`, `Uninstall-AtlasScreenShot.ps1`, `Detect-AtlasScreenShot.ps1`) |
-| **Intune Import ADMX / GPO** | **28 policies** in [`packaging/admx/`](packaging/admx/) (`en-US`, `pt-BR`, `es-ES`) covering hotkeys, themes, capture defaults, watermarks, OCR/Pin, auto-updates &amp; anti-termination |
+| **Intune LOB (MSI)** | Upload `Atlas-ScreenShot-1.2.2-x64.msi` with silent properties (`AUTOSTART`, `REPLACEPRINTSCREEN`, `COMPANYNAME`, `SUPPORTURL`, `WORKFLOW`, `PREVENTEXIT`, `ENABLEWATCHDOG`, `PROTECTDACL`) |
+| **Intune Win32 (`.intunewin`)** | Wrapper scripts in [`packaging/intune/`](packaging/intune/) (`Install-AtlasScreenShot.ps1` with immediate interactive launch, `Uninstall-AtlasScreenShot.ps1`, `Detect-AtlasScreenShot.ps1`) |
+| **Intune Import ADMX / GPO** | **36 live-reloading policies** in [`packaging/admx/`](packaging/admx/) (`en-US`, `pt-BR`, `es-ES`) covering hybrid PrintScreen presets, laptop fallbacks, corporate branding, workflows, watermarks, OCR/Pin, updates &amp; anti-termination |
 | **Proactive Remediations** | `Detect-AtlasScreenShotHealth.ps1` + `Remediate-AtlasScreenShot.ps1` + optional OS-level `Register-AtlasGuardianScheduledTask.ps1` |
-
-<details>
-<summary><b>View all 12 MSI public properties</b></summary>
-
-| Property | Default | Accepted Values |
-| --- | --- | --- |
-| `AUTOSTART` | `1` | `1` (start minimized with Windows) or `0` |
-| `REPLACEPRINTSCREEN` | `1` | `1` (replace Windows PrintScreen) or `0` |
-| `DEFAULTLANG` | `Auto` | `Auto`, `en-US`, `pt-BR`, `es-ES` |
-| `THEME` | `System` | `System`, `Dark`, `Light` |
-| `ACCENT` | `4F6BF6` | 6-digit HEX without `#` (e.g., `4F6BF6`, `06B6D4`, `10B981`) |
-| `CAPTUREMODE` | `Region` | `Region`, `Circular`, `Window`, `Monitor`, `FullScreen`, `Freeform` |
-| `DELAYSECONDS` | `0` | `0` – `30` |
-| `ENABLEAUTOUPDATE` | `1` | `1` (enabled) or `0` (Intune/GPO only) |
-| `AUTOUPDATEMODE` | `AutoInstall` | `AutoInstall`, `NotifyOnly`, `ManualOnly`, `Disabled` |
-| `PREVENTEXIT` | `0` | `1` (hide Tray Exit &amp; block unprivileged `Alt+F4` / `--quit`) or `0` |
-| `ENABLEWATCHDOG` | `0` | `1` (self-healing watchdog guardian) or `0` |
-| `PROTECTDACL` | `0` | `1` (omit `PROCESS_TERMINATE` for standard users while keeping `SYSTEM`/Admins) or `0` |
-
-</details>
 
 ---
 
@@ -208,26 +184,12 @@ AtlasScreenShot.exe --status
 
 | Artifact | Purpose |
 | --- | --- |
-| **`Atlas-ScreenShot-1.2.1-x64.msi`** (~62 MB) | Complete self-contained x64 installer (`.NET 8 + SkiaSharp + ZXing + ADMX/ADML`), WDAC/AppLocker compliant |
-| **`Atlas-ScreenShot-1.2.1-portable-x64.zip`** (~74 MB) | Single-file self-contained portable executable with built-in per-user installer (`--install`) |
-| **`Atlas-ScreenShot-1.2.1-admx-policies.zip`** | All 28 ADMX/ADML policy templates (`en-US`, `pt-BR`, `es-ES`) + Intune scripts &amp; guides |
+| **`Atlas-ScreenShot-1.2.2-x64.msi`** (~62 MB) | Complete self-contained x64 installer (`.NET 8 + SkiaSharp + ZXing + 36 ADMX/ADML`), WDAC/AppLocker compliant |
+| **`Atlas-ScreenShot-1.2.2-portable-x64.zip`** (~74 MB) | Single-file self-contained portable executable with built-in per-user installer (`--install`) |
+| **`Atlas-ScreenShot-1.2.2-admx-policies.zip`** | All 36 ADMX/ADML policy templates (`en-US`, `pt-BR`, `es-ES`) + Intune scripts &amp; guides |
 | **`SHA256SUMS.txt`** | Cryptographic SHA-256 verification manifest + GitHub build provenance attestation (`gh attestation verify`) |
 
-**Documentation Hub:** [Official Wiki &amp; User Manual](https://github.com/sesantanajr/Atlas-ScreenShot/wiki) · [Intune Deployment Guide](docs/INTUNE-DEPLOYMENT.md) · [28-Policy ADMX Reference](docs/GROUP-POLICY-ADMX.md) · [Changelog](CHANGELOG.md) · [Security Policy](SECURITY.md) · [Code Signing Policy](CODE_SIGNING_POLICY.md)
-
-<details>
-<summary><b>Build from source (Windows x64)</b></summary>
-
-```powershell
-dotnet test tests/AtlasScreenShot.Tests -c Release
-dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish/msi
-dotnet tool install --global wix --version 5.0.2
-wix extension add -g WixToolset.UI.wixext/5.0.2
-$pub = (Resolve-Path publish/msi).Path
-wix build packaging/msi/AtlasScreenShot.wxs -ext WixToolset.UI.wixext -culture pt-BR -arch x64 -pdbtype none -b "PublishDir=$pub" -d Version=1.2.1 -o dist/Atlas-ScreenShot-1.2.1-x64.msi
-```
-
-</details>
+**Documentation Hub:** [Official Wiki &amp; User Manual](https://github.com/sesantanajr/Atlas-ScreenShot/wiki) · [Intune Deployment Guide](docs/INTUNE-DEPLOYMENT.md) · [36-Policy ADMX Reference](docs/GROUP-POLICY-ADMX.md) · [Changelog](CHANGELOG.md) · [Security Policy](SECURITY.md) · [Code Signing Policy](CODE_SIGNING_POLICY.md)
 
 ---
 

@@ -98,6 +98,10 @@ namespace Atlas.ScreenShot.Core
             if (TryGetBool(values, "PreventUserExit", out bool prevExit)) target.PreventUserExit = prevExit;
             if (TryGetBool(values, "EnableWatchdogGuardian", out bool watch)) target.EnableWatchdogGuardian = watch;
             if (TryGetBool(values, "ProtectProcessDacl", out bool dacl)) target.ProtectProcessDacl = dacl;
+            if (TryGetString(values, "PostCaptureWorkflow", out string workflow)) target.PostCaptureWorkflow = AppSettings.NormalizePostCaptureWorkflow(workflow);
+            if (TryGetString(values, "CompanyName", out string company)) target.CompanyName = company;
+            if (TryGetString(values, "CustomSupportLabel", out string supportLabel)) target.CustomSupportLabel = supportLabel;
+            if (TryGetString(values, "CustomSupportUrl", out string supportUrl)) target.CustomSupportUrl = AppSettings.NormalizeSafeSupportUrl(supportUrl);
         }
 
         public static void Save(bool raiseEvent = true)
@@ -143,6 +147,8 @@ namespace Atlas.ScreenShot.Core
             s.ThemeMode = AppSettings.NormalizeThemeMode(s.ThemeMode);
             s.AccentColor = AppSettings.NormalizeAccentColor(s.AccentColor);
             s.DefaultCaptureMode = AppSettings.ParseCaptureMode(s.DefaultCaptureMode).ToString();
+            s.PostCaptureWorkflow = AppSettings.NormalizePostCaptureWorkflow(s.PostCaptureWorkflow);
+            s.DefaultStudioBackdrop = AppSettings.NormalizeStudioBackdrop(s.DefaultStudioBackdrop);
             s.DefaultDelaySeconds = AppSettings.ClampDelay(s.DefaultDelaySeconds);
             s.DefaultStepStartNumber = AppSettings.ClampStepStart(s.DefaultStepStartNumber);
             s.DimOpacity = Math.Max(0.20, Math.Min(0.85, s.DimOpacity));
@@ -154,9 +160,18 @@ namespace Atlas.ScreenShot.Core
             s.UpdateChannel = AppSettings.NormalizeUpdateChannel(s.UpdateChannel);
             s.MaxHistoryItems = AppSettings.ClampHistoryLimit(s.MaxHistoryItems);
             s.JpegQuality = Math.Max(50, Math.Min(100, s.JpegQuality));
+            s.CustomSupportUrl = AppSettings.NormalizeSafeSupportUrl(s.CustomSupportUrl);
             if (string.IsNullOrWhiteSpace(s.StrokeColor)) s.StrokeColor = "#EF4444";
-            if (string.IsNullOrWhiteSpace(s.PrimaryPrintHotkey)) s.PrimaryPrintHotkey = "PrintScreen";
-            if (string.IsNullOrWhiteSpace(s.ColorPickerHotkey)) s.ColorPickerHotkey = "Ctrl+Shift+P";
+            s.PrimaryPrintHotkey = HotkeyBinding.NormalizeShortcutOrDefault(s.PrimaryPrintHotkey, "PrintScreen");
+            s.RegionHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.RegionHotkey);
+            s.CircularHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.CircularHotkey);
+            s.WindowHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.WindowHotkey);
+            s.MonitorHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.MonitorHotkey);
+            s.FullScreenHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.FullScreenHotkey);
+            s.DelayedCaptureHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.DelayedCaptureHotkey);
+            s.QuickOcrHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.QuickOcrHotkey);
+            s.ColorPickerHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.ColorPickerHotkey);
+            s.OpenAppHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.OpenAppHotkey);
             if (string.IsNullOrWhiteSpace(s.FileNamePattern)) s.FileNamePattern = "Atlas_{date}_{time}_{seq}";
             if (string.IsNullOrWhiteSpace(s.WatermarkTemplate)) s.WatermarkTemplate = "{user} · {machine} · {date} {time}";
         }
