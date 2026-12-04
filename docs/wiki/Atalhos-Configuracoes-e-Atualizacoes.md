@@ -1,22 +1,24 @@
 <p align="center">
-  <a href="Shortcuts-Settings-and-Updates">🇺🇸 English</a> · <strong>🇧🇷 Português (Brasil)</strong> · <a href="Atajos-Actualizaciones-e-Intune-ADMX">🇪🇸 Español</a>
+  <a href="Shortcuts-Settings-and-Updates">🇺🇸 English</a> · <strong>🇧🇷 Português (Brasil)</strong> · <a href="Atajos-Configuracion-y-Actualizaciones">🇪🇸 Español</a>
 </p>
 
-# Atalhos, Configurações e Atualizações
+> [Início da Wiki](Inicio-PT) › **Capítulo 4: Atalhos, Configurações e Atualizações**
 
-Todas as preferências do Atlas ScreenShot podem ser personalizadas pelo menu lateral esquerdo e entram em vigor instantaneamente, sem precisar reiniciar o aplicativo.
+# 4. Atalhos, Configurações e Atualizações
+
+Cada ajuste no Atlas ScreenShot entra em vigor imediatamente em tempo real — sem precisar reiniciar o aplicativo.
 
 ---
 
 ## Teclas de Atalho e Substituição do PrintScreen
 
-Acesse **Teclas de Atalho** para personalizar os 9 atalhos globais. Clique em qualquer campo e pressione a combinação desejada (ou **`Backspace`** para limpar).
+Acesse **Teclas de Atalho** no menu lateral para personalizar todos os 9 atalhos globais. Clique em um campo e pressione a nova combinação (ou **`Backspace`** para limpar).
 
 ![Configuração de Teclas de Atalho](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/settings-hotkeys.png)
 
 | Ação | Atalho Padrão |
 | --- | --- |
-| Atalho principal (modo padrão) | `PrintScreen` |
+| Captura principal (modo padrão) | `PrintScreen` |
 | Capturar área retangular | `Ctrl+Shift+S` |
 | Capturar área circular | `Ctrl+Shift+C` |
 | Capturar janela | `Alt+PrintScreen` |
@@ -26,45 +28,52 @@ Acesse **Teclas de Atalho** para personalizar os 9 atalhos globais. Clique em qu
 | Abrir conta-gotas de cor (`#HEX` / `RGB`) | `Ctrl+Shift+P` |
 | Abrir painel do Atlas ScreenShot | `Ctrl+Shift+A` |
 
-> **Substituição do PrintScreen:** quando ativa, o Atlas ScreenShot sincroniza `PrintScreenKeyForSnippingEnabled` no Windows e intercepta a tecla antes da Ferramenta de Captura nativa. Ao desativar, sua configuração anterior do Windows é restaurada automaticamente.
+> [!NOTE]
+> Ativar **Substituir o botão PrintScreen padrão do Windows** sincroniza `PrintScreenKeyForSnippingEnabled` e intercepta `VK_SNAPSHOT` antes da Ferramenta de Captura nativa. Ao desativar, sua configuração original do Windows é restaurada automaticamente.
 
 ---
 
 ## Captura, Temporizador e Salvamento Automático
 
-Acesse **Captura e Tempo** para ajustar o fluxo padrão:
-
 ![Configurações de Captura](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/settings-capture.png)
 
-- **Modo Padrão:** escolhe qual modo abre ao pressionar `PrintScreen`.
-- **Atraso Padrão (`0s – 30s`):** ideal para abrir menus suspensos ou tooltips antes do congelamento. Também ajustável em 1 clique no painel (`0s / 3s / 5s / 10s`) ou direto no HUD (`0s / 3s / 5s`).
-- **Copiar e Salvar Automaticamente:** copie toda captura finalizada para a área de transferência e/ou salve direto no disco.
-- **Pasta Padrão:** suporta variáveis como `%USERPROFILE%\Pictures\Atlas ScreenShot` e `%OneDriveCommercial%\Pictures\Screenshots`.
-- **Padrão do Nome:** tokens `{date}`, `{time}` e `{seq}` (padrão `Atlas_{date}_{time}_{seq}`).
+- **Modo Padrão e Atraso (`0s–30s`):** use 2s–10s para abrir menus suspensos ou tooltips antes do congelamento.
+- **Copiar e Salvar Automaticamente:** copie automaticamente toda captura concluída e/ou grave direto na pasta padrão.
+- **Pasta Inteligente:** suporta variáveis do Windows como `%USERPROFILE%\Pictures\Atlas ScreenShot` e `%OneDriveCommercial%\Pictures\Screenshots`.
+- **Tokens do Nome:** `{date}`, `{time}`, `{seq}` (padrão: `Atlas_{date}_{time}_{seq}`).
 - **Formato Padrão:** `PNG`, `WebP`, `JPEG` ou `BMP`.
 
 ---
 
-## Aparência, Temas e Idiomas
+## Aparência, Temas e Troca Instantânea de Idioma
 
-- **3 Idiomas em Tempo Real:** alterne instantaneamente entre **English (`EN`)**, **Português (`PT`)** e **Español (`ES`)** no rodapé da barra lateral ou em **Aparência e Sistema**.
-- **Temas:** **Escuro (Obsidian-Graphite)**, **Claro (Alabaster)** ou **Seguir o Windows** (com botão rápido Sol/Lua no rodapé).
-- **Cor de Destaque:** 6 paletas prontas (padrão Indigo-Sapphire `#4F6BF6`) ou qualquer código `#RRGGBB`.
-- **Inicialização:** ative/desative *Iniciar com o Windows*, *Iniciar minimizado na bandeja*, *Manter na bandeja ao fechar* e *Notificações*.
+- **3 Idiomas ao Vivo:** alterne a qualquer momento entre **English (`EN`)**, **Português (`PT`)** e **Español (`ES`)** no rodapé da barra lateral.
+- **Temas:** **Escuro (Obsidian-Graphite)**, **Claro (Alabaster)** ou **Seguir o tema do Windows** (botão rápido Sol/Lua no rodapé).
+- **Cor de Destaque:** 6 paletas harmônicas (padrão `#4F6BF6`) ou qualquer código `#RRGGBB`.
 
 ---
 
-## Atualizações Automáticas (GitHub Releases + SHA-256)
+## Atualizações Automáticas Criptográficas (GitHub + SHA-256)
 
-Acesse **Atualizações** para verificar novas versões ou configurar a atualização automática:
+Acesse **Atualizações** para conferir sua versão instalada, buscar novidades ou definir a política de atualização automática:
 
-![Atualizações Automáticas](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/updates-intune.png)
+![Tela de Atualizações Automáticas](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/updates-intune.png)
 
-- **Verificação Criptográfica:** antes de instalar qualquer pacote, o aplicativo consulta `SHA256SUMS.txt` da release oficial no GitHub e valida o hash SHA-256.
-- **Elevação UAC Segura (`v1.2.1+`):**
-  - Em sessões de usuário padrão (MSI em `Program Files`), o app avisa discretamente quando há nova versão; ao clicar em **Atualizar agora**, solicita o UAC do Windows e executa a atualização com barra de progresso (e permanece aberto caso você cancele o UAC).
-  - Em sessões elevadas (`SYSTEM` / Administrador / `--update --silent`) ou modo Portátil, a atualização acontece silenciosamente coordenando a manutenção com o Watchdog.
-- **Modos disponíveis:** `AutoInstall`, `NotifyOnly`, `ManualOnly` ou `Disabled`.
+```mermaid
+flowchart TD
+  A["Consultar GitHub Releases<br/>(Redirect + Fallback API)"] --> B["Baixar Pacote e Validar<br/>SHA256SUMS.txt"]
+  B --> C{"MSI Instalado e<br/>Usuário Padrão?"}
+  C -- "Sim" --> D["Notifica • Clique em Atualizar Agora<br/>Elevação UAC (/passive) • Seguro se Cancelar"]
+  C -- "Não (Elevado / SYSTEM / Portátil)" --> E["Pausa Manutenção do Watchdog<br/>Instalação Silenciosa (/qn ou Troca Atômica)"]
+  D --> F["Reabre Silenciosamente na Bandeja"]
+  E --> F
+```
 
-### Próximo Passo
-Vai implantar em máquinas corporativas? Leia **[Implantação Corporativa (Intune e 28 ADMX)](Implantacao-Corporativa-Intune-e-ADMX)**.
+> [!TIP]
+> **Zero Loops de Reinicialização (`v1.2.1+`):** Em sessões de usuário comum com MSI em `Program Files`, a checagem em segundo plano nunca fecha o app sem UAC — ela avisa discretamente e solicita elevação limpa somente quando você clica em **Atualizar agora**.
+
+---
+
+| Anterior | Início | Próximo |
+| :--- | :---: | ---: |
+| [← 3. Anotações, Studio, OCR e QR](Anotacoes-Editor-Studio-OCR-e-QR) | [Início da Wiki](Inicio-PT) | [5. Implantação Corporativa (Intune e ADMX) →](Implantacao-Corporativa-Intune-e-ADMX) |

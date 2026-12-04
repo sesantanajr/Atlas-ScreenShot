@@ -1,34 +1,38 @@
-### 🇺🇸 English Guide
-- [Home](Home)
-- [Getting Started & Installation](Getting-Started-and-Installation)
-- [Capture Modes & HUD](Capture-Modes-and-HUD)
-- [Annotations, Studio, OCR & QR](Annotations-Studio-OCR-and-QR)
-- [Shortcuts, Settings & Updates](Shortcuts-Settings-and-Updates)
-- [Enterprise Intune & ADMX](Enterprise-Intune-and-ADMX-Policies)
-- [Troubleshooting & FAQ](Troubleshooting-and-FAQ)
+### 🇺🇸 English Manual
+- **[Home](Home)**
+- 1. [Getting Started & Installation](Getting-Started-and-Installation)
+- 2. [Capture Modes & HUD](Capture-Modes-and-HUD)
+- 3. [Annotations, Studio, OCR & QR](Annotations-Studio-OCR-and-QR)
+- 4. [Shortcuts, Settings & Updates](Shortcuts-Settings-and-Updates)
+- 5. [Enterprise Intune & ADMX](Enterprise-Intune-and-ADMX-Policies)
+- 6. [Troubleshooting & FAQ](Troubleshooting-and-FAQ)
 
 ---
 
-### 🇧🇷 Português (Brasil)
-- [Início](Inicio-PT)
-- [Instalação e Primeiros Passos](Instalacao-e-Primeiros-Passos)
-- [Modos de Captura e HUD](Modos-de-Captura-e-HUD)
-- [Anotações, Studio, OCR e QR](Anotacoes-Editor-Studio-OCR-e-QR)
-- [Atalhos, Config. e Atualizações](Atalhos-Configuracoes-e-Atualizacoes)
-- [Intune e 28 Políticas ADMX](Implantacao-Corporativa-Intune-e-ADMX)
-- [Solução de Problemas e FAQ](Solucao-de-Problemas-e-FAQ)
+### 🇧🇷 Manual em Português
+- **[Início](Inicio-PT)**
+- 1. [Instalação e Primeiros Passos](Instalacao-e-Primeiros-Passos)
+- 2. [Modos de Captura e HUD](Modos-de-Captura-e-HUD)
+- 3. [Anotações, Studio, OCR e QR](Anotacoes-Editor-Studio-OCR-e-QR)
+- 4. [Atalhos, Config. e Atualizações](Atalhos-Configuracoes-e-Atualizacoes)
+- 5. [Intune e 28 Políticas ADMX](Implantacao-Corporativa-Intune-e-ADMX)
+- 6. [Solução de Problemas e FAQ](Solucao-de-Problemas-e-FAQ)
 
 ---
 
-### 🇪🇸 Español
-- [Inicio](Inicio-ES)
-- [Instalación y Primeros Pasos](Instalacion-y-Primeros-Pasos)
-- [Captura, Anotaciones y Studio](Modos-de-Captura-Anotaciones-y-Studio)
-- [Atajos, Actualizaciones y ADMX](Atajos-Actualizaciones-e-Intune-ADMX)
+### 🇪🇸 Manual en Español
+- **[Inicio](Inicio-ES)**
+- 1. [Instalación y Primeros Pasos](Instalacion-y-Primeros-Pasos)
+- 2. [Modos de Captura y HUD](Modos-de-Captura-y-HUD)
+- 3. [Anotaciones, Studio, OCR y QR](Anotaciones-Editor-Studio-OCR-y-QR)
+- 4. [Atajos, Config. y Actualizaciones](Atajos-Configuracion-y-Actualizaciones)
+- 5. [Intune y 28 Directivas ADMX](Despliegue-Corporativo-Intune-y-ADMX)
+- 6. [Solución de Problemas y FAQ](Solucion-de-Problemas-y-FAQ)
 
 ---
 
-### Quick Links
-- [Download Latest MSI](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest)
+### Downloads & Links
+- [Download MSI v1.2.1 (62 MB)](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.1/Atlas-ScreenShot-1.2.1-x64.msi)
+- [All Release Assets](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest)
 - [Repository README](https://github.com/sesantanajr/Atlas-ScreenShot)
 - [Changelog](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/CHANGELOG.md)

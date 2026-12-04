@@ -2,42 +2,73 @@
   <strong>🇺🇸 English</strong> · <a href="Inicio-PT">🇧🇷 Português (Brasil)</a> · <a href="Inicio-ES">🇪🇸 Español</a>
 </p>
 
-# Welcome to the Atlas ScreenShot Wiki
+<p align="center">
+  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/wiki-hero-en.svg" alt="Atlas ScreenShot Official Wiki" width="100%">
+</p>
 
-**Atlas ScreenShot (`v1.2.1`)** is a modern, 100% self-contained (`.NET 8 + SkiaSharp + ZXing + WinRT OCR`) open-source screen capture, annotation, and Studio framing suite for Windows 10 and Windows 11.
+<p align="center">
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.1/Atlas-ScreenShot-1.2.1-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-en.svg" alt="Download Atlas ScreenShot 1.2.1 MSI" width="350"></a>
+</p>
 
-![Atlas ScreenShot Dashboard](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/dashboard-dark.png)
+<p align="center">
+  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/metrics-en.svg" alt="Atlas ScreenShot Key Metrics" width="100%">
+</p>
 
----
-
-## 🇺🇸 English User & Admin Guides
-
-| Guide | What You Will Learn |
-| --- | --- |
-| **[Getting Started & Installation](Getting-Started-and-Installation)** | Interactive MSI wizard, portable single-file mode, silent CLI installation, auto-start with Windows, and system tray basics |
-| **[Capture Modes & Mica-Glass HUD](Capture-Modes-and-HUD)** | Replacing `PrintScreen`, using all 6 capture modes, Circular Optical Loupe (`#HEX`/`RGB`), live `0s/3s/5s` HUD delay, alignment hairlines, Spacebar-to-move selection, and mixed-DPI multi-monitor capture |
-| **[Annotations, Studio Editor, OCR & QR](Annotations-Studio-OCR-and-QR)** | Spotlight Dim, SkiaSharp Gaussian Blur & Pixelate, Pixel Ruler (`px`), sequential `1 · 2 · 3` steps with custom starting number, WinRT offline OCR, offline QR/barcode scanner, Pin to Screen, `Ctrl+V` Paste & Edit, Studio backdrops & WebP export |
-| **[Shortcuts, Settings & Automatic Updates](Shortcuts-Settings-and-Updates)** | Customizing all 9 global hotkeys, Dark/Light/System themes, accent colors, filename tokens, and SHA-256 verified GitHub updates |
-| **[Enterprise Intune & 28 ADMX Policies](Enterprise-Intune-and-ADMX-Policies)** | Zero-touch Intune LOB MSI & Win32 deployment, MSI public properties, ADMX/ADML import, `Enforced` vs `SeedDefaults`, Watchdog anti-termination, and Proactive Remediations |
-| **[Troubleshooting & FAQ](Troubleshooting-and-FAQ)** | Solving `PrintScreen` conflicts (Snipping Tool / OneDrive), UAC prompts during MSI updates, mixed-DPI setups, and diagnostic logs |
+> [!TIP]
+> **New to Atlas ScreenShot?** Start with **[Chapter 1 — Getting Started & Installation](Getting-Started-and-Installation)**, or press **`PrintScreen`** right after installing to experience the redesigned **Mica-Glass Command Dock** and **132×132 Circular Optical Loupe**.
 
 ---
 
-## 🇧🇷 Guia em Português (Brasil)
+## Complete User & Admin Manual
 
-Acesse **[Início (Português)](Inicio-PT)** ou vá direto ao artigo desejado:
-- [Instalação e Primeiros Passos](Instalacao-e-Primeiros-Passos)
-- [Modos de Captura e HUD Mica-Glass](Modos-de-Captura-e-HUD)
-- [Anotações, Editor Studio, OCR e QR Code](Anotacoes-Editor-Studio-OCR-e-QR)
-- [Atalhos, Configurações e Atualizações](Atalhos-Configuracoes-e-Atualizacoes)
-- [Implantação Corporativa (Intune e 28 ADMX)](Implantacao-Corporativa-Intune-e-ADMX)
-- [Solução de Problemas e FAQ](Solucao-de-Problemas-e-FAQ)
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>1. <a href="Getting-Started-and-Installation">Getting Started &amp; Installation</a></h3>
+      Interactive MSI wizard, portable single-file edition, silent CLI flags, Windows auto-start, and system tray ergonomics.
+    </td>
+    <td width="50%" valign="top">
+      <h3>2. <a href="Capture-Modes-and-HUD">Capture Modes &amp; Mica-Glass HUD</a></h3>
+      Native <code>PrintScreen</code> replacement, all 6 capture modes, Circular Optical Loupe, live <code>0s/3s/5s</code> HUD delay, alignment hairlines, Spacebar drag, and mixed-DPI multi-monitor accuracy.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>3. <a href="Annotations-Studio-OCR-and-QR">Annotations, Studio Editor, OCR &amp; QR</a></h3>
+      Spotlight Dim, native SkiaSharp Gaussian Blur &amp; Mosaic, Pixel Ruler (<code>px</code>), custom-start <code>1·2·3</code> steps, offline WinRT OCR, offline QR scanner, Pin to Screen, <code>Ctrl+V</code> Paste &amp; Edit, and 6 Studio gradient backdrops.
+    </td>
+    <td width="50%" valign="top">
+      <h3>4. <a href="Shortcuts-Settings-and-Updates">Shortcuts, Settings &amp; Automatic Updates</a></h3>
+      Customizing all 9 global hotkeys, Obsidian-Graphite Dark &amp; Alabaster Light themes, custom HEX accents, filename tokens, and SHA-256 verified GitHub updates.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>5. <a href="Enterprise-Intune-and-ADMX-Policies">Enterprise Intune &amp; 28 ADMX Policies</a></h3>
+      Zero-touch Intune LOB MSI &amp; Win32 rollout, 12 MSI properties, importing the 28 ADMX/ADML policies, anti-termination Watchdog persistence, and Proactive Remediations.
+    </td>
+    <td width="50%" valign="top">
+      <h3>6. <a href="Troubleshooting-and-FAQ">Troubleshooting &amp; FAQ</a></h3>
+      Resolving <code>PrintScreen</code> conflicts (Snipping Tool / OneDrive), UAC updates, mixed-DPI setups, OCR language packs, and diagnostic logs.
+    </td>
+  </tr>
+</table>
 
 ---
 
-## 🇪🇸 Guía en Español
+## End-to-End Capture Workflow
 
-Abre **[Inicio (Español)](Inicio-ES)** o elige directamente un artículo:
-- [Instalación y Primeros Pasos](Instalacion-y-Primeros-Pasos)
-- [Modos de Captura, Anotaciones y Editor Studio](Modos-de-Captura-Anotaciones-y-Studio)
-- [Atajos, Actualizaciones e Intune / ADMX](Atajos-Actualizaciones-e-Intune-ADMX)
+```mermaid
+flowchart LR
+  A["Press PrintScreen<br/>(or Tray / Hotkey)"] --> B["Mica-Glass HUD<br/>6 Modes • Live Delay • 132px Loupe"]
+  B --> C["Drag Area<br/>Hold Space to Move • Shift 1:1"]
+  C --> D["Floating Studio Dock<br/>Blur • Spotlight • Ruler • 1·2·3 • OCR • QR"]
+  D --> E["Deliver<br/>Enter Copy • Ctrl+S Save • Pin • Studio"]
+```
+
+---
+
+## Browse in Other Languages
+
+- **🇧🇷 Português (Brasil):** [Início (Português)](Inicio-PT) — manual completo com os 6 capítulos em português.
+- **🇪🇸 Español:** [Inicio (Español)](Inicio-ES) — manual completo con los 6 capítulos en español.

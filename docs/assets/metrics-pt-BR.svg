@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="114" viewBox="0 0 1080 114" role="img" aria-labelledby="t">
+  <title id="t">Principais Indicadores do Atlas ScreenShot v1.2.1</title>
+  <defs>
+    <linearGradient id="stripBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#131826"/>
+      <stop offset="50%" stop-color="#0E121D"/>
+      <stop offset="100%" stop-color="#121728"/>
+    </linearGradient>
+    <linearGradient id="stripRim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4F6BF6" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.45"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="1078" height="112" rx="18" fill="url(#stripBg)" stroke="url(#stripRim)" stroke-width="1.2"/>
+  <g stroke="#242E45" stroke-width="1">
+    <line x1="216" y1="22" x2="216" y2="92"/>
+    <line x1="432" y1="22" x2="432" y2="92"/>
+    <line x1="648" y1="22" x2="648" y2="92"/>
+    <line x1="864" y1="22" x2="864" y2="92"/>
+  </g>
+  <!-- KPI 1 -->
+  <text x="108" y="48" text-anchor="middle" fill="#6E8BFF" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="25" font-weight="800">6 Modos</text>
+  <text x="108" y="72" text-anchor="middle" fill="#E2E8F0" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="12.5" font-weight="600">HUD Mica-Glass e Lupa</text>
+  <text x="108" y="90" text-anchor="middle" fill="#8595B2" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="11">Multi-Monitor 1:1 DPI Misto</text>
+  <!-- KPI 2 -->
+  <text x="324" y="48" text-anchor="middle" fill="#38BDF8" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="25" font-weight="800">&lt; 60 ms</text>
+  <text x="324" y="72" text-anchor="middle" fill="#E2E8F0" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="12.5" font-weight="600">OCR WinRT e QR Code</text>
+  <text x="324" y="90" text-anchor="middle" fill="#8595B2" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="11">100% Offline • Zero PowerShell</text>
+  <!-- KPI 3 -->
+  <text x="540" y="48" text-anchor="middle" fill="#A78BFA" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="25" font-weight="800">SkiaSharp</text>
+  <text x="540" y="72" text-anchor="middle" fill="#E2E8F0" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="12.5" font-weight="600">Editor Studio e Blur</text>
+  <text x="540" y="90" text-anchor="middle" fill="#8595B2" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="11">6 Gradientes • Régua • WebP</text>
+  <!-- KPI 4 -->
+  <text x="756" y="48" text-anchor="middle" fill="#F59E0B" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="25" font-weight="800">28 Políticas</text>
+  <text x="756" y="72" text-anchor="middle" fill="#E2E8F0" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="12.5" font-weight="600">Intune MSI e ADMX</text>
+  <text x="756" y="90" text-anchor="middle" fill="#8595B2" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="11">EN • PT-BR • ES-ES + Watchdog</text>
+  <!-- KPI 5 -->
+  <text x="972" y="48" text-anchor="middle" fill="#34D399" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="25" font-weight="800">Zero Deps</text>
+  <text x="972" y="72" text-anchor="middle" fill="#E2E8F0" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="12.5" font-weight="600">.NET 8 Autossuficiente</text>
+  <text x="972" y="90" text-anchor="middle" fill="#8595B2" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="11">MSI 62 MB • Updates SHA-256</text>
+</svg>

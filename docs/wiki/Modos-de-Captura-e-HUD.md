@@ -1,55 +1,62 @@
 <p align="center">
-  <a href="Capture-Modes-and-HUD">🇺🇸 English</a> · <strong>🇧🇷 Português (Brasil)</strong> · <a href="Modos-de-Captura-Anotaciones-y-Studio">🇪🇸 Español</a>
+  <a href="Capture-Modes-and-HUD">🇺🇸 English</a> · <strong>🇧🇷 Português (Brasil)</strong> · <a href="Modos-de-Captura-y-HUD">🇪🇸 Español</a>
 </p>
 
-# Modos de Captura e HUD Mica-Glass
+> [Início da Wiki](Inicio-PT) › **Capítulo 2: Modos de Captura e HUD Mica-Glass**
 
-Ao pressionar **`PrintScreen`** (ou clicar em **Nova Captura** no painel principal), o Atlas ScreenShot congela toda a área de trabalho em resolução física 1:1 e exibe a barra flutuante **Mica-Glass Command Dock**.
+# 2. Modos de Captura e HUD Mica-Glass
+
+Ao pressionar **`PrintScreen`**, toda a área de trabalho é congelada em resolução física 1:1 e surge o **HUD Mica-Glass Command Dock** ancorado de forma limpa dentro do monitor onde o mouse está posicionado.
 
 ![HUD Mica-Glass e Lupa Óptica Circular](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/capture-hud.png)
 
 ---
 
-## Conhecendo a Barra Flutuante de Pré-Seleção
+## Anatomia da Barra Flutuante de Pré-Seleção
 
-No topo do monitor ativo, o HUD oferece acesso instantâneo sem sair da tela:
-
-1. **Pílulas de Modo:** alterne na hora entre **Área**, **Círculo**, **Laço**, **Janela**, **Tela** e **Todas**.
-2. **Chip de Atraso ao Vivo (`⏱ 0s`):** clique direto no HUD para alternar entre **`0s`**, **`3s`** e **`5s`** sem precisar abrir as Configurações.
-3. **Conta-gotas:** copia a cor `#HEX` sob o cursor para a área de transferência (mesmo efeito da tecla **`C`**).
-4. **Fechar (`×` / `Esc`):** cancela a captura imediatamente.
-5. **Pílula de Dicas Separada:** exibe atalhos úteis discretamente abaixo da barra.
+| Controle | Finalidade |
+| --- | --- |
+| **6 Pílulas de Modo** | Alternância instantânea entre **Área**, **Círculo**, **Laço**, **Janela**, **Tela** e **Todas** |
+| **Chip de Atraso ao Vivo (`⏱ 0s`)** | Clique direto no HUD para alternar **`0s` → `3s` → `5s` → `0s`** sem abrir as Configurações |
+| **Ícone Conta-gotas** | Copia a cor `#HEX` ampliada na lupa circular (igual à tecla **`C`**) |
+| **Fechar (`×` / `Esc`)** | Cancela a captura sem alterar sua área de transferência |
+| **Pílula de Dicas Separada** | Exibe atalhos úteis em tempo real abaixo da barra principal |
 
 ---
 
-## Os 6 Modos de Captura + Conta-gotas de Cor
+## Os 6 Modos de Captura + Conta-gotas Dedicado
 
 | Modo | Atalho Padrão | Melhor Uso |
 | --- | --- | --- |
-| **Área Retangular (`Region`)** | `PrintScreen` / `Ctrl+Shift+S` | Capturas do dia a dia com lupa circular, guias de alinhamento e 8 alças circulares |
-| **Área Circular / Elíptica (`Circular`)** | `Ctrl+Shift+C` | Recortes circulares com fundo PNG transparente (segure **`Shift`** para círculo perfeito) |
-| **Forma Livre (`Freeform`)** | HUD / Painel | Desenhar contornos livres ao redor de qualquer elemento irregular |
+| **Área Retangular (`Region`)** | `PrintScreen` / `Ctrl+Shift+S` | Capturas diárias com lupa circular `132×132`, guias de alinhamento e 8 alças circulares |
+| **Área Circular / Elíptica (`Circular`)** | `Ctrl+Shift+C` | Avatares, selos e recortes redondos com PNG transparente (segure **`Shift`** para círculo perfeito) |
+| **Forma Livre (`Freeform`)** | Pílula HUD / Painel | Contornos à mão livre ao redor de elementos irregulares |
 | **Janela (`Window`)** | `Alt+PrintScreen` | Detecta automaticamente a janela sob o cursor com bordas DWM limpas (sem sobra de sombra) |
-| **Uma Tela / Monitor (`Monitor`)** | `Ctrl+Alt+PrintScreen` | Captura um monitor inteiro; em setups com 2+ telas, basta apontar o mouse para o monitor desejado e clicar |
-| **Todas as Telas (`FullScreen`)** | `Ctrl+PrintScreen` | Captura toda a área virtual em setups multi-monitor |
-| **Conta-gotas de Cor** | `Ctrl+Shift+P` | Lupa óptica circular `140×140`: **clique esquerdo** copia `#HEX`, **clique direito** copia `rgb(r, g, b)` |
+| **Uma Tela / Monitor (`Monitor`)** | `Ctrl+Alt+PrintScreen` | Captura um monitor inteiro; em setups com 2+ telas, aponte o mouse para o monitor desejado e clique |
+| **Todas as Telas (`FullScreen`)** | `Ctrl+PrintScreen` | Captura toda a área de trabalho virtual multi-monitor |
+| **Conta-gotas de Cor** | `Ctrl+Shift+P` | Lupa óptica circular dedicada `140×140`: **clique esquerdo** copia `#HEX`, **clique direito** copia `rgb(r, g, b)` |
 
 ---
 
-## Dicas Profissionais durante a Seleção
+## Truques Profissionais de Seleção
 
-- **Lupa Óptica Circular (`132×132`):** amplia os pixels sob o cursor com miras de duplo contraste (visíveis tanto em fundos brancos quanto pretos) e cápsula `#HEX · X, Y`.
-- **Guias de Alinhamento Tracejadas:** linhas horizontais e verticais sutis percorrem o monitor ativo para alinhar cantos com precisão de pixel.
-- **Segure `Espaço` ao Arrastar:** começou a seleção ligeiramente fora do lugar? Sem soltar o mouse, segure **`Espaço`** e mova o quadro inteiro antes de soltar!
-- **Segure `Shift` ao Arrastar:** trava proporção **1:1** (quadrado perfeito ou círculo perfeito).
-- **Pressione `C`:** copia imediatamente o código `#HEX` do pixel central.
-- **Errou a área? Pressione `Ctrl+R`:** reabre a seleção sobre a mesma imagem congelada.
+> [!TIP]
+> **Segure `Espaço` enquanto arrasta** para mover o retângulo inteiro pela tela sem soltar o botão do mouse — ideal quando o canto inicial ficou alguns pixels fora do alvo!
+
+- **Lupa Óptica Circular (`132×132`):** amplia os pixels sob o cursor com miras de duplo contraste (nítidas tanto sobre branco puro quanto sobre preto puro) e cápsula `#HEX · X, Y`.
+- **Guias de Alinhamento Tracejadas:** linhas horizontais e verticais percorrem o monitor ativo para alinhar cantos com exatidão de pixel.
+- **Segure `Shift` ao arrastar:** trava proporção **1:1** (quadrado perfeito ou círculo perfeito).
+- **Pressione `C` antes de confirmar:** copia imediatamente o código `#HEX` do pixel central.
+- **Pressione `Ctrl+R` após confirmar:** refaz a seleção sobre a mesma imagem congelada.
 
 ---
 
-## Multi-Monitor e DPI Misto (Zero Distorção)
+## Precisão Multi-Monitor com DPI Misto (Per-Monitor V2)
 
-O motor Per-Monitor V2 DPI (`EnumDisplayMonitors` + `BitBlt` por monitor + `SetWindowPos`) garante captura 1:1 mesmo combinando escalas diferentes (ex.: notebook em 150% + monitor externo em 100%). A barra superior, a lupa e a barra de anotações sempre permanecem inteiras dentro do monitor onde o cursor está — nunca cortadas entre duas telas.
+O Atlas ScreenShot enumera cada monitor com `EnumDisplayMonitors`, captura cada tela em resolução física via `CreateDC("DISPLAY")` e fixa a janela de sobreposição via `SetWindowPos`, bloqueando saltos de `WM_DPICHANGED`. Mesmo combinando um **notebook em 150%** com um **monitor externo em 100%**, as capturas mantêm proporção 1:1 e nenhuma barra fica dividida entre duas telas.
 
-### Próximo Passo
-Domine todas as ferramentas de edição em **[Anotações, Editor Studio, OCR e QR Code](Anotacoes-Editor-Studio-OCR-e-QR)**.
+---
+
+| Anterior | Início | Próximo |
+| :--- | :---: | ---: |
+| [← 1. Instalação e Primeiros Passos](Instalacao-e-Primeiros-Passos) | [Início da Wiki](Inicio-PT) | [3. Anotações, Studio, OCR e QR →](Anotacoes-Editor-Studio-OCR-e-QR) |

@@ -1,10 +1,12 @@
 <p align="center">
-  <a href="Annotations-Studio-OCR-and-QR">🇺🇸 English</a> · <strong>🇧🇷 Português (Brasil)</strong> · <a href="Modos-de-Captura-Anotaciones-y-Studio">🇪🇸 Español</a>
+  <a href="Annotations-Studio-OCR-and-QR">🇺🇸 English</a> · <strong>🇧🇷 Português (Brasil)</strong> · <a href="Anotaciones-Editor-Studio-OCR-y-QR">🇪🇸 Español</a>
 </p>
 
-# Anotações, Editor Studio, OCR e QR Code
+> [Início da Wiki](Inicio-PT) › **Capítulo 3: Anotações, Editor Studio, OCR e QR Code**
 
-Assim que você solta o mouse para confirmar a seleção, a **Barra Flutuante Studio** aparece logo abaixo (ou acima) da captura com ícones vetoriais SVG e edição instantânea.
+# 3. Anotações, Editor Studio, OCR e QR Code
+
+Ao soltar o mouse após selecionar a área, surge a **Barra Flutuante Studio** — equipada com ícones vetoriais SVG, processamento nativo **SkiaSharp**, **OCR WinRT offline** e leitor de **QR Code (`ZXing.Net`)**.
 
 ![Barra Flutuante Studio e Anotações](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/capture-editor.png)
 
@@ -13,53 +15,51 @@ Assim que você solta o mouse para confirmar a seleção, a **Barra Flutuante St
 ## Linha 1 — Ferramentas de Anotação e Ações Inteligentes
 
 ### Foco e Privacidade (SkiaSharp Nativo)
-- **Selecionar / Mover:** clique em qualquer seta, forma, passo ou texto já desenhado para reposicionar ou ajustar.
-- **Esmaecer / Foco (*Spotlight*):** destaque uma ou mais áreas iluminadas enquanto escurece suavemente o restante da imagem — perfeito para manuais e apresentações.
-- **Desfoque Gaussiano (`SkiaSharp`):** aplica desfoque Gaussiano real (`SKImageFilter.CreateBlur`) para ocultar senhas, chaves de API, e-mails e Tenant IDs.
-- **Pixelizar (Mosaico):** oculta dados sensíveis em blocos de mosaico nítidos.
+- **Selecionar / Mover:** clique em qualquer seta, forma, passo ou rótulo já criado para mover ou ajustar.
+- **Esmaecer / Foco (*Spotlight*):** desenhe uma ou mais regiões iluminadas enquanto escurece suavemente todo o entorno.
+- **Desfoque Gaussiano (`SkiaSharp`):** aplica `SKImageFilter.CreateBlur` real para ocultar chaves de API, senhas, Tenant IDs e dados pessoais.
+- **Pixelizar (Mosaico):** ofuscação nítida em blocos de mosaico.
 
-### Formas, Desenho e Régua em Pixels (`px`)
-- **Seta, Retângulo, Elipse e Linha:** objetos vetoriais limpos com seleção de cor e 3 espessuras rápidas (**`S` / `M` / `L`**).
-- **Régua / Medidor (`px`):** arraste entre quaisquer dois pontos para desenhar uma linha de medição arquitetural com a distância exata em pixels centralizada — ideal para revisões de UI/UX.
-- **Caneta Livre e Marca-texto:** desenho suave à mão livre e destaque semitransparente.
-- **Texto em Balão:** rótulos com alto contraste legíveis sobre qualquer fundo.
+### Desenho Vetorial e Régua de Pixels (`px`)
+- **Seta, Retângulo, Elipse e Linha:** objetos vetoriais em 9 cores curadas e 3 espessuras rápidas (**`S` / `M` / `L`**).
+- **Régua Arquitetural (`Measure`):** arraste entre dois elementos para exibir a distância exata em pixels com marcas laterais e selo central **`px`** — excelente para revisões de UI/UX.
+- **Caneta Livre, Marca-texto e Texto em Balão:** traço suave, destaque semitransparente e rótulos de alto contraste.
 
-### Passos Sequenciais (`1, 2, 3...`) com Número Inicial Configurável
-Clique no botão **`1·2`** para inserir marcadores numerados em sequência:
-- Altere o número inicial **na hora** em **`Início #: - [ 6 ] +`** na Linha 2 (por exemplo, iniciar do **`3`** para gerar `3, 4, 5...` ao continuar um passo a passo em várias imagens!).
-- Ao desfazer (`Ctrl+Z`), o contador retrocede automaticamente; clique em `↻` para voltar ao número inicial padrão.
-- Você também pode ajustar o passo inicial diretamente no painel principal ou via política ADMX.
+### Passos Sequenciais (`1, 2, 3...`) com Início Configurável
+Clique em **`1·2`** para marcar etapas numeradas em sequência:
+- Escolha qualquer número inicial na hora em **`Início #: - [ 6 ] +`** na Linha 2 (por exemplo, iniciar do **`3`** para produzir `3, 4, 5...` na continuação de um tutorial).
+- Ao desfazer (`Ctrl+Z`), o contador volta automaticamente; clique em **`↻`** para restaurar o número inicial padrão.
 
-### Ações Inteligentes (Lado Direito da Barra)
-- **Nova Área (`Ctrl+R`):** refaz a seleção sobre a mesma tela congelada.
-- **Desfazer (`Ctrl+Z`) / Refazer (`Ctrl+Y`):** histórico completo de anotações.
-- **OCR Nativo (`Windows.Media.Ocr`):** extrai textos diretamente em memória (**`< 60 ms`**, 100% offline, zero `powershell.exe`) e copia automaticamente para a área de transferência.
-- **Leitor de QR Code / Código de Barras (`ZXing.Net`):** decodifica QR Codes, URLs e códigos de barras offline e copia o conteúdo para a área de transferência.
-- **Fixar na Tela (`Pin`):** mantém a captura flutuando sempre no topo sobre outras janelas. Use a **roda do mouse** para ajustar a transparência, arraste para mover ou dê duplo clique para fechar.
-- **Abrir no Editor Studio:** abre a janela completa do Editor Studio para aplicar fundos gradientes e acabamento visual.
-- **Salvar (`Ctrl+S`) / Copiar (`Enter`):** salve em **PNG**, **WebP**, **JPEG** ou **BMP**, ou copie na hora.
+> [!IMPORTANT]
+> **Inteligência 100% Offline:** Tanto o **OCR** (`Windows.Media.Ocr`, `< 60 ms`, zero `powershell.exe`) quanto o **Leitor de QR / Códigos de Barras** (`ZXing.Net`) rodam inteiramente em memória local — nenhuma imagem sai do seu computador.
 
----
-
-## Linha 2 — Estilo Rápido e Acabamento
-
-- **9 Cores Studio Curadas:** a cor ativa recebe anel branco luminoso.
-- **Espessura (`S` · `M` · `L`):** alternância rápida em 1 clique.
-- **Controle de Passos (`- [ # ] + ↻`):** ajuste imediato da numeração sequencial.
-- **Moldura Studio:** envolve a imagem em cartão arredondado com sombra Skia realista e moldura suave.
-- **Marca d'água:** aplica carimbo configurável (`{user} · {machine} · {date} {time}`).
+### Ações Inteligentes (Lado Direito)
+- **Nova Área (`Ctrl+R`)** · **Desfazer (`Ctrl+Z`)** · **Refazer (`Ctrl+Y`)**
+- **OCR:** extrai todo texto legível direto para a área de transferência.
+- **QR Code:** decodifica QR Codes, URLs e códigos de barras offline copiando o resultado.
+- **Fixar na Tela (`Pin`):** mantém a captura flutuando sempre no topo (gire a **roda do mouse** para opacidade, arraste para mover, duplo clique fecha).
+- **Editor Studio:** abre a janela completa do Studio Editor.
+- **Salvar (`Ctrl+S`)** (`PNG`, `WebP`, `JPEG`, `BMP`) · **Copiar (`Enter`)** · **Cancelar (`Esc`)**
 
 ---
 
 ## Editor Studio e Colar e Editar (`Ctrl+V`)
 
-Precisa melhorar uma imagem que já está na sua área de transferência?
-1. Abra o painel do Atlas ScreenShot e clique em **Colar e Editar** (ou pressione **`Ctrl+V`** no painel).
-2. O **Atlas Studio Editor** abre com a faixa interativa **Fundo Studio**:
-   - **7 Fundos Prontos:** `Nenhum`, `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset` e `Slate`
-   - **Margem:** pílulas de `0`, `24`, `44` ou `68 px`
-   - **Barra de janela:** adiciona os pontos de janela estilo estúdio no topo da imagem
-   - **Exportação Moderna:** salve em **PNG**, **WebP** (arquivos menores e nítidos para web/docs), **JPEG** ou **BMP**.
+> [!TIP]
+> Já copiou uma imagem de outro aplicativo? Abra o painel do Atlas ScreenShot e pressione **`Ctrl+V`** (ou clique em **Colar e Editar**) para editá-la direto no **Atlas Studio Editor**!
 
-### Próximo Passo
-Configure atalhos, temas e atualizações em **[Atalhos, Configurações e Atualizações](Atalhos-Configuracoes-e-Atualizacoes)**.
+No Editor Studio, use a faixa interativa **Fundo Studio** para transformar capturas simples em materiais de apresentação:
+
+| Recurso | Opções |
+| --- | --- |
+| **Fundos Gradientes** | `Nenhum`, `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset`, `Slate` |
+| **Margem (Padding)** | `0 px`, `24 px`, `44 px`, `68 px` |
+| **Barra de Janela** | Pontos de janela estilo estúdio e sombra Skia realista |
+| **Marca d'água** | Carimbo opcional ou via ADMX com `{user} · {machine} · {date} {time}` |
+| **Exportação** | `PNG`, **`WebP`** (compressão moderna e leve), `JPEG`, `BMP` |
+
+---
+
+| Anterior | Início | Próximo |
+| :--- | :---: | ---: |
+| [← 2. Modos de Captura e HUD](Modos-de-Captura-e-HUD) | [Início da Wiki](Inicio-PT) | [4. Atalhos, Configurações e Atualizações →](Atalhos-Configuracoes-e-Atualizacoes) |
