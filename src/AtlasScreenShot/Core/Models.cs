@@ -94,6 +94,11 @@ namespace Atlas.ScreenShot.Core
         public string CustomUpdateUrl { get; set; } = string.Empty;
         public string LastUpdateCheckUtc { get; set; } = string.Empty;
 
+        // v1.2.0: Corporate Persistence & Anti-Termination Policies
+        public bool PreventUserExit { get; set; } = false;
+        public bool EnableWatchdogGuardian { get; set; } = false;
+        public bool ProtectProcessDacl { get; set; } = false;
+
         public AppSettings Clone()
         {
             return (AppSettings)MemberwiseClone();

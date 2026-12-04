@@ -133,7 +133,7 @@ jobs:
         shell: pwsh
         run: |
           $msiFull = (Resolve-Path "dist/Atlas-ScreenShot-$env:VERSION-x64.msi").Path
-          $instProc = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-install.log', 'AUTOSTART=1', 'REPLACEPRINTSCREEN=1', 'DEFAULTLANG=pt-BR', 'THEME=Dark', 'ACCENT=3B82F6', 'ENABLEAUTOUPDATE=1', 'AUTOUPDATEMODE=AutoInstall') -Wait -PassThru
+          $instProc = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-install.log', 'AUTOSTART=1', 'REPLACEPRINTSCREEN=1', 'DEFAULTLANG=pt-BR', 'THEME=Dark', 'ACCENT=3B82F6', 'ENABLEAUTOUPDATE=1', 'AUTOUPDATEMODE=AutoInstall', 'PREVENTEXIT=1', 'ENABLEWATCHDOG=1') -Wait -PassThru
           if ($instProc.ExitCode -ne 0) {
             Select-String -Path msi-install.log -Pattern 'Return value 3|Error |Note:' -Context 2,2 | Select-Object -First 40
             throw "MSI silent install failed with exit code $($instProc.ExitCode)"
@@ -153,7 +153,7 @@ jobs:
 
           # Verify HKLM Defaults seeded by MSI properties
           $def = Get-ItemProperty "HKLM:\Software\AtlasScreenShot\Defaults"
-          if ($def.DefaultLanguage -ne 'pt-BR' -or $def.AutoStart -ne '1' -or $def.EnableAutoUpdate -ne '1' -or $def.AutoUpdateMode -ne 'AutoInstall') {
+          if ($def.DefaultLanguage -ne 'pt-BR' -or $def.AutoStart -ne '1' -or $def.EnableAutoUpdate -ne '1' -or $def.AutoUpdateMode -ne 'AutoInstall' -or $def.PreventUserExit -ne '1' -or $def.EnableWatchdogGuardian -ne '1') {
             throw "MSI registry defaults mismatch!"
           }
 
@@ -214,14 +214,14 @@ jobs:
           Captura de tela e anotação ultraleve em MSI para Windows 10/11 e Microsoft Intune, com atualização automática pelo GitHub gerenciável via ADMX/ADML.
 
           ### Destaques da $env:VERSION
-          - **Assistente de instalação interativo no MSI e no aplicativo:** barra de progresso, seleção de recursos (*Iniciar automaticamente com o Windows* e *Atalho na Área de Trabalho*), tela de conclusão com opção *Abrir e executar agora* e botão *Finalizar* — mantendo instalação e atualização 100% silenciosas (`/qn`, `--install --silent`, `--update --silent`).
-          - **Atualização automática pelo GitHub (SHA-256 verificado):** suporte a instalação silenciosa em segundo plano, canal Estável/Prévia, intervalo configurável e URL de espelho corporativo controlados por **ADMX/ADML**.
-          - **Interface Fluent redesenhada:** janela sem bordas com barra de status integrada, pílulas de atalho nos cards de captura, nova aba **Atualizações e Intune**, **Conta-gotas de cor (`Ctrl+Shift+P`)**, **Moldura com sombra** e **Marca d'água corporativa**.
-          - **25 políticas ADMX/ADML** (PT-BR, ES, EN) + scripts de **Proactive Remediation** e CLI `--status`.
+          - **Correção definitiva para múltiplos monitores e DPI misto (Per-Monitor V2):** captura física monitor a monitor via ``EnumDisplayMonitors`` + ``CreateDC("DISPLAY")``, janela overlay fixada em pixels físicos reais via ``SetWindowPos`` com bloqueio de redimensionamento ``WM_DPICHANGED`` / ``WM_GETMINMAXINFO``, barra superior e barra de anotações sempre centralizadas no monitor ativo (nunca divididas entre telas) e seleção visual de monitor por clique.
+          - **Proteção Corporativa Anti-Encerramento via ADMX/ADML (28 políticas):** novas políticas ``PreventUserExit`` (remove *Sair* da bandeja e bloqueia ``Alt+F4``/``--quit``), ``EnableWatchdogGuardian`` (processo guardião que reabre o app em <1s se encerrado no Gerenciador de Tarefas) e ``ProtectProcessDacl`` (endurecimento de DACL do processo preservando acesso de ``SYSTEM``/Administradores), além de script de Tarefa Agendada Intune (``Register-AtlasGuardianScheduledTask.ps1``).
+          - **Interface Fluent refinada e mais prática:** contornos nítidos de janela e cards, botões táteis elevados com contraste aprimorado, controles rápidos de 1 clique no painel (*Timer `0s/3s/5s/10s`*, stepper `- [ 1 ] +` e chip *Cursor*), controle segmentado `PT | ES | EN`, anel ativo nas cores de anotação, toggle visual `S/M/L`, alças de seleção e botão *Nova área (`Ctrl+R`)*.
+          - **Instalador MSI interativo e silencioso + Auto-Update pelo GitHub (SHA-256):** barra de progresso, auto-início, botão *Finalizar* com abertura imediata e implantação 100% silenciosa no Microsoft Intune.
 
           ### Artefatos
           - **``Atlas-ScreenShot-$env:VERSION-x64.msi``** — Instalador MSI corporativo e interativo (x64, sem pré-requisitos)
-          - **``Atlas-ScreenShot-$env:VERSION-admx-policies.zip``** — 25 políticas ``ADMX`` + ``ADML`` (``pt-BR``, ``es-ES``, ``en-US``) + scripts Intune
+          - **``Atlas-ScreenShot-$env:VERSION-admx-policies.zip``** — 28 políticas ``ADMX`` + ``ADML`` (``pt-BR``, ``es-ES``, ``en-US``) + scripts Intune (Detection, Proactive Remediations e Tarefa Agendada Guardiã)
           - **``Atlas-ScreenShot-$env:VERSION-portable-x64.zip``** — Executável portátil com autoinstalador integrado
           - **``SHA256SUMS.txt``** — Hashes SHA-256 para auditoria de integridade
           "@

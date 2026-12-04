@@ -10,13 +10,13 @@
   <!-- Typography -->
   <Style x:Key="PageTitle" TargetType="TextBlock">
     <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
-    <Setter Property="FontSize" Value="25"/>
+    <Setter Property="FontSize" Value="24"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
   </Style>
   <Style x:Key="H2" TargetType="TextBlock">
     <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
-    <Setter Property="FontSize" Value="16.5"/>
+    <Setter Property="FontSize" Value="16"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
   </Style>
@@ -31,9 +31,9 @@
     <Setter Property="TextWrapping" Value="Wrap"/>
   </Style>
   <Style x:Key="FieldLabel" TargetType="TextBlock">
-    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="FontSize" Value="12.5"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
-    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Ink2}"/>
     <Setter Property="Margin" Value="0,10,0,5"/>
   </Style>
   <Style x:Key="Icon" TargetType="TextBlock">
@@ -43,22 +43,22 @@
     <Setter Property="HorizontalAlignment" Value="Center"/>
   </Style>
 
-  <!-- Cards -->
+  <!-- Cards with crisp hairline contours -->
   <Style x:Key="SectionCard" TargetType="Border">
     <Setter Property="Background" Value="{DynamicResource CardBg}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="15"/>
-    <Setter Property="Padding" Value="22,18"/>
-    <Setter Property="Margin" Value="0,0,0,16"/>
+    <Setter Property="CornerRadius" Value="14"/>
+    <Setter Property="Padding" Value="20,17"/>
+    <Setter Property="Margin" Value="0,0,0,14"/>
     <Setter Property="Effect" Value="{DynamicResource CardShadow}"/>
   </Style>
 
-  <!-- KBD Shortcut Pill -->
+  <!-- Keycap-style KBD Shortcut Pill -->
   <Style x:Key="KbdPill" TargetType="Border">
     <Setter Property="Background" Value="{DynamicResource Subtle}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource Line2}"/>
-    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderThickness" Value="1,1,1,2"/>
     <Setter Property="CornerRadius" Value="6"/>
     <Setter Property="Padding" Value="7,2.5"/>
     <Setter Property="VerticalAlignment" Value="Center"/>
@@ -66,8 +66,8 @@
 
   <!-- Frameless Window Caption Buttons -->
   <Style x:Key="CaptionButton" TargetType="Button">
-    <Setter Property="Width" Value="40"/>
-    <Setter Property="Height" Value="34"/>
+    <Setter Property="Width" Value="38"/>
+    <Setter Property="Height" Value="32"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
     <Setter Property="BorderThickness" Value="0"/>
@@ -107,24 +107,28 @@
     </Setter>
   </Style>
 
-  <!-- Primary Button -->
+  <!-- Primary Button (crisp specular contour + consistent height) -->
   <Style x:Key="PrimaryButton" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource OnBrand}"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="Padding" Value="16,9"/>
+    <Setter Property="BorderBrush" Value="#38FFFFFF"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="MinHeight" Value="36"/>
+    <Setter Property="Padding" Value="16,7"/>
     <Setter Property="FontSize" Value="13"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+          <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrandHover}"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="#66FFFFFF"/>
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrandPressed}"/>
@@ -138,33 +142,137 @@
     </Setter>
   </Style>
 
-  <!-- Secondary Button -->
+  <!-- Elevated Tactile Secondary Button -->
   <Style x:Key="SecondaryButton" TargetType="Button">
-    <Setter Property="Background" Value="{DynamicResource Subtle}"/>
+    <Setter Property="Background" Value="{DynamicResource ButtonBg}"/>
     <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource Line2}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorder}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="Padding" Value="14,8"/>
-    <Setter Property="FontSize" Value="13"/>
-    <Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="MinHeight" Value="36"/>
+    <Setter Property="Padding" Value="14,7"/>
+    <Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceHover}"/>
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ButtonHoverBg}"/>
               <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/>
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
-              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfacePressed}"/>
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ButtonPressedBg}"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
               <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Compact Stepper Button (- / +) -->
+  <Style x:Key="StepperButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+    <Setter Property="Width" Value="32"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="FontSize" Value="14"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+  </Style>
+
+  <!-- 1-Click Segmented Pill RadioButton (e.g., Timer 0s / 3s / 5s / 10s) -->
+  <Style x:Key="QuickPillRadio" TargetType="RadioButton">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Height" Value="28"/>
+    <Setter Property="Padding" Value="10,0"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ButtonHoverBg}"/>
+              <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brand}"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="#30FFFFFF"/>
+              <Setter Property="Foreground" Value="#FFFFFF"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- 1-Click Quick Chip ToggleButton (e.g., Include Cursor) -->
+  <Style x:Key="QuickChipToggle" TargetType="ToggleButton">
+    <Setter Property="Background" Value="{DynamicResource ButtonBg}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Ink2}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorder}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="Padding" Value="11,0"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToggleButton">
+          <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ButtonHoverBg}"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/>
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrandSoft}"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/>
+              <Setter Property="Foreground" Value="{DynamicResource BrandText}"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Sidebar Segmented Language Button -->
+  <Style x:Key="SidebarSegButton" TargetType="Button">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource SidebarText}"/>
+    <Setter Property="Height" Value="28"/>
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SidebarHover}"/>
+              <Setter Property="Foreground" Value="#FFFFFF"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -176,14 +284,15 @@
   <Style x:Key="HeroButton" TargetType="Button">
     <Setter Property="Background" Value="#FFFFFF"/>
     <Setter Property="Foreground" Value="#0E2154"/>
-    <Setter Property="Padding" Value="15,8"/>
+    <Setter Property="MinHeight" Value="36"/>
+    <Setter Property="Padding" Value="16,7"/>
     <Setter Property="FontSize" Value="13"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+          <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
@@ -199,9 +308,10 @@
   <Style x:Key="HeroOutlineButton" TargetType="Button">
     <Setter Property="Background" Value="#1EFFFFFF"/>
     <Setter Property="Foreground" Value="#FFFFFF"/>
-    <Setter Property="BorderBrush" Value="#48FFFFFF"/>
+    <Setter Property="BorderBrush" Value="#52FFFFFF"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="Padding" Value="15,8"/>
+    <Setter Property="MinHeight" Value="36"/>
+    <Setter Property="Padding" Value="16,7"/>
     <Setter Property="FontSize" Value="13"/>
     <Setter Property="FontWeight" Value="Medium"/>
     <Setter Property="Cursor" Value="Hand"/>
@@ -209,7 +319,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
@@ -226,15 +336,15 @@
   <Style x:Key="SidebarNavButton" TargetType="RadioButton">
     <Setter Property="Foreground" Value="{DynamicResource SidebarText}"/>
     <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Padding" Value="12,10"/>
+    <Setter Property="Padding" Value="12,9.5"/>
     <Setter Property="Margin" Value="0,2"/>
-    <Setter Property="FontSize" Value="13.5"/>
+    <Setter Property="FontSize" Value="13"/>
     <Setter Property="FontWeight" Value="Medium"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
-          <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+          <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1" CornerRadius="9" Padding="{TemplateBinding Padding}">
             <Grid>
               <Border x:Name="Pill" Width="3.5" Height="18" CornerRadius="2" HorizontalAlignment="Left" Margin="-10,0,0,0"
                       Background="{DynamicResource Brand}" Visibility="Collapsed"/>
@@ -248,6 +358,7 @@
             </Trigger>
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SidebarActive}"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="#24FFFFFF"/>
               <Setter TargetName="Pill" Property="Visibility" Value="Visible"/>
               <Setter Property="Foreground" Value="{DynamicResource SidebarTextStrong}"/>
               <Setter Property="FontWeight" Value="SemiBold"/>
@@ -278,7 +389,7 @@
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/>
-              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceHover}"/>
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardHoverBg}"/>
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfacePressed}"/>
@@ -292,23 +403,25 @@
   <!-- Modern Toggle Switch CheckBox -->
   <Style x:Key="Switch" TargetType="CheckBox">
     <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-    <Setter Property="FontSize" Value="13.5"/>
+    <Setter Property="FontSize" Value="13"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Margin" Value="0,6"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="CheckBox">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Border x:Name="Track" Width="42" Height="22" CornerRadius="11" Background="{DynamicResource TrackOff}" VerticalAlignment="Center" Margin="0,0,12,0">
-              <Ellipse x:Name="Knob" Width="16" Height="16" Fill="#FFFFFF" HorizontalAlignment="Left" Margin="3,0,0,0"/>
+            <Border x:Name="Track" Width="42" Height="22" CornerRadius="11" Background="{DynamicResource TrackOff}"
+                    BorderBrush="{DynamicResource Line2}" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,12,0">
+              <Ellipse x:Name="Knob" Width="16" Height="16" Fill="#FFFFFF" HorizontalAlignment="Left" Margin="2,0,0,0"/>
             </Border>
             <ContentPresenter VerticalAlignment="Center"/>
           </StackPanel>
           <ControlTemplate.Triggers>
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="Track" Property="Background" Value="{DynamicResource Brand}"/>
+              <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Brand}"/>
               <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
-              <Setter TargetName="Knob" Property="Margin" Value="0,0,3,0"/>
+              <Setter TargetName="Knob" Property="Margin" Value="0,0,2,0"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
               <Setter Property="Opacity" Value="0.5"/>
@@ -326,8 +439,8 @@
     <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource Line2}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="Padding" Value="10,7"/>
-    <Setter Property="MinHeight" Value="36"/>
+    <Setter Property="Padding" Value="10,6"/>
+    <Setter Property="MinHeight" Value="34"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="FontSize" Value="13"/>
     <Setter Property="Template">
@@ -442,6 +555,8 @@
   <Style x:Key="OverlayToolButton" TargetType="ToggleButton">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Foreground" Value="#E2E8F0"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Width" Value="34"/>
     <Setter Property="Height" Value="34"/>
     <Setter Property="Margin" Value="1.5,0"/>
@@ -449,16 +564,18 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ToggleButton">
-          <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8">
+          <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Bd" Property="Background" Value="#28FFFFFF"/>
+              <Setter TargetName="Bd" Property="Background" Value="#2AFFFFFF"/>
               <Setter Property="Foreground" Value="#FFFFFF"/>
             </Trigger>
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brand}"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="#48FFFFFF"/>
               <Setter Property="Foreground" Value="#FFFFFF"/>
             </Trigger>
           </ControlTemplate.Triggers>
@@ -483,7 +600,7 @@
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Bd" Property="Background" Value="#28FFFFFF"/>
+              <Setter TargetName="Bd" Property="Background" Value="#2AFFFFFF"/>
               <Setter Property="Foreground" Value="#FFFFFF"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">

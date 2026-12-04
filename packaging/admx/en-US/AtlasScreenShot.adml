@@ -20,6 +20,8 @@
       <string id="Cat_AnnotationsGovernance_Explain">Control sequential step starting number, corporate watermark, history limits, OCR, and pin-to-screen behavior.</string>
       <string id="Cat_UpdatesMaintenance">Automatic Updates (GitHub)</string>
       <string id="Cat_UpdatesMaintenance_Explain">Manage silent automatic updates from GitHub Releases, release channel, check cadence, and enterprise mirror URL.</string>
+      <string id="Cat_SecurityPersistence">Security and Persistence (Anti-Termination)</string>
+      <string id="Cat_SecurityPersistence_Explain">Controls enterprise policies that prevent users from exiting the tray agent, auto-recover from forced Task Manager termination via Watchdog Guardian, and harden process DACL permissions.</string>
 
       <string id="Pol_PolicyEnforcementMode">Policy enforcement mode</string>
       <string id="Pol_PolicyEnforcementMode_Explain">Choose whether configured policies are enforced (locking controls in the UI) or applied only as initial defaults (allowing users to personalize later).</string>
@@ -125,6 +127,15 @@
 
       <string id="Pol_CustomUpdateUrl">Custom GitHub repository or enterprise mirror URL</string>
       <string id="Pol_CustomUpdateUrl_Explain">Optional: point updates to a custom GitHub repository (owner/repo) or internal HTTPS mirror for staged Intune rings.</string>
+
+      <string id="Pol_PreventUserExit">Prevent users from closing or exiting the application</string>
+      <string id="Pol_PreventUserExit_Explain">Enable to remove the Exit option from the system tray menu, block unprivileged Alt+F4 / --quit termination, and enforce Start with Windows. Verified auto-updates and MSI/Intune maintenance continue to work cleanly.</string>
+
+      <string id="Pol_EnableWatchdogGuardian">Auto-recover from forced termination (Watchdog Guardian)</string>
+      <string id="Pol_EnableWatchdogGuardian_Explain">Enable to run a lightweight companion watchdog process that restarts Atlas ScreenShot within 1 second if forcibly killed in Task Manager or via taskkill. Automatically stands down on Windows logoff/shutdown or MSI/Intune maintenance.</string>
+
+      <string id="Pol_ProtectProcessDacl">Restrict process termination rights (DACL Hardening)</string>
+      <string id="Pol_ProtectProcessDacl_Explain">Enable to remove PROCESS_TERMINATE from standard non-admin ACEs on the process DACL while preserving full access for NT AUTHORITY\SYSTEM and Administrators.</string>
     </stringTable>
 
     <presentationTable>

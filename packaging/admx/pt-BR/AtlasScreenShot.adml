@@ -20,6 +20,8 @@
       <string id="Cat_AnnotationsGovernance_Explain">Controla numeração sequencial inicial, marca d'água corporativa, histórico, OCR e fixação na tela.</string>
       <string id="Cat_UpdatesMaintenance">Atualizações Automáticas (GitHub)</string>
       <string id="Cat_UpdatesMaintenance_Explain">Gerencia atualização automática silenciosa pelo GitHub Releases, canal de lançamento, frequência e espelho corporativo.</string>
+      <string id="Cat_SecurityPersistence">Segurança e Persistência (Anti-Encerramento)</string>
+      <string id="Cat_SecurityPersistence_Explain">Controla políticas que impedem o usuário de fechar o aplicativo na bandeja, protegem contra encerramento forçado no Gerenciador de Tarefas e endurecem a DACL do processo.</string>
 
       <string id="Pol_PolicyEnforcementMode">Modo de aplicação das políticas</string>
       <string id="Pol_PolicyEnforcementMode_Explain">Escolha se as políticas aplicadas serão obrigatórias (bloqueando edição pelo usuário) ou usadas apenas como valores padrão iniciais (permitindo personalização posterior).</string>
@@ -125,6 +127,15 @@
 
       <string id="Pol_CustomUpdateUrl">Repositório ou URL corporativa de atualização</string>
       <string id="Pol_CustomUpdateUrl_Explain">Opcional: informe um repositório GitHub personalizado (owner/repo) ou URL HTTPS de espelho interno para anéis de homologação.</string>
+
+      <string id="Pol_PreventUserExit">Impedir que o usuário encerre ou feche o aplicativo</string>
+      <string id="Pol_PreventUserExit_Explain">Habilite para remover a opção Sair da bandeja do sistema, bloquear Alt+F4 / --quit sem privilégios e impor início automático com o Windows. Atualizações oficiais e upgrades via MSI/Intune continuam funcionando normalmente.</string>
+
+      <string id="Pol_EnableWatchdogGuardian">Auto-recuperação contra encerramento forçado (Watchdog Guardian)</string>
+      <string id="Pol_EnableWatchdogGuardian_Explain">Habilite para executar um processo guardião leve em segundo plano que reabre o Atlas ScreenShot em menos de 1 segundo caso o usuário finalize a tarefa no Gerenciador de Tarefas ou via taskkill. Desativa-se automaticamente no desligamento do Windows ou manutenção MSI/Intune.</string>
+
+      <string id="Pol_ProtectProcessDacl">Restringir permissão de término do processo (Hardening DACL)</string>
+      <string id="Pol_ProtectProcessDacl_Explain">Habilite para remover a permissão PROCESS_TERMINATE de usuários padrão na DACL do processo, preservando controle total para NT AUTHORITY\SYSTEM e Administradores (recomendado em conjunto com o Watchdog Guardian e a tarefa agendada do Intune).</string>
     </stringTable>
 
     <presentationTable>

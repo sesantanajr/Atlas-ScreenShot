@@ -171,6 +171,8 @@
   "Overlay_DragHint": "Drag to select an area · Esc cancels · C copies pixel HEX",
   "Overlay_WindowHint": "Hover any window and click to capture · Esc cancels",
   "Overlay_FreeformHint": "Draw a freehand loop around the area to capture · Esc cancels",
+  "Overlay_MonitorHint": "Hover over the desired display and click to capture · Esc cancels",
+  "Overlay_Reselect": "Reselect area (Ctrl+R)",
   "Overlay_CountdownTitle": "Capturing in",
   "Overlay_StepStartShort": "Start #:",
 
@@ -220,6 +222,15 @@
   "Tray_OpenApp": "Open Atlas ScreenShot",
   "Tray_Settings": "Settings",
   "Tray_Exit": "Exit",
+  "Tray_ProtectedByPolicy": "Protected by corporate policy",
+
+  "Header_ProtectedOn": "Protection on",
+  "Home_QuickCursor": "Cursor",
+  "Security_CardTitle": "Security & Persistence (Anti-Termination)",
+  "Security_CardSubtitle": "Prevent tray exit by users and enable self-healing auto-recovery against forced termination in Task Manager.",
+  "Security_PreventExit": "Prevent users from closing or exiting the application",
+  "Security_Watchdog": "Watchdog self-healing (restarts in <1s if killed in Task Manager)",
+  "Security_ProtectDacl": "Harden process DACL (restricts termination by standard users)",
 
   "About_Title": "Atlas ScreenShot",
   "About_CreatedBy": "Created by",

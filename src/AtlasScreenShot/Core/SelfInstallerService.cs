@@ -206,6 +206,9 @@ namespace Atlas.ScreenShot.Core
             sb.AppendLine($"  \"enableAutoUpdate\": {eff.EnableAutoUpdate.ToString().ToLowerInvariant()},");
             sb.AppendLine($"  \"autoUpdateMode\": \"{EscapeJson(eff.AutoUpdateMode)}\",");
             sb.AppendLine($"  \"updateChannel\": \"{EscapeJson(eff.UpdateChannel)}\",");
+            sb.AppendLine($"  \"preventUserExit\": {eff.PreventUserExit.ToString().ToLowerInvariant()},");
+            sb.AppendLine($"  \"watchdogEnabled\": {eff.EnableWatchdogGuardian.ToString().ToLowerInvariant()},");
+            sb.AppendLine($"  \"protectProcessDacl\": {eff.ProtectProcessDacl.ToString().ToLowerInvariant()},");
             sb.AppendLine($"  \"policyEnforcementMode\": \"{PolicyManager.EnforcementMode}\",");
             sb.AppendLine($"  \"activePolicyCount\": {policies.Count}");
             sb.AppendLine("}");

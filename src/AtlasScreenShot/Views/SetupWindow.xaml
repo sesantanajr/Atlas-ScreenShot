@@ -9,7 +9,7 @@
     <WindowChrome CaptionHeight="42" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="14" UseAeroCaptionButtons="False"/>
   </WindowChrome.WindowChrome>
 
-  <Border Background="{DynamicResource PageBg}" BorderBrush="{DynamicResource Line2}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+  <Border Background="{DynamicResource PageBg}" BorderBrush="{DynamicResource WindowBorder}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
     <Grid>
       <Grid.RowDefinitions>
         <RowDefinition Height="128"/>

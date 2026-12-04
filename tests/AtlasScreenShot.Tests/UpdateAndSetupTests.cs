@@ -85,5 +85,43 @@ namespace Atlas.ScreenShot.Tests
 
             PolicyManager.LoadFromDictionaries(null, null);
         }
+
+        [Fact]
+        public void AntiTerminationPolicies_EnforceTrayLockWatchdogAndDacl()
+        {
+            var user = new AppSettings
+            {
+                CloseToTray = false,
+                StartWithWindows = false,
+                PreventUserExit = false,
+                EnableWatchdogGuardian = false,
+                ProtectProcessDacl = false
+            };
+
+            var hklm = new Dictionary<string, object>
+            {
+                ["PreventUserExit"] = 1,
+                ["EnableWatchdogGuardian"] = 1,
+                ["ProtectProcessDacl"] = 1
+            };
+
+            PolicyManager.LoadFromDictionaries(hklm, null);
+            var eff = PolicyManager.ResolveEffective(user);
+
+            Assert.True(eff.PreventUserExit);
+            Assert.True(eff.EnableWatchdogGuardian);
+            Assert.True(eff.ProtectProcessDacl);
+            Assert.True(eff.CloseToTray);
+            Assert.True(eff.StartWithWindows);
+            Assert.True(PolicyManager.IsSettingLocked("PreventUserExit"));
+            Assert.True(PolicyManager.IsSettingLocked("EnableWatchdogGuardian"));
+
+            string diag = SelfInstallerService.BuildDiagnosticsJson();
+            Assert.Contains("\"preventUserExit\": true", diag);
+            Assert.Contains("\"watchdogEnabled\": true", diag);
+            Assert.Contains("\"protectProcessDacl\": true", diag);
+
+            PolicyManager.LoadFromDictionaries(null, null);
+        }
     }
 }

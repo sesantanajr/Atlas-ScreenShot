@@ -83,7 +83,15 @@ namespace Atlas.ScreenShot.Core
             menu.Items.Add(CreateItem(Loc.Get("Tray_Settings"), _onOpenSettings));
             menu.Items.Add(CreateItem(Loc.Get("Tray_CheckUpdates"), _onCheckUpdates));
             menu.Items.Add(new WinForms.ToolStripSeparator());
-            menu.Items.Add(CreateItem(Loc.Get("Tray_Exit"), _onExitRequested));
+            if (eff.PreventUserExit)
+            {
+                var lockedItem = new WinForms.ToolStripMenuItem(Loc.Get("Tray_ProtectedByPolicy")) { Enabled = false };
+                menu.Items.Add(lockedItem);
+            }
+            else
+            {
+                menu.Items.Add(CreateItem(Loc.Get("Tray_Exit"), _onExitRequested));
+            }
 
             _notifyIcon.ContextMenuStrip = menu;
             _notifyIcon.Text = $"Atlas ScreenShot ({eff.PrimaryPrintHotkey})";

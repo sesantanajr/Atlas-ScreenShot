@@ -37,6 +37,22 @@ namespace Atlas.ScreenShot.Core
         public const int SM_YVIRTUALSCREEN = 77;
         public const int SM_CXVIRTUALSCREEN = 78;
         public const int SM_CYVIRTUALSCREEN = 79;
+        public const int SM_SHUTTINGDOWN = 0x2000;
+
+        public const int WM_QUERYENDSESSION = 0x0011;
+        public const int WM_GETMINMAXINFO = 0x0024;
+        public const int WM_DPICHANGED = 0x02E0;
+
+        public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+        public const uint SWP_NOSIZE = 0x0001;
+        public const uint SWP_NOMOVE = 0x0002;
+        public const uint SWP_NOZORDER = 0x0004;
+        public const uint SWP_NOACTIVATE = 0x0010;
+        public const uint SWP_SHOWWINDOW = 0x0040;
+
+        public const uint MONITORINFOF_PRIMARY = 0x00000001;
+        public const int MDT_EFFECTIVE_DPI = 0;
+        public const uint DACL_SECURITY_INFORMATION = 0x00000004;
 
         public const int SRCCOPY = 0x00CC0020;
         public const int CAPTUREBLT = 0x40000000;
@@ -52,6 +68,7 @@ namespace Atlas.ScreenShot.Core
 
         public delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
         public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+        public delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdcMonitor, ref RECT lprcMonitor, IntPtr dwData);
 
         [StructLayout(LayoutKind.Sequential)]
         public struct KBDLLHOOKSTRUCT
@@ -80,6 +97,27 @@ namespace Atlas.ScreenShot.Core
         {
             public int X;
             public int Y;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MINMAXINFO
+        {
+            public POINT ptReserved;
+            public POINT ptMaxSize;
+            public POINT ptMaxPosition;
+            public POINT ptMinTrackSize;
+            public POINT ptMaxTrackSize;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+        public struct MONITORINFOEX
+        {
+            public int cbSize;
+            public RECT rcMonitor;
+            public RECT rcWork;
+            public uint dwFlags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+            public string szDevice;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -159,6 +197,35 @@ namespace Atlas.ScreenShot.Core
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool DeleteDC(IntPtr hDC);
 
+        [DllImport("gdi32.dll", CharSet = CharSet.Auto)]
+        public static extern IntPtr CreateDC(string lpszDriver, string lpszDevice, string lpszOutput, IntPtr lpInitData);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr lprcClip, MonitorEnumProc lpfnEnum, IntPtr dwData);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFOEX lpmi);
+
+        [DllImport("shcore.dll")]
+        private static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+        [DllImport("kernel32.dll")]
+        public static extern IntPtr GetCurrentProcess();
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetKernelObjectSecurity(IntPtr handle, uint securityInformation, byte[] pSecurityDescriptor, uint nLength, out uint lpnLengthNeeded);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool SetKernelObjectSecurity(IntPtr handle, uint securityInformation, byte[] pSecurityDescriptor);
+
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
@@ -220,6 +287,68 @@ namespace Atlas.ScreenShot.Core
         public static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
 
         public static bool IsKeyPressed(int vKey) => (GetAsyncKeyState(vKey) & 0x8000) != 0;
+
+        public sealed class MonitorDescriptor
+        {
+            public int Index { get; set; }
+            public string DeviceName { get; set; }
+            public RECT PhysicalBounds { get; set; }
+            public RECT WorkBounds { get; set; }
+            public bool IsPrimary { get; set; }
+            public uint DpiX { get; set; } = 96;
+            public uint DpiY { get; set; } = 96;
+        }
+
+        public static void TryGetMonitorDpi(IntPtr hMonitor, out uint dpiX, out uint dpiY)
+        {
+            dpiX = 96;
+            dpiY = 96;
+            try
+            {
+                if (GetDpiForMonitor(hMonitor, MDT_EFFECTIVE_DPI, out uint x, out uint y) == 0 && x >= 72 && y >= 72)
+                {
+                    dpiX = x;
+                    dpiY = y;
+                }
+            }
+            catch { }
+        }
+
+        public static List<MonitorDescriptor> EnumerateMonitors()
+        {
+            var list = new List<MonitorDescriptor>();
+            try
+            {
+                EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr hMon, IntPtr hdc, ref RECT rc, IntPtr data) =>
+                {
+                    var info = new MONITORINFOEX { cbSize = Marshal.SizeOf(typeof(MONITORINFOEX)) };
+                    if (GetMonitorInfo(hMon, ref info))
+                    {
+                        TryGetMonitorDpi(hMon, out uint dx, out uint dy);
+                        list.Add(new MonitorDescriptor
+                        {
+                            DeviceName = info.szDevice ?? string.Empty,
+                            PhysicalBounds = info.rcMonitor,
+                            WorkBounds = info.rcWork,
+                            IsPrimary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0,
+                            DpiX = dx,
+                            DpiY = dy
+                        });
+                    }
+                    return true;
+                }, IntPtr.Zero);
+            }
+            catch { }
+
+            list.Sort((a, b) =>
+            {
+                int cmp = a.PhysicalBounds.Left.CompareTo(b.PhysicalBounds.Left);
+                return cmp != 0 ? cmp : a.PhysicalBounds.Top.CompareTo(b.PhysicalBounds.Top);
+            });
+            for (int i = 0; i < list.Count; i++)
+                list[i].Index = i + 1;
+            return list;
+        }
 
         public sealed class WindowSnapshotInfo
         {

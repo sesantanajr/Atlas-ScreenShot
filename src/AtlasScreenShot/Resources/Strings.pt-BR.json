@@ -171,6 +171,8 @@
   "Overlay_DragHint": "Arraste para selecionar a área · Esc cancela · C copia a cor HEX",
   "Overlay_WindowHint": "Passe o mouse sobre uma janela e clique para capturar · Esc cancela",
   "Overlay_FreeformHint": "Desenhe um contorno livre ao redor da área desejada · Esc cancela",
+  "Overlay_MonitorHint": "Passe o mouse sobre a tela desejada e clique para capturar · Esc cancela",
+  "Overlay_Reselect": "Selecionar nova área (Ctrl+R)",
   "Overlay_CountdownTitle": "Capturando em",
   "Overlay_StepStartShort": "Início #:",
 
@@ -220,6 +222,15 @@
   "Tray_OpenApp": "Abrir Atlas ScreenShot",
   "Tray_Settings": "Configurações",
   "Tray_Exit": "Sair",
+  "Tray_ProtectedByPolicy": "Protegido por política corporativa",
+
+  "Header_ProtectedOn": "Proteção ativa",
+  "Home_QuickCursor": "Cursor",
+  "Security_CardTitle": "Segurança e Persistência (Anti-Encerramento)",
+  "Security_CardSubtitle": "Impeça o fechamento pelo usuário na bandeja e ative auto-recuperação contra encerramento forçado no Gerenciador de Tarefas.",
+  "Security_PreventExit": "Impedir que o usuário feche ou encerre o aplicativo na bandeja",
+  "Security_Watchdog": "Auto-recuperação Watchdog (reabre em <1s se finalizado no Gerenciador de Tarefas)",
+  "Security_ProtectDacl": "Endurecer DACL do processo (restringe término por usuários padrão)",
 
   "About_Title": "Atlas ScreenShot",
   "About_CreatedBy": "Criado por",

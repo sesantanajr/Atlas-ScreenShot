@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
+using Atlas.ScreenShot.Core;
 
 namespace Atlas.ScreenShot.Views
 {
@@ -15,9 +16,35 @@ namespace Atlas.ScreenShot.Views
             InitializeComponent();
             _seconds = Math.Max(1, seconds);
             TxtSeconds.Text = _seconds.ToString();
+            PositionOnActiveMonitor();
+            KeyDown += (s, e) => { if (e.Key == Key.Escape) { _cancelled = true; Close(); } };
+        }
+
+        private void PositionOnActiveMonitor()
+        {
+            try
+            {
+                if (NativeMethods.GetCursorPos(out var pt))
+                {
+                    var monitors = NativeMethods.EnumerateMonitors();
+                    foreach (var m in monitors)
+                    {
+                        if (pt.X >= m.PhysicalBounds.Left && pt.X < m.PhysicalBounds.Right &&
+                            pt.Y >= m.PhysicalBounds.Top && pt.Y < m.PhysicalBounds.Bottom)
+                        {
+                            double scaleX = Math.Max(1.0, m.DpiX / 96.0);
+                            double scaleY = Math.Max(1.0, m.DpiY / 96.0);
+                            Left = (m.WorkBounds.Right / scaleX) - 270;
+                            Top = (m.WorkBounds.Top / scaleY) + 24;
+                            return;
+                        }
+                    }
+                }
+            }
+            catch { }
+
             Left = SystemParameters.WorkArea.Right - 270;
             Top = SystemParameters.WorkArea.Top + 24;
-            KeyDown += (s, e) => { if (e.Key == Key.Escape) { _cancelled = true; Close(); } };
         }
 
         public async Task<bool> RunCountdownAsync()

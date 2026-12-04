@@ -167,6 +167,17 @@ namespace Atlas.ScreenShot.Core
             if (ConfigStore.TryGetString(merged, "WatermarkTemplate", out string wmTpl)) target.WatermarkTemplate = wmTpl;
             if (ConfigStore.TryGetInt(merged, "MaxHistoryItems", out int maxHist)) target.MaxHistoryItems = AppSettings.ClampHistoryLimit(maxHist);
 
+            // v1.2.0: Corporate Persistence & Anti-Termination Policies
+            if (ConfigStore.TryGetBool(merged, "PreventUserExit", out bool prevExit)) target.PreventUserExit = prevExit;
+            if (ConfigStore.TryGetBool(merged, "EnableWatchdogGuardian", out bool watch)) target.EnableWatchdogGuardian = watch;
+            if (ConfigStore.TryGetBool(merged, "ProtectProcessDacl", out bool dacl)) target.ProtectProcessDacl = dacl;
+
+            if (target.PreventUserExit)
+            {
+                target.CloseToTray = true;
+                target.StartWithWindows = true;
+            }
+
             if (!target.EnableAutoUpdate) target.AutoUpdateMode = "Disabled";
         }
     }

@@ -11,14 +11,15 @@
     <WindowChrome CaptionHeight="46" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
   </WindowChrome.WindowChrome>
 
-  <Grid Background="{DynamicResource PageBg}">
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="264"/>
-      <ColumnDefinition Width="*"/>
-    </Grid.ColumnDefinitions>
+  <Border x:Name="WindowOuterBorder" BorderBrush="{DynamicResource WindowBorder}" BorderThickness="1" Background="{DynamicResource PageBg}">
+    <Grid Background="{DynamicResource PageBg}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="264"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
 
-    <!-- ===================== Sleek Ambient Sidebar ===================== -->
-    <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}" ClipToBounds="True">
+      <!-- ===================== Sleek Ambient Sidebar ===================== -->
+      <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource SidebarSeparator}" BorderThickness="0,0,1,0" ClipToBounds="True">
       <Grid>
         <Ellipse Width="420" Height="420" Margin="-210,-220,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
                  Fill="{DynamicResource SidebarGlow}" IsHitTestVisible="False"/>
@@ -61,17 +62,19 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
-              <Border CornerRadius="9" Background="{DynamicResource SidebarCard}" BorderBrush="{DynamicResource SidebarLine}" BorderThickness="1" Padding="4" Margin="0,0,8,0">
+              <Border CornerRadius="9" Background="{DynamicResource SidebarCard}" BorderBrush="{DynamicResource SidebarLine}" BorderThickness="1" Padding="3" Margin="0,0,8,0" Height="36">
                 <UniformGrid Columns="3">
-                  <Button x:Name="BtnLangPt" Style="{StaticResource OverlayActionButton}" Height="28" MinWidth="30" Padding="4,0" Click="QuickLang_Click" Tag="pt-BR" Content="PT" FontSize="11.5" FontWeight="SemiBold"/>
-                  <Button x:Name="BtnLangEs" Style="{StaticResource OverlayActionButton}" Height="28" MinWidth="30" Padding="4,0" Click="QuickLang_Click" Tag="es-ES" Content="ES" FontSize="11.5" FontWeight="SemiBold"/>
-                  <Button x:Name="BtnLangEn" Style="{StaticResource OverlayActionButton}" Height="28" MinWidth="30" Padding="4,0" Click="QuickLang_Click" Tag="en-US" Content="EN" FontSize="11.5" FontWeight="SemiBold"/>
+                  <Button x:Name="BtnLangPt" Style="{StaticResource SidebarSegButton}" Click="QuickLang_Click" Tag="pt-BR" Content="PT"/>
+                  <Button x:Name="BtnLangEs" Style="{StaticResource SidebarSegButton}" Click="QuickLang_Click" Tag="es-ES" Content="ES"/>
+                  <Button x:Name="BtnLangEn" Style="{StaticResource SidebarSegButton}" Click="QuickLang_Click" Tag="en-US" Content="EN"/>
                 </UniformGrid>
               </Border>
-              <Button Grid.Column="1" Width="38" Height="38" Style="{StaticResource OverlayActionButton}" Background="{DynamicResource SidebarCard}"
-                      Click="ToggleTheme_Click" ToolTip="{l:T Sidebar_ThemeTip}">
-                <TextBlock x:Name="TxtThemeIcon" Text="&#xE708;" Style="{StaticResource Icon}" Foreground="#E2BC70"/>
-              </Button>
+              <Border Grid.Column="1" Width="36" Height="36" CornerRadius="9" Background="{DynamicResource SidebarCard}" BorderBrush="{DynamicResource SidebarLine}" BorderThickness="1">
+                <Button Style="{StaticResource OverlayActionButton}" Width="34" Height="34" MinWidth="34" Padding="0" Margin="0"
+                        Click="ToggleTheme_Click" ToolTip="{l:T Sidebar_ThemeTip}">
+                  <TextBlock x:Name="TxtThemeIcon" Text="&#xE708;" Style="{StaticResource Icon}" Foreground="#E2BC70"/>
+                </Button>
+              </Border>
             </Grid>
           </StackPanel>
 
@@ -146,8 +149,14 @@
             <Border Background="{DynamicResource InfoSoft}" BorderBrush="{DynamicResource InfoLine}" BorderThickness="1" CornerRadius="11" Padding="10,3" Margin="0,0,8,0">
               <TextBlock x:Name="TxtHeaderUpdateStatus" Text="{l:T Header_AutoUpdateOn}" Foreground="{DynamicResource InfoText}" FontSize="11.5" FontWeight="SemiBold"/>
             </Border>
-            <Border Background="{DynamicResource Subtle}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="11" Padding="9,3">
-              <TextBlock x:Name="TxtHeaderVersionChip" Text="v1.1.0" Foreground="{DynamicResource Muted}" FontSize="11.5" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold"/>
+            <Border x:Name="ChipProtected" Visibility="Collapsed" Background="{DynamicResource WarningSoft}" BorderBrush="{DynamicResource Warning}" BorderThickness="1" CornerRadius="11" Padding="10,3" Margin="0,0,8,0">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource Warning}" Margin="0,0,5,0"/>
+                <TextBlock Text="{l:T Header_ProtectedOn}" Foreground="{DynamicResource Warning}" FontSize="11.5" FontWeight="SemiBold"/>
+              </StackPanel>
+            </Border>
+            <Border Background="{DynamicResource Subtle}" BorderBrush="{DynamicResource Line2}" BorderThickness="1" CornerRadius="11" Padding="9,3">
+              <TextBlock x:Name="TxtHeaderVersionChip" Text="v1.2.0" Foreground="{DynamicResource Muted}" FontSize="11.5" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold"/>
             </Border>
           </StackPanel>
 
@@ -187,11 +196,11 @@
               <TextBlock Text="{l:T Home_Title}" Style="{StaticResource PageTitle}"/>
               <TextBlock x:Name="TxtHomeSubtitle" Style="{StaticResource MutedText}" Margin="0,4,0,16"/>
 
-              <!-- Quick Delay, Step Start & Color Picker Bar -->
-              <Border Style="{StaticResource SectionCard}" Padding="20,16">
+              <!-- Quick 1-Click Controls Card (Timer Pills, Step Stepper, Cursor Chip & Color Picker) -->
+              <Border Style="{StaticResource SectionCard}" Padding="18,15">
                 <StackPanel>
                   <DockPanel Margin="0,0,0,12">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" VerticalAlignment="Center" Padding="14,8" Click="ColorPicker_Click" ToolTip="{l:T Mode_ColorPickerDesc}">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" VerticalAlignment="Center" MinHeight="34" Padding="14,6" Click="ColorPicker_Click" ToolTip="{l:T Mode_ColorPickerDesc}">
                       <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xEF3C;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brand}" Margin="0,0,7,0"/>
                         <TextBlock Text="{l:T Mode_ColorPicker}" FontSize="12.5"/>
@@ -202,22 +211,34 @@
                       <TextBlock Text="{l:T App_Tagline}" Style="{StaticResource MutedText}" Margin="0,2,0,0"/>
                     </StackPanel>
                   </DockPanel>
-                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,22,0">
-                      <TextBlock Text="{l:T Home_DelayLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12.5" Margin="0,0,8,0"/>
-                      <ComboBox x:Name="CmbQuickDelay" Width="96">
-                        <ComboBoxItem Content="0s" Tag="0"/>
-                        <ComboBoxItem Content="2s" Tag="2"/>
-                        <ComboBoxItem Content="3s" Tag="3"/>
-                        <ComboBoxItem Content="5s" Tag="5"/>
-                        <ComboBoxItem Content="10s" Tag="10"/>
-                      </ComboBox>
+                  <WrapPanel VerticalAlignment="Center">
+                    <!-- 1-Click Segmented Timer Pills -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,4">
+                      <TextBlock Text="{l:T Home_DelayLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="Medium" Margin="0,0,8,0"/>
+                      <Border Background="{DynamicResource Subtle}" BorderBrush="{DynamicResource Line2}" BorderThickness="1" CornerRadius="8" Padding="2">
+                        <StackPanel Orientation="Horizontal">
+                          <RadioButton x:Name="RbDelay0" GroupName="QuickDelay" Style="{StaticResource QuickPillRadio}" Content="0s" Tag="0" IsChecked="True" Checked="QuickDelayPill_Checked"/>
+                          <RadioButton x:Name="RbDelay3" GroupName="QuickDelay" Style="{StaticResource QuickPillRadio}" Content="3s" Tag="3" Checked="QuickDelayPill_Checked"/>
+                          <RadioButton x:Name="RbDelay5" GroupName="QuickDelay" Style="{StaticResource QuickPillRadio}" Content="5s" Tag="5" Checked="QuickDelayPill_Checked"/>
+                          <RadioButton x:Name="RbDelay10" GroupName="QuickDelay" Style="{StaticResource QuickPillRadio}" Content="10s" Tag="10" Checked="QuickDelayPill_Checked"/>
+                        </StackPanel>
+                      </Border>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                      <TextBlock Text="{l:T Home_StepStartLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12.5" Margin="0,0,8,0"/>
-                      <TextBox x:Name="TxtQuickStepStart" Style="{StaticResource ModernTextBox}" Width="64" Text="1" HorizontalContentAlignment="Center"/>
+                    <!-- Tactile Inline Step Start Stepper (- [ 1 ] +) -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,4">
+                      <TextBlock Text="{l:T Home_StepStartLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="Medium" Margin="0,0,8,0"/>
+                      <Button Style="{StaticResource StepperButton}" Click="QuickStepMinus_Click" Content="-"/>
+                      <TextBox x:Name="TxtQuickStepStart" Style="{StaticResource ModernTextBox}" Width="48" Height="32" MinHeight="32" Margin="4,0" Text="1" HorizontalContentAlignment="Center" FontWeight="Bold"/>
+                      <Button Style="{StaticResource StepperButton}" Click="QuickStepPlus_Click" Content="+"/>
                     </StackPanel>
-                  </StackPanel>
+                    <!-- 1-Click Include Cursor Chip -->
+                    <ToggleButton x:Name="ChkQuickCursor" Style="{StaticResource QuickChipToggle}" Margin="0,0,0,4" Click="QuickCursor_Click">
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE8B0;" Style="{StaticResource Icon}" FontSize="12.5" Margin="0,0,6,0"/>
+                        <TextBlock Text="{l:T Home_QuickCursor}" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </ToggleButton>
+                  </WrapPanel>
                 </StackPanel>
               </Border>
 
@@ -272,7 +293,7 @@
                         <TextBlock Text="&#xE7F4;" Style="{StaticResource Icon}" Foreground="#10B981" FontSize="18"/>
                       </Border>
                       <Border DockPanel.Dock="Right" Style="{StaticResource KbdPill}" HorizontalAlignment="Right">
-                        <TextBlock Text="Monitor" Foreground="{DynamicResource Muted}" FontSize="10.5" FontFamily="{StaticResource MonoFont}"/>
+                        <TextBlock x:Name="KbdMonitor" Text="Ctrl+Alt+PrtSc" Foreground="{DynamicResource Muted}" FontSize="10.5" FontFamily="{StaticResource MonoFont}"/>
                       </Border>
                     </DockPanel>
                     <TextBlock Text="{l:T Mode_Monitor}" Style="{StaticResource H3}"/>
@@ -636,6 +657,17 @@
                 </StackPanel>
               </Border>
 
+              <!-- Corporate Security & Anti-Termination Card -->
+              <Border Style="{StaticResource SectionCard}">
+                <StackPanel>
+                  <TextBlock Text="{l:T Security_CardTitle}" Style="{StaticResource H2}"/>
+                  <TextBlock Text="{l:T Security_CardSubtitle}" Style="{StaticResource MutedText}" Margin="0,4,0,10"/>
+                  <CheckBox x:Name="ChkPreventUserExit" Style="{StaticResource Switch}" Content="{l:T Security_PreventExit}" Click="SettingsChanged_Handler"/>
+                  <CheckBox x:Name="ChkEnableWatchdog" Style="{StaticResource Switch}" Content="{l:T Security_Watchdog}" Click="SettingsChanged_Handler"/>
+                  <CheckBox x:Name="ChkProtectDacl" Style="{StaticResource Switch}" Content="{l:T Security_ProtectDacl}" Click="SettingsChanged_Handler"/>
+                </StackPanel>
+              </Border>
+
               <!-- Setup Wizard & Intune Diagnostics -->
               <Border Style="{StaticResource SectionCard}">
                 <StackPanel>
@@ -742,5 +774,6 @@
         </Grid>
       </ScrollViewer>
     </Grid>
-  </Grid>
+    </Grid>
+  </Border>
 </Window>

@@ -5,7 +5,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Atlas.ScreenShot.Core;
@@ -32,6 +31,8 @@ namespace Atlas.ScreenShot.Views
         private readonly CapturedScreenData _screen;
         private readonly int _initialStepStart;
         private readonly List<NativeMethods.WindowSnapshotInfo> _windows;
+        private readonly List<Tuple<string, Border>> _swatchBorders = new List<Tuple<string, Border>>();
+        private readonly bool _isDemoSnapshot;
 
         private CaptureMode _mode;
         private bool _isSelecting;
@@ -40,10 +41,12 @@ namespace Atlas.ScreenShot.Views
         private Rect _selectedLogicalRect;
         private readonly List<Point> _freeformPoints = new List<Point>();
         private NativeMethods.WindowSnapshotInfo _hoveredWindow;
+        private NativeMethods.MonitorDescriptor _hoveredMonitor;
         private string _lastPixelHex = "#000000";
         private bool _updatingStepBox;
-        private double _dpiX = 1.0;
-        private double _dpiY = 1.0;
+        private double _scaleX = 1.0;
+        private double _scaleY = 1.0;
+        private int _lastTopBarMonitorIndex = -1;
 
         public BitmapSource ResultBitmap { get; private set; }
         public CaptureMode FinalCaptureMode => _mode;
@@ -56,6 +59,7 @@ namespace Atlas.ScreenShot.Views
             _screen = screen;
             _mode = initialMode;
             _initialStepStart = AppSettings.ClampStepStart(stepStartNumber);
+            _isDemoSnapshot = isDemoSnapshot;
             _windows = isDemoSnapshot ? new List<NativeMethods.WindowSnapshotInfo>() : NativeMethods.EnumerateVisibleWindows(IntPtr.Zero);
 
             BackdropImage.Source = screen.WpfBitmap;
@@ -73,6 +77,9 @@ namespace Atlas.ScreenShot.Views
             BtnWatermark.IsEnabled = !PolicyManager.IsSettingLocked("EnforceWatermark");
             AnnotCanvas.StateChanged += SyncStepTextBox;
 
+            HighlightActiveSwatch(AnnotCanvas.CurrentColorHex);
+            SyncThicknessButtons(AnnotCanvas.CurrentThickness);
+
             BtnOcr.Visibility = eff.DisableOcr ? Visibility.Collapsed : Visibility.Visible;
             BtnPin.Visibility = eff.DisablePinToScreen ? Visibility.Collapsed : Visibility.Visible;
 
@@ -80,7 +87,9 @@ namespace Atlas.ScreenShot.Views
 
             if (!isDemoSnapshot)
             {
+                MultiMonitorHelper.PinWindowToVirtualScreen(this, _screen);
                 Loaded += OnOverlayLoaded;
+                SizeChanged += (s, e) => RefreshScaleFactors();
                 MouseLeftButtonDown += OnOverlayMouseDown;
                 MouseMove += OnOverlayMouseMove;
                 MouseLeftButtonUp += OnOverlayMouseUp;
@@ -88,45 +97,113 @@ namespace Atlas.ScreenShot.Views
             }
         }
 
-        private void OnOverlayLoaded(object sender, RoutedEventArgs e)
+        private double LogicalViewportWidth => RootGrid.ActualWidth > 10 ? RootGrid.ActualWidth : (Width > 10 ? Width : _screen.VirtualWidth);
+        private double LogicalViewportHeight => RootGrid.ActualHeight > 10 ? RootGrid.ActualHeight : (Height > 10 ? Height : _screen.VirtualHeight);
+
+        private void RefreshScaleFactors()
         {
+            if (_isDemoSnapshot)
+            {
+                _scaleX = 1.0;
+                _scaleY = 1.0;
+                return;
+            }
+
+            double fbX = 1.0, fbY = 1.0;
             var src = PresentationSource.FromVisual(this);
             if (src?.CompositionTarget != null)
             {
-                _dpiX = src.CompositionTarget.TransformToDevice.M11;
-                _dpiY = src.CompositionTarget.TransformToDevice.M22;
+                fbX = src.CompositionTarget.TransformToDevice.M11;
+                fbY = src.CompositionTarget.TransformToDevice.M22;
             }
 
-            Left = _screen.VirtualLeft / _dpiX;
-            Top = _screen.VirtualTop / _dpiY;
-            Width = _screen.VirtualWidth / _dpiX;
-            Height = _screen.VirtualHeight / _dpiY;
+            MultiMonitorHelper.ComputeScaleFactors(
+                RootGrid.ActualWidth,
+                RootGrid.ActualHeight,
+                _screen.VirtualWidth,
+                _screen.VirtualHeight,
+                fbX,
+                fbY,
+                out _scaleX,
+                out _scaleY);
+        }
 
+        private void OnOverlayLoaded(object sender, RoutedEventArgs e)
+        {
+            RefreshScaleFactors();
             UpdateDimVeil(Rect.Empty);
+
+            Point cursorLogical = GetCurrentCursorLogicalPosition();
+            PositionTopModeBarForPoint(cursorLogical, force: true);
+
             Activate();
             Focus();
 
             if (_mode == CaptureMode.FullScreen)
             {
-                LockSelection(new Rect(0, 0, Width, Height));
+                LockSelection(new Rect(0, 0, LogicalViewportWidth, LogicalViewportHeight));
             }
             else if (_mode == CaptureMode.Monitor)
             {
-                var mon = ScreenCaptureService.GetMonitorBoundsUnderCursor();
-                var r = new Rect(
-                    (mon.Left - _screen.VirtualLeft) / _dpiX,
-                    (mon.Top - _screen.VirtualTop) / _dpiY,
-                    mon.Width / _dpiX,
-                    mon.Height / _dpiY);
-                LockSelection(r);
+                if (_screen.Monitors == null || _screen.Monitors.Count <= 1)
+                {
+                    var mon = ScreenCaptureService.GetMonitorBoundsUnderCursor();
+                    var r = MultiMonitorHelper.PhysicalToLogicalRect(
+                        new NativeMethods.RECT { Left = mon.Left, Top = mon.Top, Right = mon.Right, Bottom = mon.Bottom },
+                        _screen.VirtualLeft, _screen.VirtualTop, _scaleX, _scaleY, LogicalViewportWidth, LogicalViewportHeight);
+                    LockSelection(r);
+                }
+                else
+                {
+                    HighlightMonitorUnder(cursorLogical);
+                }
             }
+        }
+
+        private Point GetCurrentCursorLogicalPosition()
+        {
+            if (NativeMethods.GetCursorPos(out var pt))
+            {
+                double lx = (pt.X - _screen.VirtualLeft) / Math.Max(0.01, _scaleX);
+                double ly = (pt.Y - _screen.VirtualTop) / Math.Max(0.01, _scaleY);
+                return new Point(Math.Max(0, Math.Min(LogicalViewportWidth, lx)), Math.Max(0, Math.Min(LogicalViewportHeight, ly)));
+            }
+            return new Point(LogicalViewportWidth / 2.0, LogicalViewportHeight / 2.0);
+        }
+
+        private void PositionTopModeBarForPoint(Point logicalPt, bool force = false)
+        {
+            var monRect = MultiMonitorHelper.GetMonitorLogicalBoundsForPoint(
+                logicalPt,
+                _screen.Monitors,
+                _screen.VirtualLeft,
+                _screen.VirtualTop,
+                _scaleX,
+                _scaleY,
+                LogicalViewportWidth,
+                LogicalViewportHeight,
+                out var mon);
+
+            int monIdx = mon?.Index ?? 0;
+            if (!force && monIdx == _lastTopBarMonitorIndex) return;
+            _lastTopBarMonitorIndex = monIdx;
+
+            TopModeBar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double barW = TopModeBar.DesiredSize.Width > 10 ? TopModeBar.DesiredSize.Width : 640;
+            double barH = TopModeBar.DesiredSize.Height > 10 ? TopModeBar.DesiredSize.Height : 62;
+
+            double desiredX = monRect.Left + (monRect.Width - barW) / 2.0;
+            double desiredY = monRect.Top + 20.0;
+            var clamped = MultiMonitorHelper.ClampPopupToMonitor(desiredX, desiredY, barW, barH, monRect, 12.0);
+            Canvas.SetLeft(TopModeBar, clamped.X);
+            Canvas.SetTop(TopModeBar, clamped.Y);
         }
 
         /// <summary>Used by SnapshotRunner to produce real CI screenshots of the active overlay with annotations.</summary>
         internal void ConfigureDemoSnapshot(Rect selectionRect, List<AnnotationItem> demoItems, int displayNextStep)
         {
-            _dpiX = 1.0;
-            _dpiY = 1.0;
+            _scaleX = 1.0;
+            _scaleY = 1.0;
             Width = _screen.VirtualWidth;
             Height = _screen.VirtualHeight;
             LockSelection(selectionRect);
@@ -141,27 +218,65 @@ namespace Atlas.ScreenShot.Views
         private void BuildColorSwatches()
         {
             ColorSwatches.Children.Clear();
+            _swatchBorders.Clear();
             foreach (var hex in Palette)
             {
+                var dotBorder = new Border
+                {
+                    Width = 18,
+                    Height = 18,
+                    CornerRadius = new CornerRadius(9),
+                    Background = new SolidColorBrush(AnnotationRenderer.ParseColor(hex, Colors.Red)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(110, 255, 255, 255)),
+                    BorderThickness = new Thickness(1)
+                };
+
                 var btn = new Button
                 {
-                    Width = 20,
-                    Height = 20,
-                    Margin = new Thickness(2.5, 0, 2.5, 0),
+                    Width = 24,
+                    Height = 24,
+                    Margin = new Thickness(1.5, 0, 1.5, 0),
                     Tag = hex,
-                    Cursor = Cursors.Hand
+                    Cursor = Cursors.Hand,
+                    Background = Brushes.Transparent,
+                    BorderThickness = new Thickness(0),
+                    Content = dotBorder
                 };
                 var ct = new ControlTemplate(typeof(Button));
-                var bd = new FrameworkElementFactory(typeof(Border));
-                bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
-                bd.SetValue(Border.BackgroundProperty, new SolidColorBrush(AnnotationRenderer.ParseColor(hex, Colors.Red)));
-                bd.SetValue(Border.BorderBrushProperty, Brushes.White);
-                bd.SetValue(Border.BorderThicknessProperty, new Thickness(1.5));
-                ct.VisualTree = bd;
+                var cp = new FrameworkElementFactory(typeof(ContentPresenter));
+                cp.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+                cp.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+                ct.VisualTree = cp;
                 btn.Template = ct;
-                btn.Click += (s, e) => AnnotCanvas.CurrentColorHex = (string)((Button)s).Tag;
+                btn.Click += (s, e) =>
+                {
+                    string chosen = (string)((Button)s).Tag;
+                    AnnotCanvas.CurrentColorHex = chosen;
+                    HighlightActiveSwatch(chosen);
+                };
+                _swatchBorders.Add(Tuple.Create(hex, dotBorder));
                 ColorSwatches.Children.Add(btn);
             }
+        }
+
+        private void HighlightActiveSwatch(string activeHex)
+        {
+            foreach (var pair in _swatchBorders)
+            {
+                bool active = string.Equals(pair.Item1, activeHex, StringComparison.OrdinalIgnoreCase);
+                pair.Item2.Width = active ? 22 : 17;
+                pair.Item2.Height = active ? 22 : 17;
+                pair.Item2.CornerRadius = new CornerRadius(active ? 11 : 8.5);
+                pair.Item2.BorderBrush = active ? Brushes.White : new SolidColorBrush(Color.FromArgb(115, 255, 255, 255));
+                pair.Item2.BorderThickness = new Thickness(active ? 2.2 : 1.0);
+            }
+        }
+
+        private void SyncThicknessButtons(double thickness)
+        {
+            BtnThickS.IsChecked = thickness <= 2.5;
+            BtnThickM.IsChecked = thickness > 2.5 && thickness <= 5.5;
+            BtnThickL.IsChecked = thickness > 5.5;
         }
 
         private void SyncModeButtons()
@@ -175,6 +290,7 @@ namespace Atlas.ScreenShot.Views
 
             if (_mode == CaptureMode.Window) TxtModeHint.Text = Loc.Get("Overlay_WindowHint");
             else if (_mode == CaptureMode.Freeform) TxtModeHint.Text = Loc.Get("Overlay_FreeformHint");
+            else if (_mode == CaptureMode.Monitor && _screen.Monitors != null && _screen.Monitors.Count > 1) TxtModeHint.Text = Loc.Get("Overlay_MonitorHint");
             else TxtModeHint.Text = Loc.Get("Overlay_DragHint");
         }
 
@@ -184,21 +300,95 @@ namespace Atlas.ScreenShot.Views
             if (!Enum.TryParse<CaptureMode>(btn.Tag?.ToString(), out var newMode)) return;
             _mode = newMode;
             SyncModeButtons();
+            RefreshScaleFactors();
 
             if (_mode == CaptureMode.FullScreen)
             {
-                LockSelection(new Rect(0, 0, Width, Height));
+                LockSelection(new Rect(0, 0, LogicalViewportWidth, LogicalViewportHeight));
             }
             else if (_mode == CaptureMode.Monitor)
             {
-                var mon = ScreenCaptureService.GetMonitorBoundsUnderCursor();
-                var r = new Rect(
-                    (mon.Left - _screen.VirtualLeft) / _dpiX,
-                    (mon.Top - _screen.VirtualTop) / _dpiY,
-                    mon.Width / _dpiX,
-                    mon.Height / _dpiY);
-                LockSelection(r);
+                if (_screen.Monitors == null || _screen.Monitors.Count <= 1)
+                {
+                    var mon = ScreenCaptureService.GetMonitorBoundsUnderCursor();
+                    var r = MultiMonitorHelper.PhysicalToLogicalRect(
+                        new NativeMethods.RECT { Left = mon.Left, Top = mon.Top, Right = mon.Right, Bottom = mon.Bottom },
+                        _screen.VirtualLeft, _screen.VirtualTop, _scaleX, _scaleY, LogicalViewportWidth, LogicalViewportHeight);
+                    LockSelection(r);
+                }
+                else
+                {
+                    HighlightMonitorUnder(GetCurrentCursorLogicalPosition());
+                }
             }
+            else
+            {
+                HideSelectionChrome();
+                UpdateDimVeil(Rect.Empty);
+            }
+        }
+
+        private void Reselect_Click(object sender, RoutedEventArgs e)
+        {
+            _selectionLocked = false;
+            _isSelecting = false;
+            _freeformPoints.Clear();
+            Cursor = Cursors.Cross;
+
+            if (_mode == CaptureMode.FullScreen)
+                _mode = CaptureMode.Region;
+            SyncModeButtons();
+
+            AnnotationHostLayer.Visibility = Visibility.Collapsed;
+            ToolbarLayer.Visibility = Visibility.Collapsed;
+            HideSelectionChrome();
+            UpdateDimVeil(Rect.Empty);
+            TopModeBar.Visibility = Visibility.Visible;
+            PositionTopModeBarForPoint(GetCurrentCursorLogicalPosition(), force: true);
+        }
+
+        private void HideSelectionChrome()
+        {
+            SelectionRectOutline.Visibility = Visibility.Collapsed;
+            SelectionEllipseOutline.Visibility = Visibility.Collapsed;
+            FreeformOutline.Visibility = Visibility.Collapsed;
+            InfoPill.Visibility = Visibility.Collapsed;
+            SetHandlesVisibility(Visibility.Collapsed);
+        }
+
+        private void SetHandlesVisibility(Visibility v)
+        {
+            HandleNW.Visibility = v;
+            HandleN.Visibility = v;
+            HandleNE.Visibility = v;
+            HandleE.Visibility = v;
+            HandleSE.Visibility = v;
+            HandleS.Visibility = v;
+            HandleSW.Visibility = v;
+            HandleW.Visibility = v;
+        }
+
+        private void UpdateSelectionHandles(Rect rect)
+        {
+            if (_mode == CaptureMode.Circular || _mode == CaptureMode.Freeform || rect.Width < 20 || rect.Height < 20)
+            {
+                SetHandlesVisibility(Visibility.Collapsed);
+                return;
+            }
+            SetHandlesVisibility(Visibility.Visible);
+            void Place(FrameworkElement h, double cx, double cy)
+            {
+                Canvas.SetLeft(h, cx - 4);
+                Canvas.SetTop(h, cy - 4);
+            }
+            Place(HandleNW, rect.Left, rect.Top);
+            Place(HandleN, rect.Left + rect.Width / 2.0, rect.Top);
+            Place(HandleNE, rect.Right, rect.Top);
+            Place(HandleE, rect.Right, rect.Top + rect.Height / 2.0);
+            Place(HandleSE, rect.Right, rect.Bottom);
+            Place(HandleS, rect.Left + rect.Width / 2.0, rect.Bottom);
+            Place(HandleSW, rect.Left, rect.Bottom);
+            Place(HandleW, rect.Left, rect.Top + rect.Height / 2.0);
         }
 
         private void OnOverlayMouseDown(object sender, MouseButtonEventArgs e)
@@ -206,7 +396,20 @@ namespace Atlas.ScreenShot.Views
             if (_selectionLocked) return;
             if (IsClickInsideElement(TopModeBar, e)) return;
 
+            RefreshScaleFactors();
             Point pos = e.GetPosition(RootGrid);
+
+            if (_mode == CaptureMode.Monitor && _hoveredMonitor != null)
+            {
+                var monRect = MultiMonitorHelper.PhysicalToLogicalRect(
+                    _hoveredMonitor.PhysicalBounds, _screen.VirtualLeft, _screen.VirtualTop, _scaleX, _scaleY, LogicalViewportWidth, LogicalViewportHeight);
+                if (monRect.Width >= 16 && monRect.Height >= 16)
+                {
+                    LockSelection(monRect);
+                    return;
+                }
+            }
+
             if (_mode == CaptureMode.Window && _hoveredWindow != null)
             {
                 var r = WindowBoundsToLogical(_hoveredWindow.Bounds);
@@ -232,10 +435,19 @@ namespace Atlas.ScreenShot.Views
         private void OnOverlayMouseMove(object sender, MouseEventArgs e)
         {
             if (_selectionLocked) return;
+            RefreshScaleFactors();
             Point pos = e.GetPosition(RootGrid);
 
             if (!_isSelecting)
             {
+                PositionTopModeBarForPoint(pos);
+                if (_mode == CaptureMode.Monitor)
+                {
+                    LoupeCard.Visibility = Visibility.Collapsed;
+                    HighlightMonitorUnder(pos);
+                    return;
+                }
+
                 UpdateLoupe(pos);
                 if (_mode == CaptureMode.Window)
                     HighlightWindowUnder(pos);
@@ -271,6 +483,7 @@ namespace Atlas.ScreenShot.Views
             if (!_isSelecting || _selectionLocked) return;
             _isSelecting = false;
             ReleaseMouseCapture();
+            RefreshScaleFactors();
 
             if (_mode == CaptureMode.Freeform)
             {
@@ -301,10 +514,29 @@ namespace Atlas.ScreenShot.Views
             }
         }
 
+        private void HighlightMonitorUnder(Point logicalPos)
+        {
+            var monRect = MultiMonitorHelper.GetMonitorLogicalBoundsForPoint(
+                logicalPos,
+                _screen.Monitors,
+                _screen.VirtualLeft,
+                _screen.VirtualTop,
+                _scaleX,
+                _scaleY,
+                LogicalViewportWidth,
+                LogicalViewportHeight,
+                out var mon);
+            _hoveredMonitor = mon;
+            string label = mon != null
+                ? $"Monitor {mon.Index}{(mon.IsPrimary ? " ★" : "")}"
+                : "Monitor";
+            ShowSelectionPreview(monRect, label);
+        }
+
         private void HighlightWindowUnder(Point logicalPos)
         {
-            int physX = _screen.VirtualLeft + (int)Math.Round(logicalPos.X * _dpiX);
-            int physY = _screen.VirtualTop + (int)Math.Round(logicalPos.Y * _dpiY);
+            int physX = _screen.VirtualLeft + (int)Math.Round(logicalPos.X * _scaleX);
+            int physY = _screen.VirtualTop + (int)Math.Round(logicalPos.Y * _scaleY);
 
             var found = _windows.FirstOrDefault(w =>
                 physX >= w.Bounds.Left && physX <= w.Bounds.Right &&
@@ -320,11 +552,8 @@ namespace Atlas.ScreenShot.Views
 
         private Rect WindowBoundsToLogical(NativeMethods.RECT b)
         {
-            double x = Math.Max(0, (b.Left - _screen.VirtualLeft) / _dpiX);
-            double y = Math.Max(0, (b.Top - _screen.VirtualTop) / _dpiY);
-            double r = Math.Min(Width, (b.Right - _screen.VirtualLeft) / _dpiX);
-            double bt = Math.Min(Height, (b.Bottom - _screen.VirtualTop) / _dpiY);
-            return new Rect(x, y, Math.Max(0, r - x), Math.Max(0, bt - y));
+            return MultiMonitorHelper.PhysicalToLogicalRect(
+                b, _screen.VirtualLeft, _screen.VirtualTop, _scaleX, _scaleY, LogicalViewportWidth, LogicalViewportHeight);
         }
 
         private void ShowSelectionPreview(Rect rect, string labelOverride = null)
@@ -338,18 +567,27 @@ namespace Atlas.ScreenShot.Views
             Canvas.SetTop(outline, rect.Y);
             outline.Width = rect.Width;
             outline.Height = rect.Height;
+            UpdateSelectionHandles(rect);
 
-            int pw = Math.Max(1, (int)Math.Round(rect.Width * _dpiX));
-            int ph = Math.Max(1, (int)Math.Round(rect.Height * _dpiY));
+            int pw = Math.Max(1, (int)Math.Round(rect.Width * _scaleX));
+            int ph = Math.Max(1, (int)Math.Round(rect.Height * _scaleY));
             TxtSelectionInfo.Text = string.IsNullOrEmpty(labelOverride) ? $"{pw} × {ph} px" : $"{labelOverride}  ({pw} × {ph} px)";
             InfoPill.Visibility = Visibility.Visible;
-            Canvas.SetLeft(InfoPill, Math.Max(8, rect.X));
-            Canvas.SetTop(InfoPill, rect.Y >= 36 ? rect.Y - 32 : rect.Y + 8);
+
+            var monRect = MultiMonitorHelper.GetMonitorLogicalBoundsForPoint(
+                new Point(rect.Left + 4, rect.Top + 4),
+                _screen.Monitors, _screen.VirtualLeft, _screen.VirtualTop, _scaleX, _scaleY,
+                LogicalViewportWidth, LogicalViewportHeight, out _);
+
+            double infoX = Math.Max(monRect.Left + 8, rect.X);
+            double infoY = rect.Y >= monRect.Top + 36 ? rect.Y - 32 : rect.Y + 8;
+            Canvas.SetLeft(InfoPill, infoX);
+            Canvas.SetTop(InfoPill, infoY);
         }
 
         private void UpdateDimVeil(Rect cutout)
         {
-            var full = new RectangleGeometry(new Rect(0, 0, Math.Max(1, Width), Math.Max(1, Height)));
+            var full = new RectangleGeometry(new Rect(0, 0, Math.Max(1, LogicalViewportWidth), Math.Max(1, LogicalViewportHeight)));
             if (cutout.IsEmpty || cutout.Width < 2 || cutout.Height < 2)
             {
                 DimVeil.Data = full;
@@ -364,8 +602,8 @@ namespace Atlas.ScreenShot.Views
         private void UpdateLoupe(Point pos)
         {
             if (_screen.PhysicalBitmap == null) return;
-            int px = Math.Max(0, Math.Min(_screen.VirtualWidth - 1, (int)Math.Round(pos.X * _dpiX)));
-            int py = Math.Max(0, Math.Min(_screen.VirtualHeight - 1, (int)Math.Round(pos.Y * _dpiY)));
+            int px = Math.Max(0, Math.Min(_screen.VirtualWidth - 1, (int)Math.Round(pos.X * _scaleX)));
+            int py = Math.Max(0, Math.Min(_screen.VirtualHeight - 1, (int)Math.Round(pos.Y * _scaleY)));
 
             try
             {
@@ -380,12 +618,17 @@ namespace Atlas.ScreenShot.Views
                 var cropped = new CroppedBitmap(_screen.WpfBitmap, new Int32Rect(rx, ry, Math.Min(half * 2, _screen.VirtualWidth - rx), Math.Min(half * 2, _screen.VirtualHeight - ry)));
                 LoupeImage.Source = cropped;
 
+                var monRect = MultiMonitorHelper.GetMonitorLogicalBoundsForPoint(
+                    pos, _screen.Monitors, _screen.VirtualLeft, _screen.VirtualTop, _scaleX, _scaleY,
+                    LogicalViewportWidth, LogicalViewportHeight, out _);
+
                 double lx = pos.X + 24;
                 double ly = pos.Y + 24;
-                if (lx + 150 > Width) lx = pos.X - 160;
-                if (ly + 165 > Height) ly = pos.Y - 175;
-                Canvas.SetLeft(LoupeCard, Math.Max(8, lx));
-                Canvas.SetTop(LoupeCard, Math.Max(8, ly));
+                if (lx + 150 > monRect.Right - 8) lx = pos.X - 160;
+                if (ly + 165 > monRect.Bottom - 8) ly = pos.Y - 175;
+                var clamped = MultiMonitorHelper.ClampPopupToMonitor(lx, ly, 148, 162, monRect, 8.0);
+                Canvas.SetLeft(LoupeCard, clamped.X);
+                Canvas.SetTop(LoupeCard, clamped.Y);
                 LoupeCard.Visibility = Visibility.Visible;
             }
             catch { }
@@ -393,6 +636,7 @@ namespace Atlas.ScreenShot.Views
 
         private void LockSelection(Rect logicalRect)
         {
+            RefreshScaleFactors();
             _selectionLocked = true;
             _selectedLogicalRect = logicalRect;
             Cursor = Cursors.Arrow;
@@ -402,17 +646,14 @@ namespace Atlas.ScreenShot.Views
             FreeformOutline.Visibility = Visibility.Collapsed;
             ShowSelectionPreview(logicalRect);
 
-            var physRect = new Drawing.Rectangle(
-                Math.Max(0, (int)Math.Round(logicalRect.X * _dpiX)),
-                Math.Max(0, (int)Math.Round(logicalRect.Y * _dpiY)),
-                Math.Max(1, (int)Math.Round(logicalRect.Width * _dpiX)),
-                Math.Max(1, (int)Math.Round(logicalRect.Height * _dpiY)));
+            var physRect = MultiMonitorHelper.LogicalToBitmapCropRect(
+                logicalRect, _screen.VirtualWidth, _screen.VirtualHeight, _scaleX, _scaleY);
 
             List<Point> localFreeform = null;
             if (_mode == CaptureMode.Freeform && _freeformPoints.Count >= 3)
             {
                 localFreeform = _freeformPoints
-                    .Select(p => new Point((p.X - logicalRect.X) * _dpiX, (p.Y - logicalRect.Y) * _dpiY))
+                    .Select(p => new Point((p.X - logicalRect.X) * _scaleX, (p.Y - logicalRect.Y) * _scaleY))
                     .ToList();
             }
 
@@ -439,21 +680,27 @@ namespace Atlas.ScreenShot.Views
         private void PositionFloatingToolbar(Rect rect)
         {
             FloatingToolbar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            double tbW = FloatingToolbar.DesiredSize.Width > 0 ? FloatingToolbar.DesiredSize.Width : 740;
-            double tbH = FloatingToolbar.DesiredSize.Height > 0 ? FloatingToolbar.DesiredSize.Height : 84;
+            double tbW = FloatingToolbar.DesiredSize.Width > 0 ? FloatingToolbar.DesiredSize.Width : 780;
+            double tbH = FloatingToolbar.DesiredSize.Height > 0 ? FloatingToolbar.DesiredSize.Height : 88;
 
-            double x = rect.Right - tbW;
-            if (x < 12) x = Math.Max(12, rect.X);
-            if (x + tbW > Width - 12) x = Math.Max(12, Width - tbW - 12);
+            // Anchor toolbar strictly within the monitor containing the bottom-right corner of the selection
+            var anchorPoint = new Point(Math.Max(rect.Left, rect.Right - 4), Math.Max(rect.Top, rect.Bottom - 4));
+            var monRect = MultiMonitorHelper.GetMonitorLogicalBoundsForPoint(
+                anchorPoint, _screen.Monitors, _screen.VirtualLeft, _screen.VirtualTop, _scaleX, _scaleY,
+                LogicalViewportWidth, LogicalViewportHeight, out _);
 
-            double y = rect.Bottom + 12;
-            if (y + tbH > Height - 12)
-                y = rect.Top - tbH - 12;
-            if (y < 12)
-                y = Math.Max(12, rect.Bottom - tbH - 12);
+            double desiredX = rect.Right - tbW;
+            if (desiredX < monRect.Left + 12) desiredX = rect.Left;
 
-            Canvas.SetLeft(FloatingToolbar, x);
-            Canvas.SetTop(FloatingToolbar, y);
+            double desiredY = rect.Bottom + 12;
+            if (desiredY + tbH > monRect.Bottom - 12)
+                desiredY = rect.Top - tbH - 12;
+            if (desiredY < monRect.Top + 12)
+                desiredY = Math.Min(monRect.Bottom - tbH - 12, rect.Bottom - tbH - 12);
+
+            var clamped = MultiMonitorHelper.ClampPopupToMonitor(desiredX, desiredY, tbW, tbH, monRect, 12.0);
+            Canvas.SetLeft(FloatingToolbar, clamped.X);
+            Canvas.SetTop(FloatingToolbar, clamped.Y);
         }
 
         private void OnOverlayKeyDown(object sender, KeyEventArgs e)
@@ -493,6 +740,11 @@ namespace Atlas.ScreenShot.Views
                 AnnotCanvas.Redo();
                 e.Handled = true;
             }
+            else if (_selectionLocked && e.Key == Key.R && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
+            {
+                Reselect_Click(null, null);
+                e.Handled = true;
+            }
         }
 
         private static bool IsClickInsideElement(FrameworkElement element, MouseButtonEventArgs e)
@@ -520,8 +772,11 @@ namespace Atlas.ScreenShot.Views
 
         private void Thickness_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button b && double.TryParse(b.Tag?.ToString(), out double t))
+            if (sender is ToggleButton b && double.TryParse(b.Tag?.ToString(), out double t))
+            {
                 AnnotCanvas.CurrentThickness = t;
+                SyncThicknessButtons(t);
+            }
         }
 
         private void BeautyFrame_Click(object sender, RoutedEventArgs e)

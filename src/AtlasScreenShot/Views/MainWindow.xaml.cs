@@ -24,12 +24,18 @@ namespace Atlas.ScreenShot.Views
         private static readonly string[] StrokePresets = { "#EF4444", "#F97316", "#FACC15", "#22C55E", "#06B6D4", "#3B82F6", "#A855F7", "#FFFFFF" };
 
         private bool _loadingUi;
+        private int _quickDelaySeconds;
         private UpdateReleaseInfo _pendingRelease;
 
         public MainWindow()
         {
             InitializeComponent();
             SourceInitialized += (s, e) => ThemeManager.ApplyWindowFrame(this);
+            StateChanged += (s, e) =>
+            {
+                if (WindowOuterBorder != null)
+                    WindowOuterBorder.BorderThickness = WindowState == WindowState.Maximized ? new Thickness(0) : new Thickness(1);
+            };
 
             BuildSwatches(AccentSwatches, AccentPresets, hex =>
             {
@@ -148,8 +154,9 @@ namespace Atlas.ScreenShot.Views
                 SelectComboByTag(CmbDefaultMode, eff.DefaultCaptureMode);
                 SldDefaultDelay.Value = eff.DefaultDelaySeconds;
                 TxtDelayValue.Text = $"{eff.DefaultDelaySeconds}s";
-                SelectComboByTag(CmbQuickDelay, FindClosestQuickDelay(eff.DefaultDelaySeconds));
+                SyncQuickDelayPills(eff.DefaultDelaySeconds);
                 TxtQuickStepStart.Text = eff.DefaultStepStartNumber.ToString();
+                ChkQuickCursor.IsChecked = eff.IncludeCursor;
 
                 ChkIncludeCursor.IsChecked = eff.IncludeCursor;
                 ChkAutoCopy.IsChecked = eff.AutoCopyToClipboard;
@@ -194,6 +201,10 @@ namespace Atlas.ScreenShot.Views
                 SelectComboByTag(CmbUpdateChannel, eff.UpdateChannel);
                 TxtUpdateInterval.Text = eff.UpdateCheckIntervalHours.ToString();
 
+                ChkPreventUserExit.IsChecked = eff.PreventUserExit;
+                ChkEnableWatchdog.IsChecked = eff.EnableWatchdogGuardian;
+                ChkProtectDacl.IsChecked = eff.ProtectProcessDacl;
+
                 ApplyPolicyLocks();
                 RefreshLocalizedLabels();
             }
@@ -226,11 +237,15 @@ namespace Atlas.ScreenShot.Views
             CmbLanguage.IsEnabled = !PolicyManager.IsSettingLocked("AppLanguage");
             CmbTheme.IsEnabled = !PolicyManager.IsSettingLocked("AppThemeMode");
             TxtAccentHex.IsEnabled = !(PolicyManager.IsSettingLocked("ThemeAccentColor") || PolicyManager.IsSettingLocked("ThemeAccentPreset"));
-            ChkStartWithWindows.IsEnabled = !PolicyManager.IsSettingLocked("StartWithWindows");
+            ChkStartWithWindows.IsEnabled = !PolicyManager.IsSettingLocked("StartWithWindows") && !ConfigStore.Effective.PreventUserExit;
+            ChkCloseToTray.IsEnabled = !ConfigStore.Effective.PreventUserExit;
             ChkEnableAutoUpdate.IsEnabled = !PolicyManager.IsSettingLocked("EnableAutoUpdate");
             CmbAutoUpdateMode.IsEnabled = !PolicyManager.IsSettingLocked("AutoUpdateMode");
             CmbUpdateChannel.IsEnabled = !PolicyManager.IsSettingLocked("UpdateChannel");
             TxtUpdateInterval.IsEnabled = !PolicyManager.IsSettingLocked("UpdateCheckIntervalHours");
+            ChkPreventUserExit.IsEnabled = !PolicyManager.IsSettingLocked("PreventUserExit");
+            ChkEnableWatchdog.IsEnabled = !PolicyManager.IsSettingLocked("EnableWatchdogGuardian");
+            ChkProtectDacl.IsEnabled = !PolicyManager.IsSettingLocked("ProtectProcessDacl");
 
             var entries = PolicyManager.GetActiveEntries();
             PolicyEntriesList.ItemsSource = entries;
@@ -256,17 +271,24 @@ namespace Atlas.ScreenShot.Views
             TxtHeaderUpdateStatus.Text = eff.EnableAutoUpdate && eff.AutoUpdateMode != "Disabled"
                 ? Loc.Get("Header_AutoUpdateOn")
                 : Loc.Get("Header_AutoUpdateOff");
+            ChipProtected.Visibility = (eff.PreventUserExit || eff.EnableWatchdogGuardian) ? Visibility.Visible : Visibility.Collapsed;
             TxtUpdateCurrentVersion.Text = Loc.Format("Updates_CurrentVersion", App.AppVersion, SelfInstallerService.GetInstallScopeLabel());
 
             KbdRegion.Text = eff.PrimaryPrintHotkey;
             KbdCircular.Text = eff.CircularHotkey;
             KbdWindow.Text = eff.WindowHotkey.Replace("PrintScreen", "PrtSc");
+            KbdMonitor.Text = eff.MonitorHotkey.Replace("PrintScreen", "PrtSc");
             KbdFull.Text = eff.FullScreenHotkey.Replace("PrintScreen", "PrtSc");
 
             SidebarPolicyText.Text = PolicyManager.HasActivePolicies ? Loc.Get("Sidebar_PolicyActive") : Loc.Get("Sidebar_PolicyLocal");
-            BtnLangPt.Foreground = Loc.CurrentLanguage == "pt-BR" ? Brushes.White : new SolidColorBrush(Color.FromRgb(148, 163, 184));
-            BtnLangEs.Foreground = Loc.CurrentLanguage == "es-ES" ? Brushes.White : new SolidColorBrush(Color.FromRgb(148, 163, 184));
-            BtnLangEn.Foreground = Loc.CurrentLanguage == "en-US" ? Brushes.White : new SolidColorBrush(Color.FromRgb(148, 163, 184));
+            var activeBg = TryFindResource("Brand") as Brush ?? new SolidColorBrush(Color.FromRgb(59, 130, 246));
+            var mutedFg = new SolidColorBrush(Color.FromRgb(167, 180, 202));
+            BtnLangPt.Background = Loc.CurrentLanguage == "pt-BR" ? activeBg : Brushes.Transparent;
+            BtnLangPt.Foreground = Loc.CurrentLanguage == "pt-BR" ? Brushes.White : mutedFg;
+            BtnLangEs.Background = Loc.CurrentLanguage == "es-ES" ? activeBg : Brushes.Transparent;
+            BtnLangEs.Foreground = Loc.CurrentLanguage == "es-ES" ? Brushes.White : mutedFg;
+            BtnLangEn.Background = Loc.CurrentLanguage == "en-US" ? activeBg : Brushes.Transparent;
+            BtnLangEn.Foreground = Loc.CurrentLanguage == "en-US" ? Brushes.White : mutedFg;
         }
 
         private void UpdateThemeVisuals()
@@ -289,13 +311,40 @@ namespace Atlas.ScreenShot.Views
             TxtRecentEmpty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private static string FindClosestQuickDelay(int sec)
+        private void SyncQuickDelayPills(int sec)
         {
-            if (sec >= 10) return "10";
-            if (sec >= 5) return "5";
-            if (sec >= 3) return "3";
-            if (sec >= 2) return "2";
-            return "0";
+            _quickDelaySeconds = sec >= 10 ? 10 : sec >= 5 ? 5 : sec >= 3 ? 3 : 0;
+            if (RbDelay0 != null) RbDelay0.IsChecked = _quickDelaySeconds == 0;
+            if (RbDelay3 != null) RbDelay3.IsChecked = _quickDelaySeconds == 3;
+            if (RbDelay5 != null) RbDelay5.IsChecked = _quickDelaySeconds == 5;
+            if (RbDelay10 != null) RbDelay10.IsChecked = _quickDelaySeconds == 10;
+        }
+
+        private void QuickDelayPill_Checked(object sender, RoutedEventArgs e)
+        {
+            if (sender is RadioButton rb && int.TryParse(rb.Tag?.ToString(), out int d))
+                _quickDelaySeconds = d;
+        }
+
+        private void QuickStepMinus_Click(object sender, RoutedEventArgs e)
+        {
+            int cur = int.TryParse(TxtQuickStepStart.Text, out int v) ? v : 1;
+            TxtQuickStepStart.Text = AppSettings.ClampStepStart(cur - 1).ToString();
+        }
+
+        private void QuickStepPlus_Click(object sender, RoutedEventArgs e)
+        {
+            int cur = int.TryParse(TxtQuickStepStart.Text, out int v) ? v : 1;
+            TxtQuickStepStart.Text = AppSettings.ClampStepStart(cur + 1).ToString();
+        }
+
+        private void QuickCursor_Click(object sender, RoutedEventArgs e)
+        {
+            if (_loadingUi) return;
+            bool include = ChkQuickCursor.IsChecked == true;
+            ChkIncludeCursor.IsChecked = include;
+            ConfigStore.UserSettings.IncludeCursor = include;
+            ConfigStore.Save();
         }
 
         private static void SelectComboByTag(ComboBox combo, string tag)
@@ -347,8 +396,12 @@ namespace Atlas.ScreenShot.Views
             u.UpdateChannel = GetComboTag(CmbUpdateChannel, "Stable");
             if (int.TryParse(TxtUpdateInterval.Text, out int hours))
                 u.UpdateCheckIntervalHours = AppSettings.ClampUpdateInterval(hours);
+            u.PreventUserExit = ChkPreventUserExit.IsChecked == true;
+            u.EnableWatchdogGuardian = ChkEnableWatchdog.IsChecked == true;
+            u.ProtectProcessDacl = ChkProtectDacl.IsChecked == true;
 
             ConfigStore.Save();
+            ApplyPolicyLocks();
             RefreshLocalizedLabels();
         }
 
@@ -398,7 +451,7 @@ namespace Atlas.ScreenShot.Views
 
             if (res.Success)
             {
-                App.CurrentApp?.ExitApplication();
+                App.CurrentApp?.ExitApplication(internalAuthorized: true);
             }
             else
             {
@@ -486,7 +539,7 @@ namespace Atlas.ScreenShot.Views
 
         private void StartQuickCapture(CaptureMode mode)
         {
-            int delay = int.TryParse(GetComboTag(CmbQuickDelay, "0"), out int d) ? d : ConfigStore.Effective.DefaultDelaySeconds;
+            int delay = _quickDelaySeconds;
             int stepStart = int.TryParse(TxtQuickStepStart.Text, out int s) ? AppSettings.ClampStepStart(s) : ConfigStore.Effective.DefaultStepStartNumber;
             App.CurrentApp?.StartCapture(mode, delay, stepStart);
         }
@@ -584,7 +637,7 @@ namespace Atlas.ScreenShot.Views
 
         protected override void OnClosing(CancelEventArgs e)
         {
-            if (ConfigStore.Effective.CloseToTray && App.CurrentApp != null)
+            if ((ConfigStore.Effective.CloseToTray || ConfigStore.Effective.PreventUserExit) && App.CurrentApp != null)
             {
                 e.Cancel = true;
                 Hide();

@@ -95,6 +95,9 @@ namespace Atlas.ScreenShot.Core
             if (TryGetInt(values, "DefaultDelaySeconds", out int delay)) target.DefaultDelaySeconds = AppSettings.ClampDelay(delay);
             if (TryGetBool(values, "EnableAutoUpdate", out bool autoUpd)) target.EnableAutoUpdate = autoUpd;
             if (TryGetString(values, "AutoUpdateMode", out string updMode)) target.AutoUpdateMode = AppSettings.NormalizeAutoUpdateMode(updMode);
+            if (TryGetBool(values, "PreventUserExit", out bool prevExit)) target.PreventUserExit = prevExit;
+            if (TryGetBool(values, "EnableWatchdogGuardian", out bool watch)) target.EnableWatchdogGuardian = watch;
+            if (TryGetBool(values, "ProtectProcessDacl", out bool dacl)) target.ProtectProcessDacl = dacl;
         }
 
         public static void Save(bool raiseEvent = true)

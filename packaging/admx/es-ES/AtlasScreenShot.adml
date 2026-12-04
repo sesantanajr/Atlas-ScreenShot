@@ -20,6 +20,8 @@
       <string id="Cat_AnnotationsGovernance_Explain">Controla la numeración secuencial inicial, marca de agua corporativa, historial, OCR y fijación en pantalla.</string>
       <string id="Cat_UpdatesMaintenance">Actualizaciones Automáticas (GitHub)</string>
       <string id="Cat_UpdatesMaintenance_Explain">Administra actualizaciones automáticas silenciosas desde GitHub Releases, canal, intervalo y servidor espejo.</string>
+      <string id="Cat_SecurityPersistence">Seguridad y Persistencia (Anti-Cierre)</string>
+      <string id="Cat_SecurityPersistence_Explain">Controla directivas que impiden al usuario cerrar la aplicación, activan recuperación automática ante cierre forzado en el Administrador de tareas y endurecen la DACL del proceso.</string>
 
       <string id="Pol_PolicyEnforcementMode">Modo de aplicación de directivas</string>
       <string id="Pol_PolicyEnforcementMode_Explain">Elige si las directivas serán obligatorias (bloqueando cambios del usuario) o valores iniciales predeterminados (permitiendo personalización).</string>
@@ -125,6 +127,15 @@
 
       <string id="Pol_CustomUpdateUrl">Repositorio o URL corporativa de actualización</string>
       <string id="Pol_CustomUpdateUrl_Explain">Opcional: especifica un repositorio GitHub personalizado (owner/repo) o una URL HTTPS interna.</string>
+
+      <string id="Pol_PreventUserExit">Impedir que el usuario cierre o salga de la aplicación</string>
+      <string id="Pol_PreventUserExit_Explain">Habilita para ocultar la opción Salir en la bandeja del sistema, bloquear Alt+F4 / --quit sin privilegios y forzar inicio con Windows. Las actualizaciones firmadas y despliegues MSI/Intune siguen funcionando normalmente.</string>
+
+      <string id="Pol_EnableWatchdogGuardian">Auto-recuperación ante cierre forzado (Watchdog Guardian)</string>
+      <string id="Pol_EnableWatchdogGuardian_Explain">Habilita un proceso guardián ligero que vuelve a abrir Atlas ScreenShot en menos de 1 segundo si el usuario finaliza el proceso en el Administrador de tareas o mediante taskkill. Se detiene limpiamente al apagar Windows o durante mantenimiento MSI/Intune.</string>
+
+      <string id="Pol_ProtectProcessDacl">Restringir permiso de terminación del proceso (Hardening DACL)</string>
+      <string id="Pol_ProtectProcessDacl_Explain">Habilita para retirar el permiso PROCESS_TERMINATE de usuarios estándar en la DACL del proceso, manteniendo control total para NT AUTHORITY\SYSTEM y Administradores.</string>
     </stringTable>
 
     <presentationTable>

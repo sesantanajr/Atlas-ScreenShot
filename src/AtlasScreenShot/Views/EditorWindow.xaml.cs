@@ -15,6 +15,7 @@ namespace Atlas.ScreenShot.Views
     public partial class EditorWindow : Window
     {
         private bool _updatingStepBox;
+        private readonly System.Collections.Generic.List<Tuple<string, Border>> _swatchBorders = new System.Collections.Generic.List<Tuple<string, Border>>();
         private static readonly string[] Palette = { "#EF4444", "#F97316", "#FACC15", "#22C55E", "#06B6D4", "#3B82F6", "#A855F7", "#FFFFFF", "#0F172A" };
 
         public EditorWindow(BitmapSource image, CaptureMode clipMode, int stepStartNumber)
@@ -50,32 +51,58 @@ namespace Atlas.ScreenShot.Views
         private void BuildColorSwatches()
         {
             ColorSwatches.Children.Clear();
+            _swatchBorders.Clear();
             foreach (var hex in Palette)
             {
+                var dotBorder = new Border
+                {
+                    Width = 18,
+                    Height = 18,
+                    CornerRadius = new CornerRadius(9),
+                    Background = new SolidColorBrush(AnnotationRenderer.ParseColor(hex, Colors.Red)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(115, 255, 255, 255)),
+                    BorderThickness = new Thickness(1)
+                };
                 var btn = new Button
                 {
-                    Width = 22,
-                    Height = 22,
-                    Margin = new Thickness(2.5, 0, 2.5, 0),
+                    Width = 24,
+                    Height = 24,
+                    Margin = new Thickness(1.5, 0, 1.5, 0),
                     Tag = hex,
                     Cursor = Cursors.Hand,
-                    Template = CreateSwatchTemplate(hex)
+                    Background = Brushes.Transparent,
+                    BorderThickness = new Thickness(0),
+                    Content = dotBorder
                 };
-                btn.Click += (s, e) => Canvas.CurrentColorHex = (string)((Button)s).Tag;
+                var ct = new ControlTemplate(typeof(Button));
+                var cp = new FrameworkElementFactory(typeof(ContentPresenter));
+                cp.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+                cp.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+                ct.VisualTree = cp;
+                btn.Template = ct;
+                btn.Click += (s, e) =>
+                {
+                    string chosen = (string)((Button)s).Tag;
+                    Canvas.CurrentColorHex = chosen;
+                    HighlightActiveSwatch(chosen);
+                };
+                _swatchBorders.Add(Tuple.Create(hex, dotBorder));
                 ColorSwatches.Children.Add(btn);
             }
+            HighlightActiveSwatch(Canvas.CurrentColorHex);
         }
 
-        private static ControlTemplate CreateSwatchTemplate(string hex)
+        private void HighlightActiveSwatch(string activeHex)
         {
-            var ct = new ControlTemplate(typeof(Button));
-            var border = new FrameworkElementFactory(typeof(Border));
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(11));
-            border.SetValue(Border.BackgroundProperty, new SolidColorBrush(AnnotationRenderer.ParseColor(hex, Colors.Red)));
-            border.SetValue(Border.BorderBrushProperty, Brushes.White);
-            border.SetValue(Border.BorderThicknessProperty, new Thickness(1.5));
-            ct.VisualTree = border;
-            return ct;
+            foreach (var pair in _swatchBorders)
+            {
+                bool active = string.Equals(pair.Item1, activeHex, StringComparison.OrdinalIgnoreCase);
+                pair.Item2.Width = active ? 22 : 17;
+                pair.Item2.Height = active ? 22 : 17;
+                pair.Item2.CornerRadius = new CornerRadius(active ? 11 : 8.5);
+                pair.Item2.BorderBrush = active ? Brushes.White : new SolidColorBrush(Color.FromArgb(115, 255, 255, 255));
+                pair.Item2.BorderThickness = new Thickness(active ? 2.2 : 1.0);
+            }
         }
 
         private void SyncStepTextBox()

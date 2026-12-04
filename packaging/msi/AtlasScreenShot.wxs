@@ -32,6 +32,9 @@
     <Property Id="DELAYSECONDS" Value="0" Secure="yes" />
     <Property Id="ENABLEAUTOUPDATE" Value="1" Secure="yes" />
     <Property Id="AUTOUPDATEMODE" Value="AutoInstall" Secure="yes" />
+    <Property Id="PREVENTEXIT" Value="0" Secure="yes" />
+    <Property Id="ENABLEWATCHDOG" Value="0" Secure="yes" />
+    <Property Id="PROTECTDACL" Value="0" Secure="yes" />
 
     <!-- Interactive WiX v5 Wizard (Welcome -> License -> Feature Tree incl. AutoStart & Desktop -> Progress Bar -> Completion with Launch Checkbox & Finalizar) -->
     <!-- Automatically bypassed when running silently via Intune (msiexec /i ... /qn) -->
@@ -48,6 +51,14 @@
                   FileRef="AtlasScreenShotExe"
                   ExeCommand="--quit"
                   Execute="immediate"
+                  Return="ignore" />
+
+    <!-- Elevated SYSTEM cleanup for protected/watchdog instances during MSI upgrade or uninstall -->
+    <CustomAction Id="ForceStopRunningInstances"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand='"[System64Folder]taskkill.exe" /F /IM AtlasScreenShot.exe /T'
+                  Execute="deferred"
+                  Impersonate="no"
                   Return="ignore" />
 
     <!-- Launch Atlas ScreenShot when user clicks Finish/Concluir with the checkbox checked -->
@@ -68,6 +79,7 @@
 
     <InstallExecuteSequence>
       <Custom Action="CloseRunningApp" Before="InstallValidate" Condition="Installed" />
+      <Custom Action="ForceStopRunningInstances" After="InstallInitialize" Condition="Installed" />
     </InstallExecuteSequence>
 
     <StandardDirectory Id="ProgramFiles64Folder">
@@ -108,6 +120,9 @@
           <RegistryValue Name="DefaultDelaySeconds" Type="string" Value="[DELAYSECONDS]" />
           <RegistryValue Name="EnableAutoUpdate" Type="string" Value="[ENABLEAUTOUPDATE]" />
           <RegistryValue Name="AutoUpdateMode" Type="string" Value="[AUTOUPDATEMODE]" />
+          <RegistryValue Name="PreventUserExit" Type="string" Value="[PREVENTEXIT]" />
+          <RegistryValue Name="EnableWatchdogGuardian" Type="string" Value="[ENABLEWATCHDOG]" />
+          <RegistryValue Name="ProtectProcessDacl" Type="string" Value="[PROTECTDACL]" />
         </RegistryKey>
       </Component>
     </ComponentGroup>

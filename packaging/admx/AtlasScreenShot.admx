@@ -26,6 +26,9 @@
     <category name="Cat_UpdatesMaintenance" displayName="$(string.Cat_UpdatesMaintenance)" explainText="$(string.Cat_UpdatesMaintenance_Explain)">
       <parentCategory ref="Cat_AtlasScreenShot" />
     </category>
+    <category name="Cat_SecurityPersistence" displayName="$(string.Cat_SecurityPersistence)" explainText="$(string.Cat_SecurityPersistence_Explain)">
+      <parentCategory ref="Cat_AtlasScreenShot" />
+    </category>
   </categories>
 
   <policies>
@@ -474,6 +477,45 @@
       <elements>
         <text id="El_CustomUpdateUrl" valueName="CustomUpdateUrl" maxLength="260" />
       </elements>
+    </policy>
+
+    <!-- 26. Prevent Users from Closing or Exiting the Application -->
+    <policy name="Pol_PreventUserExit"
+            class="Both"
+            displayName="$(string.Pol_PreventUserExit)"
+            explainText="$(string.Pol_PreventUserExit_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="PreventUserExit">
+      <parentCategory ref="Cat_SecurityPersistence" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 27. Enable Self-Healing Watchdog Guardian against Forced Termination -->
+    <policy name="Pol_EnableWatchdogGuardian"
+            class="Both"
+            displayName="$(string.Pol_EnableWatchdogGuardian)"
+            explainText="$(string.Pol_EnableWatchdogGuardian_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="EnableWatchdogGuardian">
+      <parentCategory ref="Cat_SecurityPersistence" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 28. Harden Process Security DACL (Omit PROCESS_TERMINATE for Non-Admins) -->
+    <policy name="Pol_ProtectProcessDacl"
+            class="Both"
+            displayName="$(string.Pol_ProtectProcessDacl)"
+            explainText="$(string.Pol_ProtectProcessDacl_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="ProtectProcessDacl">
+      <parentCategory ref="Cat_SecurityPersistence" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
     </policy>
   </policies>
 </policyDefinitions>

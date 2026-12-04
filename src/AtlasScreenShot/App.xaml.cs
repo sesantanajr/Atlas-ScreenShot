@@ -21,7 +21,7 @@ namespace Atlas.ScreenShot
             get
             {
                 var ver = Assembly.GetExecutingAssembly().GetName().Version;
-                return ver != null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.1.0";
+                return ver != null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.2.0";
             }
         }
 
@@ -57,7 +57,19 @@ namespace Atlas.ScreenShot
 
             ConfigStore.Load();
             Loc.Initialize(ConfigStore.Effective.Language);
+
+            // Companion anti-termination watchdog mode (--watchdog <parentPid>)
+            int watchIdx = Array.FindIndex(args, a => a.Equals("--watchdog", StringComparison.OrdinalIgnoreCase));
+            if (watchIdx >= 0)
+            {
+                int parentPid = (watchIdx + 1 < args.Length && int.TryParse(args[watchIdx + 1], out int parsedPid)) ? parsedPid : -1;
+                int wrc = WatchdogService.RunWatchdogLoop(parentPid);
+                Shutdown(wrc);
+                return;
+            }
+
             ThemeManager.Initialize();
+            SessionEnding += (s, ev) => WatchdogService.NotifySessionEnding();
 
             if (args.Any(a => a.Equals("--status", StringComparison.OrdinalIgnoreCase)))
             {
@@ -125,6 +137,7 @@ namespace Atlas.ScreenShot
 
             _singleInstance.CommandReceived += HandleIpcCommand;
             StartupManager.SyncWithSettings();
+            WatchdogService.SyncGuardianFromMainProcess();
 
             _hotkeyManager = new HotkeyManager();
             _hotkeyManager.HotkeyTriggered += HandleHotkeyAction;
@@ -136,7 +149,7 @@ namespace Atlas.ScreenShot
                 onOpenMainWindow: () => ShowMainWindow(),
                 onOpenSettings: () => ShowMainWindow("capture"),
                 onCheckUpdates: () => ShowMainWindow("updates"),
-                onExitRequested: () => ExitApplication());
+                onExitRequested: () => ExitApplication(internalAuthorized: false));
             _trayService.Initialize();
 
             ConfigStore.SettingsChanged += () =>
@@ -145,6 +158,7 @@ namespace Atlas.ScreenShot
                 Loc.SetLanguage(ConfigStore.Effective.Language);
                 ThemeManager.Apply();
                 StartupManager.SyncWithSettings();
+                WatchdogService.SyncGuardianFromMainProcess();
                 _hotkeyManager?.ReloadBindings();
                 _trayService?.RebuildMenu();
             };
@@ -205,7 +219,7 @@ namespace Atlas.ScreenShot
                 var apply = await UpdateService.DownloadAndApplyUpdateAsync(check.LatestRelease, silent: true);
                 if (apply.Success)
                 {
-                    ExitApplication();
+                    ExitApplication(internalAuthorized: true);
                 }
             }
             else if (eff.AutoUpdateMode == "NotifyOnly")
@@ -228,7 +242,7 @@ namespace Atlas.ScreenShot
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (cmd.Equals("QUIT", StringComparison.OrdinalIgnoreCase))
-                    ExitApplication();
+                    ExitApplication(internalAuthorized: false);
                 else if (cmd.Equals("ACTIVATE", StringComparison.OrdinalIgnoreCase))
                     ShowMainWindow();
                 else if (cmd.StartsWith("CAPTURE:", StringComparison.OrdinalIgnoreCase))
@@ -382,8 +396,18 @@ namespace Atlas.ScreenShot
                 _trayService?.ShowNotification("Atlas ScreenShot", Loc.Get("Editor_Copied"));
         }
 
-        public void ExitApplication()
+        public void ExitApplication(bool internalAuthorized = false)
         {
+            if (!internalAuthorized && ConfigStore.Effective.PreventUserExit && !WatchdogService.IsAuthorizedShutdownAllowed())
+            {
+                _mainWindow?.Hide();
+                return;
+            }
+
+            if (internalAuthorized)
+                WatchdogService.NotifyAuthorizedInternalExit();
+
+            WatchdogService.StopGuardianFromMainProcess();
             _updateTimer?.Stop();
             _hotkeyManager?.Dispose();
             _trayService?.Dispose();
