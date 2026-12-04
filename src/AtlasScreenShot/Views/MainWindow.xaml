@@ -438,7 +438,7 @@
 
                   <Border Style="{StaticResource SettingRow}">
                     <Grid>
-                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="268"/></Grid.ColumnDefinitions>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="316"/></Grid.ColumnDefinitions>
                       <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                         <TextBlock Text="{l:T Settings_DefaultMode}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12.5"/>
                         <TextBlock Text="{l:T Settings_DefaultDelayHint}" Foreground="{DynamicResource Muted}" FontSize="11.5"/>
@@ -456,7 +456,7 @@
 
                   <Border Style="{StaticResource SettingRow}">
                     <Grid>
-                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="268"/></Grid.ColumnDefinitions>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="316"/></Grid.ColumnDefinitions>
                       <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                         <TextBlock Text="{l:T Settings_PostWorkflow}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12.5"/>
                         <TextBlock Text="{l:T Settings_PostWorkflowHint}" Foreground="{DynamicResource Muted}" FontSize="11.5"/>
@@ -472,7 +472,7 @@
 
                   <Border Style="{StaticResource SettingRow}">
                     <Grid>
-                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="268"/></Grid.ColumnDefinitions>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="316"/></Grid.ColumnDefinitions>
                       <TextBlock Text="{l:T Settings_DefaultDelay}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center"/>
                       <DockPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock x:Name="TxtDelayValue" DockPanel.Dock="Right" Width="36" TextAlignment="Right" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}" VerticalAlignment="Center"/>
@@ -483,7 +483,7 @@
 
                   <Border Style="{StaticResource SettingRow}">
                     <Grid>
-                      <Grid.ColumnDefinitions><ColumnDefinition Width="1.95*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="156"/></Grid.ColumnDefinitions>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="1.9*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="178"/></Grid.ColumnDefinitions>
                       <StackPanel Grid.Column="0">
                         <TextBlock Text="{l:T Settings_SaveFolder}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                         <DockPanel>

@@ -239,9 +239,9 @@ namespace Atlas.ScreenShot
             var demoItems = new List<AnnotationItem>
             {
                 new AnnotationItem { Tool = AnnotationTool.Rectangle, Start = new Point(26, 92), End = new Point(594, 166), ColorHex = "#38BDF8", Thickness = 3.0 },
-                new AnnotationItem { Tool = AnnotationTool.Arrow, Start = new Point(445, 255), End = new Point(352, 174), ColorHex = "#F43F5E", Thickness = 3.5 },
-                new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(40, 128), End = new Point(40, 128), ColorHex = "#F43F5E", Thickness = 3.5, StepNumber = 1 },
-                new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(468, 258), End = new Point(468, 258), ColorHex = "#10B981", Thickness = 3.5, StepNumber = 2 }
+                new AnnotationItem { Tool = AnnotationTool.Arrow, Start = new Point(316, 224), End = new Point(256, 174), ColorHex = "#F43F5E", Thickness = 3.5 },
+                new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(24, 128), End = new Point(24, 128), ColorHex = "#F43F5E", Thickness = 3.5, StepNumber = 1 },
+                new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(338, 228), End = new Point(338, 228), ColorHex = "#10B981", Thickness = 3.5, StepNumber = 2 }
             };
 
             editor.ConfigureDemoStudioSnapshot(

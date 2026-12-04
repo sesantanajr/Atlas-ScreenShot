@@ -79,79 +79,79 @@
       </Border>
 
       <!-- Row 1: Primary Studio Annotation & Smart Action Toolbar -->
-      <Border Grid.Row="1" Background="#12151E" BorderBrush="#262C3D" BorderThickness="0,0,0,1" Padding="12,7">
+      <Border Grid.Row="1" Background="#12151E" BorderBrush="#262C3D" BorderThickness="0,0,0,1" Padding="10,6">
         <WrapPanel VerticalAlignment="Center">
-          <ToggleButton x:Name="BtnSelect" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Select" ToolTip="{l:T Tool_Select}">
-            <Path Data="{DynamicResource Geo_Cursor}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <ToggleButton x:Name="BtnSelect" Style="{StaticResource OverlayToolButton}" Width="29" Height="29" Click="Tool_Click" Tag="Select" ToolTip="{l:T Tool_Select}">
+            <Path Data="{DynamicResource Geo_Cursor}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </ToggleButton>
-          <ToggleButton x:Name="BtnSpotlight" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="SpotlightDim" ToolTip="{l:T Tool_SpotlightDim}">
-            <Path Data="{DynamicResource Geo_Spotlight}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <ToggleButton x:Name="BtnSpotlight" Style="{StaticResource OverlayToolButton}" Width="29" Height="29" Click="Tool_Click" Tag="SpotlightDim" ToolTip="{l:T Tool_SpotlightDim}">
+            <Path Data="{DynamicResource Geo_Spotlight}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </ToggleButton>
-          <ToggleButton x:Name="BtnBlur" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Blur" ToolTip="{l:T Tool_Blur}">
-            <Path Data="{DynamicResource Geo_Blur}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <ToggleButton x:Name="BtnBlur" Style="{StaticResource OverlayToolButton}" Width="29" Height="29" Click="Tool_Click" Tag="Blur" ToolTip="{l:T Tool_Blur}">
+            <Path Data="{DynamicResource Geo_Blur}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </ToggleButton>
-          <ToggleButton x:Name="BtnPixelate" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Pixelate" ToolTip="{l:T Tool_Pixelate}">
-            <Path Data="{DynamicResource Geo_Pixelate}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <ToggleButton x:Name="BtnPixelate" Style="{StaticResource OverlayToolButton}" Width="29" Height="29" Click="Tool_Click" Tag="Pixelate" ToolTip="{l:T Tool_Pixelate}">
+            <Path Data="{DynamicResource Geo_Pixelate}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </ToggleButton>
-          <Rectangle Width="1" Height="20" Fill="#24FFFFFF" Margin="5,0"/>
-          <ToggleButton x:Name="BtnArrow" Style="{StaticResource OverlayToolButton}" IsChecked="True" Click="Tool_Click" Tag="Arrow" ToolTip="{l:T Tool_Arrow}">
-            <Path Data="{DynamicResource Geo_Arrow}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <Rectangle Width="1" Height="18" Fill="#24FFFFFF" Margin="4,0"/>
+          <ToggleButton x:Name="BtnArrow" Style="{StaticResource OverlayToolButton}" Width="29" Height="29" IsChecked="True" Click="Tool_Click" Tag="Arrow" ToolTip="{l:T Tool_Arrow}">
+            <Path Data="{DynamicResource Geo_Arrow}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </ToggleButton>
-          <ToggleButton x:Name="BtnRect" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Rectangle" ToolTip="{l:T Tool_Rectangle}">
-            <Path Data="{DynamicResource Geo_Rect}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <ToggleButton x:Name="BtnRect" Style="{StaticResource OverlayToolButton}" Width="29" Height="29" Click="Tool_Click" Tag="Rectangle" ToolTip="{l:T Tool_Rectangle}">
+            <Path Data="{DynamicResource Geo_Rect}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </ToggleButton>
-          <ToggleButton x:Name="BtnEllipse" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Ellipse" ToolTip="{l:T Tool_Ellipse}">
-            <Path Data="{DynamicResource Geo_Circle}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <ToggleButton x:Name="BtnEllipse" Style="{StaticResource OverlayToolButton}" Width="29" Height="29" Click="Tool_Click" Tag="Ellipse" ToolTip="{l:T Tool_Ellipse}">
+            <Path Data="{DynamicResource Geo_Circle}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </ToggleButton>
-          <ToggleButton x:Name="BtnLine" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Line" ToolTip="{l:T Tool_Line}">
-            <Path Data="{DynamicResource Geo_Line}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <ToggleButton x:Name="BtnLine" Style="{StaticResource OverlayToolButton}" Width="29" Height="29" Click="Tool_Click" Tag="Line" ToolTip="{l:T Tool_Line}">
+            <Path Data="{DynamicResource Geo_Line}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </ToggleButton>
-          <ToggleButton x:Name="BtnMeasure" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Measure" ToolTip="{l:T Tool_Measure}">
-            <Path Data="{DynamicResource Geo_Ruler}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <ToggleButton x:Name="BtnMeasure" Style="{StaticResource OverlayToolButton}" Width="29" Height="29" Click="Tool_Click" Tag="Measure" ToolTip="{l:T Tool_Measure}">
+            <Path Data="{DynamicResource Geo_Ruler}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </ToggleButton>
-          <ToggleButton x:Name="BtnPen" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Pen" ToolTip="{l:T Tool_Pen}">
-            <Path Data="{DynamicResource Geo_Pen}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <ToggleButton x:Name="BtnPen" Style="{StaticResource OverlayToolButton}" Width="29" Height="29" Click="Tool_Click" Tag="Pen" ToolTip="{l:T Tool_Pen}">
+            <Path Data="{DynamicResource Geo_Pen}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </ToggleButton>
-          <ToggleButton x:Name="BtnHighlight" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Highlighter" ToolTip="{l:T Tool_Highlighter}">
-            <Path Data="{DynamicResource Geo_Highlight}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <ToggleButton x:Name="BtnHighlight" Style="{StaticResource OverlayToolButton}" Width="29" Height="29" Click="Tool_Click" Tag="Highlighter" ToolTip="{l:T Tool_Highlighter}">
+            <Path Data="{DynamicResource Geo_Highlight}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </ToggleButton>
-          <ToggleButton x:Name="BtnText" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="Text" ToolTip="{l:T Tool_Text}">
-            <Path Data="{DynamicResource Geo_Text}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <ToggleButton x:Name="BtnText" Style="{StaticResource OverlayToolButton}" Width="29" Height="29" Click="Tool_Click" Tag="Text" ToolTip="{l:T Tool_Text}">
+            <Path Data="{DynamicResource Geo_Text}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </ToggleButton>
-          <ToggleButton x:Name="BtnStep" Style="{StaticResource OverlayToolButton}" Click="Tool_Click" Tag="StepMarker" ToolTip="{l:T Tool_StepMarker}">
-            <TextBlock Text="1·2" FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/>
+          <ToggleButton x:Name="BtnStep" Style="{StaticResource OverlayToolButton}" Width="29" Height="29" Click="Tool_Click" Tag="StepMarker" ToolTip="{l:T Tool_StepMarker}">
+            <TextBlock Text="1·2" FontWeight="Bold" FontSize="10.5" VerticalAlignment="Center"/>
           </ToggleButton>
 
-          <Border Background="#1A1F2E" BorderBrush="#2F374C" BorderThickness="1" CornerRadius="7" Padding="5,2" Margin="6,0" VerticalAlignment="Center">
+          <Border Background="#1A1F2E" BorderBrush="#2F374C" BorderThickness="1" CornerRadius="7" Padding="4,2" Margin="4,0" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <TextBlock Text="#" Foreground="#9EB4FF" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" Margin="2,0,4,0"/>
-              <Button Style="{StaticResource OverlayActionButton}" Width="20" Height="20" MinWidth="20" Padding="0" Click="StepMinus_Click" Content="-"/>
-              <TextBox x:Name="TxtStepNum" Width="30" Height="20" Text="1" Foreground="#FFFFFF" Background="#0D1018"
+              <TextBlock Text="#" Foreground="#9EB4FF" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center" Margin="2,0,3,0"/>
+              <Button Style="{StaticResource OverlayActionButton}" Width="18" Height="18" MinWidth="18" Padding="0" Click="StepMinus_Click" Content="-"/>
+              <TextBox x:Name="TxtStepNum" Width="26" Height="18" Text="1" Foreground="#FFFFFF" Background="#0D1018"
                        BorderBrush="#4F6BF6" BorderThickness="1" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                       FontWeight="Bold" FontSize="11.5" TextChanged="TxtStepNum_TextChanged"/>
-              <Button Style="{StaticResource OverlayActionButton}" Width="20" Height="20" MinWidth="20" Padding="0" Click="StepPlus_Click" Content="+"/>
+                       FontWeight="Bold" FontSize="11" TextChanged="TxtStepNum_TextChanged"/>
+              <Button Style="{StaticResource OverlayActionButton}" Width="18" Height="18" MinWidth="18" Padding="0" Click="StepPlus_Click" Content="+"/>
             </StackPanel>
           </Border>
 
-          <Rectangle Width="1" Height="20" Fill="#24FFFFFF" Margin="5,0"/>
+          <Rectangle Width="1" Height="18" Fill="#24FFFFFF" Margin="4,0"/>
           <StackPanel x:Name="ColorSwatches" Orientation="Horizontal" VerticalAlignment="Center"/>
 
-          <Rectangle Width="1" Height="20" Fill="#24FFFFFF" Margin="5,0"/>
-          <Button Style="{StaticResource OverlayActionButton}" Width="31" Height="31" MinWidth="31" Padding="0" Click="Undo_Click" ToolTip="{l:T Tool_Undo}">
-            <Path Data="{DynamicResource Geo_Undo}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <Rectangle Width="1" Height="18" Fill="#24FFFFFF" Margin="4,0"/>
+          <Button Style="{StaticResource OverlayActionButton}" Width="29" Height="29" MinWidth="29" Padding="0" Click="Undo_Click" ToolTip="{l:T Tool_Undo}">
+            <Path Data="{DynamicResource Geo_Undo}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </Button>
-          <Button Style="{StaticResource OverlayActionButton}" Width="31" Height="31" MinWidth="31" Padding="0" Click="Redo_Click" ToolTip="{l:T Tool_Redo}">
-            <Path Data="{DynamicResource Geo_Redo}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <Button Style="{StaticResource OverlayActionButton}" Width="29" Height="29" MinWidth="29" Padding="0" Click="Redo_Click" ToolTip="{l:T Tool_Redo}">
+            <Path Data="{DynamicResource Geo_Redo}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </Button>
-          <Button Style="{StaticResource OverlayActionButton}" Width="31" Height="31" MinWidth="31" Padding="0" Click="Clear_Click" ToolTip="{l:T Tool_Clear}">
-            <Path Data="{DynamicResource Geo_Trash}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <Button Style="{StaticResource OverlayActionButton}" Width="29" Height="29" MinWidth="29" Padding="0" Click="Clear_Click" ToolTip="{l:T Tool_Clear}">
+            <Path Data="{DynamicResource Geo_Trash}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </Button>
-          <Rectangle Width="1" Height="20" Fill="#24FFFFFF" Margin="5,0"/>
-          <Button x:Name="BtnOcr" Style="{StaticResource OverlayActionButton}" Height="31" Padding="7,0" Click="Ocr_Click" ToolTip="{l:T Tool_Ocr}">
-            <TextBlock Text="OCR" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+          <Rectangle Width="1" Height="18" Fill="#24FFFFFF" Margin="4,0"/>
+          <Button x:Name="BtnOcr" Style="{StaticResource OverlayActionButton}" Height="29" Padding="6,0" Click="Ocr_Click" ToolTip="{l:T Tool_Ocr}">
+            <TextBlock Text="OCR" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
           </Button>
-          <Button x:Name="BtnQr" Style="{StaticResource OverlayActionButton}" Width="31" Height="31" MinWidth="31" Padding="0" Click="Qr_Click" ToolTip="{l:T Tool_Qr}">
-            <Path Data="{DynamicResource Geo_Qr}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
+          <Button x:Name="BtnQr" Style="{StaticResource OverlayActionButton}" Width="29" Height="29" MinWidth="29" Padding="0" Click="Qr_Click" ToolTip="{l:T Tool_Qr}">
+            <Path Data="{DynamicResource Geo_Qr}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </Button>
         </WrapPanel>
       </Border>
@@ -197,18 +197,23 @@
 
         <!-- Inline OCR / QR Result Drawer -->
         <Border x:Name="InspectorDrawer" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16"
-                Width="370" Background="{DynamicResource GlassDockBg}" BorderBrush="{DynamicResource GlassBorderBrush}"
+                Width="396" Background="{DynamicResource GlassDockBg}" BorderBrush="{DynamicResource GlassBorderBrush}"
                 BorderThickness="1" CornerRadius="12" Padding="12,10" Effect="{DynamicResource PopShadow}">
           <StackPanel>
-            <DockPanel Margin="0,0,0,7">
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Grid Margin="0,0,0,7">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock x:Name="TxtInspectorTitle" Grid.Column="0" Foreground="#FFFFFF" FontSize="12" FontWeight="SemiBold"
+                         VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Style="{StaticResource PrimaryButton}" MinHeight="24" Height="24" Padding="9,0" FontSize="11" Margin="0,0,5,0" Click="CopyInspector_Click" Content="{l:T Home_Copy}"/>
                 <Button Style="{StaticResource OverlayActionButton}" Width="24" Height="24" MinWidth="24" Padding="0" Click="CloseInspector_Click">
                   <Path Data="{DynamicResource Geo_Close}" Style="{StaticResource VectorIcon}" Width="11" Height="11"/>
                 </Button>
               </StackPanel>
-              <TextBlock x:Name="TxtInspectorTitle" Foreground="#FFFFFF" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            </DockPanel>
+            </Grid>
             <TextBox x:Name="TxtInspectorBody" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="130" VerticalScrollBarVisibility="Auto"
                      Background="#14FFFFFF" Foreground="#F1F5F9" BorderBrush="#28FFFFFF" BorderThickness="1" Padding="8,6"
                      FontFamily="{StaticResource MonoFont}" FontSize="11.5"/>
