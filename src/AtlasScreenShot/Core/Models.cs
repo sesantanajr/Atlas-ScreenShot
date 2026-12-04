@@ -42,7 +42,7 @@ namespace Atlas.ScreenShot.Core
     {
         public string Language { get; set; } = "Auto";
         public string ThemeMode { get; set; } = "System";
-        public string AccentColor { get; set; } = "#3B82F6";
+        public string AccentColor { get; set; } = "#4F6BF6";
 
         public bool StartWithWindows { get; set; } = true;
         public bool StartMinimizedInTray { get; set; } = true;
@@ -94,6 +94,7 @@ namespace Atlas.ScreenShot.Core
         public string UpdateChannel { get; set; } = "Stable";
         public string CustomUpdateUrl { get; set; } = string.Empty;
         public string LastUpdateCheckUtc { get; set; } = string.Empty;
+        public string LastAttemptedAutoUpdateVersion { get; set; } = string.Empty;
 
         // v1.2.0: Corporate Persistence & Anti-Termination Policies
         public bool PreventUserExit { get; set; } = false;

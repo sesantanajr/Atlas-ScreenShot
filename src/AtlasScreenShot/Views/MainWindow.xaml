@@ -40,11 +40,16 @@
             </StackPanel>
 
             <!-- Primary CTA Button -->
-            <Button Style="{StaticResource PrimaryButton}" Height="41" WindowChrome.IsHitTestVisibleInChrome="True" Click="QuickCaptureCta_Click">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE722;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
-                <TextBlock Text="{l:T Sidebar_QuickCapture}" FontWeight="SemiBold"/>
-              </StackPanel>
+            <Button Style="{StaticResource PrimaryButton}" Height="42" Padding="14,0" HorizontalContentAlignment="Stretch" WindowChrome.IsHitTestVisibleInChrome="True" Click="QuickCaptureCta_Click">
+              <DockPanel LastChildFill="True">
+                <Border DockPanel.Dock="Right" Background="#28FFFFFF" CornerRadius="5" Padding="6,2" VerticalAlignment="Center" Margin="6,0,0,0">
+                  <TextBlock Text="PrtSc" Foreground="#FFFFFF" FontSize="10" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold"/>
+                </Border>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                  <Path Data="{DynamicResource Geo_Camera}" Style="{StaticResource VectorIcon}" Width="16" Height="16" Stroke="#FFFFFF" Margin="0,0,8,0"/>
+                  <TextBlock Text="{l:T Sidebar_QuickCapture}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+              </DockPanel>
             </Button>
           </StackPanel>
 
@@ -52,7 +57,7 @@
           <StackPanel DockPanel.Dock="Bottom">
             <Border x:Name="SidebarPolicyCard" CornerRadius="11" Background="{DynamicResource SidebarCard}" BorderBrush="{DynamicResource SidebarLine}" BorderThickness="1" Padding="11,9" Margin="0,0,0,10">
               <StackPanel Orientation="Horizontal">
-                <TextBlock x:Name="SidebarPolicyIcon" Text="&#xE83D;" Style="{StaticResource Icon}" Foreground="#7DD3FC" Margin="0,0,9,0"/>
+                <Path x:Name="SidebarPolicyIcon" Data="{DynamicResource Geo_Shield}" Style="{StaticResource VectorIcon}" Width="15" Height="15" Stroke="#7DD3FC" Margin="0,0,9,0"/>
                 <TextBlock x:Name="SidebarPolicyText" Text="{l:T Sidebar_PolicyLocal}" Foreground="{DynamicResource SidebarText}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
               </StackPanel>
             </Border>
@@ -72,7 +77,7 @@
               <Border Grid.Column="1" Width="36" Height="36" CornerRadius="9" Background="{DynamicResource SidebarCard}" BorderBrush="{DynamicResource SidebarLine}" BorderThickness="1">
                 <Button Style="{StaticResource OverlayActionButton}" Width="34" Height="34" MinWidth="34" Padding="0" Margin="0"
                         Click="ToggleTheme_Click" ToolTip="{l:T Sidebar_ThemeTip}">
-                  <TextBlock x:Name="TxtThemeIcon" Text="&#xE708;" Style="{StaticResource Icon}" Foreground="#E2BC70"/>
+                  <Path x:Name="PathThemeIcon" Data="{DynamicResource Geo_Sun}" Style="{StaticResource VectorIcon}" Width="15" Height="15" Stroke="#E2BC70"/>
                 </Button>
               </Border>
             </Grid>
@@ -82,44 +87,44 @@
           <StackPanel Margin="0,4,0,12">
             <RadioButton x:Name="NavCapture" Style="{StaticResource SidebarNavButton}" IsChecked="True" Checked="Nav_Checked" Tag="home">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE722;" Style="{StaticResource Icon}" Width="22" Margin="0,0,10,0"/>
+                <Path Data="{DynamicResource Geo_Camera}" Style="{StaticResource VectorIcon}" Width="16" Height="16" Margin="2,0,12,0"/>
                 <TextBlock Text="{l:T Nav_Capture}" VerticalAlignment="Center"/>
               </StackPanel>
             </RadioButton>
             <RadioButton x:Name="NavCaptureSettings" Style="{StaticResource SidebarNavButton}" Checked="Nav_Checked" Tag="capture">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE916;" Style="{StaticResource Icon}" Width="22" Margin="0,0,10,0"/>
+                <Path Data="{DynamicResource Geo_Timer}" Style="{StaticResource VectorIcon}" Width="16" Height="16" Margin="2,0,12,0"/>
                 <TextBlock Text="{l:T Nav_CaptureSettings}" VerticalAlignment="Center"/>
               </StackPanel>
             </RadioButton>
             <RadioButton x:Name="NavHotkeys" Style="{StaticResource SidebarNavButton}" Checked="Nav_Checked" Tag="hotkeys">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE765;" Style="{StaticResource Icon}" Width="22" Margin="0,0,10,0"/>
+                <Path Data="{DynamicResource Geo_Keyboard}" Style="{StaticResource VectorIcon}" Width="16" Height="16" Margin="2,0,12,0"/>
                 <TextBlock Text="{l:T Nav_Hotkeys}" VerticalAlignment="Center"/>
               </StackPanel>
             </RadioButton>
             <RadioButton x:Name="NavAnnotations" Style="{StaticResource SidebarNavButton}" Checked="Nav_Checked" Tag="annotations">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xEE56;" Style="{StaticResource Icon}" Width="22" Margin="0,0,10,0"/>
+                <Path Data="{DynamicResource Geo_Pen}" Style="{StaticResource VectorIcon}" Width="16" Height="16" Margin="2,0,12,0"/>
                 <TextBlock Text="{l:T Nav_Annotations}" VerticalAlignment="Center"/>
               </StackPanel>
             </RadioButton>
             <RadioButton x:Name="NavAppearance" Style="{StaticResource SidebarNavButton}" Checked="Nav_Checked" Tag="appearance">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE790;" Style="{StaticResource Icon}" Width="22" Margin="0,0,10,0"/>
+                <Path Data="{DynamicResource Geo_Palette}" Style="{StaticResource VectorIcon}" Width="16" Height="16" Margin="2,0,12,0"/>
                 <TextBlock Text="{l:T Nav_Appearance}" VerticalAlignment="Center"/>
               </StackPanel>
             </RadioButton>
             <RadioButton x:Name="NavUpdatesIntune" Style="{StaticResource SidebarNavButton}" Checked="Nav_Checked" Tag="updates">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE895;" Style="{StaticResource Icon}" Width="22" Margin="0,0,10,0"/>
+                <Path Data="{DynamicResource Geo_Refresh}" Style="{StaticResource VectorIcon}" Width="16" Height="16" Margin="2,0,12,0"/>
                 <TextBlock Text="{l:T Nav_UpdatesIntune}" VerticalAlignment="Center"/>
               </StackPanel>
             </RadioButton>
             <Rectangle Height="1" Fill="{DynamicResource SidebarLine}" Margin="4,8"/>
             <RadioButton x:Name="NavAbout" Style="{StaticResource SidebarNavButton}" Checked="Nav_Checked" Tag="about">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE946;" Style="{StaticResource Icon}" Width="22" Margin="0,0,10,0"/>
+                <Path Data="{DynamicResource Geo_Info}" Style="{StaticResource VectorIcon}" Width="16" Height="16" Margin="2,0,12,0"/>
                 <TextBlock Text="{l:T Nav_About}" VerticalAlignment="Center"/>
               </StackPanel>
             </RadioButton>
@@ -151,7 +156,7 @@
             </Border>
             <Border x:Name="ChipProtected" Visibility="Collapsed" Background="{DynamicResource WarningSoft}" BorderBrush="{DynamicResource Warning}" BorderThickness="1" CornerRadius="11" Padding="10,3" Margin="0,0,8,0">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource Warning}" Margin="0,0,5,0"/>
+                <Path Data="{DynamicResource Geo_Shield}" Style="{StaticResource VectorIcon}" Width="12" Height="12" Stroke="{DynamicResource Warning}" Margin="0,0,5,0"/>
                 <TextBlock Text="{l:T Header_ProtectedOn}" Foreground="{DynamicResource Warning}" FontSize="11.5" FontWeight="SemiBold"/>
               </StackPanel>
             </Border>
@@ -163,13 +168,13 @@
           <!-- Custom Caption Controls -->
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
             <Button Style="{StaticResource CaptionButton}" Click="Minimize_Click" ToolTip="Minimizar">
-              <TextBlock Text="&#xE921;" Style="{StaticResource Icon}" FontSize="11"/>
+              <Path Data="{DynamicResource Geo_Minimize}" Style="{StaticResource VectorIcon}" Width="12" Height="12"/>
             </Button>
             <Button Style="{StaticResource CaptionButton}" Click="Maximize_Click" ToolTip="Maximizar">
-              <TextBlock Text="&#xE922;" Style="{StaticResource Icon}" FontSize="11"/>
+              <Path Data="{DynamicResource Geo_Maximize}" Style="{StaticResource VectorIcon}" Width="11" Height="11"/>
             </Button>
             <Button Style="{StaticResource CloseCaptionButton}" Click="CloseWindow_Click" ToolTip="Fechar">
-              <TextBlock Text="&#xE8BB;" Style="{StaticResource Icon}" FontSize="11"/>
+              <Path Data="{DynamicResource Geo_Close}" Style="{StaticResource VectorIcon}" Width="12" Height="12"/>
             </Button>
           </StackPanel>
         </DockPanel>
@@ -183,7 +188,7 @@
             <Border x:Name="PolicyBanner" Visibility="Collapsed" CornerRadius="12" Background="{DynamicResource InfoSoft}"
                     BorderBrush="{DynamicResource InfoLine}" BorderThickness="1" Padding="14,11" Margin="0,0,0,16">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" Foreground="{DynamicResource InfoText}" Margin="0,0,10,0"/>
+                <Path Data="{DynamicResource Geo_Shield}" Style="{StaticResource VectorIcon}" Width="18" Height="18" Stroke="{DynamicResource InfoText}" Margin="0,0,11,0"/>
                 <StackPanel>
                   <TextBlock Text="{l:T Policy_BannerTitle}" FontWeight="SemiBold" Foreground="{DynamicResource InfoText}" FontSize="13"/>
                   <TextBlock x:Name="TxtPolicyBannerDetail" Foreground="{DynamicResource Ink2}" FontSize="12" TextWrapping="Wrap"/>
@@ -196,16 +201,24 @@
               <TextBlock Text="{l:T Home_Title}" Style="{StaticResource PageTitle}"/>
               <TextBlock x:Name="TxtHomeSubtitle" Style="{StaticResource MutedText}" Margin="0,4,0,16"/>
 
-              <!-- Quick 1-Click Controls Card (Timer Pills, Step Stepper, Cursor Chip & Color Picker) -->
-              <Border Style="{StaticResource SectionCard}" Padding="18,15">
+              <!-- Quick 1-Click Controls Card (Timer Pills, Step Stepper, Cursor Chip, Paste & Edit, Color Picker) -->
+              <Border Style="{StaticResource SectionCard}" Padding="20,16">
                 <StackPanel>
-                  <DockPanel Margin="0,0,0,12">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" VerticalAlignment="Center" MinHeight="34" Padding="14,6" Click="ColorPicker_Click" ToolTip="{l:T Mode_ColorPickerDesc}">
-                      <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xEF3C;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brand}" Margin="0,0,7,0"/>
-                        <TextBlock Text="{l:T Mode_ColorPicker}" FontSize="12.5"/>
-                      </StackPanel>
-                    </Button>
+                  <DockPanel Margin="0,0,0,14">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                      <Button Style="{StaticResource SecondaryButton}" MinHeight="34" Padding="13,6" Margin="0,0,8,0" Click="PasteEdit_Click" ToolTip="Ctrl+V">
+                        <StackPanel Orientation="Horizontal">
+                          <Path Data="{DynamicResource Geo_Paste}" Style="{StaticResource VectorIcon}" Width="14" Height="14" Stroke="{DynamicResource BrandText}" Margin="0,0,7,0"/>
+                          <TextBlock Text="{l:T Home_PasteEdit}" FontSize="12.5"/>
+                        </StackPanel>
+                      </Button>
+                      <Button Style="{StaticResource SecondaryButton}" MinHeight="34" Padding="13,6" Click="ColorPicker_Click" ToolTip="{l:T Mode_ColorPickerDesc}">
+                        <StackPanel Orientation="Horizontal">
+                          <Path Data="{DynamicResource Geo_Eyedropper}" Style="{StaticResource VectorIcon}" Width="14" Height="14" Stroke="{DynamicResource BrandText}" Margin="0,0,7,0"/>
+                          <TextBlock Text="{l:T Mode_ColorPicker}" FontSize="12.5"/>
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
                     <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
                       <TextBlock Text="{l:T Home_QuickControls}" Style="{StaticResource H3}"/>
                       <TextBlock Text="{l:T App_Tagline}" Style="{StaticResource MutedText}" Margin="0,2,0,0"/>
@@ -234,7 +247,7 @@
                     <!-- 1-Click Include Cursor Chip -->
                     <ToggleButton x:Name="ChkQuickCursor" Style="{StaticResource QuickChipToggle}" Margin="0,0,0,4" Click="QuickCursor_Click">
                       <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE8B0;" Style="{StaticResource Icon}" FontSize="12.5" Margin="0,0,6,0"/>
+                        <Path Data="{DynamicResource Geo_CursorArrow}" Style="{StaticResource VectorIcon}" Width="13" Height="13" Margin="0,0,6,0"/>
                         <TextBlock Text="{l:T Home_QuickCursor}" VerticalAlignment="Center"/>
                       </StackPanel>
                     </ToggleButton>
@@ -242,13 +255,13 @@
                 </StackPanel>
               </Border>
 
-              <!-- 6 Capture Mode Cards with Shortcut KBD Pills -->
+              <!-- 6 Capture Mode Cards with Crisp SVG Vector Icons & Shortcut KBD Pills -->
               <UniformGrid Columns="3" Margin="-6,0,-6,12">
                 <Button Style="{StaticResource ModeCardButton}" Margin="6" Click="ModeCard_Click" Tag="Region">
                   <StackPanel>
-                    <DockPanel Margin="0,0,0,10">
-                      <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrandSoft}">
-                        <TextBlock Text="&#xE739;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brand}" FontSize="18"/>
+                    <DockPanel Margin="0,0,0,12">
+                      <Border Width="40" Height="40" CornerRadius="12" Background="{DynamicResource BrandSoft}" BorderBrush="#264F6BF6" BorderThickness="1">
+                        <Path Data="{DynamicResource Geo_Region}" Style="{StaticResource VectorIcon}" Width="18" Height="18" Stroke="{DynamicResource BrandText}"/>
                       </Border>
                       <Border DockPanel.Dock="Right" Style="{StaticResource KbdPill}" HorizontalAlignment="Right">
                         <TextBlock x:Name="KbdRegion" Text="PrintScreen" Foreground="{DynamicResource Muted}" FontSize="10.5" FontFamily="{StaticResource MonoFont}"/>
@@ -260,9 +273,9 @@
                 </Button>
                 <Button Style="{StaticResource ModeCardButton}" Margin="6" Click="ModeCard_Click" Tag="Circular">
                   <StackPanel>
-                    <DockPanel Margin="0,0,0,10">
-                      <Border Width="38" Height="38" CornerRadius="10" Background="#1C06B6D4">
-                        <TextBlock Text="&#xEA3A;" Style="{StaticResource Icon}" Foreground="#06B6D4" FontSize="18"/>
+                    <DockPanel Margin="0,0,0,12">
+                      <Border Width="40" Height="40" CornerRadius="12" Background="#1C06B6D4" BorderBrush="#2E06B6D4" BorderThickness="1">
+                        <Path Data="{DynamicResource Geo_Circle}" Style="{StaticResource VectorIcon}" Width="18" Height="18" Stroke="#22D3EE"/>
                       </Border>
                       <Border DockPanel.Dock="Right" Style="{StaticResource KbdPill}" HorizontalAlignment="Right">
                         <TextBlock x:Name="KbdCircular" Text="Ctrl+Shift+C" Foreground="{DynamicResource Muted}" FontSize="10.5" FontFamily="{StaticResource MonoFont}"/>
@@ -274,9 +287,9 @@
                 </Button>
                 <Button Style="{StaticResource ModeCardButton}" Margin="6" Click="ModeCard_Click" Tag="Window">
                   <StackPanel>
-                    <DockPanel Margin="0,0,0,10">
-                      <Border Width="38" Height="38" CornerRadius="10" Background="#1C8B5CF6">
-                        <TextBlock Text="&#xE737;" Style="{StaticResource Icon}" Foreground="#8B5CF6" FontSize="18"/>
+                    <DockPanel Margin="0,0,0,12">
+                      <Border Width="40" Height="40" CornerRadius="12" Background="#1C8B5CF6" BorderBrush="#2E8B5CF6" BorderThickness="1">
+                        <Path Data="{DynamicResource Geo_Window}" Style="{StaticResource VectorIcon}" Width="18" Height="18" Stroke="#A78BFA"/>
                       </Border>
                       <Border DockPanel.Dock="Right" Style="{StaticResource KbdPill}" HorizontalAlignment="Right">
                         <TextBlock x:Name="KbdWindow" Text="Alt+Print" Foreground="{DynamicResource Muted}" FontSize="10.5" FontFamily="{StaticResource MonoFont}"/>
@@ -288,9 +301,9 @@
                 </Button>
                 <Button Style="{StaticResource ModeCardButton}" Margin="6" Click="ModeCard_Click" Tag="Monitor">
                   <StackPanel>
-                    <DockPanel Margin="0,0,0,10">
-                      <Border Width="38" Height="38" CornerRadius="10" Background="#1C10B981">
-                        <TextBlock Text="&#xE7F4;" Style="{StaticResource Icon}" Foreground="#10B981" FontSize="18"/>
+                    <DockPanel Margin="0,0,0,12">
+                      <Border Width="40" Height="40" CornerRadius="12" Background="#1C10B981" BorderBrush="#2E10B981" BorderThickness="1">
+                        <Path Data="{DynamicResource Geo_Monitor}" Style="{StaticResource VectorIcon}" Width="18" Height="18" Stroke="#34D399"/>
                       </Border>
                       <Border DockPanel.Dock="Right" Style="{StaticResource KbdPill}" HorizontalAlignment="Right">
                         <TextBlock x:Name="KbdMonitor" Text="Ctrl+Alt+PrtSc" Foreground="{DynamicResource Muted}" FontSize="10.5" FontFamily="{StaticResource MonoFont}"/>
@@ -302,9 +315,9 @@
                 </Button>
                 <Button Style="{StaticResource ModeCardButton}" Margin="6" Click="ModeCard_Click" Tag="FullScreen">
                   <StackPanel>
-                    <DockPanel Margin="0,0,0,10">
-                      <Border Width="38" Height="38" CornerRadius="10" Background="#1CD99B26">
-                        <TextBlock Text="&#xE740;" Style="{StaticResource Icon}" Foreground="#D99B26" FontSize="18"/>
+                    <DockPanel Margin="0,0,0,12">
+                      <Border Width="40" Height="40" CornerRadius="12" Background="#1CD99B26" BorderBrush="#2ED99B26" BorderThickness="1">
+                        <Path Data="{DynamicResource Geo_AllScreens}" Style="{StaticResource VectorIcon}" Width="18" Height="18" Stroke="#F59E0B"/>
                       </Border>
                       <Border DockPanel.Dock="Right" Style="{StaticResource KbdPill}" HorizontalAlignment="Right">
                         <TextBlock x:Name="KbdFull" Text="Ctrl+Print" Foreground="{DynamicResource Muted}" FontSize="10.5" FontFamily="{StaticResource MonoFont}"/>
@@ -316,9 +329,9 @@
                 </Button>
                 <Button Style="{StaticResource ModeCardButton}" Margin="6" Click="ModeCard_Click" Tag="Freeform">
                   <StackPanel>
-                    <DockPanel Margin="0,0,0,10">
-                      <Border Width="38" Height="38" CornerRadius="10" Background="#1CEF4444">
-                        <TextBlock Text="&#xEE56;" Style="{StaticResource Icon}" Foreground="#EF4444" FontSize="18"/>
+                    <DockPanel Margin="0,0,0,12">
+                      <Border Width="40" Height="40" CornerRadius="12" Background="#1CF43F5E" BorderBrush="#2EF43F5E" BorderThickness="1">
+                        <Path Data="{DynamicResource Geo_Lasso}" Style="{StaticResource VectorIcon}" Width="18" Height="18" Stroke="#FB7185"/>
                       </Border>
                       <Border DockPanel.Dock="Right" Style="{StaticResource KbdPill}" HorizontalAlignment="Right">
                         <TextBlock Text="Lasso" Foreground="{DynamicResource Muted}" FontSize="10.5" FontFamily="{StaticResource MonoFont}"/>
@@ -335,9 +348,21 @@
                 <StackPanel>
                   <DockPanel Margin="0,0,0,12">
                     <TextBlock Text="{l:T Home_RecentTitle}" Style="{StaticResource H2}" VerticalAlignment="Center"/>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" Click="OpenSaveFolder_Click" Content="{l:T Home_OpenFolder}"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" Click="OpenSaveFolder_Click">
+                      <StackPanel Orientation="Horizontal">
+                        <Path Data="{DynamicResource Geo_Folder}" Style="{StaticResource VectorIcon}" Width="14" Height="14" Margin="0,0,7,0"/>
+                        <TextBlock Text="{l:T Home_OpenFolder}"/>
+                      </StackPanel>
+                    </Button>
                   </DockPanel>
-                  <TextBlock x:Name="TxtRecentEmpty" Text="{l:T Home_RecentEmpty}" Style="{StaticResource MutedText}"/>
+                  <Border x:Name="RecentEmptyCard" CornerRadius="12" Background="{DynamicResource Subtle}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="18,16">
+                    <DockPanel>
+                      <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrandSoft}" Margin="0,0,14,0" VerticalAlignment="Center">
+                        <Path Data="{DynamicResource Geo_Camera}" Style="{StaticResource VectorIcon}" Width="17" Height="17" Stroke="{DynamicResource BrandText}"/>
+                      </Border>
+                      <TextBlock x:Name="TxtRecentEmpty" Text="{l:T Home_RecentEmpty}" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                  </Border>
                   <ItemsControl x:Name="RecentList">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>

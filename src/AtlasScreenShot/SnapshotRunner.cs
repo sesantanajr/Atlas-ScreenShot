@@ -230,7 +230,7 @@ namespace Atlas.ScreenShot
                     new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(188, 180), End = new Point(188, 180), ColorHex = "#F43F5E", Thickness = 3.5, StepNumber = 3 },
                     new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(564, 406), End = new Point(564, 406), ColorHex = "#FB923C", Thickness = 3.5, StepNumber = 4 },
                     new AnnotationItem { Tool = AnnotationTool.StepMarker, Start = new Point(844, 314), End = new Point(844, 314), ColorHex = "#10B981", Thickness = 3.5, StepNumber = 5 },
-                    new AnnotationItem { Tool = AnnotationTool.Text, Start = new Point(224, 394), ColorHex = "#4F46E5", FontSize = 14, Text = "MSI + ADMX Intune" }
+                    new AnnotationItem { Tool = AnnotationTool.Text, Start = new Point(224, 394), ColorHex = "#4F46E5", FontSize = 14, Text = "SkiaSharp + OCR" }
                 };
 
                 overlay.ConfigureDemoSnapshot(selRect, demoItems, displayNextStep: 6);
@@ -254,18 +254,18 @@ namespace Atlas.ScreenShot
             {
                 dc.DrawRectangle(new LinearGradientBrush(Color.FromRgb(12, 22, 46), Color.FromRgb(22, 48, 92), 45), null, new Rect(0, 0, w, h));
 
-                // Simulated Microsoft Intune Admin Center window
+                // Simulated modern SaaS Workspace window (clean product showcase)
                 var winRect = new Rect(44, 42, 932, 540);
                 dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(248, 250, 252)), new Pen(new SolidColorBrush(Color.FromRgb(203, 213, 225)), 1), winRect, 12, 12);
 
                 // Top header bar
                 dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(15, 23, 42)), null, new Rect(44, 42, 932, 48), 12, 12);
-                DrawDemoText(dc, "Microsoft Intune admin center  ·  Apps > Windows > Atlas ScreenShot", 68, 57, 14, Colors.White, FontWeights.SemiBold);
-                DrawDemoText(dc, "Tenant ID: 8a365f40-xxxx-4e2b-9a15-j365", 614, 59, 12.5, Color.FromRgb(148, 163, 184), FontWeights.Normal);
+                DrawDemoText(dc, "Atlas Cloud Studio  ·  Projetos > Arquitetura > Release 1.2.1", 68, 57, 14, Colors.White, FontWeights.SemiBold);
+                DrawDemoText(dc, "API Token: sk_live_8a365f40_xxxx_4e2b_j365", 614, 59, 12.5, Color.FromRgb(148, 163, 184), FontWeights.Normal);
 
                 // Left nav rail
                 dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(241, 245, 249)), null, new Rect(44, 90, 178, 492));
-                string[] navs = { "Home", "Dashboard", "Devices", "Apps (MSI)", "Policies (ADMX)", "Endpoint security", "Reports" };
+                string[] navs = { "Visão Geral", "Painéis", "Capturas", "Releases", "Políticas ADMX", "Segurança", "Relatórios" };
                 for (int i = 0; i < navs.Length; i++)
                 {
                     if (i == 3) dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(219, 234, 254)), null, new Rect(54, 112 + i * 38, 158, 32), 7, 7);
@@ -273,21 +273,21 @@ namespace Atlas.ScreenShot
                 }
 
                 // Content area cards
-                DrawDemoText(dc, "Atlas ScreenShot 1.2.1 — Self-Contained .NET 8 Studio & Intune", 248, 110, 18, Color.FromRgb(15, 23, 42), FontWeights.Bold);
-                DrawDemoText(dc, "Managed deployment status across corporate Windows 10 & Windows 11 endpoints", 248, 138, 12.5, Color.FromRgb(100, 116, 139), FontWeights.Normal);
+                DrawDemoText(dc, "Atlas ScreenShot 1.2.1 — Suíte Studio Self-Contained .NET 8", 248, 110, 18, Color.FromRgb(15, 23, 42), FontWeights.Bold);
+                DrawDemoText(dc, "Captura de precisão multi-monitor, motor SkiaSharp, OCR nativo e leitor QR offline", 248, 138, 12.5, Color.FromRgb(100, 116, 139), FontWeights.Normal);
 
-                // MSI Package Row Card
+                // Package Row Card
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(248, 178, 694, 88), 10, 10);
-                DrawDemoText(dc, "Package: Atlas-ScreenShot-1.2.1-x64.msi  (Self-Contained .NET 8 · SkiaSharp · OCR)", 268, 194, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
-                DrawDemoText(dc, "msiexec /i Atlas-ScreenShot-1.2.1-x64.msi /qn PREVENTEXIT=1 ENABLEWATCHDOG=1", 268, 224, 12, Color.FromRgb(71, 85, 105), FontWeights.Normal);
+                DrawDemoText(dc, "Pacote: Atlas-ScreenShot-1.2.1-x64.msi  (Self-Contained .NET 8 · SkiaSharp · WinRT OCR)", 268, 194, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
+                DrawDemoText(dc, "SHA-256 verificado · Exportação PNG / WebP / JPEG · 6 Fundos Studio Gradientes", 268, 224, 12, Color.FromRgb(71, 85, 105), FontWeights.Normal);
 
-                // ADMX Card + Compliance ring
+                // Highlights Card + Performance ring
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(248, 286, 434, 194), 10, 10);
-                DrawDemoText(dc, "ADMX Administrative Template — 28 Active Policies", 268, 302, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
-                DrawDemoText(dc, "• ReplacePrintScreen = Enabled (1)\n• PreventUserExit & WatchdogGuardian = Enabled (1)\n• EnableAutoUpdate = Enabled (AutoInstall)\n• ThemeAccentColor = #4F6BF6 (Atlas Indigo)\n• StartWithWindows = Enabled (1)", 268, 332, 12.5, Color.FromRgb(51, 65, 85), FontWeights.Normal);
+                DrawDemoText(dc, "Recursos Integrados — 100% Independentes", 268, 302, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
+                DrawDemoText(dc, "• HUD Obsidian-Glass + Lupa Óptica Circular (132×132)\n• Desfoque Gaussiano SkiaSharp + Régua em pixels (px)\n• OCR Nativo WinRT (< 60 ms) + QR Code Offline\n• Atualização automática GitHub com validação SHA-256\n• 28 Políticas ADMX/ADML + Proteção Watchdog", 268, 332, 12.5, Color.FromRgb(51, 65, 85), FontWeights.Normal);
 
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(698, 286, 244, 194), 10, 10);
-                DrawDemoText(dc, "Device Compliance", 720, 302, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
+                DrawDemoText(dc, "Qualidade Visual", 720, 302, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
                 dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(220, 252, 231)), new Pen(new SolidColorBrush(Color.FromRgb(22, 163, 74)), 9), new Point(816, 398), 42, 42);
                 DrawDemoText(dc, "99.4%", 788, 386, 18, Color.FromRgb(21, 128, 61), FontWeights.Bold);
             }

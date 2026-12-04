@@ -20,7 +20,7 @@ namespace Atlas.ScreenShot.Views
         public const string Jornada365Url = "https://jornada365.cloud";
         public const string GitHubRepoUrl = "https://github.com/sesantanajr/Atlas-ScreenShot";
 
-        private static readonly string[] AccentPresets = { "#3B82F6", "#06B6D4", "#D99B26", "#10B981", "#8B5CF6", "#EF4444" };
+        private static readonly string[] AccentPresets = { "#4F6BF6", "#06B6D4", "#D99B26", "#10B981", "#8B5CF6", "#F43F5E" };
         private static readonly string[] StrokePresets = { "#EF4444", "#F97316", "#FACC15", "#22C55E", "#06B6D4", "#3B82F6", "#A855F7", "#FFFFFF" };
 
         private bool _loadingUi;
@@ -66,10 +66,23 @@ namespace Atlas.ScreenShot.Views
 
             Loc.LanguageChanged += RefreshLocalizedLabels;
             ThemeManager.ThemeChanged += UpdateThemeVisuals;
+            PreviewKeyDown += OnWindowPreviewKeyDown;
 
             LoadSettingsIntoUi();
             UpdateThemeVisuals();
             UpdateRecentEmptyVisibility();
+        }
+
+        private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.V && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control && !(Keyboard.FocusedElement is TextBox))
+            {
+                if (Clipboard.ContainsImage())
+                {
+                    PasteEdit_Click(this, new RoutedEventArgs());
+                    e.Handled = true;
+                }
+            }
         }
 
         private void BindHotkeyRecorder(Controls.HotkeyBox box, Action<string> assign)
@@ -205,6 +218,13 @@ namespace Atlas.ScreenShot.Views
                 ChkEnableWatchdog.IsChecked = eff.EnableWatchdogGuardian;
                 ChkProtectDacl.IsChecked = eff.ProtectProcessDacl;
 
+                if (App.CurrentApp?.PendingUpdateRelease != null && _pendingRelease == null)
+                {
+                    _pendingRelease = App.CurrentApp.PendingUpdateRelease;
+                    TxtUpdateStatus.Text = Loc.Format("Updates_StatusAvailable", _pendingRelease.Version);
+                    BtnInstallUpdate.Visibility = Visibility.Visible;
+                }
+
                 ApplyPolicyLocks();
                 RefreshLocalizedLabels();
             }
@@ -293,8 +313,12 @@ namespace Atlas.ScreenShot.Views
 
         private void UpdateThemeVisuals()
         {
-            if (TxtThemeIcon != null)
-                TxtThemeIcon.Text = ThemeManager.IsDark ? "\uE706" : "\uE708";
+            if (PathThemeIcon != null)
+            {
+                string key = ThemeManager.IsDark ? "Geo_Sun" : "Geo_Moon";
+                if (TryFindResource(key) is Geometry geo)
+                    PathThemeIcon.Data = geo;
+            }
             if (ImgJornadaLogo != null)
             {
                 string logoUri = ThemeManager.IsDark
@@ -306,9 +330,9 @@ namespace Atlas.ScreenShot.Views
 
         private void UpdateRecentEmptyVisibility()
         {
-            if (TxtRecentEmpty == null) return;
             bool empty = App.CurrentApp == null || App.CurrentApp.RecentCaptures.Count == 0;
-            TxtRecentEmpty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+            if (RecentEmptyCard != null) RecentEmptyCard.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+            if (TxtRecentEmpty != null) TxtRecentEmpty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void SyncQuickDelayPills(int sec)
@@ -530,6 +554,24 @@ namespace Atlas.ScreenShot.Views
 
         private void QuickCaptureCta_Click(object sender, RoutedEventArgs e) => StartQuickCapture(ConfigStore.Effective.GetCaptureModeEnum());
         private void ColorPicker_Click(object sender, RoutedEventArgs e) => App.CurrentApp?.StartColorPicker();
+
+        private void PasteEdit_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (Clipboard.ContainsImage())
+                {
+                    var img = Clipboard.GetImage();
+                    if (img != null)
+                    {
+                        new EditorWindow(img, CaptureMode.Region, ConfigStore.Effective.DefaultStepStartNumber).Show();
+                        return;
+                    }
+                }
+                MessageBox.Show(this, Loc.Get("Home_PasteEmpty"), "Atlas ScreenShot", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch { }
+        }
 
         private void ModeCard_Click(object sender, RoutedEventArgs e)
         {

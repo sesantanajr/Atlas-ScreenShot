@@ -1,14 +1,17 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Atlas.ScreenShot.Localization;
 
 namespace Atlas.ScreenShot.Core
 {
@@ -57,11 +60,27 @@ namespace Atlas.ScreenShot.Core
             return client;
         }
 
+        public static bool IsCurrentProcessElevated()
+        {
+            try
+            {
+                using (var identity = WindowsIdentity.GetCurrent())
+                {
+                    if (identity == null) return false;
+                    return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public static void CleanupOldBinaries()
         {
             try
             {
-                string exePath = Process.GetCurrentProcess().MainModule?.FileName;
+                string exePath = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
                 if (string.IsNullOrWhiteSpace(exePath)) return;
                 string dir = Path.GetDirectoryName(exePath);
                 if (string.IsNullOrEmpty(dir)) return;
@@ -315,29 +334,58 @@ namespace Atlas.ScreenShot.Core
 
         private static (bool, string) ApplyMsiUpdate(string msiPath, bool silent)
         {
-            string exePath = Process.GetCurrentProcess().MainModule?.FileName ?? @"C:\Program Files\Atlas ScreenShot\AtlasScreenShot.exe";
-            string uiFlag = silent ? "/qn" : "/passive";
+            string exePath = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? @"C:\Program Files\Atlas ScreenShot\AtlasScreenShot.exe";
+            bool isElevated = IsCurrentProcessElevated();
+            int currentPid = Process.GetCurrentProcess().Id;
+
+            // A perMachine MSI in Program Files cannot install with /qn from a non-elevated user token:
+            // when elevated (SYSTEM / Intune / Admin) run /qn silently; otherwise request UAC with /passive.
+            string uiFlag = (silent && isElevated) ? "/qn" : "/passive";
             string scriptPath = Path.Combine(Path.GetDirectoryName(msiPath), "apply-update.cmd");
-            string relaunchArg = silent ? "--background" : "";
 
             string script = $@"@echo off
-timeout /t 2 /nobreak >nul
+setlocal
+for /L %%i in (1,1,10) do (
+  tasklist /FI ""PID eq {currentPid}"" 2>nul | find /I ""{currentPid}"" >nul
+  if errorlevel 1 goto runmsi
+  timeout /t 1 /nobreak >nul
+)
+:runmsi
 msiexec.exe /i ""{msiPath}"" {uiFlag} /norestart
-if exist ""{exePath}"" start """" ""{exePath}"" {relaunchArg}
+set EC=%ERRORLEVEL%
+if exist ""{exePath}"" start """" ""{exePath}"" --background
+exit /b %EC%
 ";
             File.WriteAllText(scriptPath, script, Encoding.ASCII);
 
-            var psi = new ProcessStartInfo
+            // Pause watchdog across processes before spawning elevated updater
+            WatchdogService.BeginMaintenanceWindow(TimeSpan.FromMinutes(3));
+
+            try
             {
-                FileName = "cmd.exe",
-                Arguments = $"/c \"{scriptPath}\"",
-                UseShellExecute = !silent,
-                Verb = silent ? string.Empty : "runas",
-                WindowStyle = ProcessWindowStyle.Hidden,
-                CreateNoWindow = true
-            };
-            Process.Start(psi);
-            return (true, "MSI update started.");
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "cmd.exe",
+                    Arguments = $"/c \"{scriptPath}\"",
+                    UseShellExecute = !isElevated,
+                    Verb = isElevated ? string.Empty : "runas",
+                    WindowStyle = ProcessWindowStyle.Hidden,
+                    CreateNoWindow = isElevated
+                };
+                Process.Start(psi);
+                return (true, "MSI update started.");
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+            {
+                // User cancelled UAC prompt: restore normal operation and DO NOT close the app
+                WatchdogService.ClearMaintenanceWindow();
+                return (false, Loc.Get("Updates_UacCancelled"));
+            }
+            catch (Exception ex)
+            {
+                WatchdogService.ClearMaintenanceWindow();
+                return (false, ex.Message);
+            }
         }
 
         private static (bool, string) ApplyPortableUpdate(string zipPath, string tempDir, bool silent)
@@ -350,8 +398,10 @@ if exist ""{exePath}"" start """" ""{exePath}"" {relaunchArg}
             if (!File.Exists(newExe))
                 return (false, "AtlasScreenShot.exe not found inside portable update zip.");
 
-            string currentExe = Process.GetCurrentProcess().MainModule?.FileName;
+            string currentExe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
             if (string.IsNullOrEmpty(currentExe)) return (false, "Cannot determine current executable path.");
+
+            WatchdogService.BeginMaintenanceWindow(TimeSpan.FromMinutes(2));
 
             string backupExe = currentExe + ".old";
             try { if (File.Exists(backupExe)) File.Delete(backupExe); } catch { }
@@ -363,7 +413,7 @@ if exist ""{exePath}"" start """" ""{exePath}"" {relaunchArg}
             Process.Start(new ProcessStartInfo
             {
                 FileName = currentExe,
-                Arguments = silent ? "--background" : "",
+                Arguments = "--background",
                 UseShellExecute = true
             });
             return (true, "Portable update applied.");

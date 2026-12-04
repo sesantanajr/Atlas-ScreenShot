@@ -45,7 +45,7 @@ namespace Atlas.ScreenShot.Core
 
         public static string GetInstallScopeLabel()
         {
-            if (IsMachineMsiInstalled()) return "MSI (Program Files · Intune / Per-Machine)";
+            if (IsMachineMsiInstalled()) return "MSI (Program Files · Sistema)";
             string current = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
             if (current.StartsWith(PerUserInstallDir, StringComparison.OrdinalIgnoreCase))
                 return "Per-User (LocalAppData)";

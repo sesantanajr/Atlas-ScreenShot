@@ -369,12 +369,23 @@
     </Setter>
   </Style>
 
+  <!-- Specular Glass Border & Dock Surface Brushes -->
+  <LinearGradientBrush x:Key="GlassBorderBrush" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#56FFFFFF" Offset="0"/>
+    <GradientStop Color="#22FFFFFF" Offset="0.5"/>
+    <GradientStop Color="#12FFFFFF" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="GlassDockBg" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#F4121623" Offset="0"/>
+    <GradientStop Color="#EE0A0D15" Offset="1"/>
+  </LinearGradientBrush>
+
   <!-- Capture Mode Card Button -->
   <Style x:Key="ModeCardButton" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource CardBg}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="Padding" Value="16,14"/>
+    <Setter Property="Padding" Value="18,16"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     <Setter Property="VerticalContentAlignment" Value="Stretch"/>
@@ -382,7 +393,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="13" Padding="{TemplateBinding Padding}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="16" Padding="{TemplateBinding Padding}"
                   Effect="{DynamicResource CardShadow}">
             <ContentPresenter/>
           </Border>
@@ -572,7 +583,7 @@
     <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Height" Value="36"/>
-    <Setter Property="Padding" Value="13,0"/>
+    <Setter Property="Padding" Value="14,0"/>
     <Setter Property="Margin" Value="2,0"/>
     <Setter Property="FontSize" Value="12.5"/>
     <Setter Property="FontWeight" Value="Medium"/>
@@ -581,7 +592,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="ToggleButton">
           <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="13" Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
@@ -591,7 +602,7 @@
             </Trigger>
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PrimaryBrush}"/>
-              <Setter TargetName="Bd" Property="BorderBrush" Value="#48FFFFFF"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="#5CFFFFFF"/>
               <Setter Property="Foreground" Value="#FFFFFF"/>
               <Setter Property="FontWeight" Value="SemiBold"/>
             </Trigger>

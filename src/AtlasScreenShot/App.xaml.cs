@@ -26,6 +26,7 @@ namespace Atlas.ScreenShot
         }
 
         public ObservableCollection<CaptureHistoryItem> RecentCaptures { get; } = new ObservableCollection<CaptureHistoryItem>();
+        public UpdateReleaseInfo PendingUpdateRelease { get; private set; }
 
         private SingleInstanceManager _singleInstance;
         private HotkeyManager _hotkeyManager;
@@ -37,6 +38,18 @@ namespace Atlas.ScreenShot
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            DispatcherUnhandledException += (s, exArgs) =>
+            {
+                try
+                {
+                    Directory.CreateDirectory(ConfigStore.DataDirectory);
+                    File.AppendAllText(Path.Combine(ConfigStore.DataDirectory, "error.log"),
+                        $"[{DateTime.Now:O}] {exArgs.Exception}{Environment.NewLine}");
+                }
+                catch { }
+                exArgs.Handled = true;
+            };
+
             var args = e.Args ?? Array.Empty<string>();
             UpdateService.CleanupOldBinaries();
 
@@ -136,6 +149,7 @@ namespace Atlas.ScreenShot
             }
 
             _singleInstance.CommandReceived += HandleIpcCommand;
+            WatchdogService.ClearMaintenanceWindow();
             StartupManager.SyncWithSettings();
             WatchdogService.SyncGuardianFromMainProcess();
 
@@ -214,8 +228,28 @@ namespace Atlas.ScreenShot
             var check = await UpdateService.CheckForUpdatesAsync();
             if (!check.UpdateAvailable || check.LatestRelease == null) return;
 
+            PendingUpdateRelease = check.LatestRelease;
+
             if (eff.AutoUpdateMode == "AutoInstall")
             {
+                // Avoid repeating auto-update attempts for the same version in a loop
+                if (string.Equals(ConfigStore.UserSettings.LastAttemptedAutoUpdateVersion, check.LatestRelease.Version, StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                // Non-elevated desktop sessions cannot run perMachine msiexec /qn without UAC:
+                // notify cleanly once so the user can trigger UAC with 1 click, never closing/reopening in a loop!
+                if (SelfInstallerService.IsMachineMsiInstalled() && !UpdateService.IsCurrentProcessElevated())
+                {
+                    ConfigStore.UserSettings.LastAttemptedAutoUpdateVersion = check.LatestRelease.Version;
+                    ConfigStore.Save(raiseEvent: false);
+                    _trayService?.ShowNotification("Atlas ScreenShot",
+                        Loc.Format("Updates_StatusAvailable", check.LatestRelease.Version));
+                    return;
+                }
+
+                ConfigStore.UserSettings.LastAttemptedAutoUpdateVersion = check.LatestRelease.Version;
+                ConfigStore.Save(raiseEvent: false);
+
                 var apply = await UpdateService.DownloadAndApplyUpdateAsync(check.LatestRelease, silent: true);
                 if (apply.Success)
                 {

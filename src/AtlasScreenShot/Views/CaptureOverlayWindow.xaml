@@ -14,8 +14,10 @@
     <!-- Pleasant neutral smoke dimming veil with cutout around active selection -->
     <Path x:Name="DimVeil" Fill="#6E090B10" IsHitTestVisible="False"/>
 
-    <!-- Selection chrome, circular handles & circular optical precision loupe -->
+    <!-- Selection chrome, subtle alignment hairlines, circular handles & circular optical precision loupe -->
     <Canvas x:Name="SelectionLayer" IsHitTestVisible="False">
+      <Line x:Name="CrosshairH" Stroke="#2AFFFFFF" StrokeThickness="1" StrokeDashArray="4 4" Visibility="Collapsed"/>
+      <Line x:Name="CrosshairV" Stroke="#2AFFFFFF" StrokeThickness="1" StrokeDashArray="4 4" Visibility="Collapsed"/>
       <Rectangle x:Name="SelectionRectOutline" Stroke="#60A5FA" StrokeThickness="1.75" Visibility="Collapsed"/>
       <Ellipse x:Name="SelectionEllipseOutline" Stroke="#60A5FA" StrokeThickness="1.75" Visibility="Collapsed"/>
       <Polyline x:Name="FreeformOutline" Stroke="#60A5FA" StrokeThickness="2.2" StrokeDashArray="4 2" Visibility="Collapsed"/>
@@ -81,11 +83,11 @@
       </Border>
     </Canvas>
 
-    <!-- Monitor-aware Pre-Selection Floating Mode Dock + Detached Whisper Hint Pill -->
+    <!-- Monitor-aware Pre-Selection Mica-Glass Command Dock + Detached Whisper Hint Pill -->
     <Canvas x:Name="ChromeCanvas">
       <StackPanel x:Name="TopModeBar">
-        <Border Background="#F412151E" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="16"
-                Padding="7,6" HorizontalAlignment="Center" Effect="{DynamicResource PopShadow}">
+        <Border Background="{DynamicResource GlassDockBg}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="20"
+                Padding="6" HorizontalAlignment="Center" Effect="{DynamicResource PopShadow}">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <ToggleButton x:Name="ModeRegionBtn" Style="{StaticResource OverlayModePill}" Click="ModeSwitch_Click" Tag="Region">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -126,6 +128,13 @@
 
             <Rectangle Width="1" Height="22" Fill="#26FFFFFF" Margin="8,0"/>
 
+            <Button x:Name="BtnHudDelay" Style="{StaticResource OverlayActionButton}" Height="34" Padding="10,0"
+                    Click="CycleHudDelay_Click" ToolTip="{l:T Overlay_DelayTip}">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{DynamicResource Geo_Timer}" Style="{StaticResource VectorIcon}" Width="14" Height="14" Margin="0,0,5,0"/>
+                <TextBlock x:Name="TxtHudDelay" Text="0s" FontSize="11.5" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
             <Button Style="{StaticResource OverlayActionButton}" Width="34" Height="34" MinWidth="34" Padding="0"
                     Click="CopyHoverColor_Click" ToolTip="{l:T Mode_ColorPicker}">
               <Path Data="{DynamicResource Geo_Eyedropper}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
@@ -138,17 +147,17 @@
         </Border>
 
         <!-- Detached Whisper Hint Pill -->
-        <Border Background="#D812151E" BorderBrush="#24FFFFFF" BorderThickness="1" CornerRadius="10"
-                Padding="13,4.5" Margin="0,8,0,0" HorizontalAlignment="Center" IsHitTestVisible="False">
-          <TextBlock x:Name="TxtModeHint" Text="{l:T Overlay_DragHint}" Foreground="#B4BECD" FontSize="11.5" FontWeight="Medium"/>
+        <Border Background="#DC0E121B" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="11"
+                Padding="14,4.5" Margin="0,8,0,0" HorizontalAlignment="Center" IsHitTestVisible="False">
+          <TextBlock x:Name="TxtModeHint" Text="{l:T Overlay_DragHint}" Foreground="#B8C4D6" FontSize="11.5" FontWeight="Medium"/>
         </Border>
       </StackPanel>
     </Canvas>
 
     <!-- Redesigned Floating Studio Annotation & Action Dock (Obsidian Glass + Custom SVG Vector Icons) -->
     <Canvas x:Name="ToolbarLayer" Visibility="Collapsed">
-      <Border x:Name="FloatingToolbar" Background="#F512151E" BorderBrush="#33FFFFFF" BorderThickness="1"
-              CornerRadius="16" Padding="10,8" Effect="{DynamicResource PopShadow}">
+      <Border x:Name="FloatingToolbar" Background="{DynamicResource GlassDockBg}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+              CornerRadius="18" Padding="10,8" Effect="{DynamicResource PopShadow}">
         <StackPanel>
           <!-- Row 1: Annotation tools (SVG vector icons) + Smart Actions -->
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">

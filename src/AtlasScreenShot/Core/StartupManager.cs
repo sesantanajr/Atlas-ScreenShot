@@ -14,7 +14,7 @@ namespace Atlas.ScreenShot.Core
             var effective = ConfigStore.Effective;
             try
             {
-                string exePath = Process.GetCurrentProcess().MainModule?.FileName;
+                string exePath = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
                 if (string.IsNullOrWhiteSpace(exePath)) return;
 
                 // If HKLM Run already registers us (via MSI AUTOSTART=1), only manage HKCU when user toggles off/on

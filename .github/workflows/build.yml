@@ -235,4 +235,5 @@ jobs:
           - **``SHA256SUMS.txt``** — Hashes SHA-256 para auditoria de integridade
           "@
           $notes | Out-File release-notes.md -Encoding utf8
+          gh release delete $tag --yes 2>$null
           gh release create $tag dist/* --title "Atlas ScreenShot $env:VERSION" --notes-file release-notes.md

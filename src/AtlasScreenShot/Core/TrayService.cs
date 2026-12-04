@@ -10,6 +10,7 @@ namespace Atlas.ScreenShot.Core
     public sealed class TrayService : IDisposable
     {
         private WinForms.NotifyIcon _notifyIcon;
+        private WinForms.Timer _singleClickTimer;
         private readonly Action<CaptureMode, int> _onCaptureRequested;
         private readonly Action _onColorPickerRequested;
         private readonly Action _onOpenMainWindow;
@@ -42,13 +43,25 @@ namespace Atlas.ScreenShot.Core
                 Text = "Atlas ScreenShot",
                 Visible = true
             };
+            _singleClickTimer = new WinForms.Timer { Interval = 220 };
+            _singleClickTimer.Tick += (s, e) =>
+            {
+                _singleClickTimer.Stop();
+                Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+                    _onCaptureRequested(ConfigStore.Effective.GetCaptureModeEnum(), ConfigStore.Effective.DefaultDelaySeconds)));
+            };
+
             _notifyIcon.MouseClick += (s, e) =>
             {
                 if (e.Button == WinForms.MouseButtons.Left)
-                    Application.Current?.Dispatcher.BeginInvoke(new Action(() => _onCaptureRequested(ConfigStore.Effective.GetCaptureModeEnum(), ConfigStore.Effective.DefaultDelaySeconds)));
+                {
+                    _singleClickTimer.Stop();
+                    _singleClickTimer.Start();
+                }
             };
             _notifyIcon.DoubleClick += (s, e) =>
             {
+                _singleClickTimer?.Stop();
                 Application.Current?.Dispatcher.BeginInvoke(new Action(() => _onOpenMainWindow()));
             };
 
@@ -137,6 +150,12 @@ namespace Atlas.ScreenShot.Core
         public void Dispose()
         {
             Loc.LanguageChanged -= RebuildMenu;
+            if (_singleClickTimer != null)
+            {
+                _singleClickTimer.Stop();
+                _singleClickTimer.Dispose();
+                _singleClickTimer = null;
+            }
             if (_notifyIcon != null)
             {
                 _notifyIcon.Visible = false;

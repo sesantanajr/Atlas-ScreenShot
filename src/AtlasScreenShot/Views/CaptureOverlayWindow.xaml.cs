@@ -38,6 +38,7 @@ namespace Atlas.ScreenShot.Views
         private bool _isSelecting;
         private bool _selectionLocked;
         private Point _dragStart;
+        private Point _lastDragPos;
         private Rect _selectedLogicalRect;
         private readonly List<Point> _freeformPoints = new List<Point>();
         private NativeMethods.WindowSnapshotInfo _hoveredWindow;
@@ -82,6 +83,7 @@ namespace Atlas.ScreenShot.Views
 
             BtnOcr.Visibility = eff.DisableOcr ? Visibility.Collapsed : Visibility.Visible;
             BtnPin.Visibility = eff.DisablePinToScreen ? Visibility.Collapsed : Visibility.Visible;
+            if (TxtHudDelay != null) TxtHudDelay.Text = $"{eff.DefaultDelaySeconds}s";
 
             SyncModeButtons();
 
@@ -215,6 +217,7 @@ namespace Atlas.ScreenShot.Views
                 ShowSelectionPreview(activeDragPreview);
             else
                 UpdateDimVeil(Rect.Empty);
+            UpdateCrosshairGuides(simulatedCursor);
             UpdateLoupe(simulatedCursor);
         }
 
@@ -353,6 +356,16 @@ namespace Atlas.ScreenShot.Views
             }
         }
 
+        private void CycleHudDelay_Click(object sender, RoutedEventArgs e)
+        {
+            if (PolicyManager.IsSettingLocked("DefaultDelaySeconds")) return;
+            int cur = ConfigStore.UserSettings.DefaultDelaySeconds;
+            int next = cur == 0 ? 3 : cur == 3 ? 5 : 0;
+            ConfigStore.UserSettings.DefaultDelaySeconds = next;
+            ConfigStore.Save(raiseEvent: false);
+            if (TxtHudDelay != null) TxtHudDelay.Text = $"{next}s";
+        }
+
         private void CopyHoverColor_Click(object sender, RoutedEventArgs e)
         {
             try
@@ -457,6 +470,7 @@ namespace Atlas.ScreenShot.Views
 
             _isSelecting = true;
             _dragStart = pos;
+            _lastDragPos = pos;
             _freeformPoints.Clear();
             if (_mode == CaptureMode.Freeform)
             {
@@ -479,10 +493,12 @@ namespace Atlas.ScreenShot.Views
                 if (_mode == CaptureMode.Monitor)
                 {
                     LoupeCard.Visibility = Visibility.Collapsed;
+                    HideCrosshairGuides();
                     HighlightMonitorUnder(pos);
                     return;
                 }
 
+                UpdateCrosshairGuides(pos);
                 UpdateLoupe(pos);
                 if (_mode == CaptureMode.Window)
                     HighlightWindowUnder(pos);
@@ -491,6 +507,7 @@ namespace Atlas.ScreenShot.Views
 
             if (_mode == CaptureMode.Freeform)
             {
+                HideCrosshairGuides();
                 if (_freeformPoints.Count == 0 || (pos - _freeformPoints[_freeformPoints.Count - 1]).Length >= 3)
                 {
                     _freeformPoints.Add(pos);
@@ -499,6 +516,14 @@ namespace Atlas.ScreenShot.Views
                 UpdateLoupe(pos);
                 return;
             }
+
+            // Hold Spacebar while dragging to reposition the entire selection box on the fly
+            if (Keyboard.IsKeyDown(Key.Space))
+            {
+                Vector delta = pos - _lastDragPos;
+                _dragStart = new Point(_dragStart.X + delta.X, _dragStart.Y + delta.Y);
+            }
+            _lastDragPos = pos;
 
             Point end = pos;
             if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
@@ -510,6 +535,7 @@ namespace Atlas.ScreenShot.Views
 
             var rect = new Rect(_dragStart, end);
             ShowSelectionPreview(rect);
+            UpdateCrosshairGuides(pos);
             UpdateLoupe(pos);
         }
 
@@ -670,6 +696,30 @@ namespace Atlas.ScreenShot.Views
             catch { }
         }
 
+        private void UpdateCrosshairGuides(Point pos)
+        {
+            if (CrosshairH == null || CrosshairV == null) return;
+            var monRect = MultiMonitorHelper.GetMonitorLogicalBoundsForPoint(
+                pos, _screen.Monitors, _screen.VirtualLeft, _screen.VirtualTop, _scaleX, _scaleY,
+                LogicalViewportWidth, LogicalViewportHeight, out _);
+            CrosshairH.X1 = monRect.Left;
+            CrosshairH.X2 = monRect.Right;
+            CrosshairH.Y1 = pos.Y;
+            CrosshairH.Y2 = pos.Y;
+            CrosshairV.X1 = pos.X;
+            CrosshairV.X2 = pos.X;
+            CrosshairV.Y1 = monRect.Top;
+            CrosshairV.Y2 = monRect.Bottom;
+            CrosshairH.Visibility = Visibility.Visible;
+            CrosshairV.Visibility = Visibility.Visible;
+        }
+
+        private void HideCrosshairGuides()
+        {
+            if (CrosshairH != null) CrosshairH.Visibility = Visibility.Collapsed;
+            if (CrosshairV != null) CrosshairV.Visibility = Visibility.Collapsed;
+        }
+
         private void LockSelection(Rect logicalRect)
         {
             RefreshScaleFactors();
@@ -679,6 +729,7 @@ namespace Atlas.ScreenShot.Views
 
             TopModeBar.Visibility = Visibility.Collapsed;
             LoupeCard.Visibility = Visibility.Collapsed;
+            HideCrosshairGuides();
             FreeformOutline.Visibility = Visibility.Collapsed;
             ShowSelectionPreview(logicalRect);
 

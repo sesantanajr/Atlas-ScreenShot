@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -22,7 +23,9 @@ namespace Atlas.ScreenShot.Core
     {
         private const string WatchdogMutexName = @"Local\AtlasScreenShot_Watchdog_Mutex";
         private const string StopWatchdogEventName = @"Local\AtlasScreenShot_StopWatchdog";
+        private const string MaintenanceEventName = @"Local\AtlasScreenShot_MaintenanceActive";
         private const string MaintenanceRegPath = @"Software\AtlasScreenShot";
+        private const string MaintenanceUntilValue = "MaintenanceUntilUtcTicks";
 
         // Win32 Process access rights
         private const int PROCESS_ALL_ACCESS = 0x001FFFFF;
@@ -36,6 +39,51 @@ namespace Atlas.ScreenShot.Core
         public static void NotifySessionEnding() => _sessionEnding = true;
         public static void NotifyAuthorizedInternalExit() => _authorizedInternalExit = true;
 
+        /// <summary>
+        /// Signals across processes (main app, companion watchdog, and scheduled tasks) that an authorized
+        /// update or maintenance window is active so the watchdog stands down cleanly and never fights msiexec.
+        /// </summary>
+        public static void BeginMaintenanceWindow(TimeSpan duration)
+        {
+            _authorizedInternalExit = true;
+            try
+            {
+                long untilTicks = DateTime.UtcNow.Add(duration).Ticks;
+                using (var key = Registry.CurrentUser.CreateSubKey(MaintenanceRegPath))
+                    key?.SetValue(MaintenanceUntilValue, untilTicks.ToString(), RegistryValueKind.String);
+            }
+            catch { }
+
+            try
+            {
+                using (var ev = new EventWaitHandle(false, EventResetMode.ManualReset, MaintenanceEventName))
+                    ev.Set();
+            }
+            catch { }
+
+            StopGuardianFromMainProcess();
+        }
+
+        public static void ClearMaintenanceWindow()
+        {
+            _authorizedInternalExit = false;
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(MaintenanceRegPath, writable: true))
+                    key?.DeleteValue(MaintenanceUntilValue, throwOnMissingValue: false);
+            }
+            catch { }
+
+            try
+            {
+                if (EventWaitHandle.TryOpenExisting(MaintenanceEventName, out var ev))
+                {
+                    using (ev) ev.Reset();
+                }
+            }
+            catch { }
+        }
+
         public static bool IsAuthorizedShutdownAllowed()
         {
             if (_sessionEnding || _authorizedInternalExit) return true;
@@ -43,6 +91,29 @@ namespace Atlas.ScreenShot.Core
             {
                 if (NativeMethods.GetSystemMetrics(NativeMethods.SM_SHUTTINGDOWN) != 0)
                     return true;
+            }
+            catch { }
+
+            try
+            {
+                if (EventWaitHandle.TryOpenExisting(MaintenanceEventName, out var ev))
+                {
+                    using (ev)
+                    {
+                        if (ev.WaitOne(0)) return true;
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(MaintenanceRegPath))
+                {
+                    var raw = key?.GetValue(MaintenanceUntilValue)?.ToString()?.Trim();
+                    if (long.TryParse(raw, out long untilTicks) && untilTicks > DateTime.UtcNow.Ticks)
+                        return true;
+                }
             }
             catch { }
 
@@ -211,7 +282,9 @@ namespace Atlas.ScreenShot.Core
                 try
                 {
                     ApplyProcessProtectionIfEnabled(ConfigStore.Effective.ProtectProcessDacl);
+                    int myPid = Process.GetCurrentProcess().Id;
                     int guardedPid = initialMainPid;
+                    var recentSpawns = new Queue<DateTime>();
 
                     while (true)
                     {
@@ -222,29 +295,54 @@ namespace Atlas.ScreenShot.Core
                         if (!mainAlive)
                         {
                             // Wait briefly before re-checking policy/shutdown flags
-                            if (stopEvent != null && stopEvent.WaitOne(750)) break;
-                            else if (stopEvent == null) Thread.Sleep(750);
+                            if (stopEvent != null && stopEvent.WaitOne(900)) break;
+                            else if (stopEvent == null) Thread.Sleep(900);
 
                             PolicyManager.Refresh();
                             ConfigStore.Load();
                             if (!ConfigStore.Effective.EnableWatchdogGuardian || IsAuthorizedShutdownAllowed())
                                 break;
 
-                            // Check if another main instance already took over
+                            // If another healthy primary AtlasScreenShot instance already holds the single-instance mutex,
+                            // adopt its PID instead of spawning duplicates that immediately exit in an endless loop!
+                            int existingMainPid = FindRunningMainProcessPid(myPid);
+                            if (existingMainPid > 0)
+                            {
+                                guardedPid = existingMainPid;
+                                continue;
+                            }
+
+                            // Circuit breaker: avoid rapid open/close storms if the app cannot stay alive
+                            var now = DateTime.UtcNow;
+                            while (recentSpawns.Count > 0 && (now - recentSpawns.Peek()).TotalSeconds > 60)
+                                recentSpawns.Dequeue();
+
+                            if (recentSpawns.Count >= 4)
+                            {
+                                if (stopEvent != null && stopEvent.WaitOne(30000)) break;
+                                else if (stopEvent == null) Thread.Sleep(30000);
+                                recentSpawns.Clear();
+                                continue;
+                            }
+
                             int newPid = SpawnMainBackgroundInstance();
+                            recentSpawns.Enqueue(now);
                             if (newPid > 0)
                             {
                                 guardedPid = newPid;
+                                // Give the newly spawned instance time to initialize and claim its mutex
+                                if (stopEvent != null && stopEvent.WaitOne(1500)) break;
+                                else if (stopEvent == null) Thread.Sleep(1500);
                             }
                             else
                             {
-                                Thread.Sleep(1500);
+                                Thread.Sleep(2500);
                             }
                         }
                         else
                         {
-                            if (stopEvent != null && stopEvent.WaitOne(900)) break;
-                            else if (stopEvent == null) Thread.Sleep(900);
+                            if (stopEvent != null && stopEvent.WaitOne(1000)) break;
+                            else if (stopEvent == null) Thread.Sleep(1000);
                         }
                     }
                 }
@@ -255,6 +353,26 @@ namespace Atlas.ScreenShot.Core
                 }
             }
             return 0;
+        }
+
+        private static int FindRunningMainProcessPid(int excludePid)
+        {
+            if (!SingleInstanceManager.IsPrimaryInstanceRunning()) return -1;
+            try
+            {
+                foreach (var proc in Process.GetProcessesByName("AtlasScreenShot"))
+                {
+                    try
+                    {
+                        if (proc.Id != excludePid && !proc.HasExited)
+                            return proc.Id;
+                    }
+                    catch { }
+                    finally { proc.Dispose(); }
+                }
+            }
+            catch { }
+            return -1;
         }
 
         private static bool IsTargetProcessAlive(int pid)

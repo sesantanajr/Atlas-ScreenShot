@@ -34,10 +34,29 @@ namespace Atlas.ScreenShot.Core
                 try { _quitEvent = new EventWaitHandle(false, EventResetMode.ManualReset, QuitEventName); }
                 catch { _quitEvent = new EventWaitHandle(false, EventResetMode.ManualReset, LocalQuitEventName); }
 
+                // Always clear any stale ManualReset quit signal left over by a prior upgrade or --quit
+                try { _quitEvent?.Reset(); } catch { }
+                TryResetEvent(QuitEventName);
+                TryResetEvent(LocalQuitEventName);
+
                 Task.Run(() => ListenQuitEvent(_cts.Token));
                 Task.Run(() => ListenPipe(_cts.Token));
             }
             return IsPrimary;
+        }
+
+        public static bool IsPrimaryInstanceRunning()
+        {
+            try
+            {
+                if (Mutex.TryOpenExisting(MutexName, out var existing))
+                {
+                    existing.Dispose();
+                    return true;
+                }
+            }
+            catch { }
+            return false;
         }
 
         public static void SignalQuit()
@@ -74,6 +93,16 @@ namespace Atlas.ScreenShot.Core
             {
                 using (var ev = EventWaitHandle.OpenExisting(name))
                     ev.Set();
+            }
+            catch { }
+        }
+
+        private static void TryResetEvent(string name)
+        {
+            try
+            {
+                using (var ev = EventWaitHandle.OpenExisting(name))
+                    ev.Reset();
             }
             catch { }
         }
