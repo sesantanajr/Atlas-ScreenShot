@@ -28,14 +28,14 @@ All policies support both **Computer Configuration** (`HKLM\Software\Policies\At
 | `DefaultCaptureMode` | `SZ` | `Region`, `Circular`, `Window`, `Monitor`, `FullScreen`, `Freeform` | Default mode on primary shortcut |
 | `DefaultDelaySeconds` | `DWORD` | `0` – `30` | Countdown delay before screen freeze |
 | `AppThemeMode` | `SZ` | `System`, `Dark`, `Light` | Application theme mode |
-| `ThemeAccentPreset` | `SZ` | `#3B82F6`, `#06B6D4`, `#D99B26`, `#10B981`, `#8B5CF6`, `#EF4444` | Corporate accent color preset |
+| `ThemeAccentPreset` | `SZ` | `#4F6BF6`, `#3B82F6`, `#06B6D4`, `#D99B26`, `#10B981`, `#8B5CF6`, `#F43F5E` | Corporate accent color preset |
 | `ThemeAccentColor` | `SZ` | `#RRGGBB` | Custom corporate HEX accent color override |
 | `AppLanguage` | `SZ` | `Auto`, `pt-BR`, `es-ES`, `en-US` | UI language |
 | `StartWithWindows` | `DWORD` | `1` (Enabled), `0` (Disabled) | Auto-start minimized in system tray |
 | `AutoCopyToClipboard` | `DWORD` | `1` (Enabled), `0` (Disabled) | Auto-copy finished captures to clipboard |
 | `AutoSaveCaptures` | `DWORD` | `1` (Enabled), `0` (Disabled) | Auto-save every capture to disk |
 | `DefaultSaveFolder` | `SZ` | Path with env vars (`%USERPROFILE%`, `%OneDriveCommercial%`) | Default capture storage folder |
-| `DefaultImageFormat` | `SZ` | `PNG`, `JPEG`, `BMP` | Default saved image format |
+| `DefaultImageFormat` | `SZ` | `PNG`, `WEBP`, `JPEG`, `BMP` | Default saved image format |
 | `DefaultStepStartNumber` | `DWORD` | `1` – `999` | Default starting number for `1, 2, 3...` markers |
 | `DisableOcr` | `DWORD` | `1` (Disabled), `0` (Allowed) | Hide and disable offline OCR button |
 | `DisablePinToScreen` | `DWORD` | `1` (Disabled), `0` (Allowed) | Hide and disable Pin-to-Screen floating windows |

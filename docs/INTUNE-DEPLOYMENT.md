@@ -7,10 +7,10 @@ Atlas ScreenShot was built from day one for zero-touch enterprise deployment via
 ## Option A — Intune Line-of-Business (LOB) MSI App (Fastest)
 1. Download `Atlas-ScreenShot-<version>-x64.msi` from [GitHub Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest).
 2. In **Microsoft Intune admin center**, go to **Apps > Windows > Add > Line-of-business app**.
-3. Upload `Atlas-ScreenShot-1.2.0-x64.msi`.
+3. Upload `Atlas-ScreenShot-1.2.1-x64.msi`.
 4. Set **Command-line arguments** (optional corporate defaults, including anti-termination persistence):
    ```text
-   /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
+   /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=en-US THEME=Dark ACCENT=4F6BF6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
    ```
 5. Assign to your target device or user groups (**Required** or **Available**).
 
@@ -34,10 +34,10 @@ For environments where you want OS-level persistence in addition to the ADMX pol
 
 ## Option B — Intune Win32 App (`.intunewin`) with Custom Wrapper
 Use the scripts in `packaging/intune/` when you prefer Win32 app delivery (recommended alongside Autopilot):
-1. Place `Atlas-ScreenShot-1.0.0-x64.msi`, `Install-AtlasScreenShot.ps1`, and `Uninstall-AtlasScreenShot.ps1` in a folder and package with `IntuneWinAppUtil.exe` (or [J365 IntunePSApp](https://github.com/sesantanajr/J365-IntunePSApp)).
+1. Place `Atlas-ScreenShot-1.2.1-x64.msi`, `Install-AtlasScreenShot.ps1`, and `Uninstall-AtlasScreenShot.ps1` in a folder and package with `IntuneWinAppUtil.exe` (or [J365 IntunePSApp](https://github.com/sesantanajr/J365-IntunePSApp)).
 2. **Install command:**
    ```powershell
-   powershell.exe -ExecutionPolicy Bypass -File Install-AtlasScreenShot.ps1 -Language pt-BR -Theme Dark -Accent "#3B82F6" -AutoStart 1 -ReplacePrintScreen 1
+   powershell.exe -ExecutionPolicy Bypass -File Install-AtlasScreenShot.ps1 -Language en-US -Theme Dark -Accent "#4F6BF6" -AutoStart 1 -ReplacePrintScreen 1
    ```
 3. **Uninstall command:**
    ```powershell
