@@ -130,16 +130,20 @@
             <!-- Compact Enterprise Policy Strip (only visible when ADMX active) -->
             <Border x:Name="PolicyBanner" Visibility="Collapsed" CornerRadius="10" Background="{DynamicResource InfoSoft}"
                     BorderBrush="{DynamicResource InfoLine}" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
-              <DockPanel>
-                <Border DockPanel.Dock="Right" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource InfoLine}" BorderThickness="1" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Path Grid.Column="0" Data="{DynamicResource Geo_Building}" Style="{StaticResource VectorIcon}" Width="15" Height="15" Stroke="{DynamicResource InfoText}" Margin="0,0,8,0"/>
+                <TextBlock Grid.Column="1" x:Name="TxtPolicyBannerTitle" Text="{l:T Policy_BannerTitle}" FontWeight="SemiBold" Foreground="{DynamicResource InfoText}" FontSize="12.5" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" x:Name="TxtPolicyBannerDetail" Foreground="{DynamicResource Ink2}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <Border Grid.Column="3" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource InfoLine}" BorderThickness="1" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
                   <TextBlock x:Name="TxtPolicyCountChip" Foreground="{DynamicResource InfoText}" FontSize="11" FontWeight="SemiBold"/>
                 </Border>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                  <Path Data="{DynamicResource Geo_Building}" Style="{StaticResource VectorIcon}" Width="15" Height="15" Stroke="{DynamicResource InfoText}" Margin="0,0,9,0"/>
-                  <TextBlock x:Name="TxtPolicyBannerTitle" Text="{l:T Policy_BannerTitle}" FontWeight="SemiBold" Foreground="{DynamicResource InfoText}" FontSize="12.5" Margin="0,0,8,0"/>
-                  <TextBlock x:Name="TxtPolicyBannerDetail" Foreground="{DynamicResource Ink2}" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-              </DockPanel>
+              </Grid>
             </Border>
 
             <!-- ==================== VIEW 1: CAPTURAR (MINIMALIST COMMAND HUB) ==================== -->
@@ -434,7 +438,7 @@
 
                   <Border Style="{StaticResource SettingRow}">
                     <Grid>
-                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="268"/></Grid.ColumnDefinitions>
                       <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                         <TextBlock Text="{l:T Settings_DefaultMode}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12.5"/>
                         <TextBlock Text="{l:T Settings_DefaultDelayHint}" Foreground="{DynamicResource Muted}" FontSize="11.5"/>
@@ -452,7 +456,7 @@
 
                   <Border Style="{StaticResource SettingRow}">
                     <Grid>
-                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="268"/></Grid.ColumnDefinitions>
                       <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                         <TextBlock Text="{l:T Settings_PostWorkflow}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12.5"/>
                         <TextBlock Text="{l:T Settings_PostWorkflowHint}" Foreground="{DynamicResource Muted}" FontSize="11.5"/>
@@ -468,7 +472,7 @@
 
                   <Border Style="{StaticResource SettingRow}">
                     <Grid>
-                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="268"/></Grid.ColumnDefinitions>
                       <TextBlock Text="{l:T Settings_DefaultDelay}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center"/>
                       <DockPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock x:Name="TxtDelayValue" DockPanel.Dock="Right" Width="36" TextAlignment="Right" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}" VerticalAlignment="Center"/>
@@ -479,7 +483,7 @@
 
                   <Border Style="{StaticResource SettingRow}">
                     <Grid>
-                      <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="105"/></Grid.ColumnDefinitions>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="1.95*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="156"/></Grid.ColumnDefinitions>
                       <StackPanel Grid.Column="0">
                         <TextBlock Text="{l:T Settings_SaveFolder}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                         <DockPanel>
@@ -732,7 +736,7 @@
               <!-- 2-Column Top Grid: Updates (Left) + Security/Setup/Diagnostics (Right) -->
               <Grid Margin="0,0,0,12">
                 <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="1.25*"/>
+                  <ColumnDefinition Width="1.45*"/>
                   <ColumnDefinition Width="12"/>
                   <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
@@ -740,16 +744,20 @@
                 <!-- Left: GitHub SHA-256 Auto-Update (or Managed Notice if hidden by ADMX) -->
                 <Border x:Name="CardGitHubUpdates" Grid.Column="0" Style="{StaticResource SectionCard}" Padding="16,13" Margin="0">
                   <StackPanel>
-                    <DockPanel Margin="0,0,0,8">
-                      <StackPanel>
-                        <TextBlock Text="{l:T Updates_CardTitle}" Style="{StaticResource H3}"/>
+                    <Grid Margin="0,0,0,9">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <StackPanel Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBlock Text="{l:T Updates_CardTitle}" Style="{StaticResource H3}" TextTrimming="CharacterEllipsis"/>
                         <TextBlock x:Name="TxtUpdateCurrentVersion" Style="{StaticResource MutedText}" FontSize="11.5" Margin="0,2,0,0"/>
                       </StackPanel>
-                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="BtnCheckUpdates" Style="{StaticResource PrimaryButton}" MinHeight="30" Height="30" Padding="11,0" FontSize="11.5" Click="CheckUpdates_Click" Content="{l:T Updates_CheckNow}"/>
                         <Button x:Name="BtnInstallUpdate" Style="{StaticResource SecondaryButton}" MinHeight="30" Height="30" Padding="10,0" FontSize="11.5" Margin="6,0,0,0" Visibility="Collapsed" Click="InstallUpdate_Click" Content="{l:T Updates_InstallNow}"/>
                       </StackPanel>
-                    </DockPanel>
+                    </Grid>
 
                     <Border CornerRadius="8" Background="{DynamicResource Subtle}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="10,7" Margin="0,0,0,8">
                       <StackPanel>
@@ -762,8 +770,8 @@
 
                     <CheckBox x:Name="ChkEnableAutoUpdate" Style="{StaticResource Switch}" FontSize="12" Content="{l:T Updates_EnableAuto}" Click="SettingsChanged_Handler"/>
 
-                    <Grid Margin="0,4,0,0">
-                      <Grid.ColumnDefinitions><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="68"/></Grid.ColumnDefinitions>
+                    <Grid Margin="0,6,0,0">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="1.85*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="96"/></Grid.ColumnDefinitions>
                       <StackPanel Grid.Column="0">
                         <TextBlock Text="{l:T Updates_ModeLabel}" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,0,0,3"/>
                         <ComboBox x:Name="CmbAutoUpdateMode" MinHeight="30" Height="30" FontSize="11.5" SelectionChanged="ComboChanged_Handler">

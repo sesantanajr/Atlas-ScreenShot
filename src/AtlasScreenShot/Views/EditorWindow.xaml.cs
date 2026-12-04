@@ -236,6 +236,7 @@ namespace Atlas.ScreenShot.Views
 
         private void RefreshStudioPreview()
         {
+            if (StudioPreviewBackdrop == null || StudioWindowHeaderBar == null || StudioPreviewCard == null) return;
             foreach (var pair in _backdropBorders)
             {
                 bool active = pair.Item1 == _studio.Backdrop;
@@ -263,6 +264,7 @@ namespace Atlas.ScreenShot.Views
 
         private void ApplyZoom(double z)
         {
+            if (CanvasZoomTransform == null || BtnZoomReset == null) return;
             _zoom = Math.Max(0.4, Math.Min(2.5, z));
             CanvasZoomTransform.ScaleX = _zoom;
             CanvasZoomTransform.ScaleY = _zoom;
@@ -275,6 +277,7 @@ namespace Atlas.ScreenShot.Views
 
         private void Padding_Click(object sender, RoutedEventArgs e)
         {
+            if (StudioPreviewBackdrop == null) return;
             if (sender is ToggleButton tb && int.TryParse(tb.Tag?.ToString(), out int pad))
             {
                 _studio.Padding = pad;
@@ -288,12 +291,14 @@ namespace Atlas.ScreenShot.Views
 
         private void StudioHeader_Click(object sender, RoutedEventArgs e)
         {
+            if (BtnStudioHeader == null) return;
             _studio.ShowWindowHeader = BtnStudioHeader.IsChecked == true;
             RefreshStudioPreview();
         }
 
         private void StudioWatermark_Click(object sender, RoutedEventArgs e)
         {
+            if (Canvas == null || BtnStudioWatermark == null) return;
             Canvas.WatermarkText = BtnStudioWatermark.IsChecked == true
                 ? AppSettings.ExpandWatermark(ConfigStore.Effective.WatermarkTemplate)
                 : null;
@@ -301,6 +306,7 @@ namespace Atlas.ScreenShot.Views
 
         private void SyncStepTextBox()
         {
+            if (Canvas == null || TxtStepNum == null) return;
             _updatingStepBox = true;
             TxtStepNum.Text = Canvas.StepCounter.NextNumber.ToString();
             _updatingStepBox = false;
@@ -308,17 +314,17 @@ namespace Atlas.ScreenShot.Views
 
         private void Tool_Click(object sender, RoutedEventArgs e)
         {
-            if (!(sender is ToggleButton clicked)) return;
+            if (Canvas == null || !(sender is ToggleButton clicked)) return;
             if (Enum.TryParse<AnnotationTool>(clicked.Tag?.ToString(), out var tool))
                 SelectToolButton(clicked, tool);
         }
 
-        private void StepMinus_Click(object sender, RoutedEventArgs e) => Canvas.SetNextStepNumber(Canvas.StepCounter.NextNumber - 1);
-        private void StepPlus_Click(object sender, RoutedEventArgs e) => Canvas.SetNextStepNumber(Canvas.StepCounter.NextNumber + 1);
+        private void StepMinus_Click(object sender, RoutedEventArgs e) { if (Canvas != null) Canvas.SetNextStepNumber(Canvas.StepCounter.NextNumber - 1); }
+        private void StepPlus_Click(object sender, RoutedEventArgs e) { if (Canvas != null) Canvas.SetNextStepNumber(Canvas.StepCounter.NextNumber + 1); }
 
         private void TxtStepNum_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (_updatingStepBox) return;
+            if (_updatingStepBox || Canvas == null || TxtStepNum == null) return;
             if (int.TryParse(TxtStepNum.Text, out int val) && val >= 1 && val <= 999)
                 Canvas.SetNextStepNumber(val);
         }
