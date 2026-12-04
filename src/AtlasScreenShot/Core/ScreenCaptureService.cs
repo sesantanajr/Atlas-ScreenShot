@@ -21,7 +21,7 @@ namespace Atlas.ScreenShot.Core
         public int VirtualTop { get; set; }
         public int VirtualWidth { get; set; }
         public int VirtualHeight { get; set; }
-        public List<NativeMethods.MonitorDescriptor> Monitors { get; set; } = new List<NativeMethods.MonitorDescriptor>();
+        internal List<NativeMethods.MonitorDescriptor> Monitors { get; set; } = new List<NativeMethods.MonitorDescriptor>();
 
         public void Dispose()
         {
