@@ -69,7 +69,7 @@
 
 <table>
   <tr>
-    <td width="50%"><b>GitHub Automatic Updates & Intune Governance</b><br><img src="docs/screenshots/updates-intune.png" alt="Automatic updates and Intune ADMX policies" width="100%"></td>
+    <td width="50%"><b>GitHub Automatic Updates & Diagnostics</b><br><img src="docs/screenshots/updates-intune.png" alt="GitHub Automatic Updates" width="100%"></td>
     <td width="50%"><b>Setup Wizard (Progress, Auto-Start & Finish)</b><br><img src="docs/screenshots/installer-wizard.png" alt="Setup wizard completion screen" width="100%"></td>
   </tr>
 </table>

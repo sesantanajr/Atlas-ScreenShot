@@ -37,7 +37,7 @@
     <td width="50%"><b>Panel principal (Tema Claro Alabaster)</b><br><img src="docs/screenshots/dashboard-light.png" alt="Panel principal en tema claro" width="100%"></td>
   </tr>
   <tr>
-    <td width="50%"><b>Actualizaciones automáticas y Microsoft Intune</b><br><img src="docs/screenshots/updates-intune.png" alt="Actualizaciones automáticas desde GitHub e Intune" width="100%"></td>
+    <td width="50%"><b>Actualizaciones Automáticas desde GitHub</b><br><img src="docs/screenshots/updates-intune.png" alt="Actualizaciones automáticas desde GitHub" width="100%"></td>
     <td width="50%"><b>Asistente de instalación (Progreso, Auto-inicio y Finalizar)</b><br><img src="docs/screenshots/installer-wizard.png" alt="Asistente de instalación finalizado" width="100%"></td>
   </tr>
 </table>

@@ -34,7 +34,7 @@ namespace Atlas.ScreenShot.Views
             BtnFinish.Visibility = Visibility.Visible;
             ChkFinishAutoStart.IsChecked = true;
             ChkFinishLaunchNow.IsChecked = true;
-            TxtInstallScope.Text = "MSI (Program Files · Intune / Per-Machine) · 100%";
+            TxtInstallScope.Text = "MSI (Program Files · Sistema) · 100%";
         }
 
         private async void Install_Click(object sender, RoutedEventArgs e)
@@ -95,7 +95,7 @@ namespace Atlas.ScreenShot.Views
             ShouldLaunchAfterClose = ChkFinishLaunchNow.IsChecked == true;
             if (ShouldLaunchAfterClose && !string.IsNullOrEmpty(_installedExePath))
             {
-                string currentExe = Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
+                string currentExe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
                 if (!string.Equals(currentExe, _installedExePath, StringComparison.OrdinalIgnoreCase))
                 {
                     try { Process.Start(new ProcessStartInfo(_installedExePath) { UseShellExecute = true }); } catch { }

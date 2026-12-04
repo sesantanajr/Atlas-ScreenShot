@@ -83,7 +83,7 @@
 
 <table>
   <tr>
-    <td width="50%"><b>Atualizações Automáticas (GitHub) e Governança Intune</b><br><img src="docs/screenshots/updates-intune.png" alt="Atualizações automáticas pelo GitHub e políticas Intune" width="100%"></td>
+    <td width="50%"><b>Atualizações Automáticas pelo GitHub</b><br><img src="docs/screenshots/updates-intune.png" alt="Atualizações automáticas pelo GitHub" width="100%"></td>
     <td width="50%"><b>Assistente de Instalação (Progresso, Auto-Início e Finalizar)</b><br><img src="docs/screenshots/installer-wizard.png" alt="Assistente de instalação com conclusão e opção de executar" width="100%"></td>
   </tr>
   <tr>
