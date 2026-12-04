@@ -80,7 +80,8 @@ namespace Atlas.ScreenShot.Core
                     return false;
 
                 var sd = new RawSecurityDescriptor(buffer, 0);
-                var dacl = new RawAcl(Acl.AclRevision, 4);
+                byte rev = sd.DiscretionaryAcl != null ? sd.DiscretionaryAcl.Revision : GenericAcl.AclRevision;
+                var dacl = new RawAcl(rev, 4);
 
                 var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
                 var adminSid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
