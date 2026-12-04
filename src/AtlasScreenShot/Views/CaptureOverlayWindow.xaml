@@ -39,21 +39,25 @@
       <!-- Premium Circular Optical Magnifier Loupe (CleanShot X / macOS style) -->
       <StackPanel x:Name="LoupeCard" Visibility="Collapsed">
         <Border Width="132" Height="132" CornerRadius="66" Background="#F412151E"
-                BorderBrush="#66FFFFFF" BorderThickness="2" HorizontalAlignment="Center"
+                BorderBrush="#D8FFFFFF" BorderThickness="2" Padding="2" HorizontalAlignment="Center"
                 Effect="{DynamicResource PopShadow}">
           <Grid Width="124" Height="124" HorizontalAlignment="Center" VerticalAlignment="Center">
             <Grid.Clip>
               <EllipseGeometry Center="62,62" RadiusX="62" RadiusY="62"/>
             </Grid.Clip>
             <Image x:Name="LoupeImage" Width="124" Height="124" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
-            <!-- Subtle optical crosshair rays pausing at center pixel -->
-            <Line X1="62" Y1="4" X2="62" Y2="55" Stroke="#58FFFFFF" StrokeThickness="1"/>
-            <Line X1="62" Y1="69" X2="62" Y2="120" Stroke="#58FFFFFF" StrokeThickness="1"/>
-            <Line X1="4" Y1="62" X2="55" Y2="62" Stroke="#58FFFFFF" StrokeThickness="1"/>
-            <Line X1="69" Y1="62" X2="120" Y2="62" Stroke="#58FFFFFF" StrokeThickness="1"/>
+            <!-- Dual-contrast subtle optical crosshair rays (visible on both white and dark surfaces) -->
+            <Line X1="62" Y1="4" X2="62" Y2="55" Stroke="#34000000" StrokeThickness="2"/>
+            <Line X1="62" Y1="69" X2="62" Y2="120" Stroke="#34000000" StrokeThickness="2"/>
+            <Line X1="4" Y1="62" X2="55" Y2="62" Stroke="#34000000" StrokeThickness="2"/>
+            <Line X1="69" Y1="62" X2="120" Y2="62" Stroke="#34000000" StrokeThickness="2"/>
+            <Line X1="62" Y1="4" X2="62" Y2="55" Stroke="#7AFFFFFF" StrokeThickness="0.9"/>
+            <Line X1="62" Y1="69" X2="62" Y2="120" Stroke="#7AFFFFFF" StrokeThickness="0.9"/>
+            <Line X1="4" Y1="62" X2="55" Y2="62" Stroke="#7AFFFFFF" StrokeThickness="0.9"/>
+            <Line X1="69" Y1="62" X2="120" Y2="62" Stroke="#7AFFFFFF" StrokeThickness="0.9"/>
             <!-- High-contrast dual-ring center pixel reticle -->
-            <Border Width="10" Height="10" BorderBrush="#FFFFFF" BorderThickness="1.5" CornerRadius="2" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Border BorderBrush="#B8000000" BorderThickness="1" CornerRadius="1"/>
+            <Border Width="11" Height="11" BorderBrush="#FFFFFF" BorderThickness="1.6" CornerRadius="2.5" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Border BorderBrush="#CC000000" BorderThickness="1" CornerRadius="1.2"/>
             </Border>
           </Grid>
         </Border>

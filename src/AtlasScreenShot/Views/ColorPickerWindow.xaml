@@ -14,18 +14,22 @@
       </Border>
       <StackPanel x:Name="LoupeCard" Visibility="Collapsed">
         <Border Width="140" Height="140" CornerRadius="70" Background="#F412151E"
-                BorderBrush="#66FFFFFF" BorderThickness="2" HorizontalAlignment="Center" Effect="{DynamicResource PopShadow}">
+                BorderBrush="#D8FFFFFF" BorderThickness="2" Padding="2" HorizontalAlignment="Center" Effect="{DynamicResource PopShadow}">
           <Grid Width="132" Height="132">
             <Grid.Clip>
               <EllipseGeometry Center="66,66" RadiusX="66" RadiusY="66"/>
             </Grid.Clip>
             <Image x:Name="LoupeImage" Width="132" Height="132" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
-            <Line X1="66" Y1="4" X2="66" Y2="59" Stroke="#58FFFFFF" StrokeThickness="1"/>
-            <Line X1="66" Y1="73" X2="66" Y2="128" Stroke="#58FFFFFF" StrokeThickness="1"/>
-            <Line X1="4" Y1="66" X2="59" Y2="66" Stroke="#58FFFFFF" StrokeThickness="1"/>
-            <Line X1="73" Y1="66" X2="128" Y2="66" Stroke="#58FFFFFF" StrokeThickness="1"/>
-            <Border Width="12" Height="12" BorderBrush="#FFFFFF" BorderThickness="1.6" CornerRadius="2" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Border BorderBrush="#B8000000" BorderThickness="1" CornerRadius="1"/>
+            <Line X1="66" Y1="4" X2="66" Y2="59" Stroke="#34000000" StrokeThickness="2"/>
+            <Line X1="66" Y1="73" X2="66" Y2="128" Stroke="#34000000" StrokeThickness="2"/>
+            <Line X1="4" Y1="66" X2="59" Y2="66" Stroke="#34000000" StrokeThickness="2"/>
+            <Line X1="73" Y1="66" X2="128" Y2="66" Stroke="#34000000" StrokeThickness="2"/>
+            <Line X1="66" Y1="4" X2="66" Y2="59" Stroke="#7AFFFFFF" StrokeThickness="0.9"/>
+            <Line X1="66" Y1="73" X2="66" Y2="128" Stroke="#7AFFFFFF" StrokeThickness="0.9"/>
+            <Line X1="4" Y1="66" X2="59" Y2="66" Stroke="#7AFFFFFF" StrokeThickness="0.9"/>
+            <Line X1="73" Y1="66" X2="128" Y2="66" Stroke="#7AFFFFFF" StrokeThickness="0.9"/>
+            <Border Width="12" Height="12" BorderBrush="#FFFFFF" BorderThickness="1.6" CornerRadius="2.5" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Border BorderBrush="#CC000000" BorderThickness="1" CornerRadius="1.2"/>
             </Border>
           </Grid>
         </Border>

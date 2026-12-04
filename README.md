@@ -25,11 +25,11 @@
 
 # Atlas ScreenShot
 
-**Captura de tela e anotação ultraleve (< 1 MB), moderna e 100% open-source para Windows 10 e Windows 11 — projetada para substituir o PrintScreen nativo, operar com precisão 1:1 em múltiplos monitores com DPI misto, atualizar automaticamente pelo GitHub e ser gerenciada de ponta a ponta no Microsoft Intune via MSI e 28 políticas ADMX/ADML (incluindo proteção anti-encerramento).**
+**Suíte moderna, autossuficiente (`.NET 8 + SkiaSharp + ZXing + WinRT OCR`, MSI completo de ~63 MB sem dependências externas) e 100% open-source de captura de tela, anotação e acabamento de estúdio para Windows 10 e Windows 11 — projetada para substituir o PrintScreen nativo, oferecer HUD de captura premium com lupa óptica circular, operar com precisão 1:1 em múltiplos monitores com DPI misto, atualizar automaticamente pelo GitHub e ser gerenciada de ponta a ponta no Microsoft Intune via MSI e 28 políticas ADMX/ADML.**
 
-| Ultraleve e Zero Pré-Requisitos | Produtividade Completa | Corporativo (Intune & GPO) |
+| Independente e Autossuficiente | Experiência Studio Completa | Corporativo (Intune & GPO) |
 | --- | --- | --- |
-| Executável único sobre `.NET Framework 4.8` nativo do Windows. Sem downloads extras, sem telemetria, sem anúncios. | Substitui o `PrintScreen`, captura física multi-monitor 1:1, 6 modos + controles de 1 clique, esmaecer/blur, passos `1·2·3` configuráveis, OCR offline, conta-gotas e fixação na tela. | Instalador MSI interativo e silencioso (`/qn`), **28 políticas ADMX/ADML** (`pt-BR`, `es-ES`, `en-US`), proteção anti-encerramento + Watchdog Guardian, auto-update GitHub governado e Proactive Remediations. |
+| Runtime **`.NET 8.0 x64` self-contained** + motor gráfico nativo **`SkiaSharp`** + leitor **`ZXing.Net`** embutidos (~63 MB MSI). Zero pré-requisitos no Windows, zero PowerShell, zero telemetria. | HUD Obsidian-Glass com ícones vetoriais SVG, **lupa óptica circular**, 6 modos multi-monitor 1:1, **Editor Studio com 6 fundos gradientes**, Desfoque Gaussiano real, Régua em `px`, QR Code offline, OCR nativo WinRT (< 60 ms), passos `1·2·3` e exportação `WebP/PNG/JPEG`. | Instalador MSI interativo e silencioso (`/qn`) compatível com WDAC/AppLocker, **28 políticas ADMX/ADML** (`pt-BR`, `es-ES`, `en-US`), proteção anti-encerramento + Watchdog Guardian, auto-update GitHub governado e Proactive Remediations. |
 
 ---
 
@@ -40,27 +40,27 @@
 - **Motor físico multi-monitor (`EnumDisplayMonitors` + `SetWindowPos`):** captura cada monitor em resolução física nativa via `CreateDC("DISPLAY")`, bloqueia redimensionamentos indevidos de `WM_DPICHANGED` / `WM_GETMINMAXINFO` em setups com escalas mistas (ex.: notebook 150% + monitor 100%) e ancora a barra superior, lupa e barra de anotações sempre no monitor ativo — nunca divididas entre duas telas.
 - **Substituição real da tecla `PrintScreen`:** interceptação em baixo nível (`WH_KEYBOARD_LL`) com sincronização automática de `PrintScreenKeyForSnippingEnabled`, abrindo imediatamente a área de seleção sem conflito com a Ferramenta de Captura do Windows.
 - **6 modos de captura + Conta-gotas de cor:**
-  - **Área Retangular** com lupa de precisão 8×, alças de seleção, botão *Nova área (`Ctrl+R`)* e cópia de cor `#HEX` (`C`)
+  - **Área Retangular** com **HUD Obsidian-Glass redesenhado** (ícones vetoriais SVG), **lupa óptica circular (`132×132`)** com mira de alto contraste, alças circulares de seleção, botão *Nova área (`Ctrl+R`)* e cópia de cor `#HEX` (`C`)
   - **Área Circular / Elíptica** com recorte transparente em PNG (`Shift` para círculo perfeito)
   - **Forma Livre (Laço)** para contornos irregulares
   - **Janela** com detecção automática de bordas DWM sem sombra excedente
   - **Uma Tela (Monitor):** seleção interativa ao passar o mouse e clicar sobre o monitor desejado em setups com 2+ telas
   - **Todas as Telas** (área virtual completa sem artefatos em zonas mortas)
-  - **Conta-gotas de Cor (`Ctrl+Shift+P`):** lupa 12× com cópia instantânea de `#HEX` (clique esquerdo) e `RGB` (clique direito)
+  - **Conta-gotas de Cor (`Ctrl+Shift+P`):** lupa óptica circular 12× com cópia instantânea de `#HEX` (clique esquerdo) e `RGB` (clique direito)
 - **Controles rápidos de 1 clique e temporizador (`0s` a `30s`):** pílulas de atraso (`0s`, `3s`, `5s`, `10s`), stepper `- [ 1 ] +` do passo inicial e chip *Cursor* direto no painel principal.
 
-### Anotações instantâneas, foco e apresentação
+### Motor gráfico SkiaSharp, anotações, OCR nativo, QR Code e Editor Studio
 - **Esmaecer / Foco (*Spotlight*):** destaca uma ou mais regiões iluminadas enquanto escurece suavemente o restante da imagem.
-- **Privacidade:** **Desfocar (Blur)** e **Pixelizar (Mosaico)** rápidos para ocultar senhas, Tenant IDs, e-mails e dados sensíveis.
-- **Objetos vetoriais editáveis:** **Setas**, **Retângulos**, **Círculos/Elipses**, **Linhas**, **Caneta livre**, **Marca-texto** e **Texto em balão** (com mover, redimensionar, Desfazer `Ctrl+Z` e Refazer `Ctrl+Y`).
+- **Privacidade com SkiaSharp nativo:** **Desfoque Gaussiano real (`SKImageFilter.CreateBlur`)** e **Pixelizar (Mosaico)** rápidos para ocultar senhas, Tenant IDs, e-mails e dados sensíveis.
+- **Objetos vetoriais editáveis e Régua de Pixels (`px`):** **Setas**, **Retângulos**, **Círculos/Elipses**, **Linhas**, **Régua / Medidor em pixels (`px`)**, **Caneta livre**, **Marca-texto** e **Texto em balão** (com mover, redimensionar, Desfazer `Ctrl+Z` e Refazer `Ctrl+Y`).
 - **Marcadores sequenciais `1, 2, 3...` com início configurável:** defina diretamente na barra flutuante (ou nas configurações/ADMX) o número inicial (`1`, `2`, `3`, `5`, `10`...) com incremento automático e sincronia ao desfazer.
-- **Moldura de apresentação com sombra:** envolva a captura em um cartão arredondado com sombra suave e fundo gradiente em 1 clique.
-- **Marca d'água / carimbo corporativo:** suporte a tokens `{user}`, `{machine}`, `{date}` e `{time}` (opcional ou imposto por política ADMX).
-- **OCR offline e Fixar na Tela (Pin):** extração de texto nativa do Windows 10/11 (`Windows.Media.Ocr`) sem nuvem e janelas flutuantes fixadas sobre a tela com ajuste de opacidade pela roda do mouse.
+- **Editor Studio com Fundos Gradientes:** envolva qualquer captura em 6 presets profissionais (*Obsidian*, *Aurora*, *Oceanic*, *Emerald*, *Sunset*, *Slate*), margem configurável (`0/24/44/68 px`), sombras realistas renderizadas em SkiaSharp e barra de título estilo estúdio.
+- **OCR nativo WinRT em memória (< 60 ms) e Leitor de QR Code / Código de Barras offline:** extração instantânea de texto via `Windows.Media.Ocr` (zero `powershell.exe`, compatível com AppLocker/CLM) e decodificação offline via `ZXing.Net`.
+- **Exportação moderna e Fixar na Tela (Pin):** salve em **PNG**, **WebP** (compressão moderna via SkiaSharp), **JPEG** ou **BMP**, aplique marca d'água corporativa (`{user}`, `{machine}`, `{date}`, `{time}`) e fixe capturas flutuantes sempre no topo com ajuste de opacidade pela roda do mouse.
 
-### Interface moderna em 3 idiomas
+### Interface moderna Obsidian-Graphite em 3 idiomas
 - **Português (Brasil)**, **Español** e **English** com alternância instantânea em tempo real (inclusive na bandeja do sistema e nos modelos ADML).
-- Janela Fluent sem bordas com tema **Escuro**, **Claro** ou **Seguir o Windows** e **cor de destaque personalizável** (6 paletas prontas ou qualquer código `#RRGGBB`, também gerenciável via ADMX).
+- Janela Fluent sem bordas com paleta neutra **Obsidian-Graphite** (Escuro) e **Alabaster** (Claro), opção **Seguir o Windows** e **cor de destaque Indigo-Sapphire (`#4F6BF6`) personalizável** (também gerenciável via ADMX).
 
 ---
 
@@ -75,7 +75,10 @@
   </tr>
 </table>
 
-### Sobreposição de captura e barra flutuante (Esmaecer, Blur, Setas, Formas e Passos `3 · 4 · 5`)
+### Novo HUD de Captura Obsidian-Glass e Lupa Óptica Circular (Pré-Seleção)
+![Novo HUD de captura Obsidian-Glass e lupa óptica circular](docs/screenshots/capture-hud.png)
+
+### Barra Flutuante Studio com Ícones Vetoriais SVG (Esmaecer, Skia Blur, Régua `px`, QR, Setas e Passos `3 · 4 · 5`)
 ![Sobreposição de captura com barra flutuante de anotações](docs/screenshots/capture-editor.png)
 
 <table>
@@ -104,7 +107,7 @@ Ao executar `Atlas-ScreenShot-<versão>-x64.msi`, o assistente gráfico exibe:
 ### 2. Instalação e atualização silenciosa via linha de comando
 ```powershell
 # Instalação silenciosa via MSI (pronto para Intune LOB / Win32 / SCCM)
-msiexec /i Atlas-ScreenShot-1.2.0-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
+msiexec /i Atlas-ScreenShot-1.2.1-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR THEME=Dark ACCENT=4F6BF6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
 
 # Autoinstalação silenciosa por usuário (executável portátil)
 AtlasScreenShot.exe --install --silent
@@ -130,7 +133,7 @@ Todo o comportamento (`AutoInstall`, `NotifyOnly`, `ManualOnly`, `Disabled`, int
 
 | Cenário | Arquivos / Comandos |
 | --- | --- |
-| **Intune LOB (MSI)** | Suba `Atlas-ScreenShot-1.2.0-x64.msi` com argumentos `/qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR PREVENTEXIT=1 ENABLEWATCHDOG=1` |
+| **Intune LOB (MSI)** | Suba `Atlas-ScreenShot-1.2.1-x64.msi` com argumentos `/qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR PREVENTEXIT=1 ENABLEWATCHDOG=1` |
 | **Intune Win32 (`.intunewin`)** | Use `packaging/intune/Install-AtlasScreenShot.ps1`, `Uninstall-AtlasScreenShot.ps1` e `Detect-AtlasScreenShot.ps1` |
 | **Intune Import ADMX** | Importe `packaging/admx/AtlasScreenShot.admx` + `AtlasScreenShot.adml` (`en-US`, `pt-BR`, `es-ES`) — **28 políticas** sob `Software\Policies\AtlasScreenShot` (incluindo `PreventUserExit`, `EnableWatchdogGuardian` e `ProtectProcessDacl`) |
 | **Proactive Remediations** | Use `Detect-AtlasScreenShotHealth.ps1` e `Remediate-AtlasScreenShot.ps1` (consulta `AtlasScreenShot.exe --status` e dispara `--update --silent`) |
@@ -144,7 +147,7 @@ Todo o comportamento (`AutoInstall`, `NotifyOnly`, `ManualOnly`, `Disabled`, int
 | `REPLACEPRINTSCREEN` | `1` | `1` (substituir PrintScreen padrão) ou `0` |
 | `DEFAULTLANG` | `Auto` | `Auto`, `pt-BR`, `es-ES`, `en-US` |
 | `THEME` | `System` | `System`, `Dark`, `Light` |
-| `ACCENT` | `3B82F6` | Código HEX sem `#` (ex.: `3B82F6`, `06B6D4`, `D99B26`, `10B981`) |
+| `ACCENT` | `4F6BF6` | Código HEX sem `#` (ex.: `4F6BF6`, `3B82F6`, `06B6D4`, `D99B26`, `10B981`) |
 | `CAPTUREMODE` | `Region` | `Region`, `Circular`, `Window`, `Monitor`, `FullScreen`, `Freeform` |
 | `DELAYSECONDS` | `0` | `0` a `30` |
 | `ENABLEAUTOUPDATE` | `1` | `1` (habilitado) ou `0` (somente Intune) |
@@ -164,10 +167,11 @@ Documentação detalhada:
 
 ```powershell
 dotnet test tests/AtlasScreenShot.Tests -c Release
-dotnet build src/AtlasScreenShot/AtlasScreenShot.csproj -c Release
+dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish/msi
 dotnet tool install --global wix --version 5.0.2
 wix extension add -g WixToolset.UI.wixext/5.0.2
-wix build packaging/msi/AtlasScreenShot.wxs -ext WixToolset.UI.wixext -culture pt-BR -arch x64 -d Version=1.2.0 -d PublishDir=src/AtlasScreenShot/bin/Release/net48 -o dist/Atlas-ScreenShot-1.2.0-x64.msi
+$pub = (Resolve-Path publish/msi).Path
+wix build packaging/msi/AtlasScreenShot.wxs -ext WixToolset.UI.wixext -culture pt-BR -arch x64 -pdbtype none -b "PublishDir=$pub" -d Version=1.2.1 -o dist/Atlas-ScreenShot-1.2.1-x64.msi
 ```
 
 ---

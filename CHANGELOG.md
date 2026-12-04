@@ -2,6 +2,19 @@
 
 All notable changes to **Atlas ScreenShot** will be documented in this file.
 
+## [1.2.1] - 2026-12-03
+### Changed — Self-Contained `.NET 8.0` Studio Suite & Redesigned Capture Experience
+- **100% Independent Self-Contained Runtime (`.NET 8.0 x64` + `SkiaSharp` + `ZXing.Net`):** Migrated from legacy `.NET Framework 4.8` to self-contained `net8.0-windows10.0.19041.0`. The WiX v5 MSI installer now bundles the complete unpacked desktop runtime & native SkiaSharp library (~63 MB MSI, WDAC/AppLocker compliant, zero OS runtime dependencies) alongside a single-file self-contained Portable executable (~74 MB).
+- **Redesigned Pre-Selection Capture HUD & Circular Optical Loupe:** Fixed the cramped zero-padding `OverlayToolButton` template root cause and rebuilt the capture overlay from scratch with a refined neutral smoke veil (`#6E090B10`), spacious Obsidian-Glass pill bar (`TopModeBar`) with **27 custom Lucide-style SVG `<Path>` vector icons** (`Themes/Icons.xaml`), detached whisper hint pill, and a **132×132 Circular Optical Lens Loupe** with dual-contrast crosshairs, center pixel reticle, and `#HEX · X, Y` capsule readout (also upgraded `ColorPickerWindow` to a 140×140 circular optical loupe).
+- **Harmonious Obsidian-Graphite & Alabaster Color System:** Refined `Dark.xaml` (`#0D0F14` / `#141720` / `#1E2330`), `Light.xaml` (`#F5F7FB` / `#FFFFFF`), and `Indigo-Sapphire` (`#4F6BF6` → `#3354E8`) accents across Dashboard, Settings, Wizard, Capture HUD, and Editor, plus curated 9-color studio annotation swatches and labeled `Moldura Studio` / `Marca d'água` pills.
+
+### Added
+- **Native In-Process WinRT OCR (`OcrService`):** Replaced slow `powershell.exe` subprocess invocation with direct in-memory `Windows.Media.Ocr.OcrEngine` + `SoftwareBitmap` (< 60 ms, zero PowerShell, AppLocker & Constrained Language Mode safe).
+- **Offline QR & Barcode Scanner (`QrCodeService` via `ZXing.Net`):** Instant offline QR/barcode decoding directly from the capture dock and Studio Editor, copying decoded URLs/text to the clipboard.
+- **Native SkiaSharp Imaging Engine (`SkiaImageEngine`) & Atlas Studio Editor (`EditorWindow`):** True hardware-quality Gaussian Blur (`SKImageFilter.CreateBlur`), Mosaic Pixelate, interactive **Studio Backdrop Strip** (6 gradient presets: *Obsidian*, *Aurora*, *Oceanic*, *Emerald*, *Sunset*, *Slate*; `0/24/44/68 px` padding; soft Skia drop shadows; optional studio window dots), and modern **WebP** export alongside PNG/JPEG/BMP.
+- **Architectural Pixel Ruler (`AnnotationTool.Measure`):** Drag between any two points on screen to measure exact pixel distance with crisp end-caps and a centered `px` badge.
+- **CI Visual Regression Gate for Pre-Selection HUD (`capture-hud.png`) & Unit Tests (`SkiaAndStudioTests`):** Automated rendering and verification of the pre-selection capture HUD + circular loupe and Skia/QR/Measure unit tests.
+
 ## [1.2.0] - 2026-12-03
 ### Fixed
 - **Multi-Monitor & Mixed-DPI Capture Engine (`MultiMonitorHelper` + `ScreenCaptureService`):** Replaced `GetSystemMetrics(SM_*VIRTUALSCREEN)` with true physical per-monitor enumeration (`EnumDisplayMonitors` + `MONITORINFOEX` + `GetDpiForMonitor`) and `CreateDC("DISPLAY")` per-monitor `BitBlt`. Pinned `CaptureOverlayWindow` and `ColorPickerWindow` directly to exact physical virtual desktop bounds via Win32 `SetWindowPos`, blocking `WM_DPICHANGED` resize jumps and expanding `WM_GETMINMAXINFO` so dual/triple-screen setups with mixed scaling (e.g., 150% laptop + 100% external monitor) render 1:1 with zero distortion and zero half-window offset.

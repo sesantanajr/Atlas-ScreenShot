@@ -25,11 +25,11 @@
 
 # Atlas ScreenShot
 
-**Ultra-lightweight (< 1 MB), modern, 100% open-source screen capture and annotation suite for Windows 10 and Windows 11 — engineered for pixel-accurate mixed-DPI multi-monitor capture, native PrintScreen replacement, SHA-256 verified GitHub auto-updates, and complete Microsoft Intune governance via MSI and 28 ADMX/ADML policies (including anti-termination & self-healing Watchdog Guardian).**
+**Modern, self-contained (`.NET 8 + SkiaSharp + ZXing + WinRT OCR`, ~63 MB standalone MSI with zero OS prerequisites) and 100% open-source screen capture, annotation, and Studio framing suite for Windows 10 and Windows 11 — engineered for pixel-accurate mixed-DPI multi-monitor capture, native PrintScreen replacement, SHA-256 verified GitHub auto-updates, and complete Microsoft Intune governance via MSI and 28 ADMX/ADML policies.**
 
-| Ultra-Lightweight & Zero Prerequisites | Complete Productivity Suite | Enterprise-Ready (Intune & GPO) |
+| Independent & Self-Contained | Complete Studio Suite | Enterprise-Ready (Intune & GPO) |
 | --- | --- | --- |
-| Single native binary built on OS-bundled `.NET Framework 4.8`. Zero runtime downloads, zero telemetry, zero ads. | Replaces `PrintScreen`, pixel-exact mixed-DPI multi-monitor engine, 6 capture modes + 1-click timer/stepper controls, spotlight/blur, `1·2·3` steps, offline OCR, color picker, and pin-to-screen. | Interactive + silent MSI (`/qn`), **28 ADMX/ADML policies** (`en-US`, `pt-BR`, `es-ES`), anti-termination + Watchdog Guardian, policy-governed GitHub auto-updates, and Proactive Remediations. |
+| Bundled **`.NET 8.0 x64` runtime** + native **`SkiaSharp`** imaging engine + **`ZXing.Net`** (~63 MB MSI). Zero external prerequisites, zero PowerShell, zero telemetry. | Redesigned Obsidian-Glass HUD with custom SVG vector icons, **circular optical loupe**, mixed-DPI multi-monitor capture, **Studio Backdrop Editor (6 presets)**, true Gaussian blur, pixel ruler (`px`), offline QR scanner, in-process WinRT OCR (< 60 ms), `1·2·3` steps, and `WebP/PNG/JPEG` export. | Interactive + silent WDAC-friendly MSI (`/qn`), **28 ADMX/ADML policies** (`en-US`, `pt-BR`, `es-ES`), anti-termination + Watchdog Guardian, policy-governed GitHub auto-updates, and Proactive Remediations. |
 
 ---
 
@@ -38,17 +38,17 @@
 
 ### Multi-Monitor Precision Capture (Per-Monitor V2 DPI)
 - **Native `PrintScreen` Replacement:** low-level keyboard hook (`WH_KEYBOARD_LL`) + `PrintScreenKeyForSnippingEnabled` sync opens area selection with instant annotation tools before Windows Snipping Tool intervenes.
-- **6 Capture Modes + Eyedropper Color Picker:** Rectangular Area (with 8× magnifier loupe & HEX copy via `C`), Circular / Elliptical (transparent PNG; hold `Shift` for perfect circle), Freeform Lasso, Window (clean DWM extended frame bounds), Single Monitor, All Monitors, plus **Color Picker (`Ctrl+Shift+P`)** copying `#HEX` and `RGB`.
+- **6 Capture Modes + Eyedropper Color Picker:** Rectangular Area (with redesigned Obsidian-Glass SVG HUD, `132×132` **Circular Optical Loupe**, & HEX copy via `C`), Circular / Elliptical (transparent PNG; hold `Shift` for perfect circle), Freeform Lasso, Window (clean DWM extended frame bounds), Single Monitor, All Monitors, plus **Color Picker (`Ctrl+Shift+P`)** copying `#HEX` and `RGB`.
 - **Configurable Countdown Timer (`0–30s`):** discreet floating countdown pill automatically hides before screen capture so dropdown menus and tooltips are captured cleanly.
 
-### Instant Annotation & Presentation Engine
+### SkiaSharp Engine, Instant Annotation, Offline QR & Studio Editor
 - **Dim / Spotlight:** highlight one or more focus areas while smoothly dimming the surrounding screenshot.
-- **Privacy Tools:** fast **Blur** and **Mosaic Pixelate** to mask passwords, tenant IDs, and PII.
-- **Vector Objects:** **Arrows**, **Rectangles**, **Circles/Ellipses**, **Lines**, **Freehand Pen**, **Highlighter**, and **Text Callouts** with select/move/resize and `Ctrl+Z` / `Ctrl+Y` undo/redo.
+- **Privacy Tools (Native SkiaSharp):** true **Gaussian Blur (`SKImageFilter.CreateBlur`)** and **Mosaic Pixelate** to mask passwords, tenant IDs, and PII.
+- **Vector Objects & Pixel Ruler (`px`):** **Arrows**, **Rectangles**, **Circles/Ellipses**, **Lines**, **Pixel Ruler / Measure (`px`)**, **Freehand Pen**, **Highlighter**, and **Text Callouts** with select/move/resize and `Ctrl+Z` / `Ctrl+Y` undo/redo.
 - **Sequential Step Markers (`1, 2, 3...`) with Custom Starting Number:** set the starting number (`1`, `2`, `3`, `5`, `10`...) live on the floating toolbar or via Settings/ADMX.
-- **Presentation Frame & Corporate Watermark:** 1-click rounded drop-shadow frame and optional/enforced compliance watermark (`{user} · {machine} · {date} {time}`).
-- **Offline OCR & Pin to Screen:** native Windows 10/11 WinRT OCR text extraction and always-on-top floating pinned captures with mouse-wheel opacity.
-- **Trilingual Fluent UI:** live runtime switching across **English**, **Português (Brasil)**, and **Español**, Dark/Light/System themes, and customizable accent color.
+- **Studio Backdrop Editor & Corporate Watermark:** wrap captures in 6 studio gradient presets (*Obsidian*, *Aurora*, *Oceanic*, *Emerald*, *Sunset*, *Slate*), customizable padding (`0/24/44/68 px`), soft Skia drop shadows, window dots header, and optional/enforced compliance watermark (`{user} · {machine} · {date} {time}`).
+- **In-Process WinRT OCR (< 60 ms), Offline QR Scanner & WebP Export:** native `Windows.Media.Ocr` (zero `powershell.exe`, AppLocker/CLM safe), offline QR/barcode decoding via `ZXing.Net`, `WebP/PNG/JPEG/BMP` export, and always-on-top pinned captures with mouse-wheel opacity.
+- **Trilingual Obsidian-Graphite UI:** live runtime switching across **English**, **Português (Brasil)**, and **Español**, Dark/Light/System themes, and customizable Indigo-Sapphire (`#4F6BF6`) accent color.
 
 ---
 
@@ -61,7 +61,10 @@
   </tr>
 </table>
 
-### Live Capture Overlay & Annotation Toolbar (Spotlight Dim, Blur, Arrows, Shapes & Steps `3 · 4 · 5`)
+### Redesigned Obsidian-Glass Capture HUD & Circular Optical Loupe
+![Redesigned Obsidian-Glass Capture HUD and Circular Optical Loupe](docs/screenshots/capture-hud.png)
+
+### Live Studio Annotation Dock with Custom SVG Icons (Spotlight Dim, Skia Blur, Pixel Ruler, QR, Arrows & Steps `3 · 4 · 5`)
 ![Live capture overlay and floating annotation toolbar](docs/screenshots/capture-editor.png)
 
 <table>
@@ -81,7 +84,7 @@
 
 ```powershell
 # Silent MSI install (Intune LOB / Win32 / SCCM)
-msiexec /i Atlas-ScreenShot-1.2.0-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=en-US THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
+msiexec /i Atlas-ScreenShot-1.2.1-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=en-US THEME=Dark ACCENT=4F6BF6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
 
 # Silent per-user install (portable binary)
 AtlasScreenShot.exe --install --silent

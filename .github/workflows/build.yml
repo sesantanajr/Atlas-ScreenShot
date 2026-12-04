@@ -120,7 +120,8 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           $msiOut = "dist/Atlas-ScreenShot-$env:VERSION-x64.msi"
           $pubFull = (Resolve-Path "publish/msi").Path
-          wix build packaging/msi/AtlasScreenShot.wxs -ext WixToolset.UI.wixext -culture pt-BR -arch x64 -b "PublishDir=$pubFull" -d Version=$env:VERSION -o $msiOut
+          wix build packaging/msi/AtlasScreenShot.wxs -ext WixToolset.UI.wixext -culture pt-BR -arch x64 -pdbtype none -b "PublishDir=$pubFull" -d Version=$env:VERSION -o $msiOut
+          Remove-Item dist/*.wixpdb -ErrorAction SilentlyContinue
           $msi = Get-Item $msiOut
           $mb = [math]::Round($msi.Length / 1MB, 2)
           Write-Host "Self-contained MSI built: $($msi.Name) ($mb MB)"

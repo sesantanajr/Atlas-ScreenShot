@@ -159,7 +159,7 @@ namespace Atlas.ScreenShot
                     ShowActivated = false
                 };
 
-                overlay.ConfigureDemoPreSelectionHud(new Point(290, 224), new Rect(248, 178, 694, 302));
+                overlay.ConfigureDemoPreSelectionHud(new Point(774, 398), new Rect(248, 178, 694, 302));
                 overlay.Show();
                 overlay.UpdateLayout();
                 var root = overlay.Content as FrameworkElement ?? (FrameworkElement)overlay;
