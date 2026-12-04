@@ -2,6 +2,19 @@
 
 All notable changes to **Atlas ScreenShot** will be documented in this file.
 
+## [1.2.0] - 2026-12-03
+### Fixed
+- **Multi-Monitor & Mixed-DPI Capture Engine (`MultiMonitorHelper` + `ScreenCaptureService`):** Replaced `GetSystemMetrics(SM_*VIRTUALSCREEN)` with true physical per-monitor enumeration (`EnumDisplayMonitors` + `MONITORINFOEX` + `GetDpiForMonitor`) and `CreateDC("DISPLAY")` per-monitor `BitBlt`. Pinned `CaptureOverlayWindow` and `ColorPickerWindow` directly to exact physical virtual desktop bounds via Win32 `SetWindowPos`, blocking `WM_DPICHANGED` resize jumps and expanding `WM_GETMINMAXINFO` so dual/triple-screen setups with mixed scaling (e.g., 150% laptop + 100% external monitor) render 1:1 with zero distortion and zero half-window offset.
+- **Single-Monitor UI Anchoring:** `TopModeBar`, `FloatingToolbar`, `LoupeCard`, and `CountdownOverlayWindow` now center and clamp strictly inside the active monitor under the cursor or selection — never splitting across the bezel between two screens. Added interactive monitor hover/click selection in `Monitor` capture mode when 2+ displays are attached.
+
+### Added
+- **3 Corporate Anti-Termination & Persistence ADMX/ADML Policies (28 policies total across `pt-BR`, `es-ES`, `en-US`):**
+  - `PreventUserExit`: hides Exit from System Tray, enforces `CloseToTray` & `StartWithWindows`, and blocks unprivileged `Alt+F4` / `--quit`.
+  - `EnableWatchdogGuardian` (`WatchdogService`): lightweight mutual-heartbeat companion (`--watchdog`) that restarts the main agent within <1s if forcibly killed in Task Manager / `taskkill`, while standing down cleanly during Windows shutdown, verified auto-updates, or elevated MSI/Intune maintenance.
+  - `ProtectProcessDacl`: hardens process DACL to omit `PROCESS_TERMINATE` for standard users while preserving full access for `NT AUTHORITY\SYSTEM` and `Administrators`.
+- **Intune Guardian Scheduled Task & MSI Properties:** Added `PREVENTEXIT`, `ENABLEWATCHDOG`, and `PROTECTDACL` MSI properties, elevated SYSTEM `ForceStopRunningInstances` custom action for clean MSI upgrades/uninstalls, and `packaging/intune/Register-AtlasGuardianScheduledTask.ps1`.
+- **Executive Fluent UI/UX Polish:** Added crisp `1px` outer window contours (`WindowBorder`), elevated tactile `SecondaryButton` tokens (`ButtonBg` / `ButtonBorder`), 1-click Dashboard timer pills (`0s`/`3s`/`5s`/`10s`), inline `- [ 1 ] +` step stepper, `Cursor` toggle chip, segmented `PT | ES | EN` footer pill + matching bordered theme toggle, active color swatch halo rings, active `S/M/L` stroke toggles, 8 selection corner/midpoint handles, and `"Reselect area (Ctrl+R)"` toolbar action.
+
 ## [1.1.0] - 2026-12-03
 ### Added
 - **GitHub Automatic & Silent Updates (`UpdateService`):** SHA-256 verified updates against `SHA256SUMS.txt`, automatic background installer for both MSI (`msiexec /qn`) and portable/per-user copies (atomic `.exe` swap without UAC), plus CLI flags `--update --silent` and `--status`.

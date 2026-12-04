@@ -7,10 +7,10 @@ Atlas ScreenShot was built from day one for zero-touch enterprise deployment via
 ## Option A — Intune Line-of-Business (LOB) MSI App (Fastest)
 1. Download `Atlas-ScreenShot-<version>-x64.msi` from [GitHub Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest).
 2. In **Microsoft Intune admin center**, go to **Apps > Windows > Add > Line-of-business app**.
-3. Upload `Atlas-ScreenShot-1.0.0-x64.msi`.
-4. Set **Command-line arguments** (optional corporate defaults):
+3. Upload `Atlas-ScreenShot-1.2.0-x64.msi`.
+4. Set **Command-line arguments** (optional corporate defaults, including anti-termination persistence):
    ```text
-   /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall
+   /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=pt-BR THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
    ```
 5. Assign to your target device or user groups (**Required** or **Available**).
 
@@ -21,6 +21,14 @@ Atlas ScreenShot was built from day one for zero-touch enterprise deployment via
 2. Upload [`packaging/intune/Detect-AtlasScreenShotHealth.ps1`](../packaging/intune/Detect-AtlasScreenShotHealth.ps1) as the **Detection script** (queries `AtlasScreenShot.exe --status` JSON and validates minimum version).
 3. Upload [`packaging/intune/Remediate-AtlasScreenShot.ps1`](../packaging/intune/Remediate-AtlasScreenShot.ps1) as the **Remediation script** (triggers `AtlasScreenShot.exe --update --silent` with SHA-256 verification).
 4. Run in **64-bit PowerShell** under **System** context.
+
+---
+
+## Option E — OS-Level Anti-Termination Guardian Scheduled Task (Optional Hardening)
+For environments where you want OS-level persistence in addition to the ADMX policies `PreventUserExit`, `EnableWatchdogGuardian`, and `ProtectProcessDacl`:
+1. In **Microsoft Intune admin center**, go to **Devices > Scripts and remediations > Platform scripts > Add > Windows 10 and later**.
+2. Upload [`packaging/intune/Register-AtlasGuardianScheduledTask.ps1`](../packaging/intune/Register-AtlasGuardianScheduledTask.ps1) running in **64-bit PowerShell** as **System**.
+3. This registers `\AtlasScreenShot\AtlasScreenShot-Guardian` with interactive user logon trigger and `RestartOnFailure` (`RestartCount=999`, every 1 minute). Standard users cannot disable it from Task Manager Startup.
 
 ---
 

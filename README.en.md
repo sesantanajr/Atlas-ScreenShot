@@ -9,7 +9,7 @@
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/sesantanajr/Atlas-ScreenShot/build.yml?branch=main&style=for-the-badge&label=Windows%20CI" alt="Windows Build"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0EA5E9?style=for-the-badge" alt="Windows 10 and 11">
-  <img src="https://img.shields.io/badge/Intune-MSI%20%2B%2025%20ADMX-D99B26?style=for-the-badge" alt="Microsoft Intune MSI + ADMX">
+  <img src="https://img.shields.io/badge/Intune-MSI%20%2B%2028%20ADMX-D99B26?style=for-the-badge" alt="Microsoft Intune MSI + ADMX">
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
   <a href="#features">Features</a> ·
   <a href="#installation-and-auto-updates">Install & Auto-Update</a> ·
   <a href="#microsoft-intune-deployment">Microsoft Intune</a> ·
-  <a href="docs/GROUP-POLICY-ADMX.md">ADMX Catalog (25 policies)</a> ·
+  <a href="docs/GROUP-POLICY-ADMX.md">ADMX Catalog (28 policies)</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -25,11 +25,11 @@
 
 # Atlas ScreenShot
 
-**Ultra-lightweight (< 1 MB), modern, 100% open-source screen capture and annotation suite for Windows 10 and Windows 11 — engineered to replace Windows' built-in PrintScreen handler, auto-update from GitHub with SHA-256 verification, and be fully managed in Microsoft Intune via MSI and 25 ADMX/ADML policies.**
+**Ultra-lightweight (< 1 MB), modern, 100% open-source screen capture and annotation suite for Windows 10 and Windows 11 — engineered for pixel-accurate mixed-DPI multi-monitor capture, native PrintScreen replacement, SHA-256 verified GitHub auto-updates, and complete Microsoft Intune governance via MSI and 28 ADMX/ADML policies (including anti-termination & self-healing Watchdog Guardian).**
 
 | Ultra-Lightweight & Zero Prerequisites | Complete Productivity Suite | Enterprise-Ready (Intune & GPO) |
 | --- | --- | --- |
-| Single native binary built on OS-bundled `.NET Framework 4.8`. Zero runtime downloads, zero telemetry, zero ads. | Replaces `PrintScreen`, 6 capture modes + timer, dim spotlight/blur, `1·2·3` steps with custom start #, offline OCR, color picker, and pin-to-screen. | Interactive + silent MSI (`/qn`), **25 ADMX/ADML policies** (`en-US`, `pt-BR`, `es-ES`), policy-governed GitHub auto-updates, and Proactive Remediations. |
+| Single native binary built on OS-bundled `.NET Framework 4.8`. Zero runtime downloads, zero telemetry, zero ads. | Replaces `PrintScreen`, pixel-exact mixed-DPI multi-monitor engine, 6 capture modes + 1-click timer/stepper controls, spotlight/blur, `1·2·3` steps, offline OCR, color picker, and pin-to-screen. | Interactive + silent MSI (`/qn`), **28 ADMX/ADML policies** (`en-US`, `pt-BR`, `es-ES`), anti-termination + Watchdog Guardian, policy-governed GitHub auto-updates, and Proactive Remediations. |
 
 ---
 
@@ -81,7 +81,7 @@
 
 ```powershell
 # Silent MSI install (Intune LOB / Win32 / SCCM)
-msiexec /i Atlas-ScreenShot-1.1.0-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=en-US THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall
+msiexec /i Atlas-ScreenShot-1.2.0-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=en-US THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
 
 # Silent per-user install (portable binary)
 AtlasScreenShot.exe --install --silent
@@ -99,12 +99,12 @@ AtlasScreenShot.exe --status
 ## Microsoft Intune & Group Policy Management
 
 - **LOB MSI & Win32 App:** ready-to-use MSI plus wrapper scripts in [`packaging/intune/`](packaging/intune/).
-- **25 ADMX/ADML Policies (`en-US`, `pt-BR`, `es-ES`):** located in [`packaging/admx/`](packaging/admx/) (and bundled inside `C:\Program Files\Atlas ScreenShot\Policies\`), covering hotkeys, PrintScreen replacement, default capture mode, countdown timer, theme & corporate accent color, startup, saving, watermarks, OCR/Pin governance, and **GitHub automatic updates** (`EnableAutoUpdate`, `AutoUpdateMode`, `UpdateCheckIntervalHours`, `UpdateChannel`, `CustomUpdateUrl`).
-- **Proactive Remediations:** [`Detect-AtlasScreenShotHealth.ps1`](packaging/intune/Detect-AtlasScreenShotHealth.ps1) and [`Remediate-AtlasScreenShot.ps1`](packaging/intune/Remediate-AtlasScreenShot.ps1).
+- **28 ADMX/ADML Policies (`en-US`, `pt-BR`, `es-ES`):** located in [`packaging/admx/`](packaging/admx/) (and bundled inside `C:\Program Files\Atlas ScreenShot\Policies\`), covering hotkeys, PrintScreen replacement, default capture mode, countdown timer, theme & corporate accent color, startup, saving, watermarks, OCR/Pin governance, **GitHub automatic updates**, and **Anti-Termination & Persistence** (`PreventUserExit`, `EnableWatchdogGuardian`, `ProtectProcessDacl`).
+- **Proactive Remediations & OS Guardian Task:** [`Detect-AtlasScreenShotHealth.ps1`](packaging/intune/Detect-AtlasScreenShotHealth.ps1), [`Remediate-AtlasScreenShot.ps1`](packaging/intune/Remediate-AtlasScreenShot.ps1), and [`Register-AtlasGuardianScheduledTask.ps1`](packaging/intune/Register-AtlasGuardianScheduledTask.ps1).
 
 Documentation:
 - [Microsoft Intune Deployment Guide](docs/INTUNE-DEPLOYMENT.md)
-- [25-Policy ADMX / Registry Reference](docs/GROUP-POLICY-ADMX.md)
+- [28-Policy ADMX / Registry Reference](docs/GROUP-POLICY-ADMX.md)
 - [Code Signing & SmartScreen Guide](CODE_SIGNING_POLICY.md)
 
 ---

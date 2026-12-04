@@ -48,3 +48,6 @@ All policies support both **Computer Configuration** (`HKLM\Software\Policies\At
 | `UpdateCheckIntervalHours` | `DWORD` | `1` – `720` | Hours between automatic GitHub release checks |
 | `UpdateChannel` | `SZ` | `Stable`, `Preview` | Release channel (`Stable` recommended for production) |
 | `CustomUpdateUrl` | `SZ` | `owner/repo` or `https://...` | Optional custom GitHub repo or internal HTTPS mirror URL |
+| `PreventUserExit` | `DWORD` | `1` (Enabled), `0` (Disabled) | Hides Tray Exit, locks CloseToTray & StartWithWindows, blocks unprivileged Alt+F4 / `--quit` |
+| `EnableWatchdogGuardian` | `DWORD` | `1` (Enabled), `0` (Disabled) | Runs lightweight companion watchdog (`--watchdog`) that restarts the app in <1s if killed in Task Manager |
+| `ProtectProcessDacl` | `DWORD` | `1` (Enabled), `0` (Disabled) | Hardens process DACL to omit `PROCESS_TERMINATE` for standard users while preserving `SYSTEM` and `Administrators` |

@@ -9,14 +9,14 @@
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/sesantanajr/Atlas-ScreenShot/build.yml?branch=main&style=for-the-badge&label=Windows%20CI" alt="Build Windows"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Licencia-MIT-10B981?style=for-the-badge" alt="Licencia MIT"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0EA5E9?style=for-the-badge" alt="Windows 10 y 11">
-  <img src="https://img.shields.io/badge/Intune-MSI%20%2B%2025%20ADMX-D99B26?style=for-the-badge" alt="Microsoft Intune MSI y ADMX">
+  <img src="https://img.shields.io/badge/Intune-MSI%20%2B%2028%20ADMX-D99B26?style=for-the-badge" alt="Microsoft Intune MSI y ADMX">
 </p>
 
 ---
 
 # Atlas ScreenShot
 
-**Aplicación de captura de pantalla y anotación ultraligera (< 1 MB), moderna y 100% open-source para Windows 10 y Windows 11 — diseñada para reemplazar la tecla PrintScreen de Windows, actualizarse automáticamente desde GitHub con verificación SHA-256 y administrarse por completo en Microsoft Intune mediante MSI y 25 directivas ADMX/ADML.**
+**Aplicación de captura de pantalla y anotación ultraligera (< 1 MB), moderna y 100% open-source para Windows 10 y Windows 11 — diseñada para captura multimonitor 1:1 sin distorsión en DPI mixto, reemplazo de PrintScreen, actualización automática desde GitHub con verificación SHA-256 y administración completa en Microsoft Intune mediante MSI y 28 directivas ADMX/ADML (incluida protección anti-cierre y Watchdog Guardian).**
 
 ## Características destacadas
 
@@ -27,7 +27,7 @@
 - **Actualización automática desde GitHub controlada por ADMX/ADML:** modos `AutoInstall`, `NotifyOnly`, `ManualOnly` y `Disabled`, canal `Stable`/`Preview`, intervalo configurable y espejo HTTPS corporativo con verificación SHA-256.
 - **3 idiomas completos en tiempo real:** Español, Português (Brasil) e English (interfaz y plantillas ADML).
 
-## Capturas de la interfaz (v1.1.0)
+## Capturas de la interfaz (v1.2.0)
 
 <table>
   <tr>
@@ -45,12 +45,12 @@
 ## Instalación silenciosa (Microsoft Intune)
 
 ```powershell
-msiexec /i Atlas-ScreenShot-1.1.0-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=es-ES THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall
+msiexec /i Atlas-ScreenShot-1.2.0-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=es-ES THEME=Dark ACCENT=3B82F6 CAPTUREMODE=Region DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
 ```
 
 Guías completas:
 - [Guía de despliegue en Microsoft Intune (LOB MSI, Win32, ADMX y Remediations)](docs/INTUNE-DEPLOYMENT.md)
-- [Catálogo completo de 25 directivas ADMX / Registro](docs/GROUP-POLICY-ADMX.md)
+- [Catálogo completo de 28 directivas ADMX / Registro](docs/GROUP-POLICY-ADMX.md)
 - [Política de firma de código y SmartScreen](CODE_SIGNING_POLICY.md)
 
 ## Licencia
