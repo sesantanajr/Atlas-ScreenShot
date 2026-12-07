@@ -57,7 +57,9 @@ jobs:
         shell: pwsh
         run: |
           dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/msi
+          dotnet publish src/AtlasGuardian/AtlasGuardian.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/msi
           dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/portable
+          dotnet publish src/AtlasGuardian/AtlasGuardian.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/portable
 
           $msiDirMb = [math]::Round(((Get-ChildItem -Recurse publish/msi | Measure-Object Length -Sum).Sum / 1MB), 1)
           $portMb = [math]::Round(((Get-Item publish/portable/AtlasScreenShot.exe).Length / 1MB), 1)
@@ -75,7 +77,9 @@ jobs:
           Invoke-TrustedSigning -Endpoint $env:SIGNING_ENDPOINT -CodeSigningAccountName $env:SIGNING_ACCOUNT -CertificateProfileName $env:SIGNING_PROFILE `
             -Files @(
               (Resolve-Path publish/msi/AtlasScreenShot.exe).Path,
-              (Resolve-Path publish/portable/AtlasScreenShot.exe).Path
+              (Resolve-Path publish/msi/AtlasGuardian.exe).Path,
+              (Resolve-Path publish/portable/AtlasScreenShot.exe).Path,
+              (Resolve-Path publish/portable/AtlasGuardian.exe).Path
             ) -FileDigest SHA256 -TimestampRfc3161 'http://timestamp.acs.microsoft.com' -TimestampDigest SHA256
 
       - name: CLI --version and --status smoke tests
@@ -149,8 +153,10 @@ jobs:
           }
 
           $installedExe = "C:\Program Files\Atlas ScreenShot\AtlasScreenShot.exe"
+          $installedGuardian = "C:\Program Files\Atlas ScreenShot\AtlasGuardian.exe"
           $installedAdmx = "C:\Program Files\Atlas ScreenShot\Policies\AtlasScreenShot.admx"
           if (-not (Test-Path $installedExe)) { throw "Installed exe missing: $installedExe" }
+          if (-not (Test-Path $installedGuardian)) { throw "Installed guardian missing: $installedGuardian" }
           if (-not (Test-Path $installedAdmx)) { throw "Installed ADMX missing: $installedAdmx" }
 
           # Test Intune Win32 Detection & Proactive Remediation Health Scripts
@@ -185,7 +191,7 @@ jobs:
           Compress-Archive -Path stage-admx/* -DestinationPath "dist/Atlas-ScreenShot-$env:VERSION-admx-policies.zip" -Force
 
           New-Item -ItemType Directory -Force stage-portable | Out-Null
-          Copy-Item publish/portable/AtlasScreenShot.exe, LICENSE, NOTICE.md, README.md stage-portable/
+          Copy-Item publish/portable/AtlasScreenShot.exe, publish/portable/AtlasGuardian.exe, LICENSE, NOTICE.md, README.md stage-portable/
           Compress-Archive -Path stage-portable/* -DestinationPath "dist/Atlas-ScreenShot-$env:VERSION-portable-x64.zip" -Force
 
           git archive --format=zip --prefix="Atlas-ScreenShot-$env:VERSION/" -o "dist/Atlas-ScreenShot-$env:VERSION-source.zip" HEAD
@@ -218,19 +224,19 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           $notes = @"
-          ## Atlas ScreenShot $env:VERSION — Hub Minimalista, PrintScreen Híbrido & Personalização Corporativa ADMX
+          ## Atlas ScreenShot $env:VERSION — Blindagem AtlasGuardian, Hub Minimalista, Precisão High-DPI & 50 Políticas ADMX
 
-          Grande evolução de usabilidade, estabilidade e governança corporativa para **desktops pessoais, notebooks compactos e estações gerenciadas pelo Microsoft Intune**.
+          Evolução profunda de segurança, resiliência anti-encerramento, design minimalista e governança corporativa para **uso pessoal, notebooks Windows 11 e frotas gerenciadas pelo Microsoft Intune**.
 
           ### Destaques da $env:VERSION
-          - **Solução definitiva para PrintScreen via ADMX e Notebooks (`Fn+Print` / `Ctrl+Fn+Print`):** novo **motor híbrido duplo (`Win32 RegisterHotKey` + `WH_KEYBOARD_LL`)** que funciona mesmo quando janelas elevadas (`gpedit.msc`, `regedit`, Gerenciador de Tarefas, PowerShell Admin) estão em foco, trata `WM_KEYUP` / `VK_PRINT` / `SysRq` de notebooks, envia broadcast `WM_SETTINGCHANGE` para liberar a tecla da Ferramenta de Captura do Windows 11, aceita aliases flexíveis em políticas ADMX (`PrintScreen`, `Print Screen`, `PrtScn`, `Fn+Print`) e recarrega políticas ADMX ao vivo a cada 5s (zero reinicialização).
-          - **Personalização Corporativa via ADMX/ADML (36 políticas):** nova categoria **Personalização Corporativa e Marca** permitindo às empresas configurar `CompanyName`, `CustomAppSubtitle`, `CustomLogoPath`, botão **Suporte TI / Helpdesk**, token `{company}` em nomes de arquivo e marcas d'água, `PostCaptureWorkflow`, `DefaultStudioBackdrop`, presets de `PrimaryPrintHotkey`, `WebP` e modo minimalista (`HideUpdateSettings` / `HideAboutSection`).
-          - **Nova interface moderna, minimalista e ultra-prática (`960×620`):** navegação superior em pílulas, zero barras de rolagem brancas, linhas de configuração horizontais limpas, **Fluxo Pós-Captura em 1 clique** (*Anotar / Copiar Direto / Salvar / Studio*), **OCR Direto da Tela (`Ctrl+Shift+O`)**, **Arrastar e Soltar** miniaturas direto para Teams/Slack/WhatsApp/E-mail, perfis rápidos *Desktop / Notebook Compacto*, **Atlas Studio sem bordas** e painel inline não-bloqueante de OCR/QR.
+          - **Anti-Encerramento Real (`AtlasGuardian.exe` Desacoplado + Bandeja Imune aos Ícones Ocultos):** novo host dedicado `AtlasGuardian.exe` executado fora do Job Object do Explorer (`CREATE_BREAKAWAY_FROM_JOB`), imune ao agrupamento do Gerenciador de Tarefas, com recuperação de Mutex abandonado em `~150ms`, DACL reversível no Kernel, Tarefa Agendada automática no MSI e promoção contínua `IsPromoted = 1` para o ícone nunca desaparecer em *Ícones ocultos*.
+          - **Repaginada Completa ADMX/ADML (50 Políticas em `pt-BR`, `es-ES`, `en-US`):** novos perfis unificados `Pol_ProtectionProfile`, 3º nível **Modo Quiosque Conciso (`EnforcedLockedUi`)**, modo **DLP Somente Área de Transferência (`Pol_DisableSaveToDisk`)**, atalhos forçados (`Pol_ForcePrintScreenKey`, `Pol_InterceptWinShiftS` para `Fn+Print` com firmware `Win+Shift+S`, `Pol_LockHotkeys`), padronização de anotações/blur (`Pol_DefaultAnnotationStyle`, `Pol_PrivacyRedactionDefaults`, `Pol_DisableQrScanner`) e qualidade WebP/JPEG (`Pol_JpegQuality`).
+          - **Design Minimalista Refinado & Correção High-DPI (125%–200%):** Hub `960×620` coeso sem rolagem infinita, notificações toast flutuantes não-bloqueantes, 8 alças interativas de recorte pós-seleção, `Repetir Última Área (Ctrl+Shift+R)`, precisão 1:1 de setas/blur em telas High-DPI, zoom `Ctrl+Scroll` no Studio e na janela `Pin` + OCR rápido (`O`).
 
           ### Artefatos
-          - **``Atlas-ScreenShot-$env:VERSION-x64.msi``** — Instalador MSI x64 completo e autossuficiente (.NET 8 + SkiaSharp + 36 ADMX)
-          - **``Atlas-ScreenShot-$env:VERSION-admx-policies.zip``** — 36 políticas ``ADMX`` + ``ADML`` (``pt-BR``, ``es-ES``, ``en-US``) + scripts Intune
-          - **``Atlas-ScreenShot-$env:VERSION-portable-x64.zip``** — Executável único portátil self-contained com autoinstalador integrado
+          - **``Atlas-ScreenShot-$env:VERSION-x64.msi``** — Instalador MSI x64 completo e autossuficiente (.NET 8 + SkiaSharp + AtlasGuardian + 50 ADMX)
+          - **``Atlas-ScreenShot-$env:VERSION-admx-policies.zip``** — 50 políticas ``ADMX`` + ``ADML`` (``pt-BR``, ``es-ES``, ``en-US``) + scripts Intune
+          - **``Atlas-ScreenShot-$env:VERSION-portable-x64.zip``** — Pacote portátil self-contained (``AtlasScreenShot.exe`` + ``AtlasGuardian.exe``) com autoinstalador integrado
           - **``SHA256SUMS.txt``** — Hashes SHA-256 para auditoria de integridade
           "@
           $notes | Out-File release-notes.md -Encoding utf8

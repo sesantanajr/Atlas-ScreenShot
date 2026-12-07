@@ -23,6 +23,27 @@ namespace Atlas.ScreenShot.Core
         public int VirtualHeight { get; set; }
         internal List<NativeMethods.MonitorDescriptor> Monitors { get; set; } = new List<NativeMethods.MonitorDescriptor>();
 
+        private readonly byte[] _sampleBuf = new byte[4];
+
+        public bool TrySamplePixel(int px, int py, out byte r, out byte g, out byte b)
+        {
+            r = g = b = 0;
+            if (WpfBitmap == null || px < 0 || py < 0 || px >= WpfBitmap.PixelWidth || py >= WpfBitmap.PixelHeight)
+                return false;
+            try
+            {
+                WpfBitmap.CopyPixels(new Int32Rect(px, py, 1, 1), _sampleBuf, 4, 0);
+                b = _sampleBuf[0];
+                g = _sampleBuf[1];
+                r = _sampleBuf[2];
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public void Dispose()
         {
             PhysicalBitmap?.Dispose();
@@ -286,25 +307,7 @@ namespace Atlas.ScreenShot.Core
 
         public static void CopyToClipboard(BitmapSource image)
         {
-            if (image == null) return;
-            try
-            {
-                // Provide both standard WPF DIB + PNG format so apps like Teams/Word/Slack preserve alpha transparency
-                var data = new DataObject();
-                data.SetImage(image);
-                using (var ms = new MemoryStream())
-                {
-                    var enc = new PngBitmapEncoder();
-                    enc.Frames.Add(BitmapFrame.Create(image));
-                    enc.Save(ms);
-                    data.SetData("PNG", new MemoryStream(ms.ToArray()), false);
-                }
-                Clipboard.SetDataObject(data, true);
-            }
-            catch
-            {
-                try { Clipboard.SetImage(image); } catch { }
-            }
+            ClipboardHelper.TrySetImage(image);
         }
 
         public static string SaveBitmap(BitmapSource image, string explicitPath = null, string formatOverride = null)

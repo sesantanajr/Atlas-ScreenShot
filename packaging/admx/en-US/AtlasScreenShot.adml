@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema"
                            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                           revision="1.0"
+                           revision="1.23"
                            schemaVersion="1.0"
                            xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
-  <displayName>Atlas ScreenShot (Jornada 365)</displayName>
-  <description>Administrative Templates for configuring and managing Atlas ScreenShot on Windows via Group Policy and Microsoft Intune.</description>
+  <displayName>Atlas ScreenShot v1.2.3 (Jornada 365)</displayName>
+  <description>Administrative Templates (50 policies) for configuring, branding, and hardening Atlas ScreenShot v1.2.3 on Windows 10/11 via Group Policy and Microsoft Intune.</description>
   <resources>
     <stringTable>
       <string id="Cat_AtlasScreenShot">Atlas ScreenShot (Jornada 365)</string>
-      <string id="Cat_AtlasScreenShot_Explain">Enterprise configuration policies for Atlas ScreenShot, created by Sergio Sant'Ana Júnior (Jornada 365).</string>
+      <string id="Cat_AtlasScreenShot_Explain">Live-reloading 50-policy enterprise governance suite for Atlas ScreenShot v1.2.3 (capture, Studio annotations, offline OCR/QR, DLP, Kiosk mode, permanent tray icon, and detached AtlasGuardian.exe resilience host), created by Sergio Sant'Ana Júnior (Jornada 365).</string>
       <string id="Cat_CaptureHotkeys">Capture and Hotkeys</string>
       <string id="Cat_CaptureHotkeys_Explain">Configure keyboard shortcuts, PrintScreen replacement, default capture mode, and delay timer.</string>
       <string id="Cat_AppearanceLanguage">Appearance and Language</string>
@@ -29,6 +29,7 @@
       <string id="Pol_PolicyEnforcementMode_Explain">Choose whether configured policies are enforced (locking controls in the UI) or applied only as initial defaults (allowing users to personalize later).</string>
       <string id="Opt_Enforced">Enforced (lock managed settings in UI)</string>
       <string id="Opt_SeedDefaults">Seed Defaults (allow user customization)</string>
+      <string id="Opt_EnforcedLockedUi">Concise Enterprise Kiosk (enforce policies and hide settings tabs)</string>
 
       <string id="Pol_ReplacePrintScreen">Replace default Windows PrintScreen key</string>
       <string id="Pol_ReplacePrintScreen_Explain">Enable to intercept the PrintScreen key before Windows Snipping Tool and launch Atlas ScreenShot directly.</string>
@@ -36,8 +37,11 @@
       <string id="Pol_PrimaryPrintHotkey">Primary capture hotkey</string>
       <string id="Pol_PrimaryPrintHotkey_Explain">Select a verified primary shortcut preset (e.g., PrintScreen, Ctrl+Shift+S, F12) or enter a custom combination. Selecting PrintScreen automatically enables Windows PrintScreen interception using the hybrid Win32 RegisterHotKey + Hook engine (compatible with Fn+Print laptops and elevated windows).</string>
       <string id="HkPreset_PrintScreen">PrintScreen (Recommended — Desktop &amp; Laptop)</string>
+      <string id="HkPreset_FnPrintScreen">Fn+PrintScreen (Laptop with Win+Shift+S firmware compatibility)</string>
       <string id="HkPreset_CtrlShiftS">Ctrl+Shift+S (Compact laptop friendly)</string>
+      <string id="HkPreset_CtrlShiftP">Ctrl+Shift+P (Alternate quick capture)</string>
       <string id="HkPreset_F12">F12 (Single key)</string>
+      <string id="HkPreset_F10">F10 (Single key)</string>
       <string id="HkPreset_AltPrint">Alt+PrintScreen</string>
       <string id="HkPreset_CtrlPrint">Ctrl+PrintScreen</string>
       <string id="HkPreset_ShiftPrint">Shift+PrintScreen</string>
@@ -72,6 +76,10 @@
       <string id="Accent_Emerald">Emerald (#10B981)</string>
       <string id="Accent_Violet">Violet (#8B5CF6)</string>
       <string id="Accent_Crimson">Crimson (#EF4444)</string>
+      <string id="Accent_Rose">Rose Coral (#F43F5E)</string>
+      <string id="Accent_Indigo">Indigo (#6366F1)</string>
+      <string id="Accent_Coral">Coral Orange (#F97316)</string>
+      <string id="Accent_Slate">Executive Slate (#64748B)</string>
 
       <string id="Pol_AppLanguage">Interface language</string>
       <string id="Pol_AppLanguage_Explain">Sets the Atlas ScreenShot UI language (Automatic, Portuguese Brazil, Spanish, or English).</string>
@@ -139,7 +147,7 @@
       <string id="Pol_CustomUpdateUrl_Explain">Optional: point updates to a custom GitHub repository (owner/repo) or internal HTTPS mirror for staged Intune rings.</string>
 
       <string id="Pol_PreventUserExit">Prevent users from closing or exiting the application</string>
-      <string id="Pol_PreventUserExit_Explain">Enable to remove the Exit option from the system tray menu, block unprivileged Alt+F4 / --quit termination, and enforce Start with Windows. Verified auto-updates and MSI/Intune maintenance continue to work cleanly.</string>
+      <string id="Pol_PreventUserExit_Explain">Enable to block closing Atlas ScreenShot: hides Exit in the system tray, rejects unprivileged Alt+F4 / --quit / --uninstall, enforces Start with Windows, and automatically activates Watchdog Guardian self-healing, process DACL hardening, and permanent taskbar tray visibility outside Hidden Icons (unless explicitly overridden). Verified updates and MSI/Intune maintenance continue to work cleanly.</string>
 
       <string id="Pol_EnableWatchdogGuardian">Auto-recover from forced termination (Watchdog Guardian)</string>
       <string id="Pol_EnableWatchdogGuardian_Explain">Enable to run a lightweight companion watchdog process that restarts Atlas ScreenShot within 1 second if forcibly killed in Task Manager or via taskkill. Automatically stands down on Windows logoff/shutdown or MSI/Intune maintenance.</string>
@@ -181,6 +189,55 @@
 
       <string id="Pol_HideAboutSection">Hide About tab (Minimal enterprise mode)</string>
       <string id="Pol_HideAboutSection_Explain">Enable to hide the About tab in the top navigation bar on managed corporate workstations.</string>
+
+      <string id="Pol_AlwaysShowTrayIcon">Prevent tray icon from disappearing into Hidden Icons (Always visible)</string>
+      <string id="Pol_AlwaysShowTrayIcon_Explain">Enable to keep the Atlas ScreenShot icon permanently visible on the Windows 10/11 taskbar next to the clock (continuously enforces IsPromoted=1 and recovers automatically if Windows Explorer restarts) so it never vanishes inside the Hidden Icons overflow arrow.</string>
+
+      <string id="Pol_ForcePrintScreenKey">Force PrintScreen &amp; Fn+Print capture (even alongside custom primary hotkey)</string>
+      <string id="Pol_ForcePrintScreenKey_Explain">Enable to guarantee that pressing PrintScreen (or Fn+Print on laptops) always triggers Atlas ScreenShot, even when a custom primary hotkey (such as Ctrl+Shift+S or F12) is also configured.</string>
+
+      <string id="Pol_InterceptWinShiftS">Capture Fn+Print on modern laptops (intercept firmware Win+Shift+S)</string>
+      <string id="Pol_InterceptWinShiftS_Explain">Many modern Windows 11 laptops (Dell, Lenovo, HP, Asus, Samsung, Acer) emit Win+Shift+S in EC firmware when pressing Fn+Print or the dedicated Snipping key. Enable to intercept that signal and launch Atlas ScreenShot instead of the native Snipping Tool.</string>
+
+      <string id="Pol_LockHotkeys">Lock all keyboard shortcuts from user modification</string>
+      <string id="Pol_LockHotkeys_Explain">Enable to prevent users from changing any shortcut in the Shortcuts tab, preserving a standardized corporate hotkey map.</string>
+
+      <string id="Pol_TrayClickAction">System tray single-click action</string>
+      <string id="Pol_TrayClickAction_Explain">Controls what single-clicking the Atlas ScreenShot tray icon does: start default capture, open the main hub, run direct screen OCR, or repeat the last captured region.</string>
+      <string id="TrayAct_StartCapture">Start capture in default mode</string>
+      <string id="TrayAct_OpenHub">Open Atlas ScreenShot main hub</string>
+      <string id="TrayAct_QuickOcr">Start Direct Screen OCR</string>
+      <string id="TrayAct_RepeatLastRegion">Repeat last captured region</string>
+
+      <string id="Pol_ShowMagnifierLoupe">Show precision optical magnifier loupe (#HEX) during capture</string>
+      <string id="Pol_ShowMagnifierLoupe_Explain">Controls whether the circular pixel-precision magnifier loupe with #HEX and coordinate readout is shown during PrintScreen selection.</string>
+
+      <string id="Pol_ShowCrosshairGuides">Show alignment crosshair guides during capture</string>
+      <string id="Pol_ShowCrosshairGuides_Explain">Controls whether horizontal and vertical alignment hairlines are displayed while selecting a capture region.</string>
+
+      <string id="Pol_PlayCaptureSound">Play subtle confirmation sound after capture</string>
+      <string id="Pol_PlayCaptureSound_Explain">Controls whether a subtle audio cue plays when a capture is copied or saved.</string>
+
+      <string id="Pol_ProtectionProfile">Unified resilience &amp; anti-termination profile (1-click lockdown)</string>
+      <string id="Pol_ProtectionProfile_Explain">Configures endpoint persistence in a single policy: Standard (user can exit), Managed Tray (no Exit + always-visible tray icon), or Maximum Resilience (no Exit + permanent tray icon outside Hidden Icons + detached AtlasGuardian.exe companion immune to Task Manager app grouping + kernel DACL hardening + OS Scheduled Task).</string>
+      <string id="ProtProf_Standard">0 — Standard (user exit allowed)</string>
+      <string id="ProtProf_ManagedTray">1 — Managed Tray (no Exit + always-visible icon)</string>
+      <string id="ProtProf_MaxResilience">2 — Maximum Anti-Termination Resilience (AtlasGuardian + DACL + OS Task)</string>
+
+      <string id="Pol_DisableSaveToDisk">DLP Governance: disable saving captures to local disk (clipboard-only mode)</string>
+      <string id="Pol_DisableSaveToDisk_Explain">Enable in regulated DLP environments where captures may be copied to the clipboard in memory, while blocking local file saves and file drag-and-drop export.</string>
+
+      <string id="Pol_JpegQuality">WebP / JPEG compression quality (50 to 100)</string>
+      <string id="Pol_JpegQuality_Explain">Sets the encoder quality level (50 to 100, default 94) for WebP and JPEG captures.</string>
+
+      <string id="Pol_DefaultAnnotationStyle">Corporate default annotation style (Color, Thickness &amp; Studio Frame)</string>
+      <string id="Pol_DefaultAnnotationStyle_Explain">Standardizes the default stroke color (#RRGGBB, e.g., #F43F5E or #3B82F6), default stroke thickness (1 to 12 px), and whether the Studio presentation frame is enabled by default.</string>
+
+      <string id="Pol_PrivacyRedactionDefaults">Privacy redaction &amp; spotlight defaults (Blur / Mosaic &amp; Dim Opacity)</string>
+      <string id="Pol_PrivacyRedactionDefaults_Explain">Sets the default SkiaSharp Gaussian Blur / Mosaic strength (4 to 28, recommended 16+ for irreversible secret/PII redaction) and Spotlight Dim opacity percentage (20% to 85%).</string>
+
+      <string id="Pol_DisableQrScanner">Disable QR &amp; barcode URL decoder</string>
+      <string id="Pol_DisableQrScanner_Explain">Enable to hide and disable QR code / barcode decoding in both the floating capture dock and Atlas Studio (independent of text OCR).</string>
     </stringTable>
 
     <presentationTable>
@@ -196,6 +253,8 @@
       <presentation id="Pres_SecondaryHotkeys">
         <textBox refId="El_RegionHotkey"><label>Rectangular area:</label><defaultValue>Ctrl+Shift+S</defaultValue></textBox>
         <textBox refId="El_CircularHotkey"><label>Circular area:</label><defaultValue>Ctrl+Shift+C</defaultValue></textBox>
+        <textBox refId="El_FreeformHotkey"><label>Freeform lasso:</label><defaultValue>Ctrl+Shift+L</defaultValue></textBox>
+        <textBox refId="El_RepeatLastRegionHotkey"><label>Repeat last region:</label><defaultValue>Ctrl+Shift+R</defaultValue></textBox>
         <textBox refId="El_WindowHotkey"><label>Window:</label><defaultValue>Alt+PrintScreen</defaultValue></textBox>
         <textBox refId="El_MonitorHotkey"><label>Single monitor:</label><defaultValue>Ctrl+Alt+PrintScreen</defaultValue></textBox>
         <textBox refId="El_FullScreenHotkey"><label>All screens:</label><defaultValue>Ctrl+PrintScreen</defaultValue></textBox>
@@ -278,6 +337,24 @@
       <presentation id="Pres_CompanySupportLink">
         <textBox refId="El_CustomSupportLabel"><label>Button label (e.g., IT Support):</label><defaultValue>IT Support</defaultValue></textBox>
         <textBox refId="El_CustomSupportUrl"><label>Helpdesk URL or mailto: (e.g., https://support.company.com):</label></textBox>
+      </presentation>
+      <presentation id="Pres_TrayClickAction">
+        <dropdownList refId="El_TrayClickAction" defaultItem="0">Single-click action on tray icon:</dropdownList>
+      </presentation>
+      <presentation id="Pres_ProtectionProfile">
+        <dropdownList refId="El_ProtectionProfile" defaultItem="2">Corporate resilience profile:</dropdownList>
+      </presentation>
+      <presentation id="Pres_JpegQuality">
+        <decimalTextBox refId="El_JpegQuality" defaultValue="94" spinStep="2">WebP / JPEG quality (50–100):</decimalTextBox>
+      </presentation>
+      <presentation id="Pres_DefaultAnnotationStyle">
+        <textBox refId="El_DefaultStrokeColor"><label>Default stroke color (#RRGGBB):</label><defaultValue>#F43F5E</defaultValue></textBox>
+        <decimalTextBox refId="El_DefaultStrokeThickness" defaultValue="3" spinStep="1">Default stroke thickness (1–12 px):</decimalTextBox>
+        <checkBox refId="El_BeautyFrameByDefault" defaultChecked="false">Enable Studio presentation frame by default</checkBox>
+      </presentation>
+      <presentation id="Pres_PrivacyRedactionDefaults">
+        <decimalTextBox refId="El_BlurStrength" defaultValue="16" spinStep="2">Blur / Mosaic redaction strength (4–28):</decimalTextBox>
+        <decimalTextBox refId="El_DimOpacityPercent" defaultValue="55" spinStep="5">Spotlight Dim opacity (20–85%):</decimalTextBox>
       </presentation>
     </presentationTable>
   </resources>

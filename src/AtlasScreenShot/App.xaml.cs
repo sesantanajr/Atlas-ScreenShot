@@ -2,6 +2,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Media;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
@@ -21,12 +22,13 @@ namespace Atlas.ScreenShot
             get
             {
                 var ver = Assembly.GetExecutingAssembly().GetName().Version;
-                return ver != null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.2.2";
+                return ver != null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.2.3";
             }
         }
 
         public ObservableCollection<CaptureHistoryItem> RecentCaptures { get; } = new ObservableCollection<CaptureHistoryItem>();
         public UpdateReleaseInfo PendingUpdateRelease { get; private set; }
+        public Rect LastCapturedLogicalRect { get; set; } = Rect.Empty;
 
         private SingleInstanceManager _singleInstance;
         private HotkeyManager _hotkeyManager;
@@ -39,17 +41,7 @@ namespace Atlas.ScreenShot
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
-            DispatcherUnhandledException += (s, exArgs) =>
-            {
-                try
-                {
-                    Directory.CreateDirectory(ConfigStore.DataDirectory);
-                    File.AppendAllText(Path.Combine(ConfigStore.DataDirectory, "error.log"),
-                        $"[{DateTime.Now:O}] {exArgs.Exception}{Environment.NewLine}");
-                }
-                catch { }
-                exArgs.Handled = true;
-            };
+            RegisterGlobalExceptionGuards();
 
             var args = e.Args ?? Array.Empty<string>();
             UpdateService.CleanupOldBinaries();
@@ -62,15 +54,31 @@ namespace Atlas.ScreenShot
                 return;
             }
 
+            ConfigStore.Load();
+            Loc.Initialize(ConfigStore.Effective.Language);
+
             if (args.Any(a => a.Equals("--quit", StringComparison.OrdinalIgnoreCase)))
             {
+                if (ConfigStore.Effective.PreventUserExit && !UpdateService.IsCurrentProcessElevated() && !WatchdogService.IsAuthorizedShutdownAllowed())
+                {
+                    Console.Error.WriteLine("Quit blocked by policy (PreventUserExit).");
+                    Shutdown(1);
+                    return;
+                }
+                WatchdogService.BeginMaintenanceWindow(TimeSpan.FromSeconds(45));
                 SingleInstanceManager.SignalQuit();
                 Shutdown(0);
                 return;
             }
 
-            ConfigStore.Load();
-            Loc.Initialize(ConfigStore.Effective.Language);
+            // OS Scheduled Task Guardian check (--ensure-running [--at-logon])
+            if (args.Any(a => a.Equals("--ensure-running", StringComparison.OrdinalIgnoreCase)))
+            {
+                bool atLogon = args.Any(a => a.Equals("--at-logon", StringComparison.OrdinalIgnoreCase));
+                int grc = WatchdogService.EnsurePrimaryAgentAlive(forceIfAutoStart: atLogon);
+                Shutdown(grc);
+                return;
+            }
 
             // Companion anti-termination watchdog mode (--watchdog <parentPid>)
             int watchIdx = Array.FindIndex(args, a => a.Equals("--watchdog", StringComparison.OrdinalIgnoreCase));
@@ -96,8 +104,8 @@ namespace Atlas.ScreenShot
 
             if (args.Any(a => a.Equals("--uninstall", StringComparison.OrdinalIgnoreCase)))
             {
-                SelfInstallerService.UninstallPerUser();
-                Shutdown(0);
+                bool ok = SelfInstallerService.UninstallPerUser();
+                Shutdown(ok ? 0 : 1);
                 return;
             }
 
@@ -161,6 +169,7 @@ namespace Atlas.ScreenShot
 
             _trayService = new TrayService(
                 onCaptureRequested: (mode, delay) => StartCapture(mode, delay),
+                onRepeatLastRegionRequested: () => RepeatLastRegionCapture(),
                 onQuickOcrRequested: () => StartCapture(CaptureMode.Region, 0, quickOcrOnly: true),
                 onColorPickerRequested: () => StartColorPicker(),
                 onOpenMainWindow: () => ShowMainWindow(),
@@ -177,6 +186,7 @@ namespace Atlas.ScreenShot
                 StartupManager.SyncWithSettings();
                 WatchdogService.SyncGuardianFromMainProcess();
                 _hotkeyManager?.ReloadBindings();
+                _trayService?.EnsureHealthy();
                 _trayService?.RebuildMenu();
                 _mainWindow?.LoadSettingsIntoUi();
             };
@@ -219,6 +229,7 @@ namespace Atlas.ScreenShot
             {
                 SyncLivePoliciesIfChanged();
                 _hotkeyManager?.EnsureHealthy();
+                _trayService?.EnsureHealthy();
             };
             _policyWatchTimer.Start();
         }
@@ -324,6 +335,8 @@ namespace Atlas.ScreenShot
                 case HotkeyAction.PrimaryPrint: StartCapture(eff.GetCaptureModeEnum(), eff.DefaultDelaySeconds); break;
                 case HotkeyAction.RegionCapture: StartCapture(CaptureMode.Region, 0); break;
                 case HotkeyAction.CircularCapture: StartCapture(CaptureMode.Circular, 0); break;
+                case HotkeyAction.FreeformCapture: StartCapture(CaptureMode.Freeform, 0); break;
+                case HotkeyAction.RepeatLastRegion: RepeatLastRegionCapture(); break;
                 case HotkeyAction.WindowCapture: StartCapture(CaptureMode.Window, 0); break;
                 case HotkeyAction.MonitorCapture: StartCapture(CaptureMode.Monitor, 0); break;
                 case HotkeyAction.FullScreenCapture: StartCapture(CaptureMode.FullScreen, 0); break;
@@ -386,7 +399,12 @@ namespace Atlas.ScreenShot
             }
         }
 
-        public async void StartCapture(CaptureMode mode, int delaySeconds, int? stepStartOverride = null, bool quickOcrOnly = false)
+        public void RepeatLastRegionCapture()
+        {
+            StartCapture(CaptureMode.Region, 0, autoLockLastRegion: !LastCapturedLogicalRect.IsEmpty);
+        }
+
+        public async void StartCapture(CaptureMode mode, int delaySeconds, int? stepStartOverride = null, bool quickOcrOnly = false, bool autoLockLastRegion = false)
         {
             if (_captureInProgress) return;
             _captureInProgress = true;
@@ -412,11 +430,14 @@ namespace Atlas.ScreenShot
                 var screenData = ScreenCaptureService.CaptureVirtualScreen(ConfigStore.Effective.IncludeCursor);
                 int stepStart = stepStartOverride ?? ConfigStore.Effective.DefaultStepStartNumber;
 
-                var overlay = new CaptureOverlayWindow(screenData, mode, stepStart, isDemoSnapshot: false, quickOcrMode: quickOcrOnly);
+                var overlay = new CaptureOverlayWindow(screenData, mode, stepStart, isDemoSnapshot: false, quickOcrMode: quickOcrOnly, autoLockLastRegion: autoLockLastRegion);
                 overlay.ShowDialog();
 
                 if (overlay.ResultBitmap != null)
                 {
+                    if (!overlay.FinalSelectedLogicalRect.IsEmpty && overlay.FinalSelectedLogicalRect.Width >= 10 && overlay.FinalSelectedLogicalRect.Height >= 10)
+                        LastCapturedLogicalRect = overlay.FinalSelectedLogicalRect;
+
                     if (overlay.ResultAction == CaptureResultAction.QuickOcr)
                     {
                         await RunQuickOcrOutputAsync(overlay.ResultBitmap);
@@ -448,7 +469,7 @@ namespace Atlas.ScreenShot
                 }
                 else
                 {
-                    Clipboard.SetText(text);
+                    ClipboardHelper.TrySetText(text);
                     string preview = text.Replace("\r", " ").Replace("\n", " ").Trim();
                     if (preview.Length > 120) preview = preview.Substring(0, 117) + "...";
                     _trayService?.ShowNotification("Atlas ScreenShot · OCR", $"{Loc.Get("Editor_OcrCopied")}\n{preview}");
@@ -466,7 +487,7 @@ namespace Atlas.ScreenShot
             if (action == CaptureResultAction.Copy || action == CaptureResultAction.SaveAndCopy || eff.AutoCopyToClipboard)
                 ScreenCaptureService.CopyToClipboard(bitmap);
 
-            if (string.IsNullOrEmpty(savedPath) && (action == CaptureResultAction.Save || action == CaptureResultAction.SaveAndCopy || eff.AutoSaveCaptures))
+            if (!eff.DisableSaveToDisk && string.IsNullOrEmpty(savedPath) && (action == CaptureResultAction.Save || action == CaptureResultAction.SaveAndCopy || eff.AutoSaveCaptures))
                 savedPath = ScreenCaptureService.SaveBitmap(bitmap);
 
             int maxItems = eff.MaxHistoryItems;
@@ -485,6 +506,11 @@ namespace Atlas.ScreenShot
                     RecentCaptures.RemoveAt(RecentCaptures.Count - 1);
             }
 
+            if (eff.PlayCaptureSound)
+            {
+                try { SystemSounds.Asterisk.Play(); } catch { }
+            }
+
             if (action == CaptureResultAction.Pin && !eff.DisablePinToScreen)
                 new PinWindow(bitmap).Show();
             else if (action == CaptureResultAction.OpenEditor)
@@ -493,6 +519,42 @@ namespace Atlas.ScreenShot
                 _trayService?.ShowNotification("Atlas ScreenShot", Loc.Format("Editor_Saved", Path.GetFileName(savedPath)));
             else if (action == CaptureResultAction.Copy)
                 _trayService?.ShowNotification("Atlas ScreenShot", Loc.Get("Editor_Copied"));
+        }
+
+        private void RegisterGlobalExceptionGuards()
+        {
+            DispatcherUnhandledException += (s, exArgs) =>
+            {
+                LogCrashSafe("Dispatcher", exArgs.Exception);
+                exArgs.Handled = true;
+            };
+            AppDomain.CurrentDomain.UnhandledException += (s, exArgs) =>
+            {
+                LogCrashSafe("AppDomain", exArgs.ExceptionObject as Exception);
+            };
+            TaskScheduler.UnobservedTaskException += (s, exArgs) =>
+            {
+                LogCrashSafe("TaskScheduler", exArgs.Exception);
+                exArgs.SetObserved();
+            };
+        }
+
+        private static void LogCrashSafe(string source, Exception ex)
+        {
+            if (ex == null) return;
+            try
+            {
+                Directory.CreateDirectory(ConfigStore.DataDirectory);
+                string logPath = Path.Combine(ConfigStore.DataDirectory, "error.log");
+                var info = new FileInfo(logPath);
+                if (info.Exists && info.Length > 512 * 1024)
+                {
+                    string oldPath = logPath + ".1";
+                    try { File.Move(logPath, oldPath, overwrite: true); } catch { }
+                }
+                File.AppendAllText(logPath, $"[{DateTime.Now:O}] [{source}] {ex}{Environment.NewLine}");
+            }
+            catch { }
         }
 
         public void ExitApplication(bool internalAuthorized = false)

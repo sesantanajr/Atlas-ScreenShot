@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>12.0</LangVersion>
+    <AssemblyName>AtlasGuardian</AssemblyName>
+    <RootNamespace>Atlas.Guardian</RootNamespace>
+    <Version>1.2.3</Version>
+    <AssemblyVersion>$(Version).0</AssemblyVersion>
+    <FileVersion>$(Version).0</FileVersion>
+    <Deterministic>true</Deterministic>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Authors>Sergio Sant'Ana Júnior</Authors>
+    <Company>Jornada 365</Company>
+    <Product>Atlas Endpoint Resilience Host</Product>
+    <Description>Lightweight session resilience host for Atlas ScreenShot enterprise policies.</Description>
+    <Copyright>Copyright (c) 2026 Sergio Sant'Ana Júnior - Jornada 365 - MIT License</Copyright>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+</Project>

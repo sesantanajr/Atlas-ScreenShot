@@ -90,6 +90,7 @@ namespace Atlas.ScreenShot.Controls
         public string WatermarkText { get; set; }
 
         public IReadOnlyList<AnnotationItem> Items => _items;
+        public List<AnnotationItem> GetItemsSnapshot() => _items.Select(x => x.Clone()).ToList();
         public bool CanUndo => _undoStack.Count > 0;
         public bool CanRedo => _redoStack.Count > 0;
 
@@ -208,11 +209,46 @@ namespace Atlas.ScreenShot.Controls
             StateChanged?.Invoke();
         }
 
+        private void GetCanvasToPixelScale(out double sx, out double sy)
+        {
+            sx = 1.0;
+            sy = 1.0;
+            if (_baseBitmap == null || _baseBitmap.PixelWidth <= 0 || _baseBitmap.PixelHeight <= 0) return;
+
+            double logicalW = ActualWidth > 1 ? ActualWidth : (!double.IsNaN(Width) && Width > 1 ? Width : _baseBitmap.PixelWidth);
+            double logicalH = ActualHeight > 1 ? ActualHeight : (!double.IsNaN(Height) && Height > 1 ? Height : _baseBitmap.PixelHeight);
+            if (logicalW > 1) sx = _baseBitmap.PixelWidth / logicalW;
+            if (logicalH > 1) sy = _baseBitmap.PixelHeight / logicalH;
+        }
+
+        public static AnnotationItem ScaleItemForPhysicalExport(AnnotationItem src, double sx, double sy)
+        {
+            var copy = src.Clone();
+            double avg = (sx + sy) * 0.5;
+            copy.Start = new Point(copy.Start.X * sx, copy.Start.Y * sy);
+            copy.End = new Point(copy.End.X * sx, copy.End.Y * sy);
+            copy.Thickness = Math.Max(1.0, copy.Thickness * avg);
+            copy.FontSize = Math.Max(10.0, copy.FontSize * avg);
+            copy.BlurStrength = Math.Max(4, (int)Math.Round(copy.BlurStrength * avg));
+            if (copy.Points != null && copy.Points.Count > 0)
+            {
+                for (int i = 0; i < copy.Points.Count; i++)
+                    copy.Points[i] = new Point(copy.Points[i].X * sx, copy.Points[i].Y * sy);
+            }
+            return copy;
+        }
+
         public BitmapSource ExportRenderedBitmap()
         {
             CommitInlineText();
+            GetCanvasToPixelScale(out double sx, out double sy);
+            IList<AnnotationItem> exportItems = _items;
+            if (Math.Abs(sx - 1.0) > 0.01 || Math.Abs(sy - 1.0) > 0.01)
+            {
+                exportItems = _items.Select(it => ScaleItemForPhysicalExport(it, sx, sy)).ToList();
+            }
             return AnnotationRenderer.RenderFinalBitmap(
-                _baseBitmap, _items, ClipMode, DimOpacity, FreeformClipPolygon,
+                _baseBitmap, exportItems, ClipMode, DimOpacity, FreeformClipPolygon,
                 AddPresentationFrame, WatermarkText, StudioOptions);
         }
 
@@ -238,20 +274,25 @@ namespace Atlas.ScreenShot.Controls
             }
             try
             {
+                GetCanvasToPixelScale(out double sx, out double sy);
+                double avg = (sx + sy) * 0.5;
                 using (var skBmp = SkiaImageEngine.ToSKBitmap(_baseBitmap))
                 {
                     foreach (var fx in pixelFx)
                     {
+                        double x1 = fx.Start.X * sx, y1 = fx.Start.Y * sy;
+                        double x2 = fx.End.X * sx, y2 = fx.End.Y * sy;
                         var r = new SkiaSharp.SKRectI(
-                            Math.Max(0, (int)Math.Floor(Math.Min(fx.Start.X, fx.End.X))),
-                            Math.Max(0, (int)Math.Floor(Math.Min(fx.Start.Y, fx.End.Y))),
-                            Math.Min(skBmp.Width, (int)Math.Ceiling(Math.Max(fx.Start.X, fx.End.X))),
-                            Math.Min(skBmp.Height, (int)Math.Ceiling(Math.Max(fx.Start.Y, fx.End.Y))));
+                            Math.Max(0, (int)Math.Floor(Math.Min(x1, x2))),
+                            Math.Max(0, (int)Math.Floor(Math.Min(y1, y2))),
+                            Math.Min(skBmp.Width, (int)Math.Ceiling(Math.Max(x1, x2))),
+                            Math.Min(skBmp.Height, (int)Math.Ceiling(Math.Max(y1, y2))));
                         if (r.Width < 2 || r.Height < 2) continue;
+                        int scaledStrength = Math.Max(4, (int)Math.Round(fx.BlurStrength * avg));
                         if (fx.Tool == AnnotationTool.Blur)
-                            SkiaImageEngine.ApplyGaussianBlur(skBmp, r, Math.Max(4f, fx.BlurStrength * 0.85f));
+                            SkiaImageEngine.ApplyGaussianBlur(skBmp, r, Math.Max(4f, scaledStrength * 0.85f));
                         else
-                            SkiaImageEngine.ApplyMosaicPixelate(skBmp, r, Math.Max(6, fx.BlurStrength));
+                            SkiaImageEngine.ApplyMosaicPixelate(skBmp, r, Math.Max(6, scaledStrength));
                     }
                     _pixelFxPreview = SkiaImageEngine.ToBitmapSource(skBmp);
                 }
@@ -416,7 +457,7 @@ namespace Atlas.ScreenShot.Controls
             base.OnKeyDown(e);
             if (_activeTextEditor != null) return;
 
-            if (e.Key == Key.Delete && _selectedItem != null)
+            if ((e.Key == Key.Delete || e.Key == Key.Back) && _selectedItem != null)
             {
                 DeleteSelected();
                 e.Handled = true;

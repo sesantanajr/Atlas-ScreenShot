@@ -7,7 +7,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.2/Atlas-ScreenShot-1.2.2-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-es.svg" alt="Descargar Atlas ScreenShot 1.2.2 MSI" width="350"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-es.svg" alt="Descargar Atlas ScreenShot 1.2.3 MSI" width="320"></a>
+  &nbsp;
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-es.svg" alt="Descargar 50 Directivas ADMX/ADML 1.2.3" width="312"></a>
 </p>
 
 <p align="center">
@@ -39,13 +41,13 @@
     </td>
     <td width="50%" valign="top">
       <h3>4. <a href="Atajos-Configuracion-y-Actualizaciones">Atajos, Configuración y Actualizaciones</a></h3>
-      Personalización de los 9 atajos globales, temas Obsidian-Graphite y Alabaster, colores HEX, patrones de archivo y actualizaciones GitHub verificadas con SHA-256.
+      Motor híbrido <code>Win32 RegisterHotKey + Hilo STA Hook</code> (Escritorio, Portátil <code>Fn+Print</code> / <code>Win+Shift+S</code> y ventanas Admin), 12 atajos globales, Estudio de Personalización, bandeja permanente y updates HTTPS SHA-256.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>5. <a href="Despliegue-Corporativo-Intune-y-ADMX">Despliegue Corporativo (Intune y 36 ADMX)</a></h3>
-      Despliegue Intune LOB MSI y Win32, Marca Corporativa (Empresa, Logo, Soporte TI), 36 directivas ADMX/ADML en vivo, persistencia Watchdog y Proactive Remediations.
+      <h3>5. <a href="Despliegue-Corporativo-Intune-y-ADMX">Despliegue Corporativo (Intune y 50 ADMX)</a></h3>
+      Despliegue Intune LOB MSI y Win32, <b>50 directivas ADMX/ADML en vivo</b>, perfiles <code>Pol_ProtectionProfile</code> con <code>AtlasGuardian.exe</code> desacoplado, Modo Kiosco (<code>EnforcedLockedUi</code>) y DLP (<code>DisableSaveToDisk</code>).
     </td>
     <td width="50%" valign="top">
       <h3>6. <a href="Solucion-de-Problemas-y-FAQ">Solución de Problemas y FAQ</a></h3>

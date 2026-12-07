@@ -7,7 +7,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.2/Atlas-ScreenShot-1.2.2-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-en.svg" alt="Download Atlas ScreenShot 1.2.2 MSI" width="350"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-en.svg" alt="Download Atlas ScreenShot 1.2.3 MSI" width="320"></a>
+  &nbsp;
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-en.svg" alt="Download 50 ADMX/ADML Policies 1.2.3" width="312"></a>
 </p>
 
 <p align="center">
@@ -39,13 +41,13 @@
     </td>
     <td width="50%" valign="top">
       <h3>4. <a href="Shortcuts-Settings-and-Updates">Shortcuts, Settings &amp; Automatic Updates</a></h3>
-      Hybrid <code>Win32 RegisterHotKey + Hook</code> engine (Desktop, Laptop <code>Fn+Print</code> &amp; elevated Admin windows), 10 global shortcuts, Direct OCR (<code>Ctrl+Shift+O</code>), 1-click Post-Capture Workflows, and SHA-256 GitHub updates.
+      Hybrid <code>Win32 RegisterHotKey + Dedicated STA Hook</code> engine (Desktop, Laptop <code>Fn+Print</code> / <code>Win+Shift+S</code> &amp; Admin windows), 12 global shortcuts, Personalization Studio, permanent tray visibility, and HTTPS SHA-256 updates.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>5. <a href="Enterprise-Intune-and-ADMX-Policies">Enterprise Intune &amp; 36 ADMX Policies</a></h3>
-      Zero-touch Intune LOB MSI &amp; Win32 rollout, Corporate Branding (Company Name, Logo, IT Helpdesk), 36 live-reloading ADMX/ADML policies, anti-termination Watchdog persistence, and Proactive Remediations.
+      <h3>5. <a href="Enterprise-Intune-and-ADMX-Policies">Enterprise Intune &amp; 50 ADMX Policies</a></h3>
+      Zero-touch Intune LOB MSI &amp; Win32 rollout, <b>50 live-reloading ADMX/ADML policies</b>, <code>Pol_ProtectionProfile</code> with detached <code>AtlasGuardian.exe</code> resilience, Kiosk Mode (<code>EnforcedLockedUi</code>), and DLP (<code>DisableSaveToDisk</code>).
     </td>
     <td width="50%" valign="top">
       <h3>6. <a href="Troubleshooting-and-FAQ">Troubleshooting &amp; FAQ</a></h3>

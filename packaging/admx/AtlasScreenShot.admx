@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Atlas ScreenShot v1.2.3 — Official Microsoft Intune & Active Directory GPO ADMX Template (50 Policies) -->
 <policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                   revision="1.0"
+                   revision="1.23"
                    schemaVersion="1.0"
                    xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <policyNamespaces>
@@ -52,6 +53,9 @@
           <item displayName="$(string.Opt_SeedDefaults)">
             <value><decimal value="1" /></value>
           </item>
+          <item displayName="$(string.Opt_EnforcedLockedUi)">
+            <value><decimal value="2" /></value>
+          </item>
         </enum>
       </elements>
     </policy>
@@ -83,11 +87,20 @@
           <item displayName="$(string.HkPreset_PrintScreen)">
             <value><string>PrintScreen</string></value>
           </item>
+          <item displayName="$(string.HkPreset_FnPrintScreen)">
+            <value><string>Fn+PrintScreen</string></value>
+          </item>
           <item displayName="$(string.HkPreset_CtrlShiftS)">
             <value><string>Ctrl+Shift+S</string></value>
           </item>
+          <item displayName="$(string.HkPreset_CtrlShiftP)">
+            <value><string>Ctrl+Shift+P</string></value>
+          </item>
           <item displayName="$(string.HkPreset_F12)">
             <value><string>F12</string></value>
+          </item>
+          <item displayName="$(string.HkPreset_F10)">
+            <value><string>F10</string></value>
           </item>
           <item displayName="$(string.HkPreset_AltPrint)">
             <value><string>Alt+PrintScreen</string></value>
@@ -118,6 +131,8 @@
       <elements>
         <text id="El_RegionHotkey" valueName="RegionHotkey" maxLength="64" />
         <text id="El_CircularHotkey" valueName="CircularHotkey" maxLength="64" />
+        <text id="El_FreeformHotkey" valueName="FreeformHotkey" maxLength="64" />
+        <text id="El_RepeatLastRegionHotkey" valueName="RepeatLastRegionHotkey" maxLength="64" />
         <text id="El_WindowHotkey" valueName="WindowHotkey" maxLength="64" />
         <text id="El_MonitorHotkey" valueName="MonitorHotkey" maxLength="64" />
         <text id="El_FullScreenHotkey" valueName="FullScreenHotkey" maxLength="64" />
@@ -227,6 +242,18 @@
           </item>
           <item displayName="$(string.Accent_Crimson)">
             <value><string>#EF4444</string></value>
+          </item>
+          <item displayName="$(string.Accent_Rose)">
+            <value><string>#F43F5E</string></value>
+          </item>
+          <item displayName="$(string.Accent_Indigo)">
+            <value><string>#6366F1</string></value>
+          </item>
+          <item displayName="$(string.Accent_Coral)">
+            <value><string>#F97316</string></value>
+          </item>
+          <item displayName="$(string.Accent_Slate)">
+            <value><string>#64748B</string></value>
           </item>
         </enum>
         <text id="El_ThemeAccentColor" valueName="ThemeAccentColor" maxLength="16" />
@@ -677,6 +704,208 @@
             key="Software\Policies\AtlasScreenShot"
             valueName="HideAboutSection">
       <parentCategory ref="Cat_EnterpriseBranding" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 37. Prevent Tray Icon from Disappearing into Hidden Icons (Always Show on Taskbar) -->
+    <policy name="Pol_AlwaysShowTrayIcon"
+            class="Both"
+            displayName="$(string.Pol_AlwaysShowTrayIcon)"
+            explainText="$(string.Pol_AlwaysShowTrayIcon_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="AlwaysShowTrayIcon">
+      <parentCategory ref="Cat_SecurityPersistence" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 38. Force PrintScreen & Fn+Print Interception (Even Alongside Custom Primary Hotkey) -->
+    <policy name="Pol_ForcePrintScreenKey"
+            class="Both"
+            displayName="$(string.Pol_ForcePrintScreenKey)"
+            explainText="$(string.Pol_ForcePrintScreenKey_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="ForcePrintScreenKey">
+      <parentCategory ref="Cat_CaptureHotkeys" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 39. Notebook Fn+Print Firmware Win+Shift+S Interception -->
+    <policy name="Pol_InterceptWinShiftS"
+            class="Both"
+            displayName="$(string.Pol_InterceptWinShiftS)"
+            explainText="$(string.Pol_InterceptWinShiftS_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="InterceptWinShiftS">
+      <parentCategory ref="Cat_CaptureHotkeys" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 40. Lock All Keyboard Shortcuts from User Modification -->
+    <policy name="Pol_LockHotkeys"
+            class="Both"
+            displayName="$(string.Pol_LockHotkeys)"
+            explainText="$(string.Pol_LockHotkeys_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="LockHotkeys">
+      <parentCategory ref="Cat_CaptureHotkeys" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 41. System Tray Single-Click Action -->
+    <policy name="Pol_TrayClickAction"
+            class="Both"
+            displayName="$(string.Pol_TrayClickAction)"
+            explainText="$(string.Pol_TrayClickAction_Explain)"
+            presentation="$(presentation.Pres_TrayClickAction)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_EnterpriseBranding" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <enum id="El_TrayClickAction" valueName="TrayClickAction">
+          <item displayName="$(string.TrayAct_StartCapture)"><value><string>StartCapture</string></value></item>
+          <item displayName="$(string.TrayAct_OpenHub)"><value><string>OpenHub</string></value></item>
+          <item displayName="$(string.TrayAct_QuickOcr)"><value><string>QuickOcr</string></value></item>
+          <item displayName="$(string.TrayAct_RepeatLastRegion)"><value><string>RepeatLastRegion</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <!-- 42. Show Precision Optical Magnifier Loupe During Capture -->
+    <policy name="Pol_ShowMagnifierLoupe"
+            class="Both"
+            displayName="$(string.Pol_ShowMagnifierLoupe)"
+            explainText="$(string.Pol_ShowMagnifierLoupe_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="ShowMagnifierLoupe">
+      <parentCategory ref="Cat_AppearanceLanguage" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 43. Show Alignment Crosshair Hairlines During Capture -->
+    <policy name="Pol_ShowCrosshairGuides"
+            class="Both"
+            displayName="$(string.Pol_ShowCrosshairGuides)"
+            explainText="$(string.Pol_ShowCrosshairGuides_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="ShowCrosshairGuides">
+      <parentCategory ref="Cat_AppearanceLanguage" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 44. Play Subtle Capture Confirmation Sound -->
+    <policy name="Pol_PlayCaptureSound"
+            class="Both"
+            displayName="$(string.Pol_PlayCaptureSound)"
+            explainText="$(string.Pol_PlayCaptureSound_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="PlayCaptureSound">
+      <parentCategory ref="Cat_AppearanceLanguage" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 45. Unified Resilience & Anti-Termination Profile (1-Dropdown Fleet Lockdown) -->
+    <policy name="Pol_ProtectionProfile"
+            class="Both"
+            displayName="$(string.Pol_ProtectionProfile)"
+            explainText="$(string.Pol_ProtectionProfile_Explain)"
+            presentation="$(presentation.Pres_ProtectionProfile)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_SecurityPersistence" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <enum id="El_ProtectionProfile" valueName="ProtectionProfile">
+          <item displayName="$(string.ProtProf_Standard)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.ProtProf_ManagedTray)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.ProtProf_MaxResilience)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <!-- 46. DLP Compliance: Disable Saving Captures to Local Disk (Clipboard-Only Mode) -->
+    <policy name="Pol_DisableSaveToDisk"
+            class="Both"
+            displayName="$(string.Pol_DisableSaveToDisk)"
+            explainText="$(string.Pol_DisableSaveToDisk_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="DisableSaveToDisk">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 47. WebP / JPEG Compression Quality (50-100) -->
+    <policy name="Pol_JpegQuality"
+            class="Both"
+            displayName="$(string.Pol_JpegQuality)"
+            explainText="$(string.Pol_JpegQuality_Explain)"
+            presentation="$(presentation.Pres_JpegQuality)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_StartupStorage" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <decimal id="El_JpegQuality" valueName="JpegQuality" minValue="50" maxValue="100" />
+      </elements>
+    </policy>
+
+    <!-- 48. Corporate Annotation Style Defaults (Color, Thickness & Studio Presentation Frame) -->
+    <policy name="Pol_DefaultAnnotationStyle"
+            class="Both"
+            displayName="$(string.Pol_DefaultAnnotationStyle)"
+            explainText="$(string.Pol_DefaultAnnotationStyle_Explain)"
+            presentation="$(presentation.Pres_DefaultAnnotationStyle)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <text id="El_DefaultStrokeColor" valueName="DefaultStrokeColor" maxLength="16" />
+        <decimal id="El_DefaultStrokeThickness" valueName="DefaultStrokeThickness" minValue="1" maxValue="12" />
+        <boolean id="El_BeautyFrameByDefault" valueName="BeautyFrameByDefault">
+          <trueValue><decimal value="1" /></trueValue>
+          <falseValue><decimal value="0" /></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+
+    <!-- 49. Privacy Redaction & Spotlight Strength (Gaussian Blur / Mosaic & Dim Opacity) -->
+    <policy name="Pol_PrivacyRedactionDefaults"
+            class="Both"
+            displayName="$(string.Pol_PrivacyRedactionDefaults)"
+            explainText="$(string.Pol_PrivacyRedactionDefaults_Explain)"
+            presentation="$(presentation.Pres_PrivacyRedactionDefaults)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements>
+        <decimal id="El_BlurStrength" valueName="BlurStrength" minValue="4" maxValue="28" />
+        <decimal id="El_DimOpacityPercent" valueName="DimOpacityPercent" minValue="20" maxValue="85" />
+      </elements>
+    </policy>
+
+    <!-- 50. Disable QR & Barcode URL Decoder -->
+    <policy name="Pol_DisableQrScanner"
+            class="Both"
+            displayName="$(string.Pol_DisableQrScanner)"
+            explainText="$(string.Pol_DisableQrScanner_Explain)"
+            key="Software\Policies\AtlasScreenShot"
+            valueName="DisableQrScanner">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
       <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>

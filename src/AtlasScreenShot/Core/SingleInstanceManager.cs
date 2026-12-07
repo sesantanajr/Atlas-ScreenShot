@@ -1,21 +1,34 @@
 using System;
 using System.IO;
 using System.IO.Pipes;
+using System.Security.Principal;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace Atlas.ScreenShot.Core
 {
     /// <summary>
-    /// Ensures a single running instance per user session and handles graceful shutdown (--quit)
-    /// triggered by the MSI installer during silent upgrades or uninstallation.
+    /// Session-isolated single-instance coordinator using abandoned-mutex-safe ownership acquisition
+    /// and a CurrentUserOnly kernel-ACL named pipe with bounded payload reads.
     /// </summary>
     public sealed class SingleInstanceManager : IDisposable
     {
-        private const string MutexName = @"Local\AtlasScreenShot_SingleInstance_Mutex";
-        private const string PipeName = "AtlasScreenShot_IPC_Pipe";
         private const string QuitEventName = @"Global\AtlasScreenShot_GracefulQuit";
         private const string LocalQuitEventName = @"Local\AtlasScreenShot_GracefulQuit";
+        private const int MaxCommandBytes = 256;
+
+        public static string CurrentUserSidToken
+        {
+            get
+            {
+                try { return WindowsIdentity.GetCurrent()?.User?.Value ?? "Default"; }
+                catch { return "Default"; }
+            }
+        }
+
+        public static string PrimaryMutexName => $@"Local\AtlasScreenShot_Primary_{CurrentUserSidToken}";
+        public static string ScopedPipeName => $"AtlasScreenShot_IPC_{CurrentUserSidToken}";
 
         private Mutex _mutex;
         private EventWaitHandle _quitEvent;
@@ -26,15 +39,24 @@ namespace Atlas.ScreenShot.Core
 
         public bool TryAcquire()
         {
-            _mutex = new Mutex(true, MutexName, out bool createdNew);
-            IsPrimary = createdNew;
+            _mutex = new Mutex(false, PrimaryMutexName);
+            try
+            {
+                IsPrimary = _mutex.WaitOne(0, false);
+            }
+            catch (AbandonedMutexException)
+            {
+                // Previous instance was forcibly killed (e.g., Task Manager TerminateProcess).
+                // Catching AbandonedMutexException transfers ownership cleanly to this instance!
+                IsPrimary = true;
+            }
+
             if (IsPrimary)
             {
                 _cts = new CancellationTokenSource();
                 try { _quitEvent = new EventWaitHandle(false, EventResetMode.ManualReset, QuitEventName); }
                 catch { _quitEvent = new EventWaitHandle(false, EventResetMode.ManualReset, LocalQuitEventName); }
 
-                // Always clear any stale ManualReset quit signal left over by a prior upgrade or --quit
                 try { _quitEvent?.Reset(); } catch { }
                 TryResetEvent(QuitEventName);
                 TryResetEvent(LocalQuitEventName);
@@ -45,18 +67,32 @@ namespace Atlas.ScreenShot.Core
             return IsPrimary;
         }
 
+        /// <summary>
+        /// Checks whether another live thread actively owns the primary mutex right now.
+        /// Unlike Mutex.TryOpenExisting, this accurately returns false when the previous owner was killed in Task Manager.
+        /// </summary>
         public static bool IsPrimaryInstanceRunning()
         {
             try
             {
-                if (Mutex.TryOpenExisting(MutexName, out var existing))
+                using (var probe = new Mutex(false, PrimaryMutexName))
                 {
-                    existing.Dispose();
+                    bool weAcquired;
+                    try { weAcquired = probe.WaitOne(0, false); }
+                    catch (AbandonedMutexException) { weAcquired = true; }
+
+                    if (weAcquired)
+                    {
+                        try { probe.ReleaseMutex(); } catch { }
+                        return false;
+                    }
                     return true;
                 }
             }
-            catch { }
-            return false;
+            catch
+            {
+                return false;
+            }
         }
 
         public static void SignalQuit()
@@ -68,16 +104,15 @@ namespace Atlas.ScreenShot.Core
 
         public static bool TrySendCommand(string command)
         {
+            if (string.IsNullOrWhiteSpace(command) || command.Length > 128) return false;
             try
             {
-                using (var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out))
+                using (var client = new NamedPipeClientStream(".", ScopedPipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly))
                 {
-                    client.Connect(600);
-                    using (var writer = new StreamWriter(client))
-                    {
-                        writer.WriteLine(command);
-                        writer.Flush();
-                    }
+                    client.Connect(500);
+                    byte[] payload = Encoding.UTF8.GetBytes(command.Trim() + "\n");
+                    client.Write(payload, 0, payload.Length);
+                    client.Flush();
                     return true;
                 }
             }
@@ -109,36 +144,65 @@ namespace Atlas.ScreenShot.Core
 
         private void ListenQuitEvent(CancellationToken token)
         {
-            try
-            {
-                var handles = new WaitHandle[] { _quitEvent, token.WaitHandle };
-                if (WaitHandle.WaitAny(handles) == 0)
-                    CommandReceived?.Invoke("QUIT");
-            }
-            catch { }
-        }
-
-        private async Task ListenPipe(CancellationToken token)
-        {
             while (!token.IsCancellationRequested)
             {
                 try
                 {
-                    using (var server = new NamedPipeServerStream(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
+                    var handles = new WaitHandle[] { _quitEvent, token.WaitHandle };
+                    if (WaitHandle.WaitAny(handles) == 0)
                     {
-                        await Task.Factory.FromAsync(server.BeginWaitForConnection, server.EndWaitForConnection, null);
-                        using (var reader = new StreamReader(server))
+                        try { _quitEvent?.Reset(); } catch { }
+                        TryResetEvent(QuitEventName);
+                        TryResetEvent(LocalQuitEventName);
+                        CommandReceived?.Invoke("QUIT");
+                        Thread.Sleep(150);
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+                catch
+                {
+                    break;
+                }
+            }
+        }
+
+        private async Task ListenPipe(CancellationToken token)
+        {
+            byte[] buffer = new byte[MaxCommandBytes];
+            while (!token.IsCancellationRequested)
+            {
+                try
+                {
+                    using (var server = new NamedPipeServerStream(
+                        ScopedPipeName,
+                        PipeDirection.In,
+                        1,
+                        PipeTransmissionMode.Byte,
+                        PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+                    {
+                        await server.WaitForConnectionAsync(token).ConfigureAwait(false);
+                        using (var readCts = CancellationTokenSource.CreateLinkedTokenSource(token))
                         {
-                            string cmd = await reader.ReadLineAsync();
-                            if (!string.IsNullOrWhiteSpace(cmd))
-                                CommandReceived?.Invoke(cmd.Trim());
+                            readCts.CancelAfter(1500);
+                            int read = await server.ReadAsync(buffer, 0, buffer.Length, readCts.Token).ConfigureAwait(false);
+                            if (read > 0)
+                            {
+                                string cmd = Encoding.UTF8.GetString(buffer, 0, read).Trim();
+                                int nl = cmd.IndexOfAny(new[] { '\r', '\n' });
+                                if (nl >= 0) cmd = cmd.Substring(0, nl).Trim();
+                                if (!string.IsNullOrEmpty(cmd))
+                                    CommandReceived?.Invoke(cmd);
+                            }
                         }
                     }
                 }
                 catch
                 {
                     if (!token.IsCancellationRequested)
-                        await Task.Delay(250);
+                        await Task.Delay(200).ConfigureAwait(false);
                 }
             }
         }

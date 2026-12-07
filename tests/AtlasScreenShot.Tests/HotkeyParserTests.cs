@@ -27,6 +27,14 @@ namespace Atlas.ScreenShot.Tests
         [InlineData("Ctrl+Alt+PrintScreen", "Ctrl+Alt+PrintScreen")]
         [InlineData("Shift+F10", "Shift+F10")]
         [InlineData("F12", "F12")]
+        [InlineData("Fn+PrtSc", "PrintScreen")]
+        [InlineData("Capturar Tela", "PrintScreen")]
+        [InlineData("AltGr+PrintScreen", "Ctrl+Alt+PrintScreen")]
+        [InlineData("Win+Shift+S", "Shift+Win+S")]
+        [InlineData("Ctrl+Shift+L", "Ctrl+Shift+L")]
+        [InlineData("Ctrl+Shift+R", "Ctrl+Shift+R")]
+        [InlineData("Ctrl+Insert", "Ctrl+Insert")]
+        [InlineData("Shift+Pause", "Shift+Pause")]
         public void TryParseAndFormat_RoundTripsCleanly(string input, string expected)
         {
             Assert.True(HotkeyBinding.TryParse(input, out var binding));
@@ -47,6 +55,23 @@ namespace Atlas.ScreenShot.Tests
         {
             Assert.Equal("PrintScreen", HotkeyBinding.NormalizeShortcutOrDefault("Fn + Print Screen", "F12"));
             Assert.Equal("PrintScreen", HotkeyBinding.NormalizeShortcutOrDefault("invalid", "PrintScreen"));
+        }
+
+        [Fact]
+        public void FindDuplicateShortcuts_DetectsCustomShortcutConflicts()
+        {
+            var settings = new AppSettings
+            {
+                PrimaryPrintHotkey = "Ctrl+Shift+S",
+                RegionHotkey = "Ctrl+Shift+S",
+                FreeformHotkey = "F10",
+                RepeatLastRegionHotkey = "F10"
+            };
+
+            var dupes = HotkeyManager.FindDuplicateShortcuts(settings);
+            Assert.Contains("Ctrl+Shift+S", dupes);
+            Assert.Contains("F10", dupes);
+            Assert.Equal(2, dupes.Count);
         }
     }
 }

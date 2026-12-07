@@ -51,7 +51,7 @@
                 <TextBlock Text="{l:T Home_Pin}" FontSize="11.5" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
-            <Button Style="{StaticResource OverlayActionButton}" Height="30" Padding="8,0" Click="Save_Click" ToolTip="{l:T Tool_Save}">
+            <Button x:Name="BtnSave" Style="{StaticResource OverlayActionButton}" Height="30" Padding="8,0" Click="Save_Click" ToolTip="{l:T Tool_Save}">
               <StackPanel Orientation="Horizontal">
                 <Path Data="{DynamicResource Geo_Save}" Style="{StaticResource VectorIcon}" Width="13" Height="13" Margin="0,0,5,0"/>
                 <TextBlock Text="{l:T Studio_SaveShort}" FontSize="11.5" VerticalAlignment="Center"/>
@@ -65,13 +65,13 @@
             </Button>
 
             <Rectangle Width="1" Height="18" Fill="#262C3D" Margin="0,0,4,0"/>
-            <Button Style="{StaticResource CaptionButton}" Width="30" Height="28" Click="Minimize_Click">
+            <Button Style="{StaticResource CaptionButton}" Width="30" Height="28" Click="Minimize_Click" ToolTip="{l:T Win_Minimize}">
               <Path Data="{DynamicResource Geo_Minimize}" Style="{StaticResource VectorIcon}" Width="11" Height="11" Stroke="#94A3B8"/>
             </Button>
-            <Button Style="{StaticResource CaptionButton}" Width="30" Height="28" Click="Maximize_Click">
+            <Button Style="{StaticResource CaptionButton}" Width="30" Height="28" Click="Maximize_Click" ToolTip="{l:T Win_Maximize}">
               <Path Data="{DynamicResource Geo_Maximize}" Style="{StaticResource VectorIcon}" Width="10" Height="10" Stroke="#94A3B8"/>
             </Button>
-            <Button Style="{StaticResource CloseCaptionButton}" Width="30" Height="28" Click="Close_Click">
+            <Button Style="{StaticResource CloseCaptionButton}" Width="30" Height="28" Click="Close_Click" ToolTip="{l:T Win_Close}">
               <Path Data="{DynamicResource Geo_Close}" Style="{StaticResource VectorIcon}" Width="11" Height="11" Stroke="#94A3B8"/>
             </Button>
           </StackPanel>
@@ -137,6 +137,13 @@
           <StackPanel x:Name="ColorSwatches" Orientation="Horizontal" VerticalAlignment="Center"/>
 
           <Rectangle Width="1" Height="18" Fill="#24FFFFFF" Margin="4,0"/>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <ToggleButton x:Name="BtnThickS" Style="{StaticResource OverlayChipToggle}" Width="24" Height="23" Padding="0" FontSize="10.5" Click="Thickness_Click" Tag="2" Content="S"/>
+            <ToggleButton x:Name="BtnThickM" Style="{StaticResource OverlayChipToggle}" Width="24" Height="23" Padding="0" FontSize="10.5" Click="Thickness_Click" Tag="4" Content="M"/>
+            <ToggleButton x:Name="BtnThickL" Style="{StaticResource OverlayChipToggle}" Width="24" Height="23" Padding="0" FontSize="10.5" Click="Thickness_Click" Tag="7" Content="L"/>
+          </StackPanel>
+
+          <Rectangle Width="1" Height="18" Fill="#24FFFFFF" Margin="4,0"/>
           <Button Style="{StaticResource OverlayActionButton}" Width="29" Height="29" MinWidth="29" Padding="0" Click="Undo_Click" ToolTip="{l:T Tool_Undo}">
             <Path Data="{DynamicResource Geo_Undo}" Style="{StaticResource VectorIcon}" Width="14" Height="14"/>
           </Button>
@@ -175,7 +182,7 @@
 
       <!-- Row 3: Scrollable Canvas Area + Inline Non-Blocking OCR/QR Drawer -->
       <Grid Grid.Row="3" Background="{DynamicResource Subtle}">
-        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" PreviewMouseWheel="CanvasScroller_PreviewMouseWheel">
           <Border x:Name="StudioPreviewBackdrop" Margin="22" Padding="0" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="14">
             <Border.LayoutTransform>
               <ScaleTransform x:Name="CanvasZoomTransform" ScaleX="1" ScaleY="1"/>
@@ -225,7 +232,7 @@
       <Border Grid.Row="4" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="14,6">
         <DockPanel>
           <TextBlock x:Name="TxtStatus" Foreground="{DynamicResource Muted}" FontSize="11.5"/>
-          <TextBlock DockPanel.Dock="Right" Text="A Seta · R Retângulo · B Blur · S Passos · Ctrl+C Copiar · Ctrl+S Salvar" Foreground="{DynamicResource Muted}" FontSize="11" HorizontalAlignment="Right"/>
+          <TextBlock DockPanel.Dock="Right" Text="{l:T Studio_ShortcutHint}" Foreground="{DynamicResource Muted}" FontSize="11" HorizontalAlignment="Right"/>
         </DockPanel>
       </Border>
     </Grid>

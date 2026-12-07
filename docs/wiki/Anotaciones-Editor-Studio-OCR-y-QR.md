@@ -14,10 +14,11 @@ Al confirmar tu selección aparece la **Barra Flotante Studio** — equipada con
 
 ## Fila 1 — Herramientas de Anotación y Acciones Inteligentes
 
-### Foco y Privacidad (SkiaSharp Nativo)
-- **Seleccionar / Mover:** selecciona y reubica cualquier flecha, forma, paso o texto ya colocado.
-- **Atenuar / Foco (*Spotlight*):** resalta una o más regiones iluminadas atenuando suavemente el resto.
-- **Desenfoque Gaussiano (`SkiaSharp`):** aplica `SKImageFilter.CreateBlur` real para ocultar contraseñas, tokens y datos privados.
+### Foco, Privacidad y Precisión High-DPI 1:1 (`v1.2.3`)
+- **Precisión Física 1:1 (`100%–250%` DPI):** en `v1.2.3`, las coordenadas lógicas WPF se escalan automáticamente a píxeles físicos reales — garantizando desenfoques, focos, flechas y etiquetas nítidas en monitores 4K y portátiles con escala de 125%, 150% o 200%.
+- **Seleccionar / Mover / Eliminar:** selecciona y reubica cualquier flecha, forma, paso o texto ya colocado (`Supr` o `Retroceso` elimina el elemento seleccionado; mantén `Alt + Arrastrar` para desplazar el área recortada).
+- **Atenuar / Foco (*Spotlight*):** resalta una o más regiones iluminadas atenuando suavemente el resto (opacidad configurable por usuario o directiva ADMX).
+- **Desenfoque Gaussiano (`SkiaSharp`):** aplica `SKImageFilter.CreateBlur` real para ocultar contraseñas, tokens y datos privados (intensidad gobernable vía ADMX).
 - **Pixelar (Mosaico):** ofuscación limpia en bloques.
 
 ### Dibujo Vectorial y Regla de Píxeles (`px`)
@@ -48,9 +49,9 @@ Pulsa **`1·2`** para colocar marcadores numerados consecutivos:
 | --- | --- |
 | **Fondos Degradados** | `Ninguno`, `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset`, `Slate` (configurable vía ADMX) |
 | **Margen (Padding)** | `0 px`, `24 px`, `44 px`, `68 px` |
-| **Barra de Ventana** | Puntos estilo estudio, Zoom (`- / 100% / +`) y sombra Skia realista |
-| **Fijar en Pantalla (`Pin`)** | Flota siempre encima (rueda del ratón ajusta opacidad, doble clic cierra) |
-| **Formatos de Exportación** | `PNG`, **`WebP`**, `JPEG`, `BMP` |
+| **Barra de Ventana Studio (`v1.2.3`)** | Selector de grosor **`S` / `M` / `L`**, puntos estilo estudio, Zoom **`Ctrl + Rueda`** (`- / 100% / +`), atajos **`O`** (OCR) / **`Q`** (QR) y sombra Skia realista |
+| **Fijar en Pantalla (`Pin`)** | Flota siempre encima (`Ctrl + Rueda` zoom `50%–250%`, rueda ajusta opacidad, tecla `O` extrae OCR rápido, exporta `PNG`/`WebP`/`JPEG`) |
+| **Formatos de Exportación** | `PNG`, **`WebP`** (`50–100%`), `JPEG`, `BMP` |
 
 ---
 

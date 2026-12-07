@@ -30,7 +30,7 @@
     <rect x="-6" y="-6" width="12" height="12" rx="2.5" stroke="#FFFFFF" stroke-width="1.8"/>
   </g>
   <rect x="44" y="34" width="240" height="28" rx="14" fill="#4F6BF6" fill-opacity="0.24" stroke="#7E97FF" stroke-opacity="0.55"/>
-  <text x="164" y="52.5" text-anchor="middle" fill="#D9E4FF" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.8">WIKI OFICIAL • VERSIÓN 1.2.2</text>
+  <text x="164" y="52.5" text-anchor="middle" fill="#D9E4FF" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.8">WIKI OFICIAL • VERSIÓN 1.2.3</text>
   <text x="44" y="106" fill="#FFFFFF" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="35" font-weight="800" letter-spacing="-0.4">Manual de Atlas ScreenShot</text>
   <text x="44" y="138" fill="#B8C7E8" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="15.5" font-weight="400">Guías paso a paso de captura multimonitor, Editor Studio SkiaSharp, OCR/QR offline y directivas Intune ADMX.</text>
   <g font-family="Segoe UI,Inter,Arial,sans-serif" font-size="12" font-weight="600" fill="#DCE6FF">
@@ -39,7 +39,7 @@
     <rect x="200" y="160" width="130" height="28" rx="8" fill="#FFFFFF" fill-opacity="0.09" stroke="#FFFFFF" stroke-opacity="0.16"/>
     <text x="265" y="178.5" text-anchor="middle">HUD Mica-Glass</text>
     <rect x="340" y="160" width="142" height="28" rx="8" fill="#FFFFFF" fill-opacity="0.09" stroke="#FFFFFF" stroke-opacity="0.16"/>
-    <text x="411" y="178.5" text-anchor="middle">36 Directivas ADMX</text>
+    <text x="411" y="178.5" text-anchor="middle">50 Directivas ADMX</text>
     <rect x="492" y="160" width="114" height="28" rx="8" fill="#FFFFFF" fill-opacity="0.09" stroke="#FFFFFF" stroke-opacity="0.16"/>
     <text x="549" y="178.5" text-anchor="middle">EN • PT • ES</text>
   </g>

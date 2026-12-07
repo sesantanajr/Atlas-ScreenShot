@@ -45,11 +45,21 @@ namespace Atlas.ScreenShot.Core
             {
                 if (File.Exists(SettingsFilePath))
                 {
-                    using (var fs = File.OpenRead(SettingsFilePath))
+                    using (var fs = new FileStream(SettingsFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                     {
                         var deserialized = Serializer.ReadObject(fs) as AppSettings;
                         if (deserialized != null)
                         {
+                            if (deserialized.ConfigSchemaVersion < 2)
+                            {
+                                deserialized.AlwaysShowTrayIcon = true;
+                                deserialized.ShowMagnifierLoupe = true;
+                                deserialized.ShowCrosshairGuides = true;
+                                if (string.IsNullOrWhiteSpace(deserialized.FreeformHotkey)) deserialized.FreeformHotkey = "Ctrl+Shift+L";
+                                if (string.IsNullOrWhiteSpace(deserialized.RepeatLastRegionHotkey)) deserialized.RepeatLastRegionHotkey = "Ctrl+Shift+R";
+                                if (string.IsNullOrWhiteSpace(deserialized.TrayClickAction)) deserialized.TrayClickAction = "StartCapture";
+                                deserialized.ConfigSchemaVersion = 2;
+                            }
                             loaded = deserialized;
                             hasSavedFile = true;
                         }
@@ -95,9 +105,18 @@ namespace Atlas.ScreenShot.Core
             if (TryGetInt(values, "DefaultDelaySeconds", out int delay)) target.DefaultDelaySeconds = AppSettings.ClampDelay(delay);
             if (TryGetBool(values, "EnableAutoUpdate", out bool autoUpd)) target.EnableAutoUpdate = autoUpd;
             if (TryGetString(values, "AutoUpdateMode", out string updMode)) target.AutoUpdateMode = AppSettings.NormalizeAutoUpdateMode(updMode);
+            if (TryGetInt(values, "ProtectionProfile", out int protProf)) target.ProtectionProfile = AppSettings.ClampProtectionProfile(protProf);
             if (TryGetBool(values, "PreventUserExit", out bool prevExit)) target.PreventUserExit = prevExit;
+            if (TryGetBool(values, "DisableSaveToDisk", out bool disSave)) target.DisableSaveToDisk = disSave;
+            if (TryGetBool(values, "DisableQrScanner", out bool disQr)) target.DisableQrScanner = disQr;
+            if (TryGetInt(values, "JpegQuality", out int jpegQ)) target.JpegQuality = AppSettings.ClampImageQuality(jpegQ);
             if (TryGetBool(values, "EnableWatchdogGuardian", out bool watch)) target.EnableWatchdogGuardian = watch;
             if (TryGetBool(values, "ProtectProcessDacl", out bool dacl)) target.ProtectProcessDacl = dacl;
+            if (TryGetBool(values, "AlwaysShowTrayIcon", out bool showTray)) target.AlwaysShowTrayIcon = showTray;
+            if (TryGetBool(values, "ForcePrintScreenKey", out bool forcePrt)) target.ForcePrintScreenKey = forcePrt;
+            if (TryGetBool(values, "InterceptWinShiftS", out bool winShiftS)) target.InterceptWinShiftS = winShiftS;
+            if (TryGetBool(values, "LockHotkeys", out bool lockHk)) target.LockHotkeys = lockHk;
+            if (TryGetString(values, "TrayClickAction", out string trayAct)) target.TrayClickAction = AppSettings.NormalizeTrayClickAction(trayAct);
             if (TryGetString(values, "PostCaptureWorkflow", out string workflow)) target.PostCaptureWorkflow = AppSettings.NormalizePostCaptureWorkflow(workflow);
             if (TryGetString(values, "CompanyName", out string company)) target.CompanyName = company;
             if (TryGetString(values, "CustomSupportLabel", out string supportLabel)) target.CustomSupportLabel = supportLabel;
@@ -110,11 +129,13 @@ namespace Atlas.ScreenShot.Core
             try
             {
                 Directory.CreateDirectory(DataDirectory);
+                string tmpPath = Path.Combine(DataDirectory, $"settings.{Guid.NewGuid():N}.tmp");
                 using (var ms = new MemoryStream())
                 {
                     Serializer.WriteObject(ms, UserSettings);
-                    File.WriteAllText(SettingsFilePath, Encoding.UTF8.GetString(ms.ToArray()), Encoding.UTF8);
+                    File.WriteAllText(tmpPath, Encoding.UTF8.GetString(ms.ToArray()), Encoding.UTF8);
                 }
+                File.Move(tmpPath, SettingsFilePath, overwrite: true);
             }
             catch { }
 
@@ -143,12 +164,14 @@ namespace Atlas.ScreenShot.Core
         public static void Normalize(AppSettings s)
         {
             if (s == null) return;
+            if (s.ConfigSchemaVersion < 2) s.ConfigSchemaVersion = 2;
             s.Language = AppSettings.NormalizeLanguage(s.Language);
             s.ThemeMode = AppSettings.NormalizeThemeMode(s.ThemeMode);
             s.AccentColor = AppSettings.NormalizeAccentColor(s.AccentColor);
             s.DefaultCaptureMode = AppSettings.ParseCaptureMode(s.DefaultCaptureMode).ToString();
             s.PostCaptureWorkflow = AppSettings.NormalizePostCaptureWorkflow(s.PostCaptureWorkflow);
             s.DefaultStudioBackdrop = AppSettings.NormalizeStudioBackdrop(s.DefaultStudioBackdrop);
+            s.TrayClickAction = AppSettings.NormalizeTrayClickAction(s.TrayClickAction);
             s.DefaultDelaySeconds = AppSettings.ClampDelay(s.DefaultDelaySeconds);
             s.DefaultStepStartNumber = AppSettings.ClampStepStart(s.DefaultStepStartNumber);
             s.DimOpacity = Math.Max(0.20, Math.Min(0.85, s.DimOpacity));
@@ -159,12 +182,20 @@ namespace Atlas.ScreenShot.Core
             s.UpdateCheckIntervalHours = AppSettings.ClampUpdateInterval(s.UpdateCheckIntervalHours);
             s.UpdateChannel = AppSettings.NormalizeUpdateChannel(s.UpdateChannel);
             s.MaxHistoryItems = AppSettings.ClampHistoryLimit(s.MaxHistoryItems);
-            s.JpegQuality = Math.Max(50, Math.Min(100, s.JpegQuality));
+            s.JpegQuality = AppSettings.ClampImageQuality(s.JpegQuality);
+            s.ProtectionProfile = AppSettings.ClampProtectionProfile(s.ProtectionProfile);
             s.CustomSupportUrl = AppSettings.NormalizeSafeSupportUrl(s.CustomSupportUrl);
+            s.CustomLogoPath = ClipboardHelper.NormalizeSafeLocalImagePath(s.CustomLogoPath, requireExists: false);
+            if (!UpdateService.TryResolveSafeUpdateEndpoint(s.CustomUpdateUrl, out _, out _))
+                s.CustomUpdateUrl = string.Empty;
+            if (s.DisableSaveToDisk)
+                s.AutoSaveCaptures = false;
             if (string.IsNullOrWhiteSpace(s.StrokeColor)) s.StrokeColor = "#EF4444";
             s.PrimaryPrintHotkey = HotkeyBinding.NormalizeShortcutOrDefault(s.PrimaryPrintHotkey, "PrintScreen");
             s.RegionHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.RegionHotkey);
             s.CircularHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.CircularHotkey);
+            s.FreeformHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.FreeformHotkey);
+            s.RepeatLastRegionHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.RepeatLastRegionHotkey);
             s.WindowHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.WindowHotkey);
             s.MonitorHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.MonitorHotkey);
             s.FullScreenHotkey = HotkeyBinding.NormalizeOptionalShortcut(s.FullScreenHotkey);

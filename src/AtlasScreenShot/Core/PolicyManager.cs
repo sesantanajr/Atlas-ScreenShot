@@ -19,6 +19,8 @@ namespace Atlas.ScreenShot.Core
         private static string _lastPolicyFingerprint = string.Empty;
 
         public static PolicyEnforcementMode EnforcementMode { get; private set; } = PolicyEnforcementMode.Enforced;
+        public static bool IsEnforcing => EnforcementMode == PolicyEnforcementMode.Enforced || EnforcementMode == PolicyEnforcementMode.EnforcedLockedUi;
+        public static bool IsKioskLockedUi => EnforcementMode == PolicyEnforcementMode.EnforcedLockedUi && HasActivePolicies;
         public static bool HasActivePolicies => _machinePolicies.Count > 0 || _userPolicies.Count > 0;
 
         public static void Refresh()
@@ -58,6 +60,8 @@ namespace Atlas.ScreenShot.Core
                 var s = modeObj.ToString().Trim();
                 if (s == "1" || s.Equals("SeedDefaults", StringComparison.OrdinalIgnoreCase))
                     EnforcementMode = PolicyEnforcementMode.SeedDefaults;
+                else if (s == "2" || s.Equals("EnforcedLockedUi", StringComparison.OrdinalIgnoreCase) || s.Equals("Kiosk", StringComparison.OrdinalIgnoreCase))
+                    EnforcementMode = PolicyEnforcementMode.EnforcedLockedUi;
             }
         }
 
@@ -101,11 +105,78 @@ namespace Atlas.ScreenShot.Core
             return merged;
         }
 
+        public static bool IsMachinePolicyActive(string policyKey)
+        {
+            if (!IsEnforcing) return false;
+            return _machinePolicies.ContainsKey(policyKey);
+        }
+
+        private static bool IsHotkeyPolicyKey(string key)
+        {
+            switch (key.ToLowerInvariant())
+            {
+                case "primaryprinthotkey":
+                case "replaceprintscreen":
+                case "allowprintscreenfallbacks":
+                case "forceprintscreenkey":
+                case "interceptwinshifts":
+                case "regionhotkey":
+                case "circularhotkey":
+                case "freeformhotkey":
+                case "repeatlastregionhotkey":
+                case "windowhotkey":
+                case "monitorhotkey":
+                case "fullscreenhotkey":
+                case "delayedcapturehotkey":
+                case "quickocrhotkey":
+                case "colorpickerhotkey":
+                case "openapphotkey":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         public static bool IsSettingLocked(string policyKey)
         {
-            if (EnforcementMode != PolicyEnforcementMode.Enforced) return false;
+            if (!IsEnforcing) return false;
+            if (EnforcementMode == PolicyEnforcementMode.EnforcedLockedUi && HasActivePolicies)
+                return true;
+
             if (_machinePolicies.ContainsKey(policyKey) || _userPolicies.ContainsKey(policyKey))
                 return true;
+
+            var merged = GetMergedValues();
+
+            if (ConfigStore.TryGetBool(merged, "LockHotkeys", out bool lockHk) && lockHk && IsHotkeyPolicyKey(policyKey))
+                return true;
+
+            if (policyKey.Equals("ReplacePrintScreen", StringComparison.OrdinalIgnoreCase) &&
+                ConfigStore.TryGetBool(merged, "ForcePrintScreenKey", out bool forcePrt) && forcePrt)
+                return true;
+
+            if (policyKey.Equals("AutoSaveCaptures", StringComparison.OrdinalIgnoreCase) &&
+                ConfigStore.TryGetBool(merged, "DisableSaveToDisk", out bool disSave) && disSave)
+                return true;
+
+            bool profileLocksExit = ConfigStore.TryGetInt(merged, "ProtectionProfile", out int prof) && prof >= 1;
+            bool prevExitActive = (ConfigStore.TryGetBool(merged, "PreventUserExit", out bool prevExit) && prevExit) || profileLocksExit;
+
+            if (prevExitActive)
+            {
+                if (policyKey.Equals("PreventUserExit", StringComparison.OrdinalIgnoreCase) ||
+                    policyKey.Equals("AlwaysShowTrayIcon", StringComparison.OrdinalIgnoreCase) ||
+                    policyKey.Equals("StartWithWindows", StringComparison.OrdinalIgnoreCase) ||
+                    policyKey.Equals("CloseToTray", StringComparison.OrdinalIgnoreCase))
+                    return true;
+
+                bool fullResilience = (ConfigStore.TryGetBool(merged, "PreventUserExit", out bool pe) && pe) || prof >= 2;
+                if (fullResilience &&
+                    (policyKey.Equals("EnableWatchdogGuardian", StringComparison.OrdinalIgnoreCase) ||
+                     policyKey.Equals("ProtectProcessDacl", StringComparison.OrdinalIgnoreCase)))
+                    return true;
+            }
+
             if (policyKey.Equals("PrimaryPrintHotkey", StringComparison.OrdinalIgnoreCase))
                 return _machinePolicies.ContainsKey("PrimaryPrintHotkeyPreset") || _userPolicies.ContainsKey("PrimaryPrintHotkeyPreset");
             return false;
@@ -123,7 +194,7 @@ namespace Atlas.ScreenShot.Core
                     Key = kv.Key,
                     Source = _machinePolicies.ContainsKey(kv.Key) ? "HKLM (Device / Intune)" : "HKCU (User / GPO)",
                     Value = kv.Value?.ToString() ?? string.Empty,
-                    Enforced = EnforcementMode == PolicyEnforcementMode.Enforced
+                    Enforced = IsEnforcing
                 });
             }
             return list;
@@ -141,7 +212,7 @@ namespace Atlas.ScreenShot.Core
 
             // In SeedDefaults mode, policies apply only if the caller specifically resolves initial seeding;
             // in Enforced mode, policies always override user values.
-            bool applyOverrides = EnforcementMode == PolicyEnforcementMode.Enforced;
+            bool applyOverrides = IsEnforcing;
             if (!applyOverrides)
             {
                 ConfigStore.Normalize(result);
@@ -169,9 +240,13 @@ namespace Atlas.ScreenShot.Core
             if (explicitReplacePolicy) target.ReplacePrintScreen = replacePrt;
 
             bool primarySetByPolicy = false;
+            bool fnPrintPresetChosen = false;
             if (ConfigStore.TryGetString(merged, "PrimaryPrintHotkeyPreset", out string primaryPreset) &&
                 !primaryPreset.Equals("Custom", StringComparison.OrdinalIgnoreCase))
             {
+                if (primaryPreset.IndexOf("Fn+", StringComparison.OrdinalIgnoreCase) >= 0)
+                    fnPrintPresetChosen = true;
+
                 if (HotkeyBinding.TryParse(primaryPreset, out var presetBinding))
                 {
                     target.PrimaryPrintHotkey = presetBinding.Format();
@@ -181,6 +256,9 @@ namespace Atlas.ScreenShot.Core
 
             if (ConfigStore.TryGetString(merged, "PrimaryPrintHotkey", out string primaryHk))
             {
+                if (primaryHk.IndexOf("Fn", StringComparison.OrdinalIgnoreCase) >= 0)
+                    fnPrintPresetChosen = true;
+
                 if (HotkeyBinding.TryParse(primaryHk, out var parsedPrimary))
                 {
                     target.PrimaryPrintHotkey = parsedPrimary.Format();
@@ -188,9 +266,26 @@ namespace Atlas.ScreenShot.Core
                 }
             }
 
-            // Critical ADMX PrintScreen coupling:
-            // If policy specifies PrintScreen (or any VK_SNAPSHOT combo) as PrimaryPrintHotkey without
-            // explicitly disabling ReplacePrintScreen, automatically enable PrintScreen replacement!
+            bool explicitForcePrint = ConfigStore.TryGetBool(merged, "ForcePrintScreenKey", out bool forcePrintVal);
+            if (explicitForcePrint) target.ForcePrintScreenKey = forcePrintVal;
+
+            bool explicitWinShiftS = ConfigStore.TryGetBool(merged, "InterceptWinShiftS", out bool winShiftVal);
+            if (explicitWinShiftS) target.InterceptWinShiftS = winShiftVal;
+
+            if (ConfigStore.TryGetBool(merged, "LockHotkeys", out bool lockHotkeysVal)) target.LockHotkeys = lockHotkeysVal;
+
+            // Critical ADMX PrintScreen & Notebook Fn+Print coupling:
+            // If policy specifies PrintScreen (or Fn+PrintScreen) or ForcePrintScreenKey, enable PrintScreen replacement automatically!
+            if (target.ForcePrintScreenKey)
+            {
+                target.ReplacePrintScreen = true;
+            }
+            if (fnPrintPresetChosen)
+            {
+                if (!explicitReplacePolicy) target.ReplacePrintScreen = true;
+                target.AllowPrintScreenFallbacks = true;
+                if (!explicitWinShiftS) target.InterceptWinShiftS = true;
+            }
             if (primarySetByPolicy && !explicitReplacePolicy &&
                 HotkeyBinding.TryParse(target.PrimaryPrintHotkey, out var effPrimary) &&
                 effPrimary.VirtualKey == NativeMethods.VK_SNAPSHOT)
@@ -205,6 +300,8 @@ namespace Atlas.ScreenShot.Core
             if (ConfigStore.TryGetBool(merged, "AllowPrintScreenFallbacks", out bool allowFallbacks)) target.AllowPrintScreenFallbacks = allowFallbacks;
             if (ConfigStore.TryGetString(merged, "RegionHotkey", out string regionHk)) target.RegionHotkey = HotkeyBinding.NormalizeOptionalShortcut(regionHk);
             if (ConfigStore.TryGetString(merged, "CircularHotkey", out string circHk)) target.CircularHotkey = HotkeyBinding.NormalizeOptionalShortcut(circHk);
+            if (ConfigStore.TryGetString(merged, "FreeformHotkey", out string freeHk)) target.FreeformHotkey = HotkeyBinding.NormalizeOptionalShortcut(freeHk);
+            if (ConfigStore.TryGetString(merged, "RepeatLastRegionHotkey", out string repHk)) target.RepeatLastRegionHotkey = HotkeyBinding.NormalizeOptionalShortcut(repHk);
             if (ConfigStore.TryGetString(merged, "WindowHotkey", out string winHk)) target.WindowHotkey = HotkeyBinding.NormalizeOptionalShortcut(winHk);
             if (ConfigStore.TryGetString(merged, "MonitorHotkey", out string monHk)) target.MonitorHotkey = HotkeyBinding.NormalizeOptionalShortcut(monHk);
             if (ConfigStore.TryGetString(merged, "FullScreenHotkey", out string fullHk)) target.FullScreenHotkey = HotkeyBinding.NormalizeOptionalShortcut(fullHk);
@@ -228,39 +325,94 @@ namespace Atlas.ScreenShot.Core
             if (ConfigStore.TryGetString(merged, "DefaultSaveFolder", out string saveDir)) target.SaveFolder = saveDir;
             if (ConfigStore.TryGetString(merged, "DefaultFileNamePattern", out string filePat)) target.FileNamePattern = filePat;
             if (ConfigStore.TryGetString(merged, "DefaultImageFormat", out string fmt)) target.ImageFormat = AppSettings.NormalizeImageFormat(fmt);
+            if (ConfigStore.TryGetInt(merged, "JpegQuality", out int imgQual)) target.JpegQuality = AppSettings.ClampImageQuality(imgQual);
             if (ConfigStore.TryGetString(merged, "DefaultStudioBackdrop", out string studioBg)) target.DefaultStudioBackdrop = AppSettings.NormalizeStudioBackdrop(studioBg);
 
             if (ConfigStore.TryGetBool(merged, "DisableOcr", out bool disOcr)) target.DisableOcr = disOcr;
+            if (ConfigStore.TryGetBool(merged, "DisableQrScanner", out bool disQr)) target.DisableQrScanner = disQr;
             if (ConfigStore.TryGetBool(merged, "DisablePinToScreen", out bool disPin)) target.DisablePinToScreen = disPin;
+            if (ConfigStore.TryGetBool(merged, "DisableSaveToDisk", out bool disSaveDisk)) target.DisableSaveToDisk = disSaveDisk;
+
+            // v1.2.3: Corporate Annotation & Privacy Redaction Governance Policies
+            if (ConfigStore.TryGetString(merged, "DefaultStrokeColor", out string strokeCol))
+                target.StrokeColor = AppSettings.NormalizeStrokeColor(strokeCol);
+            if (ConfigStore.TryGetInt(merged, "DefaultStrokeThickness", out int strokeThick))
+                target.StrokeThickness = AppSettings.ClampStrokeThickness(strokeThick);
+            if (ConfigStore.TryGetBool(merged, "BeautyFrameByDefault", out bool beautyDef))
+                target.BeautyFrameByDefault = beautyDef;
+            if (ConfigStore.TryGetInt(merged, "BlurStrength", out int blurStr))
+                target.BlurStrength = AppSettings.ClampBlurStrength(blurStr);
+            if (ConfigStore.TryGetInt(merged, "DimOpacityPercent", out int dimPct))
+                target.DimOpacity = AppSettings.ClampDimOpacityPct(dimPct);
 
             // v1.1.0: Auto-Update & Governance Policies
             if (ConfigStore.TryGetBool(merged, "EnableAutoUpdate", out bool autoUpd)) target.EnableAutoUpdate = autoUpd;
             if (ConfigStore.TryGetString(merged, "AutoUpdateMode", out string updMode)) target.AutoUpdateMode = AppSettings.NormalizeAutoUpdateMode(updMode);
             if (ConfigStore.TryGetInt(merged, "UpdateCheckIntervalHours", out int updHours)) target.UpdateCheckIntervalHours = AppSettings.ClampUpdateInterval(updHours);
             if (ConfigStore.TryGetString(merged, "UpdateChannel", out string updChan)) target.UpdateChannel = AppSettings.NormalizeUpdateChannel(updChan);
-            if (ConfigStore.TryGetString(merged, "CustomUpdateUrl", out string customUrl)) target.CustomUpdateUrl = customUrl;
+            if (ConfigStore.TryGetString(merged, "CustomUpdateUrl", out string customUrl) &&
+                UpdateService.TryResolveSafeUpdateEndpoint(customUrl, out _, out _))
+            {
+                target.CustomUpdateUrl = customUrl.Trim();
+            }
             if (ConfigStore.TryGetBool(merged, "EnforceWatermark", out bool wmEnf)) target.EnableWatermark = wmEnf;
             if (ConfigStore.TryGetString(merged, "WatermarkTemplate", out string wmTpl)) target.WatermarkTemplate = wmTpl;
             if (ConfigStore.TryGetInt(merged, "MaxHistoryItems", out int maxHist)) target.MaxHistoryItems = AppSettings.ClampHistoryLimit(maxHist);
 
-            // v1.2.0: Corporate Persistence & Anti-Termination Policies
-            if (ConfigStore.TryGetBool(merged, "PreventUserExit", out bool prevExit)) target.PreventUserExit = prevExit;
-            if (ConfigStore.TryGetBool(merged, "EnableWatchdogGuardian", out bool watch)) target.EnableWatchdogGuardian = watch;
-            if (ConfigStore.TryGetBool(merged, "ProtectProcessDacl", out bool dacl)) target.ProtectProcessDacl = dacl;
+            // v1.2.3: Unified Resilience Profile, Anti-Termination & Hidden Icons Policies
+            bool hasProfile = ConfigStore.TryGetInt(merged, "ProtectionProfile", out int protProfile);
+            if (hasProfile) target.ProtectionProfile = AppSettings.ClampProtectionProfile(protProfile);
 
-            // v1.2.2: Enterprise Branding & Customization Policies
+            bool explicitPrevExit = ConfigStore.TryGetBool(merged, "PreventUserExit", out bool prevExit);
+            if (explicitPrevExit) target.PreventUserExit = prevExit;
+
+            bool explicitWatch = ConfigStore.TryGetBool(merged, "EnableWatchdogGuardian", out bool watch);
+            if (explicitWatch) target.EnableWatchdogGuardian = watch;
+
+            bool explicitDacl = ConfigStore.TryGetBool(merged, "ProtectProcessDacl", out bool dacl);
+            if (explicitDacl) target.ProtectProcessDacl = dacl;
+
+            bool explicitTrayVis = ConfigStore.TryGetBool(merged, "AlwaysShowTrayIcon", out bool alwaysTray);
+            if (explicitTrayVis) target.AlwaysShowTrayIcon = alwaysTray;
+
+            if (ConfigStore.TryGetString(merged, "TrayClickAction", out string trayAction)) target.TrayClickAction = AppSettings.NormalizeTrayClickAction(trayAction);
+            if (ConfigStore.TryGetBool(merged, "ShowMagnifierLoupe", out bool showLoupe)) target.ShowMagnifierLoupe = showLoupe;
+            if (ConfigStore.TryGetBool(merged, "ShowCrosshairGuides", out bool showCross)) target.ShowCrosshairGuides = showCross;
+            if (ConfigStore.TryGetBool(merged, "PlayCaptureSound", out bool playSound)) target.PlayCaptureSound = playSound;
+
+            // v1.2.2: Enterprise Branding & Customization Policies (with UNC NTLM-leak sanitization)
             if (ConfigStore.TryGetString(merged, "CompanyName", out string company)) target.CompanyName = company;
             if (ConfigStore.TryGetString(merged, "CustomAppSubtitle", out string customSub)) target.CustomAppSubtitle = customSub;
-            if (ConfigStore.TryGetString(merged, "CustomLogoPath", out string logoPath)) target.CustomLogoPath = logoPath;
+            if (ConfigStore.TryGetString(merged, "CustomLogoPath", out string logoPath))
+                target.CustomLogoPath = ClipboardHelper.NormalizeSafeLocalImagePath(logoPath, requireExists: false);
             if (ConfigStore.TryGetString(merged, "CustomSupportLabel", out string supLabel)) target.CustomSupportLabel = supLabel;
             if (ConfigStore.TryGetString(merged, "CustomSupportUrl", out string supUrl)) target.CustomSupportUrl = AppSettings.NormalizeSafeSupportUrl(supUrl);
             if (ConfigStore.TryGetBool(merged, "HideUpdateSettings", out bool hideUpd)) target.HideUpdateSettings = hideUpd;
             if (ConfigStore.TryGetBool(merged, "HideAboutSection", out bool hideAbout)) target.HideAboutSection = hideAbout;
 
+            // Apply ProtectionProfile tiers (1 = ManagedTray, 2 = MaximumResilience)
+            if (hasProfile && target.ProtectionProfile >= 1 && !explicitPrevExit)
+                target.PreventUserExit = true;
+
             if (target.PreventUserExit)
             {
                 target.CloseToTray = true;
                 target.StartWithWindows = true;
+                if (!explicitTrayVis) target.AlwaysShowTrayIcon = true;
+
+                bool maxResilience = !hasProfile || target.ProtectionProfile >= 2 || explicitPrevExit;
+                if (maxResilience)
+                {
+                    if (!explicitWatch) target.EnableWatchdogGuardian = true;
+                    if (!explicitDacl) target.ProtectProcessDacl = true;
+                }
+            }
+
+            if (target.DisableSaveToDisk)
+            {
+                target.AutoSaveCaptures = false;
+                if (target.PostCaptureWorkflow == "QuickSaveAndCopy")
+                    target.PostCaptureWorkflow = "QuickCopy";
             }
 
             if (!target.EnableAutoUpdate) target.AutoUpdateMode = "Disabled";

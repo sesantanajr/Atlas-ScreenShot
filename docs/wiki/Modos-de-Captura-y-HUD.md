@@ -30,7 +30,8 @@ Al presionar **`PrintScreen`**, el escritorio se congela en resolución física 
 | --- | --- | --- |
 | **Área Rectangular (`Region`)** | `PrintScreen` / `Ctrl+Shift+S` | Capturas diarias con lupa circular `132×132`, guías de alineación y 8 tiradores circulares |
 | **Área Circular / Elíptica (`Circular`)** | `Ctrl+Shift+C` | Recortes circulares en PNG transparente (mantén **`Shift`** para círculo perfecto) |
-| **Forma Libre (`Freeform`)** | HUD / Panel | Contornos a mano alzada alrededor de elementos irregulares |
+| **Forma Libre (`Freeform`)** | `Ctrl+Shift+L` / HUD | Contornos a mano alzada alrededor de elementos irregulares |
+| **Repetir Última Área** | `Ctrl+Shift+R` / Tecla `R` en HUD | Reaplica al instante las coordenadas exactas del último recorte |
 | **Ventana (`Window`)** | `Alt+PrintScreen` | Detecta automáticamente la ventana bajo el cursor con bordes DWM limpios |
 | **Una Pantalla (`Monitor`)** | `Ctrl+Alt+PrintScreen` | Captura un monitor completo; con 2+ pantallas, pasa el cursor y haz clic |
 | **Todas las Pantallas (`FullScreen`)** | `Ctrl+PrintScreen` | Captura todo el escritorio virtual multimonitor |
@@ -48,7 +49,9 @@ Al presionar **`PrintScreen`**, el escritorio se congela en resolución física 
 - **Guías de Alineación Discontinuas:** líneas horizontales y verticales cruzan el monitor activo para alinear bordes con precisión.
 - **Mantén `Shift`:** bloquea proporción **1:1** (cuadrado o círculo perfecto).
 - **Pulsa `C`:** copia al instante el `#HEX` bajo la retícula.
-- **Mantén `Ctrl` o `Alt` al soltar el ratón (`v1.2.2`):** sobrescribe tu Flujo Post-Captura al vuelo — **`Ctrl`** copia inmediatamente al portapapeles y **`Alt`** abre la barra de anotaciones.
+- **8 Tiradores Interactivos Post-Selección (`v1.2.3`):** tras soltar el ratón, arrastra cualquiera de los **8 tiradores** para ajustar el recorte, mantén **`Alt + Arrastrar`** para mover el recuadro o usa las **Flechas** (`1px` / `Ctrl+Flechas` `10px`).
+- **Aceleradores en el HUD:** `1–6` cambian de modo, `O` activa OCR Directo, `R` repite la Última Área, `L` alterna la lupa, `G` alterna las guías y `C` copia `#HEX`.
+- **Mantén `Ctrl` o `Alt` al soltar el ratón:** sobrescribe tu Flujo Post-Captura al vuelo — **`Ctrl`** copia inmediatamente al portapapeles y **`Alt`** abre la barra de anotaciones.
 - **Pulsa `Ctrl+R`:** vuelve a seleccionar otra área sobre la misma captura congelada.
 
 ---

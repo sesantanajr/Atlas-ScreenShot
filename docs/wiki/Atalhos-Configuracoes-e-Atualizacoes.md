@@ -12,7 +12,7 @@ Cada ajuste no Atlas ScreenShot entra em vigor imediatamente em tempo real — s
 
 ## Teclas de Atalho, Motor Híbrido PrintScreen e Perfis para Notebook
 
-Acesse **Atalhos** na barra superior para personalizar todos os **10 atalhos globais** ou escolher um perfil em 1 clique (**Desktop `PrintScreen`** ou **Notebook `Ctrl+Shift+S / F12`**). Clique em um campo e pressione a nova combinação (inclusive `Fn+Print`!) ou **`Backspace`** para limpar.
+Acesse **Atalhos** na barra superior para personalizar todos os **12 atalhos globais**, testar seu teclado no **Testador de Teclas ao Vivo** ou aplicar um dos **3 perfis em 1 clique** (**Desktop `PrintScreen`**, **Notebook Moderno `Fn + PrintScreen`** com interceptação `Win+Shift+S`, ou **Teclado Compacto `Ctrl+Shift+S / F12`**). Clique em um campo e pressione a nova combinação ou **`Backspace`** para limpar.
 
 ![Configuração de Teclas de Atalho](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/settings-hotkeys.png)
 
@@ -22,6 +22,8 @@ Acesse **Atalhos** na barra superior para personalizar todos os **10 atalhos glo
 | Extrair texto da tela (OCR Direto offline) | `Ctrl+Shift+O` |
 | Capturar área retangular | `Ctrl+Shift+S` |
 | Capturar área circular | `Ctrl+Shift+C` |
+| Capturar laço livre (*Freeform*) | `Ctrl+Shift+L` |
+| Repetir última área capturada | `Ctrl+Shift+R` |
 | Capturar janela | `Alt+PrintScreen` |
 | Capturar um monitor | `Ctrl+Alt+PrintScreen` |
 | Capturar todas as telas | `Ctrl+PrintScreen` |
@@ -30,7 +32,7 @@ Acesse **Atalhos** na barra superior para personalizar todos os **10 atalhos glo
 | Abrir Hub do Atlas ScreenShot | `Ctrl+Shift+A` |
 
 > [!NOTE]
-> **Motor Híbrido (`Win32 RegisterHotKey` + `WH_KEYBOARD_LL`):** Em `v1.2.2`, o PrintScreen funciona inclusive sobre janelas de Administrador (`gpedit.msc`, `regedit`, Gerenciador de Tarefas), trata `WM_KEYUP` / `VK_PRINT` / `SysRq` em notebooks, difunde `WM_SETTINGCHANGE` para liberar a Ferramenta de Captura do Windows 11 e recarrega políticas ADMX ao vivo a cada 5s.
+> **Motor Híbrido Dedicado (`Win32 RegisterHotKey` + Thread STA `WH_KEYBOARD_LL`):** Em `v1.2.3`, o hook de baixo nível roda em uma **thread STA dedicada em segundo plano** (imune a bloqueios da UI e ao `LowLevelHooksTimeout` do Windows), captura `PrintScreen` inclusive sobre janelas de Administrador, intercepta firmwares de notebooks modernos onde `Fn+Print` emite `Win+Shift+S` (`VK_LWIN + VK_SHIFT + 0x53`), difunde `WM_SETTINGCHANGE` para liberar a Ferramenta de Captura do Windows 11 e recarrega políticas ADMX ao vivo a cada 5s.
 
 ---
 
@@ -41,9 +43,10 @@ Acesse **Atalhos** na barra superior para personalizar todos os **10 atalhos glo
 - **Modo Padrão e Atraso (`0s–30s`):** use 2s–10s para abrir menus suspensos ou tooltips antes do congelamento.
 - **Copiar e Salvar Automaticamente:** copie automaticamente toda captura concluída e/ou grave direto na pasta padrão.
 - **Pasta Inteligente:** suporta variáveis do Windows como `%USERPROFILE%\Pictures\Atlas ScreenShot` e `%OneDriveCommercial%\Pictures\Screenshots`.
-- **Fluxo Pós-Captura (`v1.2.2`):** escolha se soltar o mouse abre a barra de anotações (*Anotar*), copia na hora (*Copiar*), salva e copia (*Salvar*) ou abre o *Studio* (segure `Ctrl` ao soltar para cópia imediata ou `Alt` para anotar).
+- **Fluxo Pós-Captura (`v1.2.3`):** escolha se soltar o mouse abre a barra de anotações (*Anotar*), copia na hora (*Copiar*), salva e copia (*Salvar*) ou abre o *Studio* (segure `Ctrl` ao soltar para cópia imediata ou `Alt` para anotar).
 - **Tokens do Nome:** `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`, `{seq}` (padrão: `Atlas_{date}_{time}_{seq}`).
-- **Formato Padrão:** `PNG`, `WebP`, `JPEG` ou `BMP`.
+- **Formato Padrão e Qualidade WebP/JPEG (`50%–100%`):** exporte em `PNG`, `WebP`, `JPEG` ou `BMP` com controle deslizante ao vivo de qualidade `WebP/JPEG` (padrão `92%`, também governável por ADMX).
+- **Estúdio de Personalização & Bandeja Sempre Visível:** organizado em duas sub-abas limpas (**Captura e Estilo** | **Identidade, Bandeja e HUD**), permitindo configurar cor padrão do traço, espessura `S/M/L`, fundo Beauty Frame por padrão, intensidade do desfoque/esmaecimento, densidade do HUD, ação do clique no ícone da bandeja e **Promoção Automática do Ícone na Bandeja (`AlwaysShowTrayIcon` / `IsPromoted = 1`)** para nunca sumir nos ícones ocultos do Windows 11 (inclusive se `explorer.exe` reiniciar).
 
 ---
 
@@ -72,7 +75,7 @@ flowchart TD
 ```
 
 > [!TIP]
-> **Zero Loops de Reinicialização (`v1.2.1+`):** Em sessões de usuário comum com MSI em `Program Files`, a checagem em segundo plano nunca fecha o app sem UAC — ela avisa discretamente e solicita elevação limpa somente quando você clica em **Atualizar agora**.
+> **HTTPS Estrito, Zero Scripts `%TEMP%` e Dupla Troca Atômica (`v1.2.3`):** O atualizador exige **HTTPS estrito**, valida **`SHA256SUMS.txt`** criptograficamente, atualiza simultaneamente `AtlasScreenShot.exe` + `AtlasGuardian.exe` sem usar scripts PowerShell temporários e, em sessões comuns com MSI em `Program Files`, nunca fecha o app sem confirmação UAC.
 
 ---
 

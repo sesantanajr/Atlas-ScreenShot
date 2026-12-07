@@ -22,16 +22,6 @@
       <Ellipse x:Name="SelectionEllipseOutline" Stroke="#60A5FA" StrokeThickness="1.75" Visibility="Collapsed"/>
       <Polyline x:Name="FreeformOutline" Stroke="#60A5FA" StrokeThickness="2.2" StrokeDashArray="4 2" Visibility="Collapsed"/>
 
-      <!-- 8 sleek circular selection corner/midpoint handles -->
-      <Ellipse x:Name="HandleNW" Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
-      <Ellipse x:Name="HandleN"  Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
-      <Ellipse x:Name="HandleNE" Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
-      <Ellipse x:Name="HandleE"  Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
-      <Ellipse x:Name="HandleSE" Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
-      <Ellipse x:Name="HandleS"  Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
-      <Ellipse x:Name="HandleSW" Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
-      <Ellipse x:Name="HandleW"  Width="9" Height="9" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2" Visibility="Collapsed"/>
-
       <!-- Dimension / Window / Monitor Title Pill -->
       <Border x:Name="InfoPill" Background="#F012151E" BorderBrush="#38FFFFFF" BorderThickness="1"
               CornerRadius="8" Padding="10,4" Visibility="Collapsed" Effect="{DynamicResource PopShadow}">
@@ -81,6 +71,18 @@
       <Border x:Name="AnnotationFrame" BorderBrush="#60A5FA" BorderThickness="1.75">
         <ctrl:AnnotationCanvas x:Name="AnnotCanvas"/>
       </Border>
+    </Canvas>
+
+    <!-- Interactive 8-Handle Precision Crop Resizer (active after locking selection!) -->
+    <Canvas x:Name="HandlesCanvas" IsHitTestVisible="False">
+      <Ellipse x:Name="HandleNW" Width="11" Height="11" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2.1" Cursor="SizeNWSE" Tag="NW" MouseLeftButtonDown="ResizeHandle_MouseDown" Visibility="Collapsed"/>
+      <Ellipse x:Name="HandleN"  Width="11" Height="11" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2.1" Cursor="SizeNS"   Tag="N"  MouseLeftButtonDown="ResizeHandle_MouseDown" Visibility="Collapsed"/>
+      <Ellipse x:Name="HandleNE" Width="11" Height="11" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2.1" Cursor="SizeNESW" Tag="NE" MouseLeftButtonDown="ResizeHandle_MouseDown" Visibility="Collapsed"/>
+      <Ellipse x:Name="HandleE"  Width="11" Height="11" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2.1" Cursor="SizeWE"   Tag="E"  MouseLeftButtonDown="ResizeHandle_MouseDown" Visibility="Collapsed"/>
+      <Ellipse x:Name="HandleSE" Width="11" Height="11" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2.1" Cursor="SizeNWSE" Tag="SE" MouseLeftButtonDown="ResizeHandle_MouseDown" Visibility="Collapsed"/>
+      <Ellipse x:Name="HandleS"  Width="11" Height="11" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2.1" Cursor="SizeNS"   Tag="S"  MouseLeftButtonDown="ResizeHandle_MouseDown" Visibility="Collapsed"/>
+      <Ellipse x:Name="HandleSW" Width="11" Height="11" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2.1" Cursor="SizeNESW" Tag="SW" MouseLeftButtonDown="ResizeHandle_MouseDown" Visibility="Collapsed"/>
+      <Ellipse x:Name="HandleW"  Width="11" Height="11" Fill="#FFFFFF" Stroke="#3B82F6" StrokeThickness="2.1" Cursor="SizeWE"   Tag="W"  MouseLeftButtonDown="ResizeHandle_MouseDown" Visibility="Collapsed"/>
     </Canvas>
 
     <!-- Monitor-aware Pre-Selection Mica-Glass Command Dock + Detached Whisper Hint Pill -->
@@ -134,6 +136,14 @@
                 <TextBlock Text="OCR" FontWeight="SemiBold" VerticalAlignment="Center"/>
               </StackPanel>
             </ToggleButton>
+
+            <Button x:Name="BtnHudLastRegion" Visibility="Collapsed" Style="{StaticResource OverlayActionButton}" Height="34" Padding="9,0"
+                    Click="HudLastRegion_Click" ToolTip="{l:T Overlay_LastRegionTip}">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{DynamicResource Geo_Reselect}" Style="{StaticResource VectorIcon}" Width="13" Height="13" Margin="0,0,5,0"/>
+                <TextBlock Text="{l:T Overlay_LastRegion}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
 
             <Button x:Name="BtnHudDelay" Style="{StaticResource OverlayActionButton}" Height="34" Padding="9,0"
                     Click="CycleHudDelay_Click" ToolTip="{l:T Overlay_DelayTip}">
@@ -233,7 +243,7 @@
             <Button Style="{StaticResource OverlayActionButton}" Width="31" Height="31" MinWidth="31" Padding="0" Click="OpenEditor_Click" ToolTip="{l:T Tool_OpenEditor}">
               <Path Data="{DynamicResource Geo_Studio}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
             </Button>
-            <Button Style="{StaticResource OverlayActionButton}" Width="31" Height="31" MinWidth="31" Padding="0" Click="Save_Click" ToolTip="{l:T Tool_Save}">
+            <Button x:Name="BtnSave" Style="{StaticResource OverlayActionButton}" Width="31" Height="31" MinWidth="31" Padding="0" Click="Save_Click" ToolTip="{l:T Tool_Save}">
               <Path Data="{DynamicResource Geo_Save}" Style="{StaticResource VectorIcon}" Width="15" Height="15"/>
             </Button>
             <Button Style="{StaticResource PrimaryButton}" MinHeight="31" Height="31" Padding="11,0" Margin="4,0,2,0" Click="Copy_Click" ToolTip="{l:T Tool_Copy}">

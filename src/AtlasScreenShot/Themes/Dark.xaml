@@ -9,26 +9,26 @@
   <SolidColorBrush x:Key="OnBrand" Color="#FFFFFF"/>
   <SolidColorBrush x:Key="Gold" Color="#E6C275"/>
 
-  <SolidColorBrush x:Key="WindowBorder" Color="#2E3548"/>
-  <SolidColorBrush x:Key="SidebarSeparator" Color="#1E2330"/>
-  <SolidColorBrush x:Key="PageBg" Color="#0D0F14"/>
-  <SolidColorBrush x:Key="CardBg" Color="#141720"/>
-  <SolidColorBrush x:Key="CardHoverBg" Color="#1A1E2A"/>
-  <SolidColorBrush x:Key="Subtle" Color="#10131B"/>
-  <SolidColorBrush x:Key="InputBg" Color="#0B0D13"/>
-  <SolidColorBrush x:Key="ButtonBg" Color="#1E2330"/>
-  <SolidColorBrush x:Key="ButtonHoverBg" Color="#282E40"/>
-  <SolidColorBrush x:Key="ButtonPressedBg" Color="#181C27"/>
-  <SolidColorBrush x:Key="ButtonBorder" Color="#343C52"/>
+  <SolidColorBrush x:Key="WindowBorder" Color="#262C3C"/>
+  <SolidColorBrush x:Key="SidebarSeparator" Color="#1B202C"/>
+  <SolidColorBrush x:Key="PageBg" Color="#0B0D12"/>
+  <SolidColorBrush x:Key="CardBg" Color="#11141C"/>
+  <SolidColorBrush x:Key="CardHoverBg" Color="#161A25"/>
+  <SolidColorBrush x:Key="Subtle" Color="#0E1118"/>
+  <SolidColorBrush x:Key="InputBg" Color="#0A0C11"/>
+  <SolidColorBrush x:Key="ButtonBg" Color="#171B26"/>
+  <SolidColorBrush x:Key="ButtonHoverBg" Color="#202636"/>
+  <SolidColorBrush x:Key="ButtonPressedBg" Color="#131620"/>
+  <SolidColorBrush x:Key="ButtonBorder" Color="#2A3144"/>
 
-  <SolidColorBrush x:Key="Ink" Color="#F3F5F9"/>
-  <SolidColorBrush x:Key="Ink2" Color="#CBD2DF"/>
-  <SolidColorBrush x:Key="Muted" Color="#8E98AE"/>
-  <SolidColorBrush x:Key="Line" Color="#232838"/>
-  <SolidColorBrush x:Key="Line2" Color="#343C52"/>
-  <SolidColorBrush x:Key="SurfaceHover" Color="#1B202E"/>
-  <SolidColorBrush x:Key="SurfacePressed" Color="#23293A"/>
-  <SolidColorBrush x:Key="TrackOff" Color="#31384A"/>
+  <SolidColorBrush x:Key="Ink" Color="#F4F6FA"/>
+  <SolidColorBrush x:Key="Ink2" Color="#C9D1DF"/>
+  <SolidColorBrush x:Key="Muted" Color="#8892A8"/>
+  <SolidColorBrush x:Key="Line" Color="#1E2332"/>
+  <SolidColorBrush x:Key="Line2" Color="#2B3246"/>
+  <SolidColorBrush x:Key="SurfaceHover" Color="#181D2A"/>
+  <SolidColorBrush x:Key="SurfacePressed" Color="#202637"/>
+  <SolidColorBrush x:Key="TrackOff" Color="#2B3142"/>
 
   <SolidColorBrush x:Key="InfoSoft" Color="#132238"/>
   <SolidColorBrush x:Key="InfoLine" Color="#264A78"/>

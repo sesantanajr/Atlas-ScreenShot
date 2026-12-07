@@ -30,7 +30,8 @@ Ao pressionar **`PrintScreen`**, toda a área de trabalho é congelada em resolu
 | --- | --- | --- |
 | **Área Retangular (`Region`)** | `PrintScreen` / `Ctrl+Shift+S` | Capturas diárias com lupa circular `132×132`, guias de alinhamento e 8 alças circulares |
 | **Área Circular / Elíptica (`Circular`)** | `Ctrl+Shift+C` | Avatares, selos e recortes redondos com PNG transparente (segure **`Shift`** para círculo perfeito) |
-| **Forma Livre (`Freeform`)** | Pílula HUD / Painel | Contornos à mão livre ao redor de elementos irregulares |
+| **Forma Livre (`Freeform`)** | `Ctrl+Shift+L` / Pílula HUD | Contornos à mão livre ao redor de elementos irregulares |
+| **Repetir Última Área** | `Ctrl+Shift+R` / Tecla `R` no HUD | Reaplica instantaneamente as coordenadas exatas do último recorte |
 | **Janela (`Window`)** | `Alt+PrintScreen` | Detecta automaticamente a janela sob o cursor com bordas DWM limpas (sem sobra de sombra) |
 | **Uma Tela / Monitor (`Monitor`)** | `Ctrl+Alt+PrintScreen` | Captura um monitor inteiro; em setups com 2+ telas, aponte o mouse para o monitor desejado e clique |
 | **Todas as Telas (`FullScreen`)** | `Ctrl+PrintScreen` | Captura toda a área de trabalho virtual multi-monitor |
@@ -48,7 +49,9 @@ Ao pressionar **`PrintScreen`**, toda a área de trabalho é congelada em resolu
 - **Guias de Alinhamento Tracejadas:** linhas horizontais e verticais percorrem o monitor ativo para alinhar cantos com exatidão de pixel.
 - **Segure `Shift` ao arrastar:** trava proporção **1:1** (quadrado perfeito ou círculo perfeito).
 - **Pressione `C` antes de confirmar:** copia imediatamente o código `#HEX` do pixel central.
-- **Segure `Ctrl` ou `Alt` ao soltar o mouse (`v1.2.2`):** substitua seu Fluxo Pós-Captura na hora — segure **`Ctrl`** para copiar imediatamente ou **`Alt`** para abrir a barra de anotações.
+- **8 Alças Interativas Pós-Seleção e Ajuste Fino (`v1.2.3`):** após soltar o mouse, arraste qualquer uma das **8 alças circulares** para ajustar o recorte (as anotações já desenhadas mantêm o alinhamento!), segure **`Alt + Arraste`** para reposicionar o quadro ou use as **Setas** (`1px`) / **`Ctrl + Setas`** (`10px`) / **`Shift + Setas`** (redimensionar).
+- **Aceleradores no HUD:** teclas `1–6` trocam o modo, `O` ativa OCR Direto, `R` repete a Última Área, `L` alterna a lupa, `G` alterna as linhas guia e `C` copia o `#HEX`.
+- **Segure `Ctrl` ou `Alt` ao soltar o mouse:** substitua seu Fluxo Pós-Captura na hora — segure **`Ctrl`** para copiar imediatamente ou **`Alt`** para abrir a barra de anotações.
 - **Pressione `Ctrl+R` após confirmar:** refaz a seleção sobre a mesma imagem congelada.
 
 ---

@@ -7,7 +7,8 @@ using Atlas.ScreenShot.Core;
 namespace Atlas.ScreenShot.Controls
 {
     /// <summary>
-    /// Interactive shortcut recorder box. Supports bare PrintScreen, Alt+PrintScreen, Ctrl+Shift+S, etc.
+    /// Interactive shortcut recorder box. Supports bare PrintScreen, notebook Fn+Print (KeyUp-only VK_SNAPSHOT),
+    /// Alt+PrintScreen, Ctrl+Shift+S, F1–F24, Insert/Pause/Home/End, and custom combinations.
     /// Suspends global keyboard hook while focused so the user can record PrintScreen cleanly.
     /// </summary>
     public sealed class HotkeyBox : TextBox
@@ -18,10 +19,34 @@ namespace Atlas.ScreenShot.Controls
             typeof(HotkeyBox),
             new FrameworkPropertyMetadata(string.Empty, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnShortcutChanged));
 
+        public static readonly DependencyProperty AllowEmptyProperty = DependencyProperty.Register(
+            nameof(AllowEmpty),
+            typeof(bool),
+            typeof(HotkeyBox),
+            new PropertyMetadata(true));
+
+        public static readonly DependencyProperty HasConflictProperty = DependencyProperty.Register(
+            nameof(HasConflict),
+            typeof(bool),
+            typeof(HotkeyBox),
+            new PropertyMetadata(false));
+
         public string ShortcutText
         {
             get => (string)GetValue(ShortcutTextProperty);
             set => SetValue(ShortcutTextProperty, value);
+        }
+
+        public bool AllowEmpty
+        {
+            get => (bool)GetValue(AllowEmptyProperty);
+            set => SetValue(AllowEmptyProperty, value);
+        }
+
+        public bool HasConflict
+        {
+            get => (bool)GetValue(HasConflictProperty);
+            set => SetValue(HasConflictProperty, value);
         }
 
         public event Action<string> ShortcutRecorded;
@@ -56,6 +81,18 @@ namespace Atlas.ScreenShot.Controls
             Text = ShortcutText ?? string.Empty;
         }
 
+        protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
+        {
+            if (IsEnabled && AllowEmpty)
+            {
+                e.Handled = true;
+                ShortcutText = string.Empty;
+                ShortcutRecorded?.Invoke(string.Empty);
+                return;
+            }
+            base.OnMouseRightButtonUp(e);
+        }
+
         protected override void OnPreviewKeyDown(KeyEventArgs e)
         {
             e.Handled = true;
@@ -69,8 +106,9 @@ namespace Atlas.ScreenShot.Controls
 
             if (key == Key.Back || key == Key.Delete)
             {
-                ShortcutText = string.Empty;
-                ShortcutRecorded?.Invoke(string.Empty);
+                string cleared = AllowEmpty ? string.Empty : "PrintScreen";
+                ShortcutText = cleared;
+                ShortcutRecorded?.Invoke(cleared);
                 return;
             }
 
@@ -80,12 +118,7 @@ namespace Atlas.ScreenShot.Controls
                 key == Key.LWin || key == Key.RWin)
                 return;
 
-            uint mods = 0;
-            if ((Keyboard.Modifiers & ModifierKeys.Control) != 0) mods |= NativeMethods.MOD_CONTROL;
-            if ((Keyboard.Modifiers & ModifierKeys.Alt) != 0) mods |= NativeMethods.MOD_ALT;
-            if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) mods |= NativeMethods.MOD_SHIFT;
-            if ((Keyboard.Modifiers & ModifierKeys.Windows) != 0) mods |= NativeMethods.MOD_WIN;
-
+            uint mods = ReadModifiers();
             uint vk = (key == Key.Snapshot || key == Key.Print) ? NativeMethods.VK_SNAPSHOT : (uint)KeyInterop.VirtualKeyFromKey(key);
             if (vk == 0) return;
 
@@ -110,12 +143,7 @@ namespace Atlas.ScreenShot.Controls
                     return;
                 }
 
-                uint mods = 0;
-                if ((Keyboard.Modifiers & ModifierKeys.Control) != 0) mods |= NativeMethods.MOD_CONTROL;
-                if ((Keyboard.Modifiers & ModifierKeys.Alt) != 0) mods |= NativeMethods.MOD_ALT;
-                if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) mods |= NativeMethods.MOD_SHIFT;
-                if ((Keyboard.Modifiers & ModifierKeys.Windows) != 0) mods |= NativeMethods.MOD_WIN;
-
+                uint mods = ReadModifiers();
                 var binding = new HotkeyBinding(mods, NativeMethods.VK_SNAPSHOT);
                 string formatted = binding.Format();
                 ShortcutText = formatted;
@@ -123,6 +151,16 @@ namespace Atlas.ScreenShot.Controls
                 return;
             }
             base.OnPreviewKeyUp(e);
+        }
+
+        private static uint ReadModifiers()
+        {
+            uint mods = 0;
+            if ((Keyboard.Modifiers & ModifierKeys.Control) != 0) mods |= NativeMethods.MOD_CONTROL;
+            if ((Keyboard.Modifiers & ModifierKeys.Alt) != 0) mods |= NativeMethods.MOD_ALT;
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) mods |= NativeMethods.MOD_SHIFT;
+            if ((Keyboard.Modifiers & ModifierKeys.Windows) != 0) mods |= NativeMethods.MOD_WIN;
+            return mods;
         }
     }
 }

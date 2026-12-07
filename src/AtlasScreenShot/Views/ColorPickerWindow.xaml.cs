@@ -26,8 +26,8 @@ namespace Atlas.ScreenShot.Views
             Loaded += (s, e) => { RefreshScale(); Activate(); Focus(); };
             SizeChanged += (s, e) => RefreshScale();
             MouseMove += OnMove;
-            MouseLeftButtonDown += (s, e) => { CopiedValue = _hex; try { Clipboard.SetText(_hex); } catch { } Close(); };
-            MouseRightButtonDown += (s, e) => { CopiedValue = _rgb; try { Clipboard.SetText(_rgb); } catch { } Close(); };
+            MouseLeftButtonDown += (s, e) => { CopiedValue = _hex; ClipboardHelper.TrySetText(_hex); Close(); };
+            MouseRightButtonDown += (s, e) => { CopiedValue = _rgb; ClipboardHelper.TrySetText(_rgb); Close(); };
             KeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
         }
 
@@ -51,12 +51,16 @@ namespace Atlas.ScreenShot.Views
             int py = Math.Max(0, Math.Min(_screen.VirtualHeight - 1, (int)Math.Round(pos.Y * _scaleY)));
             try
             {
-                var c = _screen.PhysicalBitmap.GetPixel(px, py);
-                _hex = $"#{c.R:X2}{c.G:X2}{c.B:X2}";
-                _rgb = $"rgb({c.R}, {c.G}, {c.B})";
-                ColorPreview.Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B));
-                TxtHex.Text = _hex;
-                TxtRgb.Text = _rgb;
+                if (_screen.TrySamplePixel(px, py, out byte r, out byte g, out byte b))
+                {
+                    _hex = $"#{r:X2}{g:X2}{b:X2}";
+                    _rgb = $"rgb({r}, {g}, {b})";
+                    var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+                    brush.Freeze();
+                    ColorPreview.Background = brush;
+                    TxtHex.Text = _hex;
+                    TxtRgb.Text = _rgb;
+                }
 
                 int half = 6;
                 int rx = Math.Max(0, Math.Min(_screen.VirtualWidth - half * 2, px - half));

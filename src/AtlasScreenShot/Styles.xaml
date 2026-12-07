@@ -48,9 +48,9 @@
     <Setter Property="Background" Value="{DynamicResource CardBg}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="14"/>
-    <Setter Property="Padding" Value="20,17"/>
-    <Setter Property="Margin" Value="0,0,0,14"/>
+    <Setter Property="CornerRadius" Value="13"/>
+    <Setter Property="Padding" Value="18,15"/>
+    <Setter Property="Margin" Value="0,0,0,12"/>
     <Setter Property="Effect" Value="{DynamicResource CardShadow}"/>
   </Style>
 
@@ -770,24 +770,28 @@
     </Setter>
   </Style>
 
-  <!-- v1.2.2: Top Segmented Navigation Pill -->
+  <!-- v1.2.3: Refined Minimalist Top Segmented Navigation Pill -->
   <Style x:Key="TopNavPill" TargetType="RadioButton">
     <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="Height" Value="30"/>
+    <Setter Property="Height" Value="29"/>
     <Setter Property="Padding" Value="11,0"/>
     <Setter Property="Margin" Value="1,0"/>
-    <Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="FontSize" Value="12.2"/>
     <Setter Property="FontWeight" Value="Medium"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
           <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="{TemplateBinding Padding}">
-            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6.5" Padding="{TemplateBinding Padding}">
+            <Grid>
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Border x:Name="ActiveBar" Height="2" Width="16" CornerRadius="1" Background="{DynamicResource Brand}"
+                      VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,-1" Visibility="Collapsed"/>
+            </Grid>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -797,6 +801,7 @@
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardBg}"/>
               <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Line2}"/>
+              <Setter TargetName="ActiveBar" Property="Visibility" Value="Visible"/>
               <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
               <Setter Property="FontWeight" Value="SemiBold"/>
             </Trigger>
@@ -832,12 +837,12 @@
     </Setter>
   </Style>
 
-  <!-- v1.2.2: Compact Minimalist Capture Mode Tile -->
+  <!-- v1.2.3: Ultra-Clean Minimalist Capture Mode Tile -->
   <Style x:Key="CompactModeTile" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource CardBg}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="Padding" Value="13,11"/>
+    <Setter Property="Padding" Value="14,11"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -845,7 +850,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12" Padding="{TemplateBinding Padding}">
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
             <ContentPresenter/>
           </Border>
           <ControlTemplate.Triggers>
@@ -860,6 +865,17 @@
         </ControlTemplate>
       </Setter.Value>
     </Setter>
+  </Style>
+
+  <!-- v1.2.3: Cohesive Minimalist Tile Icon Badge -->
+  <Style x:Key="MinimalTileIconBox" TargetType="Border">
+    <Setter Property="Width" Value="34"/>
+    <Setter Property="Height" Value="34"/>
+    <Setter Property="CornerRadius" Value="9"/>
+    <Setter Property="Background" Value="{DynamicResource BrandSoft}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Line2}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Margin" Value="0,0,11,0"/>
   </Style>
 
   <!-- v1.2.2: Horizontal Setting Row Container -->

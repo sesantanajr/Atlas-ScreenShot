@@ -6,24 +6,35 @@
         Topmost="True" ShowInTaskbar="False" ResizeMode="CanResizeWithGrip"
         SizeToContent="WidthAndHeight" WindowStartupLocation="CenterScreen">
   <Border x:Name="FrameBorder" Margin="10" CornerRadius="10" Background="#101828"
-          BorderBrush="{DynamicResource Brand}" BorderThickness="2" Effect="{DynamicResource PopShadow}"
+          BorderBrush="{DynamicResource Brand}" BorderThickness="1.75" Effect="{DynamicResource PopShadow}"
           MouseLeftButtonDown="Frame_MouseLeftButtonDown" MouseWheel="Frame_MouseWheel">
     <Border.ContextMenu>
       <ContextMenu>
         <MenuItem Header="{l:T Pin_CopyImage}" Click="Copy_Click"/>
-        <MenuItem Header="{l:T Pin_SaveImage}" Click="Save_Click"/>
+        <MenuItem x:Name="MenuOcr" Header="{l:T Pin_ExtractOcr}" Click="Ocr_Click"/>
+        <MenuItem x:Name="MenuSave" Header="{l:T Pin_SaveImage}" Click="Save_Click"/>
         <MenuItem x:Name="MenuTopmost" Header="{l:T Pin_AlwaysOnTop}" IsCheckable="True" IsChecked="True" Click="Topmost_Click"/>
         <Separator/>
         <MenuItem Header="{l:T Pin_Close}" Click="Close_Click"/>
       </ContextMenu>
     </Border.ContextMenu>
-    <Grid>
+    <Grid ClipToBounds="True">
       <Image x:Name="PinnedImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
-             ToolTip="{l:T Pin_OpacityHint}"/>
+             ToolTip="{l:T Pin_OpacityHint}">
+        <Image.LayoutTransform>
+          <ScaleTransform x:Name="PinScaleTransform" ScaleX="1" ScaleY="1"/>
+        </Image.LayoutTransform>
+      </Image>
+
+      <Border x:Name="PinHudBadge" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
+              Background="#D80F172A" BorderBrush="#38FFFFFF" BorderThickness="1" CornerRadius="7" Padding="8,3" IsHitTestVisible="False">
+        <TextBlock x:Name="TxtPinHud" Foreground="#F8FAFC" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}"/>
+      </Border>
+
       <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"
-              Width="26" Height="26" Style="{StaticResource OverlayActionButton}"
-              Background="#B00F172A" Click="Close_Click" ToolTip="{l:T Pin_Close}">
-        <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" FontSize="11" Foreground="#FFFFFF"/>
+              Width="26" Height="26" MinWidth="26" Padding="0" Style="{StaticResource OverlayActionButton}"
+              Background="#C80F172A" Click="Close_Click" ToolTip="{l:T Pin_Close}">
+        <Path Data="{DynamicResource Geo_Close}" Style="{StaticResource VectorIcon}" Width="11" Height="11" Stroke="#FFFFFF"/>
       </Button>
     </Grid>
   </Border>

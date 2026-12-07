@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<?ifndef Version?>
+  <?define Version = "1.2.3"?>
+<?endif?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package Name="Atlas ScreenShot"
@@ -32,9 +35,19 @@
     <Property Id="DELAYSECONDS" Value="0" Secure="yes" />
     <Property Id="ENABLEAUTOUPDATE" Value="1" Secure="yes" />
     <Property Id="AUTOUPDATEMODE" Value="AutoInstall" Secure="yes" />
+    <Property Id="PROTECTIONPROFILE" Value="0" Secure="yes" />
     <Property Id="PREVENTEXIT" Value="0" Secure="yes" />
     <Property Id="ENABLEWATCHDOG" Value="0" Secure="yes" />
     <Property Id="PROTECTDACL" Value="0" Secure="yes" />
+    <Property Id="ALWAYSSHOWTRAY" Value="1" Secure="yes" />
+    <Property Id="FORCEPRINTSCREEN" Value="0" Secure="yes" />
+    <Property Id="INTERCEPTWINSHIFTS" Value="0" Secure="yes" />
+    <Property Id="LOCKHOTKEYS" Value="0" Secure="yes" />
+    <Property Id="TRAYCLICKACTION" Value="StartCapture" Secure="yes" />
+    <Property Id="DISABLESAVETODISK" Value="0" Secure="yes" />
+    <Property Id="DISABLEQR" Value="0" Secure="yes" />
+    <Property Id="JPEGQUALITY" Value="94" Secure="yes" />
+    <Property Id="GUARDIANTASK" Value="0" Secure="yes" />
     <Property Id="WORKFLOW" Value="Annotate" Secure="yes" />
     <Property Id="COMPANYNAME" Secure="yes" />
     <Property Id="SUPPORTLABEL" Secure="yes" />
@@ -57,10 +70,32 @@
                   Execute="immediate"
                   Return="ignore" />
 
-    <!-- Elevated SYSTEM cleanup for protected/watchdog instances during MSI upgrade or uninstall -->
+    <!-- Elevated SYSTEM cleanup for protected/guardian instances & scheduled tasks during MSI upgrade or uninstall -->
+    <CustomAction Id="PrepareMaintenanceAndRemoveGuardian"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;New-Item -Path HKLM:\Software\AtlasScreenShot -Force | Out-Null; Set-ItemProperty -Path HKLM:\Software\AtlasScreenShot -Name MaintenanceMode -Value 1 -Force; Unregister-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Guardian' -Confirm:$false -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-UserGuardian' -Confirm:$false -ErrorAction SilentlyContinue&quot;"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore" />
+
     <CustomAction Id="ForceStopRunningInstances"
                   Directory="INSTALLFOLDER"
-                  ExeCommand='"[System64Folder]taskkill.exe" /F /IM AtlasScreenShot.exe /T'
+                  ExeCommand="&quot;[System64Folder]taskkill.exe&quot; /F /IM AtlasGuardian.exe /IM AtlasScreenShot.exe /T"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore" />
+
+    <!-- Elevated SYSTEM registration of OS Scheduled Task Guardian (universal SID S-1-5-32-545 = BUILTIN\Users on all Windows languages) -->
+    <CustomAction Id="ClearMaintenanceFlag"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand='"[System64Folder]WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -Command "Remove-ItemProperty -Path HKLM:\Software\AtlasScreenShot -Name MaintenanceMode -ErrorAction SilentlyContinue"'
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore" />
+
+    <CustomAction Id="RegisterGuardianScheduledTask"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;$exe = '[INSTALLFOLDER]AtlasGuardian.exe'; if (-not (Test-Path $exe)) { $exe = '[INSTALLFOLDER]AtlasScreenShot.exe' }; if (Test-Path $exe) { $a = New-ScheduledTaskAction -Execute $exe -Argument '--ensure-running'; $t1 = New-ScheduledTaskTrigger -AtLogOn; $t2 = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration (New-TimeSpan -Days 3650); $p = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited; $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -MultipleInstances IgnoreNew -StartWhenAvailable; Register-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Guardian' -Action $a -Trigger $t1,$t2 -Principal $p -Settings $s -Force | Out-Null }&quot;"
                   Execute="deferred"
                   Impersonate="no"
                   Return="ignore" />
@@ -83,7 +118,10 @@
 
     <InstallExecuteSequence>
       <Custom Action="CloseRunningApp" Before="InstallValidate" Condition="Installed" />
-      <Custom Action="ForceStopRunningInstances" After="InstallInitialize" Condition="Installed" />
+      <Custom Action="PrepareMaintenanceAndRemoveGuardian" After="InstallInitialize" Condition="Installed" />
+      <Custom Action="ForceStopRunningInstances" After="PrepareMaintenanceAndRemoveGuardian" Condition="Installed" />
+      <Custom Action="ClearMaintenanceFlag" Before="InstallFinalize" Condition="NOT REMOVE" />
+      <Custom Action="RegisterGuardianScheduledTask" After="ClearMaintenanceFlag" Condition="NOT REMOVE" />
     </InstallExecuteSequence>
 
     <StandardDirectory Id="ProgramFiles64Folder">
@@ -124,9 +162,18 @@
           <RegistryValue Name="DefaultDelaySeconds" Type="string" Value="[DELAYSECONDS]" />
           <RegistryValue Name="EnableAutoUpdate" Type="string" Value="[ENABLEAUTOUPDATE]" />
           <RegistryValue Name="AutoUpdateMode" Type="string" Value="[AUTOUPDATEMODE]" />
+          <RegistryValue Name="ProtectionProfile" Type="string" Value="[PROTECTIONPROFILE]" />
           <RegistryValue Name="PreventUserExit" Type="string" Value="[PREVENTEXIT]" />
           <RegistryValue Name="EnableWatchdogGuardian" Type="string" Value="[ENABLEWATCHDOG]" />
           <RegistryValue Name="ProtectProcessDacl" Type="string" Value="[PROTECTDACL]" />
+          <RegistryValue Name="AlwaysShowTrayIcon" Type="string" Value="[ALWAYSSHOWTRAY]" />
+          <RegistryValue Name="ForcePrintScreenKey" Type="string" Value="[FORCEPRINTSCREEN]" />
+          <RegistryValue Name="InterceptWinShiftS" Type="string" Value="[INTERCEPTWINSHIFTS]" />
+          <RegistryValue Name="LockHotkeys" Type="string" Value="[LOCKHOTKEYS]" />
+          <RegistryValue Name="TrayClickAction" Type="string" Value="[TRAYCLICKACTION]" />
+          <RegistryValue Name="DisableSaveToDisk" Type="string" Value="[DISABLESAVETODISK]" />
+          <RegistryValue Name="DisableQrScanner" Type="string" Value="[DISABLEQR]" />
+          <RegistryValue Name="JpegQuality" Type="string" Value="[JPEGQUALITY]" />
           <RegistryValue Name="PostCaptureWorkflow" Type="string" Value="[WORKFLOW]" />
           <RegistryValue Name="CompanyName" Type="string" Value="[COMPANYNAME]" />
           <RegistryValue Name="CustomSupportLabel" Type="string" Value="[SUPPORTLABEL]" />

@@ -35,7 +35,15 @@ namespace Atlas.ScreenShot.Core
     public enum PolicyEnforcementMode
     {
         Enforced = 0,
-        SeedDefaults = 1
+        SeedDefaults = 1,
+        EnforcedLockedUi = 2
+    }
+
+    public enum CorporateProtectionProfile
+    {
+        Standard = 0,
+        ManagedTray = 1,
+        MaximumResilience = 2
     }
 
     public enum PostCaptureWorkflowMode
@@ -46,8 +54,18 @@ namespace Atlas.ScreenShot.Core
         OpenStudio
     }
 
+    public enum TrayClickActionMode
+    {
+        StartCapture,
+        OpenHub,
+        QuickOcr,
+        RepeatLastRegion
+    }
+
     public class AppSettings
     {
+        public int ConfigSchemaVersion { get; set; } = 2;
+
         public string Language { get; set; } = "Auto";
         public string ThemeMode { get; set; } = "System";
         public string AccentColor { get; set; } = "#4F6BF6";
@@ -62,6 +80,8 @@ namespace Atlas.ScreenShot.Core
         public string PrimaryPrintHotkey { get; set; } = "PrintScreen";
         public string RegionHotkey { get; set; } = "Ctrl+Shift+S";
         public string CircularHotkey { get; set; } = "Ctrl+Shift+C";
+        public string FreeformHotkey { get; set; } = "Ctrl+Shift+L";
+        public string RepeatLastRegionHotkey { get; set; } = "Ctrl+Shift+R";
         public string WindowHotkey { get; set; } = "Alt+PrintScreen";
         public string MonitorHotkey { get; set; } = "Ctrl+Alt+PrintScreen";
         public string FullScreenHotkey { get; set; } = "Ctrl+PrintScreen";
@@ -70,6 +90,9 @@ namespace Atlas.ScreenShot.Core
         public string ColorPickerHotkey { get; set; } = "Ctrl+Shift+P";
         public string OpenAppHotkey { get; set; } = "Ctrl+Shift+A";
         public bool AllowPrintScreenFallbacks { get; set; } = true;
+        public bool ForcePrintScreenKey { get; set; } = false;
+        public bool InterceptWinShiftS { get; set; } = false;
+        public bool LockHotkeys { get; set; } = false;
 
         public string DefaultCaptureMode { get; set; } = "Region";
         public string PostCaptureWorkflow { get; set; } = "Annotate";
@@ -90,7 +113,9 @@ namespace Atlas.ScreenShot.Core
 
         public bool ShowNotifications { get; set; } = true;
         public bool DisableOcr { get; set; } = false;
+        public bool DisableQrScanner { get; set; } = false;
         public bool DisablePinToScreen { get; set; } = false;
+        public bool DisableSaveToDisk { get; set; } = false;
 
         // v1.1.0: Presentation, Watermark, History & GitHub Auto-Update
         public bool BeautyFrameByDefault { get; set; } = false;
@@ -107,7 +132,8 @@ namespace Atlas.ScreenShot.Core
         public string LastUpdateCheckUtc { get; set; } = string.Empty;
         public string LastAttemptedAutoUpdateVersion { get; set; } = string.Empty;
 
-        // v1.2.0: Corporate Persistence & Anti-Termination Policies
+        // v1.2.3: Corporate Persistence & Anti-Termination Policies
+        public int ProtectionProfile { get; set; } = 0;
         public bool PreventUserExit { get; set; } = false;
         public bool EnableWatchdogGuardian { get; set; } = false;
         public bool ProtectProcessDacl { get; set; } = false;
@@ -121,6 +147,13 @@ namespace Atlas.ScreenShot.Core
         public string CustomSupportUrl { get; set; } = string.Empty;
         public bool HideUpdateSettings { get; set; } = false;
         public bool HideAboutSection { get; set; } = false;
+
+        // v1.2.3: Tray Non-Disappearance (Hidden Icons Guard) & Capture HUD Personalization
+        public bool AlwaysShowTrayIcon { get; set; } = true;
+        public string TrayClickAction { get; set; } = "StartCapture";
+        public bool ShowMagnifierLoupe { get; set; } = true;
+        public bool ShowCrosshairGuides { get; set; } = true;
+        public bool PlayCaptureSound { get; set; } = false;
 
         public AppSettings Clone()
         {
@@ -169,6 +202,9 @@ namespace Atlas.ScreenShot.Core
                 case "emerald": case "green": return "#10B981";
                 case "violet": case "purple": return "#8B5CF6";
                 case "crimson": case "red": return "#EF4444";
+                case "rose": return "#F43F5E";
+                case "indigo": return "#6366F1";
+                case "coral": case "orange": return "#F97316";
                 case "slate": return "#64748B";
             }
             if (!v.StartsWith("#")) v = "#" + v;
@@ -190,6 +226,24 @@ namespace Atlas.ScreenShot.Core
         public static int ClampStepStart(int start) => Math.Max(1, Math.Min(999, start));
         public static int ClampUpdateInterval(int hours) => Math.Max(1, Math.Min(720, hours));
         public static int ClampHistoryLimit(int max) => Math.Max(0, Math.Min(100, max));
+        public static int ClampImageQuality(int q) => Math.Max(50, Math.Min(100, q));
+        public static int ClampProtectionProfile(int p) => Math.Max(0, Math.Min(2, p));
+        public static double ClampStrokeThickness(double t) => Math.Max(1.0, Math.Min(12.0, Math.Round(t, 1)));
+        public static int ClampBlurStrength(int b) => Math.Max(4, Math.Min(28, b));
+        public static double ClampDimOpacityPct(int pct) => Math.Max(20, Math.Min(85, pct)) / 100.0;
+
+        public static string NormalizeStrokeColor(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return "#EF4444";
+            var v = value.Trim();
+            if (v.Equals("White", StringComparison.OrdinalIgnoreCase)) return "#FFFFFF";
+            if (v.Equals("Yellow", StringComparison.OrdinalIgnoreCase)) return "#FACC15";
+            if (!v.StartsWith("#") && v.Length == 6 && int.TryParse(v, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
+                return "#" + v.ToUpperInvariant();
+            if (v.StartsWith("#") && v.Length == 7 && int.TryParse(v.Substring(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
+                return v.ToUpperInvariant();
+            return NormalizeAccentColor(v);
+        }
 
         public static string NormalizeAutoUpdateMode(string value)
         {
@@ -243,6 +297,25 @@ namespace Atlas.ScreenShot.Core
         {
             string norm = NormalizeStudioBackdrop(value);
             return Enum.TryParse<StudioBackdropPreset>(norm, true, out var preset) ? preset : StudioBackdropPreset.None;
+        }
+
+        public static string NormalizeTrayClickAction(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return "StartCapture";
+            var v = value.Trim();
+            if (v.Equals("OpenHub", StringComparison.OrdinalIgnoreCase) || v.Equals("OpenApp", StringComparison.OrdinalIgnoreCase))
+                return "OpenHub";
+            if (v.Equals("QuickOcr", StringComparison.OrdinalIgnoreCase) || v.Equals("Ocr", StringComparison.OrdinalIgnoreCase))
+                return "QuickOcr";
+            if (v.Equals("RepeatLastRegion", StringComparison.OrdinalIgnoreCase) || v.Equals("LastRegion", StringComparison.OrdinalIgnoreCase))
+                return "RepeatLastRegion";
+            return "StartCapture";
+        }
+
+        public static TrayClickActionMode ParseTrayClickAction(string value)
+        {
+            string norm = NormalizeTrayClickAction(value);
+            return Enum.TryParse<TrayClickActionMode>(norm, true, out var mode) ? mode : TrayClickActionMode.StartCapture;
         }
 
         public static string NormalizeSafeSupportUrl(string value)

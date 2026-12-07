@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Microsoft Intune Proactive Remediation — Remediation Script.
     Triggers a silent SHA-256 verified update from GitHub Releases (or configured ADMX mirror).

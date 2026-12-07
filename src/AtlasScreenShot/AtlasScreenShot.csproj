@@ -13,7 +13,8 @@
     <RootNamespace>Atlas.ScreenShot</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.2.2</Version>
+    <Version>1.2.3</Version>
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
     <FileVersion>$(Version).0</FileVersion>
     <Deterministic>true</Deterministic>

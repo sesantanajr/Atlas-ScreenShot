@@ -7,7 +7,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.2/Atlas-ScreenShot-1.2.2-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-pt-BR.svg" alt="Baixar Atlas ScreenShot 1.2.2 MSI" width="350"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-pt-BR.svg" alt="Baixar Atlas ScreenShot 1.2.3 MSI" width="320"></a>
+  &nbsp;
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-pt-BR.svg" alt="Baixar 50 Políticas ADMX/ADML 1.2.3" width="312"></a>
 </p>
 
 <p align="center">
@@ -39,13 +41,13 @@
     </td>
     <td width="50%" valign="top">
       <h3>4. <a href="Atalhos-Configuracoes-e-Atualizacoes">Atalhos, Configurações e Atualizações</a></h3>
-      Motor híbrido <code>Win32 RegisterHotKey + Hook</code> (Desktop, Notebook <code>Fn+Print</code> e janelas Admin), 10 atalhos globais, OCR Direto (<code>Ctrl+Shift+O</code>), Fluxo Pós-Captura em 1 clique e atualizações SHA-256.
+      Motor híbrido <code>Win32 RegisterHotKey + Thread STA Hook</code> (Desktop, Notebook <code>Fn+Print</code> / <code>Win+Shift+S</code> e janelas Admin), 12 atalhos globais, Estúdio de Personalização, bandeja sempre visível e atualizações HTTPS SHA-256.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>5. <a href="Implantacao-Corporativa-Intune-e-ADMX">Implantação Corporativa (Intune e 36 ADMX)</a></h3>
-      Implantação Intune LOB MSI e Win32, Personalização de Marca (Empresa, Logo, Suporte TI), 36 políticas ADMX/ADML com recarga ao vivo, persistência Watchdog e Proactive Remediations.
+      <h3>5. <a href="Implantacao-Corporativa-Intune-e-ADMX">Implantação Corporativa (Intune e 50 ADMX)</a></h3>
+      Implantação Intune LOB MSI e Win32, <b>50 políticas ADMX/ADML ao vivo</b>, perfis <code>Pol_ProtectionProfile</code> com host desacoplado <code>AtlasGuardian.exe</code>, Modo Kiosk (<code>EnforcedLockedUi</code>) e DLP (<code>DisableSaveToDisk</code>).
     </td>
     <td width="50%" valign="top">
       <h3>6. <a href="Solucao-de-Problemas-e-FAQ">Solução de Problemas e FAQ</a></h3>

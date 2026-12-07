@@ -9,25 +9,25 @@
   <SolidColorBrush x:Key="OnBrand" Color="#FFFFFF"/>
   <SolidColorBrush x:Key="Gold" Color="#C48B20"/>
 
-  <SolidColorBrush x:Key="WindowBorder" Color="#CBD5E1"/>
+  <SolidColorBrush x:Key="WindowBorder" Color="#D0D8E5"/>
   <SolidColorBrush x:Key="SidebarSeparator" Color="#1E2330"/>
-  <SolidColorBrush x:Key="PageBg" Color="#F5F7FB"/>
+  <SolidColorBrush x:Key="PageBg" Color="#F6F8FC"/>
   <SolidColorBrush x:Key="CardBg" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="CardHoverBg" Color="#F9FAFD"/>
-  <SolidColorBrush x:Key="Subtle" Color="#EEF2F8"/>
+  <SolidColorBrush x:Key="CardHoverBg" Color="#F9FBFF"/>
+  <SolidColorBrush x:Key="Subtle" Color="#EFF3FA"/>
   <SolidColorBrush x:Key="InputBg" Color="#FFFFFF"/>
   <SolidColorBrush x:Key="ButtonBg" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="ButtonHoverBg" Color="#F1F5F9"/>
-  <SolidColorBrush x:Key="ButtonPressedBg" Color="#E2E8F0"/>
-  <SolidColorBrush x:Key="ButtonBorder" Color="#CBD5E1"/>
+  <SolidColorBrush x:Key="ButtonHoverBg" Color="#F2F6FC"/>
+  <SolidColorBrush x:Key="ButtonPressedBg" Color="#E6ECF6"/>
+  <SolidColorBrush x:Key="ButtonBorder" Color="#D2DCEB"/>
 
-  <SolidColorBrush x:Key="Ink" Color="#111827"/>
-  <SolidColorBrush x:Key="Ink2" Color="#374151"/>
+  <SolidColorBrush x:Key="Ink" Color="#0F172A"/>
+  <SolidColorBrush x:Key="Ink2" Color="#334155"/>
   <SolidColorBrush x:Key="Muted" Color="#64748B"/>
-  <SolidColorBrush x:Key="Line" Color="#DDE3EE"/>
-  <SolidColorBrush x:Key="Line2" Color="#C4CFDF"/>
-  <SolidColorBrush x:Key="SurfaceHover" Color="#EFF3FA"/>
-  <SolidColorBrush x:Key="SurfacePressed" Color="#E3E9F5"/>
+  <SolidColorBrush x:Key="Line" Color="#E3E9F3"/>
+  <SolidColorBrush x:Key="Line2" Color="#CAD5E4"/>
+  <SolidColorBrush x:Key="SurfaceHover" Color="#F0F4FB"/>
+  <SolidColorBrush x:Key="SurfacePressed" Color="#E4EBF7"/>
   <SolidColorBrush x:Key="TrackOff" Color="#CBD5E1"/>
 
   <SolidColorBrush x:Key="InfoSoft" Color="#EEF6FF"/>

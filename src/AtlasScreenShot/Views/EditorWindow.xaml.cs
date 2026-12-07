@@ -47,11 +47,14 @@ namespace Atlas.ScreenShot.Views
             Canvas.StateChanged += SyncStepTextBox;
 
             BtnOcr.Visibility = eff.DisableOcr ? Visibility.Collapsed : Visibility.Visible;
+            if (BtnQr != null) BtnQr.Visibility = eff.DisableQrScanner ? Visibility.Collapsed : Visibility.Visible;
             BtnPin.Visibility = eff.DisablePinToScreen ? Visibility.Collapsed : Visibility.Visible;
+            if (BtnSave != null) BtnSave.Visibility = eff.DisableSaveToDisk ? Visibility.Collapsed : Visibility.Visible;
             BtnStudioWatermark.IsChecked = eff.EnableWatermark;
             BtnStudioWatermark.IsEnabled = !PolicyManager.IsSettingLocked("EnforceWatermark");
 
             BuildColorSwatches();
+            SyncThicknessButtons(Canvas.CurrentThickness);
             BuildBackdropSwatches();
             RefreshStudioPreview();
             SyncStepTextBox();
@@ -85,7 +88,12 @@ namespace Atlas.ScreenShot.Views
 
         private void OnEditorKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.S && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { Save_Click(null, null); e.Handled = true; }
+            if (e.Key == Key.Escape && InspectorDrawer != null && InspectorDrawer.Visibility == Visibility.Visible)
+            {
+                InspectorDrawer.Visibility = Visibility.Collapsed;
+                e.Handled = true;
+            }
+            else if (e.Key == Key.S && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { Save_Click(null, null); e.Handled = true; }
             else if (e.Key == Key.C && (Keyboard.Modifiers & ModifierKeys.Control) != 0 && !(Keyboard.FocusedElement is TextBox)) { Copy_Click(null, null); e.Handled = true; }
             else if (e.Key == Key.Z && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { Canvas.Undo(); e.Handled = true; }
             else if (e.Key == Key.Y && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { Canvas.Redo(); e.Handled = true; }
@@ -106,7 +114,43 @@ namespace Atlas.ScreenShot.Views
                     case Key.H: SelectToolButton(BtnHighlight, AnnotationTool.Highlighter); e.Handled = true; break;
                     case Key.T: SelectToolButton(BtnText, AnnotationTool.Text); e.Handled = true; break;
                     case Key.S: SelectToolButton(BtnStep, AnnotationTool.StepMarker); e.Handled = true; break;
+                    case Key.O:
+                        if (!ConfigStore.Effective.DisableOcr) { Ocr_Click(null, null); e.Handled = true; }
+                        break;
+                    case Key.Q:
+                        if (!ConfigStore.Effective.DisableQrScanner) { Qr_Click(null, null); e.Handled = true; }
+                        break;
+                    case Key.Delete:
+                    case Key.Back:
+                        Canvas.DeleteSelected();
+                        e.Handled = true;
+                        break;
                 }
+            }
+        }
+
+        private void SyncThicknessButtons(double thickness)
+        {
+            if (BtnThickS != null) BtnThickS.IsChecked = thickness <= 2.5;
+            if (BtnThickM != null) BtnThickM.IsChecked = thickness > 2.5 && thickness <= 5.5;
+            if (BtnThickL != null) BtnThickL.IsChecked = thickness > 5.5;
+        }
+
+        private void Thickness_Click(object sender, RoutedEventArgs e)
+        {
+            if (Canvas != null && sender is ToggleButton b && double.TryParse(b.Tag?.ToString(), out double t))
+            {
+                Canvas.CurrentThickness = t;
+                SyncThicknessButtons(t);
+            }
+        }
+
+        private void CanvasScroller_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                ApplyZoom(_zoom + (e.Delta > 0 ? 0.12 : -0.12));
+                e.Handled = true;
             }
         }
 
@@ -346,7 +390,7 @@ namespace Atlas.ScreenShot.Views
                 }
                 else
                 {
-                    try { Clipboard.SetText(text); } catch { }
+                    ClipboardHelper.TrySetText(text);
                     TxtStatus.Text = Loc.Get("Editor_OcrCopied");
                     ShowInspector(Loc.Get("Editor_OcrCopied"), text);
                 }
@@ -368,7 +412,7 @@ namespace Atlas.ScreenShot.Views
             else
             {
                 string joined = string.Join(Environment.NewLine, codes);
-                try { Clipboard.SetText(joined); } catch { }
+                ClipboardHelper.TrySetText(joined);
                 TxtStatus.Text = Loc.Get("Editor_QrCopied");
                 ShowInspector(Loc.Get("Editor_QrCopied"), joined);
             }
@@ -383,12 +427,8 @@ namespace Atlas.ScreenShot.Views
 
         private void CopyInspector_Click(object sender, RoutedEventArgs e)
         {
-            try
-            {
-                if (!string.IsNullOrWhiteSpace(TxtInspectorBody.Text))
-                    Clipboard.SetText(TxtInspectorBody.Text);
-            }
-            catch { }
+            if (!string.IsNullOrWhiteSpace(TxtInspectorBody.Text))
+                ClipboardHelper.TrySetText(TxtInspectorBody.Text);
         }
 
         private void CloseInspector_Click(object sender, RoutedEventArgs e) => InspectorDrawer.Visibility = Visibility.Collapsed;
@@ -401,6 +441,7 @@ namespace Atlas.ScreenShot.Views
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
+            if (ConfigStore.Effective.DisableSaveToDisk) return;
             var rendered = Canvas.ExportRenderedBitmap();
             if (rendered == null) return;
             var dlg = new SaveFileDialog

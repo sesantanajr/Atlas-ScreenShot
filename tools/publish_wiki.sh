@@ -34,6 +34,6 @@ if git diff --cached --quiet; then
   exit 0
 fi
 
-git commit -m "docs(wiki): publish trilingual Atlas ScreenShot v1.2.2 guides (EN, PT-BR, ES)"
+git commit -m "docs(wiki): publish trilingual Atlas ScreenShot v1.2.3 guides (EN, PT-BR, ES)"
 git push origin HEAD:master
 echo "OK: Published $(ls -1 *.md | wc -l) wiki pages to https://github.com/${REPO_SLUG}/wiki"

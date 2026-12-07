@@ -14,10 +14,11 @@ Ao soltar o mouse após selecionar a área, surge a **Barra Flutuante Studio** �
 
 ## Linha 1 — Ferramentas de Anotação e Ações Inteligentes
 
-### Foco e Privacidade (SkiaSharp Nativo)
-- **Selecionar / Mover:** clique em qualquer seta, forma, passo ou rótulo já criado para mover ou ajustar.
-- **Esmaecer / Foco (*Spotlight*):** desenhe uma ou mais regiões iluminadas enquanto escurece suavemente todo o entorno.
-- **Desfoque Gaussiano (`SkiaSharp`):** aplica `SKImageFilter.CreateBlur` real para ocultar chaves de API, senhas, Tenant IDs e dados pessoais.
+### Foco, Privacidade e Precisão High-DPI 1:1 (`v1.2.3`)
+- **Precisão Física 1:1 (`100%–250%` DPI):** em `v1.2.3`, todas as coordenadas lógicas WPF são remapeadas automaticamente para pixels físicos reais — garantindo nitidez absoluta em desfoques, esmaecimentos, setas e textos em telas 4K e notebooks com escala de 125%, 150% ou 200%.
+- **Selecionar / Mover / Excluir:** clique em qualquer seta, forma, passo ou rótulo já criado para mover (`Delete` ou `Backspace` remove o item selecionado; segure `Alt + Arrastar` para reposicionar a janela de recorte inteira).
+- **Esmaecer / Foco (*Spotlight*):** desenhe uma ou mais regiões iluminadas enquanto escurece suavemente todo o entorno (opacidade padrão configurável via usuário ou política ADMX).
+- **Desfoque Gaussiano (`SkiaSharp`):** aplica `SKImageFilter.CreateBlur` real para ocultar chaves de API, senhas, Tenant IDs e dados pessoais (intensidade ajustável e governável via ADMX).
 - **Pixelizar (Mosaico):** ofuscação nítida em blocos de mosaico.
 
 ### Desenho Vetorial e Régua de Pixels (`px`)
@@ -35,9 +36,9 @@ Clique em **`1·2`** para marcar etapas numeradas em sequência:
 
 ### Ações Inteligentes (Lado Direito)
 - **Nova Área (`Ctrl+R`)** · **Desfazer (`Ctrl+Z`)** · **Refazer (`Ctrl+Y`)**
-- **OCR:** extrai todo texto legível direto para a área de transferência.
-- **QR Code:** decodifica QR Codes, URLs e códigos de barras offline copiando o resultado.
-- **Fixar na Tela (`Pin`):** mantém a captura flutuando sempre no topo (gire a **roda do mouse** para opacidade, arraste para mover, duplo clique fecha).
+- **OCR (`O`):** extrai todo texto legível direto para a área de transferência.
+- **QR Code (`Q`):** decodifica QR Codes, URLs e códigos de barras offline copiando o resultado (pode ser desativado via política ADMX `DisableQrScanner`).
+- **Fixar na Tela (`Pin`):** mantém a captura flutuando sempre no topo — em `v1.2.3`, use **`Ctrl + Roda do mouse`** para zoom suave (`50%–250%`), **roda do mouse** para opacidade (`25%–100%`), tecla **`O`** (ou menu de contexto) para extrair OCR direto do cartão fixado e exportação em `PNG`, `WebP` ou `JPEG` (oculta automaticamente sob DLP `DisableSaveToDisk`).
 - **Editor Studio:** abre a janela completa do Studio Editor.
 - **Salvar (`Ctrl+S`)** (`PNG`, `WebP`, `JPEG`, `BMP`) · **Copiar (`Enter`)** · **Cancelar (`Esc`)**
 
@@ -52,7 +53,7 @@ Clique em **`1·2`** para marcar etapas numeradas em sequência:
 > [!TIP]
 > Precisa copiar texto de uma imagem, vídeo ou janela bloqueada? Pressione **`Ctrl+Shift+O`** (ou clique em **OCR Tela** no Hub / botão **OCR** no HUD) e arraste sobre o texto para copiá-lo em `< 60 ms` offline! Já copiou uma imagem? Pressione **`Ctrl+V`** no Hub para editá-la direto no **Atlas Studio**!
 
-No Atlas Studio sem bordas, use a faixa interativa **Fundo Studio**, o zoom (`- / 100% / +`) e o painel **OCR/QR inline** (sem janelas popup bloqueantes):
+No Atlas Studio sem bordas (`v1.2.3`), alterne espessuras **`S` / `M` / `L`** direto na barra superior, use **`Ctrl + Roda do mouse`** (ou `- / 100% / +`) para zoom suave no canvas, a faixa interativa **Fundo Studio** e os atalhos **`O`** (OCR) e **`Q`** (QR) no painel **OCR/QR inline** (sem janelas popup bloqueantes):
 
 | Recurso | Opções |
 | --- | --- |

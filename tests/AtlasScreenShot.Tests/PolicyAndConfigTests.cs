@@ -82,6 +82,10 @@ namespace Atlas.ScreenShot.Tests
         [InlineData("AtlasBlue", "#3B82F6")]
         [InlineData("JornadaCyan", "#06B6D4")]
         [InlineData("TitanGold", "#D99B26")]
+        [InlineData("Rose", "#F43F5E")]
+        [InlineData("Indigo", "#6366F1")]
+        [InlineData("Coral", "#F97316")]
+        [InlineData("Slate", "#64748B")]
         [InlineData("ff00aa", "#FF00AA")]
         [InlineData("#123456", "#123456")]
         [InlineData("invalid", "#3B82F6")]
@@ -156,6 +160,266 @@ namespace Atlas.ScreenShot.Tests
         public void SafeSupportUrl_AllowsOnlyHttpHttpsOrMailto(string raw, string expected)
         {
             Assert.Equal(expected, AppSettings.NormalizeSafeSupportUrl(raw));
+        }
+
+        [Fact]
+        public void UnifiedPreventUserExit_AutoActivatesWatchdogDaclAndAlwaysShowTray()
+        {
+            var user = new AppSettings
+            {
+                PreventUserExit = false,
+                EnableWatchdogGuardian = false,
+                ProtectProcessDacl = false,
+                AlwaysShowTrayIcon = false,
+                StartWithWindows = false,
+                CloseToTray = false
+            };
+
+            var hklm = new Dictionary<string, object>
+            {
+                ["PolicyEnforcementMode"] = 0,
+                ["PreventUserExit"] = 1
+            };
+
+            PolicyManager.LoadFromDictionaries(hklm, null);
+            try
+            {
+                var eff = PolicyManager.ResolveEffective(user);
+                Assert.True(eff.PreventUserExit);
+                Assert.True(eff.EnableWatchdogGuardian);
+                Assert.True(eff.ProtectProcessDacl);
+                Assert.True(eff.AlwaysShowTrayIcon);
+                Assert.True(eff.StartWithWindows);
+                Assert.True(eff.CloseToTray);
+
+                Assert.True(PolicyManager.IsSettingLocked("PreventUserExit"));
+                Assert.True(PolicyManager.IsSettingLocked("EnableWatchdogGuardian"));
+                Assert.True(PolicyManager.IsSettingLocked("ProtectProcessDacl"));
+                Assert.True(PolicyManager.IsSettingLocked("AlwaysShowTrayIcon"));
+                Assert.True(WatchdogService.IsMachineAntiTerminationEnforced());
+            }
+            finally
+            {
+                PolicyManager.LoadFromDictionaries(null, null);
+            }
+        }
+
+        [Fact]
+        public void NotebookFnPrintPreset_ForcePrintScreen_LockHotkeys_AndPersonalizationPolicies_WorkTogether()
+        {
+            var user = new AppSettings
+            {
+                ReplacePrintScreen = false,
+                InterceptWinShiftS = false,
+                AlwaysShowTrayIcon = false,
+                TrayClickAction = "StartCapture",
+                ShowMagnifierLoupe = true,
+                ShowCrosshairGuides = true,
+                PlayCaptureSound = false
+            };
+
+            var hklm = new Dictionary<string, object>
+            {
+                ["PolicyEnforcementMode"] = 0,
+                ["PrimaryPrintHotkeyPreset"] = "Fn+PrintScreen",
+                ["ForcePrintScreenKey"] = 1,
+                ["LockHotkeys"] = 1,
+                ["FreeformHotkey"] = "Ctrl+Alt+L",
+                ["RepeatLastRegionHotkey"] = "Ctrl+Alt+R",
+                ["AlwaysShowTrayIcon"] = 1,
+                ["TrayClickAction"] = "RepeatLastRegion",
+                ["ShowMagnifierLoupe"] = 0,
+                ["ShowCrosshairGuides"] = 0,
+                ["PlayCaptureSound"] = 1
+            };
+
+            PolicyManager.LoadFromDictionaries(hklm, null);
+            try
+            {
+                var eff = PolicyManager.ResolveEffective(user);
+                Assert.Equal("PrintScreen", eff.PrimaryPrintHotkey);
+                Assert.True(eff.ReplacePrintScreen);
+                Assert.True(eff.ForcePrintScreenKey);
+                Assert.True(eff.AllowPrintScreenFallbacks);
+                Assert.True(eff.InterceptWinShiftS);
+                Assert.True(eff.LockHotkeys);
+                Assert.Equal("Ctrl+Alt+L", eff.FreeformHotkey);
+                Assert.Equal("Ctrl+Alt+R", eff.RepeatLastRegionHotkey);
+                Assert.True(eff.AlwaysShowTrayIcon);
+                Assert.Equal("RepeatLastRegion", eff.TrayClickAction);
+                Assert.False(eff.ShowMagnifierLoupe);
+                Assert.False(eff.ShowCrosshairGuides);
+                Assert.True(eff.PlayCaptureSound);
+
+                Assert.True(PolicyManager.IsSettingLocked("RegionHotkey"));
+                Assert.True(PolicyManager.IsSettingLocked("FreeformHotkey"));
+                Assert.True(PolicyManager.IsSettingLocked("RepeatLastRegionHotkey"));
+                Assert.True(PolicyManager.IsSettingLocked("OpenAppHotkey"));
+                Assert.True(PolicyManager.IsSettingLocked("ReplacePrintScreen"));
+            }
+            finally
+            {
+                PolicyManager.LoadFromDictionaries(null, null);
+            }
+        }
+
+        [Fact]
+        public void ProtectionProfile_ManagedTray_And_MaximumResilience_EnforceExpectedLayers()
+        {
+            var user = new AppSettings
+            {
+                ProtectionProfile = 0,
+                PreventUserExit = false,
+                EnableWatchdogGuardian = false,
+                ProtectProcessDacl = false,
+                AlwaysShowTrayIcon = false,
+                StartWithWindows = false,
+                CloseToTray = false
+            };
+
+            // Profile 1: Managed Tray (no exit + always show tray, without forcing DACL/Watchdog)
+            PolicyManager.LoadFromDictionaries(new Dictionary<string, object>
+            {
+                ["PolicyEnforcementMode"] = 0,
+                ["ProtectionProfile"] = 1
+            }, null);
+            try
+            {
+                var effTray = PolicyManager.ResolveEffective(user);
+                Assert.Equal(1, effTray.ProtectionProfile);
+                Assert.True(effTray.PreventUserExit);
+                Assert.True(effTray.AlwaysShowTrayIcon);
+                Assert.True(effTray.StartWithWindows);
+                Assert.True(effTray.CloseToTray);
+                Assert.False(effTray.EnableWatchdogGuardian);
+                Assert.False(effTray.ProtectProcessDacl);
+            }
+            finally
+            {
+                PolicyManager.LoadFromDictionaries(null, null);
+            }
+
+            // Profile 2: Maximum Resilience (AtlasGuardian + DACL + Tray + AutoStart)
+            PolicyManager.LoadFromDictionaries(new Dictionary<string, object>
+            {
+                ["PolicyEnforcementMode"] = 0,
+                ["ProtectionProfile"] = 2
+            }, null);
+            try
+            {
+                var effMax = PolicyManager.ResolveEffective(user);
+                Assert.Equal(2, effMax.ProtectionProfile);
+                Assert.True(effMax.PreventUserExit);
+                Assert.True(effMax.EnableWatchdogGuardian);
+                Assert.True(effMax.ProtectProcessDacl);
+                Assert.True(effMax.AlwaysShowTrayIcon);
+                Assert.True(effMax.StartWithWindows);
+                Assert.True(effMax.CloseToTray);
+                Assert.True(WatchdogService.IsMachineAntiTerminationEnforced());
+            }
+            finally
+            {
+                PolicyManager.LoadFromDictionaries(null, null);
+            }
+        }
+
+        [Fact]
+        public void EnforcedLockedUi_DlpDisableSaveToDisk_AndSecuritySanitization_WorkAsExpected()
+        {
+            var user = new AppSettings
+            {
+                AutoSaveCaptures = true,
+                PostCaptureWorkflow = "QuickSaveAndCopy",
+                JpegQuality = 90
+            };
+
+            var hklm = new Dictionary<string, object>
+            {
+                ["PolicyEnforcementMode"] = 2, // Concise Enterprise Kiosk Mode
+                ["DisableSaveToDisk"] = 1,
+                ["JpegQuality"] = 82,
+                ["CustomLogoPath"] = @"\\attacker.contoso.local\share\evil.png",
+                ["CustomUpdateUrl"] = "http://insecure.contoso.local/releases"
+            };
+
+            PolicyManager.LoadFromDictionaries(hklm, null);
+            try
+            {
+                var eff = PolicyManager.ResolveEffective(user);
+                Assert.Equal(PolicyEnforcementMode.EnforcedLockedUi, PolicyManager.EnforcementMode);
+                Assert.True(PolicyManager.IsKioskLockedUi);
+                Assert.True(PolicyManager.IsSettingLocked("ThemeAccentColor"));
+                Assert.True(PolicyManager.IsSettingLocked("AutoCopyToClipboard"));
+
+                Assert.True(eff.DisableSaveToDisk);
+                Assert.False(eff.AutoSaveCaptures);
+                Assert.Equal("QuickCopy", eff.PostCaptureWorkflow);
+                Assert.Equal(82, eff.JpegQuality);
+
+                // UNC paths and plain HTTP update endpoints must be sanitized out
+                Assert.Equal(string.Empty, eff.CustomLogoPath);
+                Assert.Equal(string.Empty, eff.CustomUpdateUrl);
+            }
+            finally
+            {
+                PolicyManager.LoadFromDictionaries(null, null);
+            }
+        }
+
+        [Fact]
+        public void NewV123Policies_AnnotationStyle_PrivacyRedaction_AndDisableQrScanner_EnforceAndClamp()
+        {
+            var user = new AppSettings
+            {
+                StrokeColor = "#EF4444",
+                StrokeThickness = 3.0,
+                BeautyFrameByDefault = false,
+                BlurStrength = 14,
+                DimOpacity = 0.55,
+                DisableQrScanner = false
+            };
+
+            var hklm = new Dictionary<string, object>
+            {
+                ["PolicyEnforcementMode"] = 0,
+                ["DefaultStrokeColor"] = "10b981",
+                ["DefaultStrokeThickness"] = 6,
+                ["BeautyFrameByDefault"] = 1,
+                ["BlurStrength"] = 26,
+                ["DimOpacityPercent"] = 75,
+                ["DisableQrScanner"] = 1
+            };
+
+            PolicyManager.LoadFromDictionaries(hklm, null);
+            try
+            {
+                var eff = PolicyManager.ResolveEffective(user);
+                Assert.Equal("#10B981", eff.StrokeColor);
+                Assert.Equal(6.0, eff.StrokeThickness, 3);
+                Assert.True(eff.BeautyFrameByDefault);
+                Assert.Equal(26, eff.BlurStrength);
+                Assert.Equal(0.75, eff.DimOpacity, 3);
+                Assert.True(eff.DisableQrScanner);
+
+                Assert.True(PolicyManager.IsSettingLocked("DefaultStrokeColor"));
+                Assert.True(PolicyManager.IsSettingLocked("DefaultStrokeThickness"));
+                Assert.True(PolicyManager.IsSettingLocked("BeautyFrameByDefault"));
+                Assert.True(PolicyManager.IsSettingLocked("BlurStrength"));
+                Assert.True(PolicyManager.IsSettingLocked("DimOpacityPercent"));
+                Assert.True(PolicyManager.IsSettingLocked("DisableQrScanner"));
+
+                // Out-of-bounds values clamp cleanly
+                Assert.Equal(1.0, AppSettings.ClampStrokeThickness(-5), 3);
+                Assert.Equal(12.0, AppSettings.ClampStrokeThickness(99), 3);
+                Assert.Equal(4, AppSettings.ClampBlurStrength(1));
+                Assert.Equal(28, AppSettings.ClampBlurStrength(200));
+                Assert.Equal(0.20, AppSettings.ClampDimOpacityPct(0), 3);
+                Assert.Equal(0.85, AppSettings.ClampDimOpacityPct(100), 3);
+            }
+            finally
+            {
+                PolicyManager.LoadFromDictionaries(null, null);
+            }
         }
     }
 }

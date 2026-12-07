@@ -102,5 +102,39 @@ namespace Atlas.ScreenShot.Tests
             Assert.NotNull(qrCodes);
             Assert.Empty(qrCodes);
         }
+
+        [Fact]
+        public void HighDpiPhysicalExportScaling_ScalesCoordinatesThicknessFontAndPolylinePoints()
+        {
+            var logicalItem = new AnnotationItem
+            {
+                Tool = AnnotationTool.Pen,
+                Start = new Point(20, 30),
+                End = new Point(100, 90),
+                Thickness = 4.0,
+                FontSize = 16.0,
+                BlurStrength = 12,
+                ColorHex = "#4F6BF6",
+                Points = new List<Point> { new Point(20, 30), new Point(60, 60), new Point(100, 90) }
+            };
+
+            // Simulate 150% Windows DPI (1.5x physical pixels per WPF DIP)
+            var physical = Atlas.ScreenShot.Controls.AnnotationCanvas.ScaleItemForPhysicalExport(logicalItem, 1.5, 1.5);
+
+            Assert.Equal(30.0, physical.Start.X, 3);
+            Assert.Equal(45.0, physical.Start.Y, 3);
+            Assert.Equal(150.0, physical.End.X, 3);
+            Assert.Equal(135.0, physical.End.Y, 3);
+            Assert.Equal(6.0, physical.Thickness, 3);
+            Assert.Equal(24.0, physical.FontSize, 3);
+            Assert.Equal(18, physical.BlurStrength);
+            Assert.Equal(3, physical.Points.Count);
+            Assert.Equal(90.0, physical.Points[1].X, 3);
+            Assert.Equal(90.0, physical.Points[1].Y, 3);
+
+            // Original logical item must remain unmutated
+            Assert.Equal(20.0, logicalItem.Start.X, 3);
+            Assert.Equal(4.0, logicalItem.Thickness, 3);
+        }
     }
 }

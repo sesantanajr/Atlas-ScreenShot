@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -20,14 +22,18 @@ namespace Atlas.ScreenShot.Views
         public const string Jornada365Url = "https://jornada365.cloud";
         public const string GitHubRepoUrl = "https://github.com/sesantanajr/Atlas-ScreenShot";
 
-        private static readonly string[] AccentPresets = { "#4F6BF6", "#06B6D4", "#D99B26", "#10B981", "#8B5CF6", "#F43F5E" };
+        private static readonly string[] AccentPresets = { "#4F6BF6", "#06B6D4", "#10B981", "#8B5CF6", "#F43F5E", "#D99B26", "#F97316", "#6366F1", "#64748B" };
         private static readonly string[] StrokePresets = { "#EF4444", "#F97316", "#FACC15", "#22C55E", "#06B6D4", "#3B82F6", "#A855F7", "#FFFFFF" };
+        private static readonly BitmapImage DefaultBrandLogo = LoadPackLogo("pack://application:,,,/AtlasScreenShot;component/Assets/app-256.png");
 
         private bool _loadingUi;
         private int _quickDelaySeconds;
         private UpdateReleaseInfo _pendingRelease;
         private Point _recentDragStart;
         private CaptureHistoryItem _recentDragItem;
+        private System.Windows.Threading.DispatcherTimer _toastTimer;
+        private readonly List<Tuple<string, Border>> _accentSwatchDots = new List<Tuple<string, Border>>();
+        private readonly List<Tuple<string, Border>> _strokeSwatchDots = new List<Tuple<string, Border>>();
 
         public MainWindow()
         {
@@ -39,22 +45,27 @@ namespace Atlas.ScreenShot.Views
                     WindowOuterBorder.BorderThickness = WindowState == WindowState.Maximized ? new Thickness(0) : new Thickness(1);
             };
 
-            BuildSwatches(AccentSwatches, AccentPresets, hex =>
+            BuildSwatches(AccentSwatches, AccentPresets, _accentSwatchDots, hex =>
             {
                 if (PolicyManager.IsSettingLocked("ThemeAccentColor") || PolicyManager.IsSettingLocked("ThemeAccentPreset")) return;
                 ConfigStore.UserSettings.AccentColor = hex;
                 TxtAccentHex.Text = hex;
+                HighlightSwatchDots(_accentSwatchDots, hex);
                 ConfigStore.Save();
             });
-            BuildSwatches(DefaultStrokeSwatches, StrokePresets, hex =>
+            BuildSwatches(DefaultStrokeSwatches, StrokePresets, _strokeSwatchDots, hex =>
             {
+                if (PolicyManager.IsSettingLocked("DefaultStrokeColor")) return;
                 ConfigStore.UserSettings.StrokeColor = hex;
+                HighlightSwatchDots(_strokeSwatchDots, hex);
                 ConfigStore.Save();
             });
 
             BindHotkeyRecorder(HkPrimary, v => ConfigStore.UserSettings.PrimaryPrintHotkey = v);
             BindHotkeyRecorder(HkRegion, v => ConfigStore.UserSettings.RegionHotkey = v);
             BindHotkeyRecorder(HkCircular, v => ConfigStore.UserSettings.CircularHotkey = v);
+            BindHotkeyRecorder(HkFreeform, v => ConfigStore.UserSettings.FreeformHotkey = v);
+            BindHotkeyRecorder(HkRepeatRegion, v => ConfigStore.UserSettings.RepeatLastRegionHotkey = v);
             BindHotkeyRecorder(HkWindow, v => ConfigStore.UserSettings.WindowHotkey = v);
             BindHotkeyRecorder(HkMonitor, v => ConfigStore.UserSettings.MonitorHotkey = v);
             BindHotkeyRecorder(HkFull, v => ConfigStore.UserSettings.FullScreenHotkey = v);
@@ -62,6 +73,13 @@ namespace Atlas.ScreenShot.Views
             BindHotkeyRecorder(HkQuickOcr, v => ConfigStore.UserSettings.QuickOcrHotkey = v);
             BindHotkeyRecorder(HkColorPicker, v => ConfigStore.UserSettings.ColorPickerHotkey = v);
             BindHotkeyRecorder(HkOpenApp, v => ConfigStore.UserSettings.OpenAppHotkey = v);
+
+            HotkeyManager.DiagnosticKeyObserved += OnDiagnosticKeyObserved;
+            Closed += (s, e) =>
+            {
+                HotkeyManager.IsDiagnosticListening = false;
+                HotkeyManager.DiagnosticKeyObserved -= OnDiagnosticKeyObserved;
+            };
 
             RecentList.ItemsSource = App.CurrentApp?.RecentCaptures;
             if (App.CurrentApp != null)
@@ -99,38 +117,92 @@ namespace Atlas.ScreenShot.Views
             };
         }
 
-        private static void BuildSwatches(StackPanel host, string[] colors, Action<string> onPick)
+        private static void BuildSwatches(StackPanel host, string[] colors, List<Tuple<string, Border>> registry, Action<string> onPick)
         {
             host.Children.Clear();
+            registry.Clear();
             foreach (var hex in colors)
             {
+                var dot = new Border
+                {
+                    Width = 18,
+                    Height = 18,
+                    CornerRadius = new CornerRadius(9),
+                    Background = new SolidColorBrush(AnnotationRenderer.ParseColor(hex, Colors.DodgerBlue)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(120, 148, 163, 184)),
+                    BorderThickness = new Thickness(1.2)
+                };
                 var btn = new Button
                 {
-                    Width = 24,
-                    Height = 24,
-                    Margin = new Thickness(0, 0, 6, 0),
+                    Width = 25,
+                    Height = 25,
+                    Margin = new Thickness(0, 0, 5, 0),
                     Tag = hex,
                     Cursor = Cursors.Hand,
-                    ToolTip = hex
+                    ToolTip = hex,
+                    Background = Brushes.Transparent,
+                    BorderThickness = new Thickness(0),
+                    Content = dot
                 };
                 var ct = new ControlTemplate(typeof(Button));
-                var bd = new FrameworkElementFactory(typeof(Border));
-                bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(12));
-                bd.SetValue(Border.BackgroundProperty, new SolidColorBrush(AnnotationRenderer.ParseColor(hex, Colors.DodgerBlue)));
-                bd.SetValue(Border.BorderBrushProperty, Brushes.White);
-                bd.SetValue(Border.BorderThicknessProperty, new Thickness(1.8));
-                ct.VisualTree = bd;
+                var cp = new FrameworkElementFactory(typeof(ContentPresenter));
+                cp.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+                cp.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+                ct.VisualTree = cp;
                 btn.Template = ct;
                 btn.Click += (s, e) => onPick((string)((Button)s).Tag);
+                registry.Add(Tuple.Create(hex, dot));
                 host.Children.Add(btn);
             }
         }
 
+        private static void HighlightSwatchDots(List<Tuple<string, Border>> registry, string activeHex)
+        {
+            foreach (var pair in registry)
+            {
+                bool active = string.Equals(pair.Item1, activeHex, StringComparison.OrdinalIgnoreCase);
+                pair.Item2.Width = active ? 22 : 18;
+                pair.Item2.Height = active ? 22 : 18;
+                pair.Item2.CornerRadius = new CornerRadius(active ? 11 : 9);
+                pair.Item2.BorderBrush = active
+                    ? (ThemeManager.IsDark ? Brushes.White : new SolidColorBrush(Color.FromRgb(15, 23, 42)))
+                    : new SolidColorBrush(Color.FromArgb(120, 148, 163, 184));
+                pair.Item2.BorderThickness = new Thickness(active ? 2.2 : 1.2);
+            }
+        }
+
+        private void ShowHubToast(string message)
+        {
+            if (HubToast == null || TxtHubToast == null || string.IsNullOrWhiteSpace(message)) return;
+            TxtHubToast.Text = message;
+            HubToast.Visibility = Visibility.Visible;
+            if (_toastTimer == null)
+            {
+                _toastTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2600) };
+                _toastTimer.Tick += (s, e) =>
+                {
+                    _toastTimer.Stop();
+                    if (HubToast != null) HubToast.Visibility = Visibility.Collapsed;
+                };
+            }
+            _toastTimer.Stop();
+            _toastTimer.Start();
+        }
+
         public void NavigateToSection(string section)
         {
-            if (string.IsNullOrEmpty(section)) section = "home";
+            if (PolicyManager.IsKioskLockedUi)
+                section = "home";
+            else if (string.IsNullOrEmpty(section))
+                section = "home";
+
             string normalized = section.ToLowerInvariant();
             if (normalized == "annotations" || normalized == "appearance") normalized = "capture";
+            if (normalized == "identity")
+            {
+                normalized = "capture";
+                if (SubNavIdentity != null) SubNavIdentity.IsChecked = true;
+            }
 
             switch (normalized)
             {
@@ -141,6 +213,14 @@ namespace Atlas.ScreenShot.Views
                 default: NavCapture.IsChecked = true; normalized = "home"; break;
             }
             ShowSectionPanel(normalized);
+        }
+
+        private void SettingsSubNav_Checked(object sender, RoutedEventArgs e)
+        {
+            if (SubPanelGeneral == null || SubPanelIdentity == null || !(sender is RadioButton rb)) return;
+            bool isIdentity = string.Equals(rb.Tag?.ToString(), "identity", StringComparison.OrdinalIgnoreCase);
+            SubPanelGeneral.Visibility = isIdentity ? Visibility.Collapsed : Visibility.Visible;
+            SubPanelIdentity.Visibility = isIdentity ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void Nav_Checked(object sender, RoutedEventArgs e)
@@ -181,13 +261,19 @@ namespace Atlas.ScreenShot.Views
                 TxtSaveFolder.Text = eff.SaveFolder;
                 TxtFilePattern.Text = eff.FileNamePattern;
                 SelectComboByTag(CmbImageFormat, eff.ImageFormat);
+                if (SldJpegQuality != null) SldJpegQuality.Value = eff.JpegQuality;
+                if (TxtJpegQualityValue != null) TxtJpegQualityValue.Text = $"{eff.JpegQuality}%";
                 SelectComboByTag(CmbStudioBackdrop, eff.DefaultStudioBackdrop);
 
                 ChkReplacePrintScreen.IsChecked = eff.ReplacePrintScreen;
+                ChkForcePrintScreen.IsChecked = eff.ForcePrintScreenKey;
                 ChkAllowPrintFallbacks.IsChecked = eff.AllowPrintScreenFallbacks;
+                ChkInterceptWinShiftS.IsChecked = eff.InterceptWinShiftS;
                 HkPrimary.ShortcutText = eff.PrimaryPrintHotkey;
                 HkRegion.ShortcutText = eff.RegionHotkey;
                 HkCircular.ShortcutText = eff.CircularHotkey;
+                HkFreeform.ShortcutText = eff.FreeformHotkey;
+                HkRepeatRegion.ShortcutText = eff.RepeatLastRegionHotkey;
                 HkWindow.ShortcutText = eff.WindowHotkey;
                 HkMonitor.ShortcutText = eff.MonitorHotkey;
                 HkFull.ShortcutText = eff.FullScreenHotkey;
@@ -210,17 +296,32 @@ namespace Atlas.ScreenShot.Views
                 SelectComboByTag(CmbLanguage, eff.Language);
                 SelectComboByTag(CmbTheme, eff.ThemeMode);
                 TxtAccentHex.Text = eff.AccentColor;
+                HighlightSwatchDots(_accentSwatchDots, eff.AccentColor);
+                HighlightSwatchDots(_strokeSwatchDots, eff.StrokeColor);
 
                 ChkStartWithWindows.IsChecked = eff.StartWithWindows;
                 ChkStartMinimized.IsChecked = eff.StartMinimizedInTray;
                 ChkCloseToTray.IsChecked = eff.CloseToTray;
                 ChkShowNotifications.IsChecked = eff.ShowNotifications;
 
+                TxtCustomBrandName.Text = eff.CompanyName;
+                TxtCustomSubtitle.Text = eff.CustomAppSubtitle;
+                TxtCustomLogoPath.Text = eff.CustomLogoPath;
+                TxtCustomSupportLabel.Text = eff.CustomSupportLabel;
+                TxtCustomSupportUrl.Text = eff.CustomSupportUrl;
+                SelectComboByTag(CmbTrayClickAction, eff.TrayClickAction);
+                ChkAlwaysShowTray.IsChecked = eff.AlwaysShowTrayIcon;
+                ChkAlwaysShowTraySecurity.IsChecked = eff.AlwaysShowTrayIcon;
+                ChkShowLoupe.IsChecked = eff.ShowMagnifierLoupe;
+                ChkShowCrosshair.IsChecked = eff.ShowCrosshairGuides;
+                ChkPlaySound.IsChecked = eff.PlayCaptureSound;
+
                 ChkEnableAutoUpdate.IsChecked = eff.EnableAutoUpdate;
                 SelectComboByTag(CmbAutoUpdateMode, eff.AutoUpdateMode);
                 SelectComboByTag(CmbUpdateChannel, eff.UpdateChannel);
                 TxtUpdateInterval.Text = eff.UpdateCheckIntervalHours.ToString();
 
+                SelectComboByTag(CmbProtectionProfile, eff.ProtectionProfile.ToString());
                 ChkPreventUserExit.IsChecked = eff.PreventUserExit;
                 ChkEnableWatchdog.IsChecked = eff.EnableWatchdogGuardian;
                 ChkProtectDacl.IsChecked = eff.ProtectProcessDacl;
@@ -250,17 +351,21 @@ namespace Atlas.ScreenShot.Views
 
             if (!string.IsNullOrWhiteSpace(eff.CustomAppSubtitle))
                 TxtBrandSubtitle.Text = eff.CustomAppSubtitle.Trim();
-            else if (hasCompany)
+            else if (hasCompany && PolicyManager.HasActivePolicies)
                 TxtBrandSubtitle.Text = Loc.Format("Header_EnterpriseSubtitle", eff.CompanyName.Trim());
             else
                 TxtBrandSubtitle.Text = Loc.Get("App_Subtitle");
 
-            // Load custom corporate logo safely if configured via ADMX
-            BitmapImage customLogo = TryLoadCustomLogo(eff.CustomLogoPath);
-            if (customLogo != null)
-                ImgBrandLogo.Source = customLogo;
-            else
-                ImgBrandLogo.Source = new BitmapImage(new Uri("pack://application:,,,/AtlasScreenShot;component/Assets/app-256.png"));
+            if (TxtProfileModeBadge != null)
+            {
+                TxtProfileModeBadge.Text = PolicyManager.IsKioskLockedUi
+                    ? Loc.Get("Header_ModeKiosk")
+                    : PolicyManager.HasActivePolicies
+                        ? Loc.Get("Header_ModeCorporate")
+                        : Loc.Get("Header_ModePersonal");
+            }
+
+            ImgBrandLogo.Source = TryLoadCustomLogo(eff.CustomLogoPath) ?? DefaultBrandLogo;
 
             bool hasSupport = !string.IsNullOrWhiteSpace(eff.CustomSupportUrl);
             BtnHeaderSupport.Visibility = hasSupport ? Visibility.Visible : Visibility.Collapsed;
@@ -268,10 +373,17 @@ namespace Atlas.ScreenShot.Views
                 ? eff.CustomSupportLabel.Trim()
                 : Loc.Get("Header_SupportDefault");
 
+            bool kiosk = PolicyManager.IsKioskLockedUi;
+            if (TopNavContainer != null) TopNavContainer.Visibility = kiosk ? Visibility.Collapsed : Visibility.Visible;
+            if (kiosk && PanelHome != null && PanelHome.Visibility != Visibility.Visible)
+                ShowSectionPanel("home");
+
             CardGitHubUpdates.Visibility = eff.HideUpdateSettings ? Visibility.Collapsed : Visibility.Visible;
             CardManagedUpdatesNotice.Visibility = eff.HideUpdateSettings ? Visibility.Visible : Visibility.Collapsed;
-            NavAbout.Visibility = eff.HideAboutSection ? Visibility.Collapsed : Visibility.Visible;
+            NavAbout.Visibility = (eff.HideAboutSection || kiosk) ? Visibility.Collapsed : Visibility.Visible;
             BtnHomeQuickOcr.Visibility = eff.DisableOcr ? Visibility.Collapsed : Visibility.Visible;
+            if (BtnOpenSaveFolder != null) BtnOpenSaveFolder.Visibility = eff.DisableSaveToDisk ? Visibility.Collapsed : Visibility.Visible;
+            if (RbWfSave != null) RbWfSave.Visibility = eff.DisableSaveToDisk ? Visibility.Collapsed : Visibility.Visible;
 
             if (hasCompany)
                 TxtCorporateBrandingStatus.Text = Loc.Format("Policy_BrandingActive", eff.CompanyName.Trim());
@@ -279,18 +391,32 @@ namespace Atlas.ScreenShot.Views
                 TxtCorporateBrandingStatus.Text = string.Empty;
         }
 
-        private static BitmapImage TryLoadCustomLogo(string rawPath)
+        private static BitmapImage LoadPackLogo(string packUri)
         {
-            if (string.IsNullOrWhiteSpace(rawPath)) return null;
             try
             {
-                string expanded = Environment.ExpandEnvironmentVariables(rawPath.Trim());
-                if (!File.Exists(expanded)) return null;
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.UriSource = new Uri(packUri);
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.EndInit();
+                bmp.Freeze();
+                return bmp;
+            }
+            catch { return null; }
+        }
+
+        private static BitmapImage TryLoadCustomLogo(string rawPath)
+        {
+            string safeLocalPath = ClipboardHelper.NormalizeSafeLocalImagePath(rawPath);
+            if (string.IsNullOrEmpty(safeLocalPath)) return null;
+            try
+            {
                 var bmp = new BitmapImage();
                 bmp.BeginInit();
                 bmp.CacheOption = BitmapCacheOption.OnLoad;
                 bmp.DecodePixelWidth = 64;
-                bmp.UriSource = new Uri(expanded, UriKind.Absolute);
+                bmp.UriSource = new Uri(safeLocalPath, UriKind.Absolute);
                 bmp.EndInit();
                 bmp.Freeze();
                 return bmp;
@@ -312,18 +438,31 @@ namespace Atlas.ScreenShot.Views
             RbWfStudio.IsEnabled = !wfLocked;
 
             SldDefaultDelay.IsEnabled = !PolicyManager.IsSettingLocked("DefaultDelaySeconds");
+            bool delayLocked = PolicyManager.IsSettingLocked("DefaultDelaySeconds");
+            if (RbDelay0 != null) RbDelay0.IsEnabled = !delayLocked;
+            if (RbDelay3 != null) RbDelay3.IsEnabled = !delayLocked;
+            if (RbDelay5 != null) RbDelay5.IsEnabled = !delayLocked;
+            if (RbDelay10 != null) RbDelay10.IsEnabled = !delayLocked;
+
             ChkAutoCopy.IsEnabled = !PolicyManager.IsSettingLocked("AutoCopyToClipboard");
-            ChkAutoSave.IsEnabled = !PolicyManager.IsSettingLocked("AutoSaveCaptures");
-            TxtSaveFolder.IsEnabled = !PolicyManager.IsSettingLocked("DefaultSaveFolder");
-            TxtFilePattern.IsEnabled = !PolicyManager.IsSettingLocked("DefaultFileNamePattern");
-            CmbImageFormat.IsEnabled = !PolicyManager.IsSettingLocked("DefaultImageFormat");
+            bool saveDisabled = ConfigStore.Effective.DisableSaveToDisk;
+            ChkAutoSave.IsEnabled = !PolicyManager.IsSettingLocked("AutoSaveCaptures") && !saveDisabled;
+            TxtSaveFolder.IsEnabled = !PolicyManager.IsSettingLocked("DefaultSaveFolder") && !saveDisabled;
+            if (BtnBrowseSaveFolder != null) BtnBrowseSaveFolder.IsEnabled = !PolicyManager.IsSettingLocked("DefaultSaveFolder") && !saveDisabled;
+            TxtFilePattern.IsEnabled = !PolicyManager.IsSettingLocked("DefaultFileNamePattern") && !saveDisabled;
+            CmbImageFormat.IsEnabled = !PolicyManager.IsSettingLocked("DefaultImageFormat") && !saveDisabled;
+            if (SldJpegQuality != null) SldJpegQuality.IsEnabled = !PolicyManager.IsSettingLocked("JpegQuality") && !saveDisabled;
             CmbStudioBackdrop.IsEnabled = !PolicyManager.IsSettingLocked("DefaultStudioBackdrop");
 
             ChkReplacePrintScreen.IsEnabled = !PolicyManager.IsSettingLocked("ReplacePrintScreen");
+            ChkForcePrintScreen.IsEnabled = !PolicyManager.IsSettingLocked("ForcePrintScreenKey");
             ChkAllowPrintFallbacks.IsEnabled = !PolicyManager.IsSettingLocked("AllowPrintScreenFallbacks");
+            ChkInterceptWinShiftS.IsEnabled = !PolicyManager.IsSettingLocked("InterceptWinShiftS");
             HkPrimary.IsEnabled = !PolicyManager.IsSettingLocked("PrimaryPrintHotkey");
             HkRegion.IsEnabled = !PolicyManager.IsSettingLocked("RegionHotkey");
             HkCircular.IsEnabled = !PolicyManager.IsSettingLocked("CircularHotkey");
+            HkFreeform.IsEnabled = !PolicyManager.IsSettingLocked("FreeformHotkey");
+            HkRepeatRegion.IsEnabled = !PolicyManager.IsSettingLocked("RepeatLastRegionHotkey");
             HkWindow.IsEnabled = !PolicyManager.IsSettingLocked("WindowHotkey");
             HkMonitor.IsEnabled = !PolicyManager.IsSettingLocked("MonitorHotkey");
             HkFull.IsEnabled = !PolicyManager.IsSettingLocked("FullScreenHotkey");
@@ -332,21 +471,56 @@ namespace Atlas.ScreenShot.Views
             HkColorPicker.IsEnabled = !PolicyManager.IsSettingLocked("ColorPickerHotkey");
             HkOpenApp.IsEnabled = !PolicyManager.IsSettingLocked("OpenAppHotkey");
 
-            TxtDefaultStepStart.IsEnabled = !PolicyManager.IsSettingLocked("DefaultStepStartNumber");
+            bool allHotkeysLocked = PolicyManager.IsSettingLocked("LockHotkeys") && ConfigStore.Effective.LockHotkeys;
+            if (BorderHotkeysLockedNotice != null)
+                BorderHotkeysLockedNotice.Visibility = allHotkeysLocked ? Visibility.Visible : Visibility.Collapsed;
+            if (BtnPresetDesktop != null) BtnPresetDesktop.IsEnabled = !allHotkeysLocked;
+            if (BtnPresetFnPrint != null) BtnPresetFnPrint.IsEnabled = !allHotkeysLocked;
+            if (BtnPresetNotebook != null) BtnPresetNotebook.IsEnabled = !allHotkeysLocked;
+            if (BtnRestoreHotkeys != null) BtnRestoreHotkeys.IsEnabled = !allHotkeysLocked;
+
+            bool stepLocked = PolicyManager.IsSettingLocked("DefaultStepStartNumber");
+            TxtDefaultStepStart.IsEnabled = !stepLocked;
+            if (TxtQuickStepStart != null) TxtQuickStepStart.IsEnabled = !stepLocked;
+            SldStrokeThickness.IsEnabled = !PolicyManager.IsSettingLocked("DefaultStrokeThickness");
+            DefaultStrokeSwatches.IsEnabled = !PolicyManager.IsSettingLocked("DefaultStrokeColor");
+            ChkBeautyFrameDefault.IsEnabled = !PolicyManager.IsSettingLocked("BeautyFrameByDefault");
+            SldBlurStrength.IsEnabled = !PolicyManager.IsSettingLocked("BlurStrength");
+            SldDimOpacity.IsEnabled = !PolicyManager.IsSettingLocked("DimOpacityPercent");
             ChkEnableWatermark.IsEnabled = !PolicyManager.IsSettingLocked("EnforceWatermark");
             TxtWatermarkTemplate.IsEnabled = !PolicyManager.IsSettingLocked("WatermarkTemplate");
             CmbLanguage.IsEnabled = !PolicyManager.IsSettingLocked("AppLanguage");
             CmbTheme.IsEnabled = !PolicyManager.IsSettingLocked("AppThemeMode");
-            TxtAccentHex.IsEnabled = !(PolicyManager.IsSettingLocked("ThemeAccentColor") || PolicyManager.IsSettingLocked("ThemeAccentPreset"));
+            bool accentLocked = PolicyManager.IsSettingLocked("ThemeAccentColor") || PolicyManager.IsSettingLocked("ThemeAccentPreset");
+            TxtAccentHex.IsEnabled = !accentLocked;
+            AccentSwatches.IsEnabled = !accentLocked;
             ChkStartWithWindows.IsEnabled = !PolicyManager.IsSettingLocked("StartWithWindows") && !ConfigStore.Effective.PreventUserExit;
             ChkCloseToTray.IsEnabled = !ConfigStore.Effective.PreventUserExit;
             ChkEnableAutoUpdate.IsEnabled = !PolicyManager.IsSettingLocked("EnableAutoUpdate");
             CmbAutoUpdateMode.IsEnabled = !PolicyManager.IsSettingLocked("AutoUpdateMode");
             CmbUpdateChannel.IsEnabled = !PolicyManager.IsSettingLocked("UpdateChannel");
             TxtUpdateInterval.IsEnabled = !PolicyManager.IsSettingLocked("UpdateCheckIntervalHours");
+            if (CmbProtectionProfile != null)
+                CmbProtectionProfile.IsEnabled = !PolicyManager.IsSettingLocked("ProtectionProfile") && !PolicyManager.IsSettingLocked("PreventUserExit");
             ChkPreventUserExit.IsEnabled = !PolicyManager.IsSettingLocked("PreventUserExit");
             ChkEnableWatchdog.IsEnabled = !PolicyManager.IsSettingLocked("EnableWatchdogGuardian");
             ChkProtectDacl.IsEnabled = !PolicyManager.IsSettingLocked("ProtectProcessDacl");
+            bool trayVisLocked = PolicyManager.IsSettingLocked("AlwaysShowTrayIcon");
+            ChkAlwaysShowTray.IsEnabled = !trayVisLocked;
+            ChkAlwaysShowTraySecurity.IsEnabled = !trayVisLocked;
+
+            TxtCustomBrandName.IsEnabled = !PolicyManager.IsSettingLocked("CompanyName");
+            TxtCustomSubtitle.IsEnabled = !PolicyManager.IsSettingLocked("CustomAppSubtitle");
+            bool logoLocked = PolicyManager.IsSettingLocked("CustomLogoPath");
+            TxtCustomLogoPath.IsEnabled = !logoLocked;
+            BtnBrowseLogo.IsEnabled = !logoLocked;
+            BtnClearLogo.IsEnabled = !logoLocked;
+            TxtCustomSupportLabel.IsEnabled = !PolicyManager.IsSettingLocked("CustomSupportLabel");
+            TxtCustomSupportUrl.IsEnabled = !PolicyManager.IsSettingLocked("CustomSupportUrl");
+            CmbTrayClickAction.IsEnabled = !PolicyManager.IsSettingLocked("TrayClickAction");
+            ChkShowLoupe.IsEnabled = !PolicyManager.IsSettingLocked("ShowMagnifierLoupe");
+            ChkShowCrosshair.IsEnabled = !PolicyManager.IsSettingLocked("ShowCrosshairGuides");
+            ChkPlaySound.IsEnabled = !PolicyManager.IsSettingLocked("PlayCaptureSound");
 
             var entries = PolicyManager.GetActiveEntries();
             PolicyEntriesList.ItemsSource = entries;
@@ -356,9 +530,11 @@ namespace Atlas.ScreenShot.Views
             if (entries.Count > 0)
             {
                 TxtPolicyCountChip.Text = Loc.Format("Policy_CountChip", entries.Count);
-                TxtPolicyBannerDetail.Text = PolicyManager.EnforcementMode == PolicyEnforcementMode.Enforced
-                    ? Loc.Format("Policy_BannerEnforced", PolicyManager.PolicyRegistryPath)
-                    : Loc.Get("Policy_BannerSeed");
+                TxtPolicyBannerDetail.Text = PolicyManager.IsKioskLockedUi
+                    ? $"{Loc.Get("Header_ModeKiosk")} · {PolicyManager.PolicyRegistryPath}"
+                    : PolicyManager.IsEnforcing
+                        ? Loc.Format("Policy_BannerEnforced", PolicyManager.PolicyRegistryPath)
+                        : Loc.Get("Policy_BannerSeed");
             }
         }
 
@@ -370,7 +546,7 @@ namespace Atlas.ScreenShot.Views
             TxtPrimaryCtaKbd.Text = shortPrimary;
             TxtAboutVersion.Text = Loc.Format("About_VersionLabel", App.AppVersion);
             TxtHeaderVersionChip.Text = $"v{App.AppVersion}";
-            TxtHeaderPrintStatus.Text = eff.ReplacePrintScreen ? shortPrimary : "Win";
+            TxtHeaderPrintStatus.Text = shortPrimary;
             ChipProtected.Visibility = (eff.PreventUserExit || eff.EnableWatchdogGuardian) ? Visibility.Visible : Visibility.Collapsed;
             TxtUpdateCurrentVersion.Text = Loc.Format("Updates_CurrentVersion", App.AppVersion, SelfInstallerService.GetInstallScopeLabel());
 
@@ -382,6 +558,14 @@ namespace Atlas.ScreenShot.Views
             KbdWindow.Text = ShortenKbd(eff.WindowHotkey);
             KbdMonitor.Text = ShortenKbd(eff.MonitorHotkey);
             KbdFull.Text = ShortenKbd(eff.FullScreenHotkey);
+            if (KbdFreeform != null) KbdFreeform.Text = ShortenKbd(eff.FreeformHotkey);
+
+            UpdateHotkeyConflictBanner(eff);
+            if (!HotkeyManager.IsDiagnosticListening && TxtTestHotkeyStatus != null)
+            {
+                BtnTestHotkey.Content = Loc.Get("Hotkeys_TestButton");
+                TxtTestHotkeyStatus.Text = Loc.Get("Hotkeys_TestIdle");
+            }
 
             var activeBg = TryFindResource("Brand") as Brush ?? new SolidColorBrush(Color.FromRgb(79, 107, 246));
             var mutedFg = TryFindResource("Muted") as Brush ?? Brushes.Gray;
@@ -457,19 +641,45 @@ namespace Atlas.ScreenShot.Views
         private void QuickDelayPill_Checked(object sender, RoutedEventArgs e)
         {
             if (sender is RadioButton rb && int.TryParse(rb.Tag?.ToString(), out int d))
+            {
                 _quickDelaySeconds = d;
+                if (!_loadingUi && !PolicyManager.IsSettingLocked("DefaultDelaySeconds"))
+                {
+                    ConfigStore.UserSettings.DefaultDelaySeconds = d;
+                    if (SldDefaultDelay != null) SldDefaultDelay.Value = d;
+                    if (TxtDelayValue != null) TxtDelayValue.Text = $"{d}s";
+                    ConfigStore.Save(raiseEvent: false);
+                }
+            }
         }
 
         private void QuickStepMinus_Click(object sender, RoutedEventArgs e)
         {
+            if (PolicyManager.IsSettingLocked("DefaultStepStartNumber")) return;
             int cur = int.TryParse(TxtQuickStepStart.Text, out int v) ? v : 1;
-            TxtQuickStepStart.Text = AppSettings.ClampStepStart(cur - 1).ToString();
+            ApplyQuickStepValue(AppSettings.ClampStepStart(cur - 1));
         }
 
         private void QuickStepPlus_Click(object sender, RoutedEventArgs e)
         {
+            if (PolicyManager.IsSettingLocked("DefaultStepStartNumber")) return;
             int cur = int.TryParse(TxtQuickStepStart.Text, out int v) ? v : 1;
-            TxtQuickStepStart.Text = AppSettings.ClampStepStart(cur + 1).ToString();
+            ApplyQuickStepValue(AppSettings.ClampStepStart(cur + 1));
+        }
+
+        private void QuickStep_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (_loadingUi || PolicyManager.IsSettingLocked("DefaultStepStartNumber")) return;
+            int cur = int.TryParse(TxtQuickStepStart.Text, out int v) ? AppSettings.ClampStepStart(v) : ConfigStore.Effective.DefaultStepStartNumber;
+            ApplyQuickStepValue(cur);
+        }
+
+        private void ApplyQuickStepValue(int next)
+        {
+            TxtQuickStepStart.Text = next.ToString();
+            if (TxtDefaultStepStart != null) TxtDefaultStepStart.Text = next.ToString();
+            ConfigStore.UserSettings.DefaultStepStartNumber = next;
+            ConfigStore.Save(raiseEvent: false);
         }
 
         private void QuickCursor_Click(object sender, RoutedEventArgs e)
@@ -516,7 +726,9 @@ namespace Atlas.ScreenShot.Views
             u.ImageFormat = GetComboTag(CmbImageFormat, "PNG");
             u.DefaultStudioBackdrop = GetComboTag(CmbStudioBackdrop, "None");
             u.ReplacePrintScreen = ChkReplacePrintScreen.IsChecked == true;
+            u.ForcePrintScreenKey = ChkForcePrintScreen.IsChecked == true;
             u.AllowPrintScreenFallbacks = ChkAllowPrintFallbacks.IsChecked == true;
+            u.InterceptWinShiftS = ChkInterceptWinShiftS.IsChecked == true;
             if (int.TryParse(TxtDefaultStepStart.Text, out int stepStart))
                 u.DefaultStepStartNumber = AppSettings.ClampStepStart(stepStart);
             u.BeautyFrameByDefault = ChkBeautyFrameDefault.IsChecked == true;
@@ -528,6 +740,17 @@ namespace Atlas.ScreenShot.Views
             u.StartMinimizedInTray = ChkStartMinimized.IsChecked == true;
             u.CloseToTray = ChkCloseToTray.IsChecked == true;
             u.ShowNotifications = ChkShowNotifications.IsChecked == true;
+            u.CompanyName = TxtCustomBrandName.Text?.Trim() ?? string.Empty;
+            u.CustomAppSubtitle = TxtCustomSubtitle.Text?.Trim() ?? string.Empty;
+            u.CustomLogoPath = TxtCustomLogoPath.Text?.Trim() ?? string.Empty;
+            u.CustomSupportLabel = TxtCustomSupportLabel.Text?.Trim() ?? string.Empty;
+            u.CustomSupportUrl = AppSettings.NormalizeSafeSupportUrl(TxtCustomSupportUrl.Text);
+            u.TrayClickAction = GetComboTag(CmbTrayClickAction, "StartCapture");
+            u.AlwaysShowTrayIcon = ChkAlwaysShowTray.IsChecked == true;
+            ChkAlwaysShowTraySecurity.IsChecked = u.AlwaysShowTrayIcon;
+            u.ShowMagnifierLoupe = ChkShowLoupe.IsChecked == true;
+            u.ShowCrosshairGuides = ChkShowCrosshair.IsChecked == true;
+            u.PlayCaptureSound = ChkPlaySound.IsChecked == true;
             u.EnableAutoUpdate = ChkEnableAutoUpdate.IsChecked == true;
             u.AutoUpdateMode = GetComboTag(CmbAutoUpdateMode, "AutoInstall");
             u.UpdateChannel = GetComboTag(CmbUpdateChannel, "Stable");
@@ -606,14 +829,49 @@ namespace Atlas.ScreenShot.Views
             LoadSettingsIntoUi();
         }
 
+        private void ProtectionProfile_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loadingUi) return;
+            int prof = int.TryParse(GetComboTag(CmbProtectionProfile, "0"), out int p) ? AppSettings.ClampProtectionProfile(p) : 0;
+            var u = ConfigStore.UserSettings;
+            u.ProtectionProfile = prof;
+            if (prof == 0)
+            {
+                if (!PolicyManager.IsSettingLocked("PreventUserExit")) u.PreventUserExit = false;
+                if (!PolicyManager.IsSettingLocked("EnableWatchdogGuardian")) u.EnableWatchdogGuardian = false;
+                if (!PolicyManager.IsSettingLocked("ProtectProcessDacl")) u.ProtectProcessDacl = false;
+            }
+            else if (prof == 1)
+            {
+                if (!PolicyManager.IsSettingLocked("PreventUserExit")) u.PreventUserExit = true;
+                if (!PolicyManager.IsSettingLocked("AlwaysShowTrayIcon")) u.AlwaysShowTrayIcon = true;
+                if (!PolicyManager.IsSettingLocked("EnableWatchdogGuardian")) u.EnableWatchdogGuardian = false;
+                if (!PolicyManager.IsSettingLocked("ProtectProcessDacl")) u.ProtectProcessDacl = false;
+            }
+            else
+            {
+                if (!PolicyManager.IsSettingLocked("PreventUserExit")) u.PreventUserExit = true;
+                if (!PolicyManager.IsSettingLocked("AlwaysShowTrayIcon")) u.AlwaysShowTrayIcon = true;
+                if (!PolicyManager.IsSettingLocked("EnableWatchdogGuardian")) u.EnableWatchdogGuardian = true;
+                if (!PolicyManager.IsSettingLocked("ProtectProcessDacl")) u.ProtectProcessDacl = true;
+            }
+            ConfigStore.Save();
+            LoadSettingsIntoUi();
+        }
+
         private void ExportDiagnostics_Click(object sender, RoutedEventArgs e)
         {
-            try
-            {
-                Clipboard.SetText(SelfInstallerService.BuildDiagnosticsJson());
-                MessageBox.Show(this, Loc.Get("Intune_DiagCopied"), "Atlas ScreenShot", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            catch { }
+            if (ClipboardHelper.TrySetText(SelfInstallerService.BuildDiagnosticsJson()))
+                ShowHubToast(Loc.Get("Intune_DiagCopied"));
+        }
+
+        private void JpegQualitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_loadingUi || TxtJpegQualityValue == null || SldJpegQuality == null) return;
+            int q = AppSettings.ClampImageQuality((int)Math.Round(SldJpegQuality.Value));
+            TxtJpegQualityValue.Text = $"{q}%";
+            ConfigStore.UserSettings.JpegQuality = q;
+            ConfigStore.Save(raiseEvent: false);
         }
 
         private void DelaySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -622,6 +880,7 @@ namespace Atlas.ScreenShot.Views
             int sec = (int)Math.Round(SldDefaultDelay.Value);
             TxtDelayValue.Text = $"{sec}s";
             ConfigStore.UserSettings.DefaultDelaySeconds = sec;
+            SyncQuickDelayPills(sec);
             ConfigStore.Save();
         }
 
@@ -667,6 +926,7 @@ namespace Atlas.ScreenShot.Views
         }
 
         private void QuickCaptureCta_Click(object sender, RoutedEventArgs e) => StartQuickCapture(ConfigStore.Effective.GetCaptureModeEnum());
+        private void RepeatLastRegion_Click(object sender, RoutedEventArgs e) => App.CurrentApp?.RepeatLastRegionCapture();
         private void QuickOcr_Click(object sender, RoutedEventArgs e) => App.CurrentApp?.StartCapture(CaptureMode.Region, _quickDelaySeconds, quickOcrOnly: true);
         private void ColorPicker_Click(object sender, RoutedEventArgs e) => App.CurrentApp?.StartColorPicker();
 
@@ -683,7 +943,7 @@ namespace Atlas.ScreenShot.Views
                         return;
                     }
                 }
-                MessageBox.Show(this, Loc.Get("Home_PasteEmpty"), "Atlas ScreenShot", MessageBoxButton.OK, MessageBoxImage.Information);
+                ShowHubToast(Loc.Get("Home_PasteEmpty"));
             }
             catch { }
         }
@@ -747,44 +1007,138 @@ namespace Atlas.ScreenShot.Views
             UpdateRecentEmptyVisibility();
         }
 
+        private void SecurityTrayToggle_Click(object sender, RoutedEventArgs e)
+        {
+            if (_loadingUi) return;
+            ChkAlwaysShowTray.IsChecked = ChkAlwaysShowTraySecurity.IsChecked == true;
+            SettingsChanged_Handler(sender, e);
+        }
+
+        private void BrowseLogo_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "Images & Icons (*.png;*.ico;*.jpg)|*.png;*.ico;*.jpg|All files (*.*)|*.*"
+            };
+            if (dlg.ShowDialog(this) == true)
+            {
+                TxtCustomLogoPath.Text = dlg.FileName;
+                ConfigStore.UserSettings.CustomLogoPath = dlg.FileName;
+                ConfigStore.Save();
+            }
+        }
+
+        private void ClearLogo_Click(object sender, RoutedEventArgs e)
+        {
+            TxtCustomLogoPath.Text = string.Empty;
+            ConfigStore.UserSettings.CustomLogoPath = string.Empty;
+            ConfigStore.Save();
+        }
+
+        private void ToggleHotkeyDiagnostic_Click(object sender, RoutedEventArgs e)
+        {
+            HotkeyManager.IsDiagnosticListening = !HotkeyManager.IsDiagnosticListening;
+            if (HotkeyManager.IsDiagnosticListening)
+            {
+                BtnTestHotkey.Content = Loc.Get("Hotkeys_TestStop");
+                TxtTestHotkeyStatus.Text = Loc.Get("Hotkeys_TestListening");
+                TxtTestHotkeyStatus.Foreground = TryFindResource("BrandText") as Brush ?? Brushes.DodgerBlue;
+            }
+            else
+            {
+                BtnTestHotkey.Content = Loc.Get("Hotkeys_TestButton");
+                TxtTestHotkeyStatus.Text = Loc.Get("Hotkeys_TestIdle");
+                TxtTestHotkeyStatus.Foreground = TryFindResource("Muted") as Brush ?? Brushes.Gray;
+            }
+        }
+
+        private void OnDiagnosticKeyObserved(string report)
+        {
+            if (TxtTestHotkeyStatus == null) return;
+            TxtTestHotkeyStatus.Text = Loc.Format("Hotkeys_TestDetected", report);
+            TxtTestHotkeyStatus.Foreground = TryFindResource("Success") as Brush ?? Brushes.LimeGreen;
+        }
+
+        private void UpdateHotkeyConflictBanner(AppSettings eff)
+        {
+            if (BorderHotkeyConflict == null || TxtHotkeyConflict == null) return;
+            var dupes = HotkeyManager.FindDuplicateShortcuts(eff);
+            if (dupes.Count == 0)
+            {
+                BorderHotkeyConflict.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                BorderHotkeyConflict.Visibility = Visibility.Visible;
+                TxtHotkeyConflict.Text = Loc.Format("Hotkeys_ConflictWarning", string.Join(", ", dupes.OrderBy(x => x)));
+            }
+        }
+
         private void PresetDesktopHotkeys_Click(object sender, RoutedEventArgs e)
         {
             RestoreDefaultHotkeys_Click(sender, e);
+        }
+
+        private void PresetFnPrintHotkeys_Click(object sender, RoutedEventArgs e)
+        {
+            var u = ConfigStore.UserSettings;
+            if (!PolicyManager.IsSettingLocked("ReplacePrintScreen")) u.ReplacePrintScreen = true;
+            if (!PolicyManager.IsSettingLocked("ForcePrintScreenKey")) u.ForcePrintScreenKey = true;
+            if (!PolicyManager.IsSettingLocked("AllowPrintScreenFallbacks")) u.AllowPrintScreenFallbacks = true;
+            if (!PolicyManager.IsSettingLocked("InterceptWinShiftS")) u.InterceptWinShiftS = true;
+            if (!PolicyManager.IsSettingLocked("PrimaryPrintHotkey")) u.PrimaryPrintHotkey = "PrintScreen";
+            if (!PolicyManager.IsSettingLocked("RegionHotkey")) u.RegionHotkey = "Ctrl+Shift+S";
+            if (!PolicyManager.IsSettingLocked("RepeatLastRegionHotkey")) u.RepeatLastRegionHotkey = "Ctrl+Shift+R";
+            if (!PolicyManager.IsSettingLocked("FreeformHotkey")) u.FreeformHotkey = "Ctrl+Shift+L";
+            if (!PolicyManager.IsSettingLocked("QuickOcrHotkey")) u.QuickOcrHotkey = "Ctrl+Shift+O";
+            ConfigStore.Save();
+            LoadSettingsIntoUi();
+            ShowHubToast(Loc.Get("Toast_ProfileApplied"));
         }
 
         private void PresetNotebookHotkeys_Click(object sender, RoutedEventArgs e)
         {
             var u = ConfigStore.UserSettings;
             if (!PolicyManager.IsSettingLocked("ReplacePrintScreen")) u.ReplacePrintScreen = true;
+            if (!PolicyManager.IsSettingLocked("ForcePrintScreenKey")) u.ForcePrintScreenKey = true;
             if (!PolicyManager.IsSettingLocked("AllowPrintScreenFallbacks")) u.AllowPrintScreenFallbacks = true;
+            if (!PolicyManager.IsSettingLocked("InterceptWinShiftS")) u.InterceptWinShiftS = true;
             if (!PolicyManager.IsSettingLocked("PrimaryPrintHotkey")) u.PrimaryPrintHotkey = "Ctrl+Shift+S";
             if (!PolicyManager.IsSettingLocked("RegionHotkey")) u.RegionHotkey = "F12";
+            if (!PolicyManager.IsSettingLocked("FreeformHotkey")) u.FreeformHotkey = "Ctrl+Shift+L";
+            if (!PolicyManager.IsSettingLocked("RepeatLastRegionHotkey")) u.RepeatLastRegionHotkey = "Ctrl+Shift+R";
             if (!PolicyManager.IsSettingLocked("WindowHotkey")) u.WindowHotkey = "Ctrl+Shift+W";
             if (!PolicyManager.IsSettingLocked("MonitorHotkey")) u.MonitorHotkey = "Ctrl+Shift+M";
             if (!PolicyManager.IsSettingLocked("FullScreenHotkey")) u.FullScreenHotkey = "Ctrl+Shift+F";
             if (!PolicyManager.IsSettingLocked("QuickOcrHotkey")) u.QuickOcrHotkey = "Ctrl+Shift+O";
             ConfigStore.Save();
             LoadSettingsIntoUi();
+            ShowHubToast(Loc.Get("Toast_ProfileApplied"));
         }
 
         private void RestoreDefaultHotkeys_Click(object sender, RoutedEventArgs e)
         {
             var d = new AppSettings();
             var u = ConfigStore.UserSettings;
-            u.ReplacePrintScreen = d.ReplacePrintScreen;
-            u.AllowPrintScreenFallbacks = d.AllowPrintScreenFallbacks;
-            u.PrimaryPrintHotkey = d.PrimaryPrintHotkey;
-            u.RegionHotkey = d.RegionHotkey;
-            u.CircularHotkey = d.CircularHotkey;
-            u.WindowHotkey = d.WindowHotkey;
-            u.MonitorHotkey = d.MonitorHotkey;
-            u.FullScreenHotkey = d.FullScreenHotkey;
-            u.DelayedCaptureHotkey = d.DelayedCaptureHotkey;
-            u.QuickOcrHotkey = d.QuickOcrHotkey;
-            u.ColorPickerHotkey = d.ColorPickerHotkey;
-            u.OpenAppHotkey = d.OpenAppHotkey;
+            if (!PolicyManager.IsSettingLocked("ReplacePrintScreen")) u.ReplacePrintScreen = d.ReplacePrintScreen;
+            if (!PolicyManager.IsSettingLocked("ForcePrintScreenKey")) u.ForcePrintScreenKey = d.ForcePrintScreenKey;
+            if (!PolicyManager.IsSettingLocked("AllowPrintScreenFallbacks")) u.AllowPrintScreenFallbacks = d.AllowPrintScreenFallbacks;
+            if (!PolicyManager.IsSettingLocked("InterceptWinShiftS")) u.InterceptWinShiftS = d.InterceptWinShiftS;
+            if (!PolicyManager.IsSettingLocked("PrimaryPrintHotkey")) u.PrimaryPrintHotkey = d.PrimaryPrintHotkey;
+            if (!PolicyManager.IsSettingLocked("RegionHotkey")) u.RegionHotkey = d.RegionHotkey;
+            if (!PolicyManager.IsSettingLocked("CircularHotkey")) u.CircularHotkey = d.CircularHotkey;
+            if (!PolicyManager.IsSettingLocked("FreeformHotkey")) u.FreeformHotkey = d.FreeformHotkey;
+            if (!PolicyManager.IsSettingLocked("RepeatLastRegionHotkey")) u.RepeatLastRegionHotkey = d.RepeatLastRegionHotkey;
+            if (!PolicyManager.IsSettingLocked("WindowHotkey")) u.WindowHotkey = d.WindowHotkey;
+            if (!PolicyManager.IsSettingLocked("MonitorHotkey")) u.MonitorHotkey = d.MonitorHotkey;
+            if (!PolicyManager.IsSettingLocked("FullScreenHotkey")) u.FullScreenHotkey = d.FullScreenHotkey;
+            if (!PolicyManager.IsSettingLocked("DelayedCaptureHotkey")) u.DelayedCaptureHotkey = d.DelayedCaptureHotkey;
+            if (!PolicyManager.IsSettingLocked("QuickOcrHotkey")) u.QuickOcrHotkey = d.QuickOcrHotkey;
+            if (!PolicyManager.IsSettingLocked("ColorPickerHotkey")) u.ColorPickerHotkey = d.ColorPickerHotkey;
+            if (!PolicyManager.IsSettingLocked("OpenAppHotkey")) u.OpenAppHotkey = d.OpenAppHotkey;
             ConfigStore.Save();
             LoadSettingsIntoUi();
+            ShowHubToast(Loc.Get("Toast_ProfileApplied"));
         }
 
         private void RecentCard_MouseDown(object sender, MouseButtonEventArgs e)
@@ -798,6 +1152,7 @@ namespace Atlas.ScreenShot.Views
 
         private void RecentCard_MouseMove(object sender, MouseEventArgs e)
         {
+            if (ConfigStore.Effective.DisableSaveToDisk) return;
             if (e.LeftButton != MouseButtonState.Pressed || _recentDragItem?.Preview == null) return;
             Point cur = e.GetPosition(this);
             if ((cur - _recentDragStart).Length < 10) return;
@@ -830,7 +1185,10 @@ namespace Atlas.ScreenShot.Views
         private void RecentCopy_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button b && b.Tag is CaptureHistoryItem item && item.Preview != null)
+            {
                 ScreenCaptureService.CopyToClipboard(item.Preview);
+                ShowHubToast(Loc.Get("Editor_Copied"));
+            }
         }
 
         private async void RecentOcr_Click(object sender, RoutedEventArgs e)
@@ -844,12 +1202,16 @@ namespace Atlas.ScreenShot.Views
                     string text = await OcrService.ExtractTextAsync(item.Preview);
                     if (!string.IsNullOrWhiteSpace(text))
                     {
-                        Clipboard.SetText(text);
-                        MessageBox.Show(this, text, Loc.Get("Editor_OcrTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
+                        ClipboardHelper.TrySetText(text);
+                        b.Content = "✓ OCR";
+                        await System.Threading.Tasks.Task.Delay(1400);
+                        b.Content = "OCR";
                     }
                     else
                     {
-                        MessageBox.Show(this, Loc.Get("Editor_OcrEmpty"), Loc.Get("Editor_OcrTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
+                        b.Content = "—";
+                        await System.Threading.Tasks.Task.Delay(1200);
+                        b.Content = "OCR";
                     }
                 }
                 finally { b.IsEnabled = true; }

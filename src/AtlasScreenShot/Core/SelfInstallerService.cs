@@ -74,6 +74,23 @@ namespace Atlas.ScreenShot.Core
                         try { File.Move(targetExe, old); } catch { }
                     }
                     File.Copy(currentExe, targetExe, overwrite: true);
+
+                    string srcGuardian = Path.Combine(Path.GetDirectoryName(currentExe) ?? string.Empty, "AtlasGuardian.exe");
+                    string dstGuardian = Path.Combine(PerUserInstallDir, "AtlasGuardian.exe");
+                    if (File.Exists(srcGuardian))
+                    {
+                        try
+                        {
+                            if (File.Exists(dstGuardian))
+                            {
+                                string oldG = dstGuardian + ".old";
+                                try { if (File.Exists(oldG)) File.Delete(oldG); } catch { }
+                                try { File.Move(dstGuardian, oldG); } catch { }
+                            }
+                            File.Copy(srcGuardian, dstGuardian, overwrite: true);
+                        }
+                        catch { }
+                    }
                 }
 
                 progress?.Invoke(58, "Criando atalhos no Menu Iniciar...");
@@ -107,10 +124,15 @@ namespace Atlas.ScreenShot.Core
             return targetExe;
         }
 
-        public static void UninstallPerUser()
+        public static bool UninstallPerUser()
         {
+            if (ConfigStore.Effective.PreventUserExit && !UpdateService.IsCurrentProcessElevated() && !WatchdogService.IsAuthorizedShutdownAllowed())
+            {
+                return false;
+            }
             try
             {
+                WatchdogService.BeginMaintenanceWindow(TimeSpan.FromMinutes(2));
                 SingleInstanceManager.SignalQuit();
                 using (var runKey = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", writable: true))
                     runKey?.DeleteValue("AtlasScreenShot", throwOnMissingValue: false);
@@ -127,8 +149,9 @@ namespace Atlas.ScreenShot.Core
                     string cmd = $"/c timeout /t 2 /nobreak >nul & rmdir /s /q \"{PerUserInstallDir}\"";
                     Process.Start(new ProcessStartInfo("cmd.exe", cmd) { CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden, UseShellExecute = false });
                 }
+                return true;
             }
-            catch { }
+            catch { return false; }
         }
 
         public static void RefreshRegisteredVersion(string version)
@@ -200,20 +223,32 @@ namespace Atlas.ScreenShot.Core
             sb.AppendLine($"  \"accentColor\": \"{EscapeJson(eff.AccentColor)}\",");
             sb.AppendLine($"  \"startWithWindows\": {eff.StartWithWindows.ToString().ToLowerInvariant()},");
             sb.AppendLine($"  \"replacePrintScreen\": {eff.ReplacePrintScreen.ToString().ToLowerInvariant()},");
+            sb.AppendLine($"  \"forcePrintScreenKey\": {eff.ForcePrintScreenKey.ToString().ToLowerInvariant()},");
             sb.AppendLine($"  \"allowPrintScreenFallbacks\": {eff.AllowPrintScreenFallbacks.ToString().ToLowerInvariant()},");
+            sb.AppendLine($"  \"interceptWinShiftS\": {eff.InterceptWinShiftS.ToString().ToLowerInvariant()},");
+            sb.AppendLine($"  \"lockHotkeys\": {eff.LockHotkeys.ToString().ToLowerInvariant()},");
             sb.AppendLine($"  \"primaryHotkey\": \"{EscapeJson(eff.PrimaryPrintHotkey)}\",");
+            sb.AppendLine($"  \"freeformHotkey\": \"{EscapeJson(eff.FreeformHotkey)}\",");
+            sb.AppendLine($"  \"repeatLastRegionHotkey\": \"{EscapeJson(eff.RepeatLastRegionHotkey)}\",");
             sb.AppendLine($"  \"hotkeyEngine\": \"{EscapeJson(HotkeyManager.LastEngineSummary)}\",");
             sb.AppendLine($"  \"osHotkeysRegistered\": {HotkeyManager.LastOsRegisteredCount},");
             sb.AppendLine($"  \"defaultCaptureMode\": \"{EscapeJson(eff.DefaultCaptureMode)}\",");
             sb.AppendLine($"  \"postCaptureWorkflow\": \"{EscapeJson(eff.PostCaptureWorkflow)}\",");
             sb.AppendLine($"  \"defaultDelaySeconds\": {eff.DefaultDelaySeconds},");
+            sb.AppendLine($"  \"alwaysShowTrayIcon\": {eff.AlwaysShowTrayIcon.ToString().ToLowerInvariant()},");
+            sb.AppendLine($"  \"trayClickAction\": \"{EscapeJson(eff.TrayClickAction)}\",");
             sb.AppendLine($"  \"companyName\": \"{EscapeJson(eff.CompanyName)}\",");
             sb.AppendLine($"  \"enableAutoUpdate\": {eff.EnableAutoUpdate.ToString().ToLowerInvariant()},");
             sb.AppendLine($"  \"autoUpdateMode\": \"{EscapeJson(eff.AutoUpdateMode)}\",");
             sb.AppendLine($"  \"updateChannel\": \"{EscapeJson(eff.UpdateChannel)}\",");
             sb.AppendLine($"  \"preventUserExit\": {eff.PreventUserExit.ToString().ToLowerInvariant()},");
+            sb.AppendLine($"  \"protectionProfile\": {eff.ProtectionProfile},");
             sb.AppendLine($"  \"watchdogEnabled\": {eff.EnableWatchdogGuardian.ToString().ToLowerInvariant()},");
             sb.AppendLine($"  \"protectProcessDacl\": {eff.ProtectProcessDacl.ToString().ToLowerInvariant()},");
+            sb.AppendLine($"  \"disableSaveToDisk\": {eff.DisableSaveToDisk.ToString().ToLowerInvariant()},");
+            sb.AppendLine($"  \"disableQrScanner\": {eff.DisableQrScanner.ToString().ToLowerInvariant()},");
+            sb.AppendLine($"  \"jpegQuality\": {eff.JpegQuality},");
+            sb.AppendLine($"  \"guardianHostPresent\": {File.Exists(Path.Combine(AppContext.BaseDirectory, "AtlasGuardian.exe")).ToString().ToLowerInvariant()},");
             sb.AppendLine($"  \"policyEnforcementMode\": \"{PolicyManager.EnforcementMode}\",");
             sb.AppendLine($"  \"activePolicyCount\": {policies.Count}");
             sb.AppendLine("}");

@@ -30,9 +30,13 @@ namespace Atlas.ScreenShot.Tests
             XNamespace ns = "http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions";
             var admx = XDocument.Load(admxPath);
 
+            string admxRev = (string)admx.Root?.Attribute("revision") ?? string.Empty;
+            Assert.Matches(@"^[0-9]{1,4}\.[0-9]{1,5}$", admxRev);
+            Assert.Equal("1.23", admxRev);
+
             // Intune ADMX Import requirement: registry keys must NOT target Software\Microsoft\*
             var policyKeys = admx.Descendants(ns + "policy").Select(p => (string)p.Attribute("key")).ToList();
-            Assert.True(policyKeys.Count >= 36, $"Expected >= 36 ADMX policies, found {policyKeys.Count}");
+            Assert.True(policyKeys.Count >= 50, $"Expected >= 50 ADMX policies in v1.2.3, found {policyKeys.Count}");
             Assert.All(policyKeys, k => Assert.StartsWith(@"Software\Policies\AtlasScreenShot", k, StringComparison.OrdinalIgnoreCase));
 
             // Collect every $(string.X) and $(presentation.Y) reference in ADMX
@@ -47,6 +51,7 @@ namespace Atlas.ScreenShot.Tests
                 string admlPath = Path.Combine(root, "packaging", "admx", lang, "AtlasScreenShot.adml");
                 Assert.True(File.Exists(admlPath), $"Missing ADML: {admlPath}");
                 var adml = XDocument.Load(admlPath);
+                Assert.Equal("1.23", (string)adml.Root?.Attribute("revision"));
 
                 var stringIds = new HashSet<string>(adml.Descendants(ns + "string").Select(s => (string)s.Attribute("id")));
                 var presIds = new HashSet<string>(adml.Descendants(ns + "presentation").Select(p => (string)p.Attribute("id")));

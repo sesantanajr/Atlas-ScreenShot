@@ -35,11 +35,18 @@ namespace Atlas.ScreenShot.Views
         private readonly List<NativeMethods.WindowSnapshotInfo> _windows;
         private readonly List<Tuple<string, Border>> _swatchBorders = new List<Tuple<string, Border>>();
         private readonly bool _isDemoSnapshot;
+        private readonly bool _autoLockLastRegion;
 
         private CaptureMode _mode;
         private bool _quickOcrMode;
         private bool _isSelecting;
         private bool _selectionLocked;
+        private string _activeResizeHandle;
+        private bool _isPanningLockedCrop;
+        private Rect _resizeOriginalRect;
+        private Point _resizeStartPoint;
+        private bool _showLoupe = true;
+        private bool _showCrosshair = true;
         private Point _dragStart;
         private Point _lastDragPos;
         private Rect _selectedLogicalRect;
@@ -56,13 +63,15 @@ namespace Atlas.ScreenShot.Views
         public CaptureMode FinalCaptureMode => _mode;
         public CaptureResultAction ResultAction { get; private set; } = CaptureResultAction.None;
         public string SavedPath { get; private set; }
+        public Rect FinalSelectedLogicalRect => _selectedLogicalRect;
 
-        public CaptureOverlayWindow(CapturedScreenData screen, CaptureMode initialMode, int stepStartNumber, bool isDemoSnapshot = false, bool quickOcrMode = false)
+        public CaptureOverlayWindow(CapturedScreenData screen, CaptureMode initialMode, int stepStartNumber, bool isDemoSnapshot = false, bool quickOcrMode = false, bool autoLockLastRegion = false)
         {
             InitializeComponent();
             _screen = screen;
             _mode = initialMode;
             _quickOcrMode = quickOcrMode;
+            _autoLockLastRegion = autoLockLastRegion;
             _initialStepStart = AppSettings.ClampStepStart(stepStartNumber);
             _isDemoSnapshot = isDemoSnapshot;
             _windows = isDemoSnapshot ? new List<NativeMethods.WindowSnapshotInfo>() : NativeMethods.EnumerateVisibleWindows(IntPtr.Zero);
@@ -71,6 +80,10 @@ namespace Atlas.ScreenShot.Views
             BuildColorSwatches();
 
             var eff = ConfigStore.Effective;
+            _showLoupe = isDemoSnapshot || eff.ShowMagnifierLoupe;
+            _showCrosshair = isDemoSnapshot || eff.ShowCrosshairGuides;
+            ApplySelectionAccentTheme(eff.AccentColor);
+
             AnnotCanvas.CurrentColorHex = eff.StrokeColor == "#EF4444" ? "#F43F5E" : eff.StrokeColor;
             AnnotCanvas.CurrentThickness = eff.StrokeThickness;
             AnnotCanvas.DimOpacity = eff.DimOpacity;
@@ -86,10 +99,14 @@ namespace Atlas.ScreenShot.Views
             SyncThicknessButtons(AnnotCanvas.CurrentThickness);
 
             BtnOcr.Visibility = eff.DisableOcr ? Visibility.Collapsed : Visibility.Visible;
+            if (BtnQr != null) BtnQr.Visibility = eff.DisableQrScanner ? Visibility.Collapsed : Visibility.Visible;
             ModeOcrBtn.Visibility = eff.DisableOcr ? Visibility.Collapsed : Visibility.Visible;
             ModeOcrBtn.IsChecked = _quickOcrMode;
             BtnPin.Visibility = eff.DisablePinToScreen ? Visibility.Collapsed : Visibility.Visible;
+            if (BtnSave != null) BtnSave.Visibility = eff.DisableSaveToDisk ? Visibility.Collapsed : Visibility.Visible;
             if (TxtHudDelay != null) TxtHudDelay.Text = $"{eff.DefaultDelaySeconds}s";
+            if (!isDemoSnapshot && BtnHudLastRegion != null && App.CurrentApp != null && !App.CurrentApp.LastCapturedLogicalRect.IsEmpty)
+                BtnHudLastRegion.Visibility = Visibility.Visible;
 
             SyncModeButtons();
 
@@ -136,6 +153,18 @@ namespace Atlas.ScreenShot.Views
                 out _scaleY);
         }
 
+        private void ApplySelectionAccentTheme(string accentHex)
+        {
+            var col = AnnotationRenderer.ParseColor(accentHex, Color.FromRgb(59, 130, 246));
+            var stroke = new SolidColorBrush(col);
+            SelectionRectOutline.Stroke = stroke;
+            SelectionEllipseOutline.Stroke = stroke;
+            FreeformOutline.Stroke = stroke;
+            AnnotationFrame.BorderBrush = stroke;
+            foreach (var h in new[] { HandleNW, HandleN, HandleNE, HandleE, HandleSE, HandleS, HandleSW, HandleW })
+                h.Stroke = stroke;
+        }
+
         private void OnOverlayLoaded(object sender, RoutedEventArgs e)
         {
             RefreshScaleFactors();
@@ -146,6 +175,9 @@ namespace Atlas.ScreenShot.Views
 
             Activate();
             Focus();
+
+            if (_autoLockLastRegion && TrySnapToLastCapturedRegion())
+                return;
 
             if (_mode == CaptureMode.FullScreen)
             {
@@ -383,18 +415,36 @@ namespace Atlas.ScreenShot.Views
 
         private void CopyHoverColor_Click(object sender, RoutedEventArgs e)
         {
-            try
-            {
-                Clipboard.SetText(_lastPixelHex);
+            if (ClipboardHelper.TrySetText(_lastPixelHex))
                 TxtModeHint.Text = Loc.Format("ColorPicker_Copied", _lastPixelHex);
-            }
-            catch { }
+        }
+
+        private void HudLastRegion_Click(object sender, RoutedEventArgs e)
+        {
+            TrySnapToLastCapturedRegion();
+        }
+
+        private bool TrySnapToLastCapturedRegion()
+        {
+            var last = App.CurrentApp?.LastCapturedLogicalRect ?? Rect.Empty;
+            if (last.IsEmpty || last.Width < 10 || last.Height < 10) return false;
+
+            double x = Math.Max(0, Math.Min(LogicalViewportWidth - 16, last.X));
+            double y = Math.Max(0, Math.Min(LogicalViewportHeight - 16, last.Y));
+            double w = Math.Max(16, Math.Min(LogicalViewportWidth - x, last.Width));
+            double h = Math.Max(16, Math.Min(LogicalViewportHeight - y, last.Height));
+            _mode = CaptureMode.Region;
+            SyncModeButtons();
+            LockSelection(new Rect(x, y, w, h));
+            return true;
         }
 
         private void Reselect_Click(object sender, RoutedEventArgs e)
         {
             _selectionLocked = false;
             _isSelecting = false;
+            _activeResizeHandle = null;
+            HandlesCanvas.IsHitTestVisible = false;
             _freeformPoints.Clear();
             Cursor = Cursors.Cross;
 
@@ -441,8 +491,8 @@ namespace Atlas.ScreenShot.Views
             SetHandlesVisibility(Visibility.Visible);
             void Place(FrameworkElement h, double cx, double cy)
             {
-                Canvas.SetLeft(h, cx - 4.5);
-                Canvas.SetTop(h, cy - 4.5);
+                Canvas.SetLeft(h, cx - 5.5);
+                Canvas.SetTop(h, cy - 5.5);
             }
             Place(HandleNW, rect.Left, rect.Top);
             Place(HandleN, rect.Left + rect.Width / 2.0, rect.Top);
@@ -454,9 +504,72 @@ namespace Atlas.ScreenShot.Views
             Place(HandleW, rect.Left, rect.Top + rect.Height / 2.0);
         }
 
+        private void ResizeHandle_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (!_selectionLocked || !(sender is FrameworkElement handle)) return;
+            _activeResizeHandle = handle.Tag?.ToString();
+            if (string.IsNullOrEmpty(_activeResizeHandle)) return;
+
+            _resizeOriginalRect = _selectedLogicalRect;
+            _resizeStartPoint = e.GetPosition(RootGrid);
+            handle.CaptureMouse();
+            e.Handled = true;
+        }
+
+        private void ApplyLockedCropAdjustment(Rect newRect)
+        {
+            double clampedX = Math.Max(0, Math.Min(LogicalViewportWidth - 16, newRect.X));
+            double clampedY = Math.Max(0, Math.Min(LogicalViewportHeight - 16, newRect.Y));
+            double clampedW = Math.Max(16, Math.Min(LogicalViewportWidth - clampedX, newRect.Width));
+            double clampedH = Math.Max(16, Math.Min(LogicalViewportHeight - clampedY, newRect.Height));
+            var adjusted = new Rect(clampedX, clampedY, clampedW, clampedH);
+
+            double dx = _selectedLogicalRect.X - adjusted.X;
+            double dy = _selectedLogicalRect.Y - adjusted.Y;
+            _selectedLogicalRect = adjusted;
+
+            var physRect = MultiMonitorHelper.LogicalToBitmapCropRect(
+                adjusted, _screen.VirtualWidth, _screen.VirtualHeight, _scaleX, _scaleY);
+
+            var existingItems = AnnotCanvas.GetItemsSnapshot();
+            int nextStep = AnnotCanvas.StepCounter.NextNumber;
+
+            BitmapSource wpfCropped;
+            using (var croppedBmp = ScreenCaptureService.CropBitmap(_screen.PhysicalBitmap, physRect, _mode, null))
+                wpfCropped = ScreenCaptureService.ToBitmapSource(croppedBmp);
+
+            ShowSelectionPreview(adjusted);
+            AnnotCanvas.SetBaseImage(wpfCropped, _initialStepStart);
+            AnnotCanvas.Width = adjusted.Width;
+            AnnotCanvas.Height = adjusted.Height;
+
+            foreach (var item in existingItems)
+            {
+                item.Offset(dx, dy);
+                AnnotCanvas.AddItemProgrammatically(item);
+            }
+            AnnotCanvas.SetNextStepNumber(nextStep);
+
+            Canvas.SetLeft(AnnotationFrame, adjusted.X - 1.75);
+            Canvas.SetTop(AnnotationFrame, adjusted.Y - 1.75);
+            PositionFloatingToolbar(adjusted);
+        }
+
         private void OnOverlayMouseDown(object sender, MouseButtonEventArgs e)
         {
-            if (_selectionLocked) return;
+            if (_selectionLocked)
+            {
+                if ((Keyboard.Modifiers & ModifierKeys.Alt) == ModifierKeys.Alt &&
+                    _mode != CaptureMode.Circular && _mode != CaptureMode.Freeform)
+                {
+                    _isPanningLockedCrop = true;
+                    _resizeOriginalRect = _selectedLogicalRect;
+                    _resizeStartPoint = e.GetPosition(RootGrid);
+                    CaptureMouse();
+                    e.Handled = true;
+                }
+                return;
+            }
             if (IsClickInsideElement(TopModeBar, e)) return;
 
             RefreshScaleFactors();
@@ -498,7 +611,35 @@ namespace Atlas.ScreenShot.Views
 
         private void OnOverlayMouseMove(object sender, MouseEventArgs e)
         {
-            if (_selectionLocked) return;
+            if (_selectionLocked)
+            {
+                if (_isPanningLockedCrop && e.LeftButton == MouseButtonState.Pressed)
+                {
+                    Point cur = e.GetPosition(RootGrid);
+                    double dx = cur.X - _resizeStartPoint.X;
+                    double dy = cur.Y - _resizeStartPoint.Y;
+                    ApplyLockedCropAdjustment(new Rect(_resizeOriginalRect.X + dx, _resizeOriginalRect.Y + dy, _resizeOriginalRect.Width, _resizeOriginalRect.Height));
+                    return;
+                }
+                if (!string.IsNullOrEmpty(_activeResizeHandle) && e.LeftButton == MouseButtonState.Pressed)
+                {
+                    Point cur = e.GetPosition(RootGrid);
+                    double dx = cur.X - _resizeStartPoint.X;
+                    double dy = cur.Y - _resizeStartPoint.Y;
+                    double left = _resizeOriginalRect.Left;
+                    double top = _resizeOriginalRect.Top;
+                    double right = _resizeOriginalRect.Right;
+                    double bottom = _resizeOriginalRect.Bottom;
+
+                    if (_activeResizeHandle.Contains("W")) left = Math.Min(right - 16, left + dx);
+                    if (_activeResizeHandle.Contains("E")) right = Math.Max(left + 16, right + dx);
+                    if (_activeResizeHandle.Contains("N")) top = Math.Min(bottom - 16, top + dy);
+                    if (_activeResizeHandle.Contains("S")) bottom = Math.Max(top + 16, bottom + dy);
+
+                    ApplyLockedCropAdjustment(new Rect(new Point(left, top), new Point(right, bottom)));
+                }
+                return;
+            }
             RefreshScaleFactors();
             Point pos = e.GetPosition(RootGrid);
 
@@ -556,6 +697,13 @@ namespace Atlas.ScreenShot.Views
 
         private void OnOverlayMouseUp(object sender, MouseButtonEventArgs e)
         {
+            if (_selectionLocked && (_isPanningLockedCrop || !string.IsNullOrEmpty(_activeResizeHandle)))
+            {
+                _isPanningLockedCrop = false;
+                _activeResizeHandle = null;
+                Mouse.Capture(null);
+                return;
+            }
             if (!_isSelecting || _selectionLocked) return;
             _isSelecting = false;
             ReleaseMouseCapture();
@@ -677,16 +825,24 @@ namespace Atlas.ScreenShot.Views
 
         private void UpdateLoupe(Point pos)
         {
-            if (_screen.PhysicalBitmap == null) return;
+            if (!_showLoupe || _screen.WpfBitmap == null)
+            {
+                if (LoupeCard != null) LoupeCard.Visibility = Visibility.Collapsed;
+                return;
+            }
             int px = Math.Max(0, Math.Min(_screen.VirtualWidth - 1, (int)Math.Round(pos.X * _scaleX)));
             int py = Math.Max(0, Math.Min(_screen.VirtualHeight - 1, (int)Math.Round(pos.Y * _scaleY)));
 
             try
             {
-                var pixel = _screen.PhysicalBitmap.GetPixel(px, py);
-                _lastPixelHex = $"#{pixel.R:X2}{pixel.G:X2}{pixel.B:X2}";
-                LoupeColorDot.Background = new SolidColorBrush(Color.FromRgb(pixel.R, pixel.G, pixel.B));
-                TxtLoupeHex.Text = _lastPixelHex;
+                if (_screen.TrySamplePixel(px, py, out byte r, out byte g, out byte b))
+                {
+                    _lastPixelHex = $"#{r:X2}{g:X2}{b:X2}";
+                    var dotBrush = new SolidColorBrush(Color.FromRgb(r, g, b));
+                    dotBrush.Freeze();
+                    LoupeColorDot.Background = dotBrush;
+                    TxtLoupeHex.Text = _lastPixelHex;
+                }
                 TxtLoupeCoords.Text = $"{px}, {py}";
 
                 int half = 8;
@@ -714,6 +870,11 @@ namespace Atlas.ScreenShot.Views
         private void UpdateCrosshairGuides(Point pos)
         {
             if (CrosshairH == null || CrosshairV == null) return;
+            if (!_showCrosshair)
+            {
+                HideCrosshairGuides();
+                return;
+            }
             var monRect = MultiMonitorHelper.GetMonitorLogicalBoundsForPoint(
                 pos, _screen.Monitors, _screen.VirtualLeft, _screen.VirtualTop, _scaleX, _scaleY,
                 LogicalViewportWidth, LogicalViewportHeight, out _);
@@ -795,6 +956,7 @@ namespace Atlas.ScreenShot.Views
 
             _selectionLocked = true;
             _selectedLogicalRect = logicalRect;
+            HandlesCanvas.IsHitTestVisible = _mode != CaptureMode.Circular && _mode != CaptureMode.Freeform;
             Cursor = Cursors.Arrow;
 
             TopModeBar.Visibility = Visibility.Collapsed;
@@ -856,12 +1018,62 @@ namespace Atlas.ScreenShot.Views
         {
             if (e.Key == Key.Escape)
             {
+                if (InspectorToast != null && InspectorToast.Visibility == Visibility.Visible)
+                {
+                    InspectorToast.Visibility = Visibility.Collapsed;
+                    e.Handled = true;
+                    return;
+                }
                 Cancel_Click(null, null);
                 e.Handled = true;
             }
-            else if (!_selectionLocked && e.Key == Key.C)
+            else if (!_selectionLocked && Keyboard.Modifiers == ModifierKeys.None)
             {
-                CopyHoverColor_Click(null, null);
+                switch (e.Key)
+                {
+                    case Key.C:
+                        CopyHoverColor_Click(null, null);
+                        e.Handled = true;
+                        break;
+                    case Key.R:
+                        if (TrySnapToLastCapturedRegion()) e.Handled = true;
+                        break;
+                    case Key.L:
+                        _showLoupe = !_showLoupe;
+                        UpdateLoupe(GetCurrentCursorLogicalPosition());
+                        e.Handled = true;
+                        break;
+                    case Key.G:
+                        _showCrosshair = !_showCrosshair;
+                        UpdateCrosshairGuides(GetCurrentCursorLogicalPosition());
+                        e.Handled = true;
+                        break;
+                    case Key.O:
+                        if (!ConfigStore.Effective.DisableOcr)
+                        {
+                            ModeOcrBtn.IsChecked = !(ModeOcrBtn.IsChecked == true);
+                            ModeOcr_Click(ModeOcrBtn, new RoutedEventArgs());
+                            e.Handled = true;
+                        }
+                        break;
+                    case Key.D1: ModeSwitch_Click(ModeRegionBtn, new RoutedEventArgs()); e.Handled = true; break;
+                    case Key.D2: ModeSwitch_Click(ModeCircularBtn, new RoutedEventArgs()); e.Handled = true; break;
+                    case Key.D3: ModeSwitch_Click(ModeFreeformBtn, new RoutedEventArgs()); e.Handled = true; break;
+                    case Key.D4: ModeSwitch_Click(ModeWindowBtn, new RoutedEventArgs()); e.Handled = true; break;
+                    case Key.D5: ModeSwitch_Click(ModeMonitorBtn, new RoutedEventArgs()); e.Handled = true; break;
+                    case Key.D6: ModeSwitch_Click(ModeFullBtn, new RoutedEventArgs()); e.Handled = true; break;
+                }
+            }
+            else if (_selectionLocked && (e.Key == Key.Left || e.Key == Key.Right || e.Key == Key.Up || e.Key == Key.Down) && !(Keyboard.FocusedElement is TextBox))
+            {
+                double step = (Keyboard.Modifiers & ModifierKeys.Control) != 0 ? 10.0 : 1.0;
+                bool resize = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+                var r = _selectedLogicalRect;
+                if (e.Key == Key.Left) r = resize ? new Rect(r.X, r.Y, Math.Max(16, r.Width - step), r.Height) : new Rect(r.X - step, r.Y, r.Width, r.Height);
+                else if (e.Key == Key.Right) r = resize ? new Rect(r.X, r.Y, r.Width + step, r.Height) : new Rect(r.X + step, r.Y, r.Width, r.Height);
+                else if (e.Key == Key.Up) r = resize ? new Rect(r.X, r.Y, r.Width, Math.Max(16, r.Height - step)) : new Rect(r.X, r.Y - step, r.Width, r.Height);
+                else if (e.Key == Key.Down) r = resize ? new Rect(r.X, r.Y, r.Width, r.Height + step) : new Rect(r.X, r.Y + step, r.Width, r.Height);
+                ApplyLockedCropAdjustment(r);
                 e.Handled = true;
             }
             else if (_selectionLocked && e.Key == Key.Enter && !(Keyboard.FocusedElement is TextBox))
@@ -874,7 +1086,7 @@ namespace Atlas.ScreenShot.Views
                 Copy_Click(null, null);
                 e.Handled = true;
             }
-            else if (_selectionLocked && e.Key == Key.S && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
+            else if (_selectionLocked && e.Key == Key.S && (Keyboard.Modifiers & ModifierKeys.Control) != 0 && !ConfigStore.Effective.DisableSaveToDisk)
             {
                 Save_Click(null, null);
                 e.Handled = true;
@@ -913,6 +1125,14 @@ namespace Atlas.ScreenShot.Views
                     case Key.S: SelectToolButton(BtnStep, AnnotationTool.StepMarker); e.Handled = true; break;
                     case Key.O:
                         if (!ConfigStore.Effective.DisableOcr) { Ocr_Click(null, null); e.Handled = true; }
+                        break;
+                    case Key.Q:
+                        if (!ConfigStore.Effective.DisableQrScanner) { Qr_Click(null, null); e.Handled = true; }
+                        break;
+                    case Key.Delete:
+                    case Key.Back:
+                        AnnotCanvas.DeleteSelected();
+                        e.Handled = true;
                         break;
                 }
             }
@@ -996,7 +1216,7 @@ namespace Atlas.ScreenShot.Views
                 }
                 else
                 {
-                    try { Clipboard.SetText(text); } catch { }
+                    ClipboardHelper.TrySetText(text);
                     ShowInspectorToast(Loc.Get("Editor_OcrCopied"), text);
                 }
             }
@@ -1017,7 +1237,7 @@ namespace Atlas.ScreenShot.Views
             else
             {
                 string joined = string.Join(Environment.NewLine, codes);
-                try { Clipboard.SetText(joined); } catch { }
+                ClipboardHelper.TrySetText(joined);
                 ShowInspectorToast(Loc.Get("Editor_QrCopied"), joined);
             }
         }
@@ -1031,12 +1251,8 @@ namespace Atlas.ScreenShot.Views
 
         private void CopyInspectorText_Click(object sender, RoutedEventArgs e)
         {
-            try
-            {
-                if (!string.IsNullOrWhiteSpace(TxtInspectorBody.Text))
-                    Clipboard.SetText(TxtInspectorBody.Text);
-            }
-            catch { }
+            if (!string.IsNullOrWhiteSpace(TxtInspectorBody.Text))
+                ClipboardHelper.TrySetText(TxtInspectorBody.Text);
         }
 
         private void CloseInspector_Click(object sender, RoutedEventArgs e)
@@ -1060,6 +1276,7 @@ namespace Atlas.ScreenShot.Views
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
+            if (ConfigStore.Effective.DisableSaveToDisk) return;
             var img = AnnotCanvas.ExportRenderedBitmap();
             var dlg = new SaveFileDialog
             {

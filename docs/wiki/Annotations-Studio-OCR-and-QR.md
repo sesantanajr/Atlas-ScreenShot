@@ -14,10 +14,11 @@ Release your mouse after selecting an area to launch the **Floating Studio Annot
 
 ## Row 1 — Annotation Tools & Smart Actions
 
-### Focus & Privacy (Native SkiaSharp)
-- **Select / Move:** select, drag, or reposition any placed arrow, shape, step badge, or text label.
-- **Spotlight / Dim (`Esmaecer`):** draw one or more bright focus windows while smoothly dimming everything outside them.
-- **Gaussian Blur (`SkiaSharp`):** real hardware-quality `SKImageFilter.CreateBlur` to redact API tokens, passwords, Tenant IDs, and PII.
+### Focus, Privacy & 1:1 High-DPI Precision (`v1.2.3`)
+- **True 1:1 Physical Pixel Scaling (`100%–250%` DPI):** in `v1.2.3`, logical WPF canvas coordinates map seamlessly to physical bitmap pixels — ensuring razor-sharp blurs, spotlights, arrows, and callouts on 4K monitors and 125%/150%/200% DPI Windows laptops.
+- **Select / Move / Delete:** select, drag, or reposition any placed arrow, shape, step badge, or text label (`Delete` or `Backspace` removes the selected item; hold `Alt + Drag` to pan a locked crop rectangle).
+- **Spotlight / Dim (`Esmaecer`):** draw one or more bright focus windows while smoothly dimming everything outside them (default dim opacity configurable by user or ADMX policy).
+- **Gaussian Blur (`SkiaSharp`):** real hardware-quality `SKImageFilter.CreateBlur` to redact API tokens, passwords, Tenant IDs, and PII (strength configurable and enforceable via ADMX).
 - **Mosaic Pixelate:** clean blocky redaction for sensitive regions.
 
 ### Vector Drawing & Pixel Ruler (`px`)
@@ -35,9 +36,9 @@ Click **`1·2`** to drop auto-incrementing numbered callouts:
 
 ### Smart Actions (Right Side of Dock)
 - **Reselect (`Ctrl+R`)** · **Undo (`Ctrl+Z`)** · **Redo (`Ctrl+Y`)**
-- **OCR:** extracts all readable text directly to the clipboard.
-- **QR Scan:** decodes QR codes, URLs, and barcodes offline and copies results to the clipboard.
-- **Pin to Screen:** floats the capture as an always-on-top card (scroll **mouse wheel** to change opacity, drag to move, double-click to close).
+- **OCR (`O`):** extracts all readable text directly to the clipboard.
+- **QR Scan (`Q`):** decodes QR codes, URLs, and barcodes offline and copies results to the clipboard (can be disabled via ADMX policy `DisableQrScanner`).
+- **Pin to Screen:** floats the capture as an always-on-top card — in `v1.2.3`, use **`Ctrl + MouseWheel`** for smooth scale zoom (`50%–250%`), **mouse wheel** for opacity (`25%–100%`), **`O`** (or right-click context menu) for instant Quick OCR straight from any pinned card, and `PNG`/`WebP`/`JPEG` export (automatically hidden under DLP `DisableSaveToDisk`).
 - **Studio Editor:** opens the full standalone Studio Editor window.
 - **Save (`Ctrl+S`)** (`PNG`, `WebP`, `JPEG`, `BMP`) · **Copy (`Enter`)** · **Cancel (`Esc`)**
 
@@ -52,7 +53,7 @@ Click **`1·2`** to drop auto-incrementing numbered callouts:
 > [!TIP]
 > Need to extract text from a locked dialog, PDF, or video? Press **`Ctrl+Shift+O`** (or click **Screen OCR** in the Hub / **OCR** in the Capture HUD) and drag over any text to copy it offline in `< 60 ms`! Already copied an image? Press **`Ctrl+V`** in the Hub to polish it straight inside **Atlas Studio**!
 
-Inside the frameless Atlas Studio, combine live **Zoom (`- / 100% / +`)**, **Studio Gradient Backdrops**, and the non-blocking **inline OCR / QR Inspector Drawer**:
+Inside the frameless Atlas Studio (`v1.2.3`), toggle **`S` / `M` / `L`** stroke weights right in the top toolbar, combine smooth **`Ctrl + MouseWheel`** canvas zoom (`- / 100% / +`), **Studio Gradient Backdrops**, and single-key **`O`** (OCR) / **`Q`** (QR) shortcuts for the non-blocking **inline OCR / QR Inspector Drawer**:
 
 | Option | Choices |
 | --- | --- |

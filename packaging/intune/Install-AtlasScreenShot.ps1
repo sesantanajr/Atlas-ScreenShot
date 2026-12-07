@@ -20,6 +20,24 @@ param(
     [int]$AutoStart = 1,
     [ValidateSet(0, 1)]
     [int]$ReplacePrintScreen = 1,
+    [ValidateSet(0, 1, 2)]
+    [int]$ProtectionProfile = 0,
+    [ValidateSet(0, 1)]
+    [int]$PreventExit = 0,
+    [ValidateSet(0, 1)]
+    [int]$AlwaysShowTray = 1,
+    [ValidateSet(0, 1)]
+    [int]$ForcePrintScreen = 0,
+    [ValidateSet(0, 1)]
+    [int]$InterceptWinShiftS = 0,
+    [ValidateSet(0, 1)]
+    [int]$LockHotkeys = 0,
+    [ValidateSet(0, 1)]
+    [int]$DisableSaveToDisk = 0,
+    [ValidateSet(0, 1)]
+    [int]$DisableQr = 0,
+    [ValidateRange(50, 100)]
+    [int]$JpegQuality = 94,
     [ValidateSet("Annotate", "QuickCopy", "QuickSaveAndCopy", "OpenStudio")]
     [string]$Workflow = "Annotate",
     [string]$CompanyName = "",
@@ -52,6 +70,15 @@ $argsList = @(
     "ACCENT=$cleanAccent",
     "CAPTUREMODE=$CaptureMode",
     "DELAYSECONDS=$DelaySeconds",
+    "PROTECTIONPROFILE=$ProtectionProfile",
+    "PREVENTEXIT=$PreventExit",
+    "ALWAYSSHOWTRAY=$AlwaysShowTray",
+    "FORCEPRINTSCREEN=$ForcePrintScreen",
+    "INTERCEPTWINSHIFTS=$InterceptWinShiftS",
+    "LOCKHOTKEYS=$LockHotkeys",
+    "DISABLESAVETODISK=$DisableSaveToDisk",
+    "DISABLEQR=$DisableQr",
+    "JPEGQUALITY=$JpegQuality",
     "WORKFLOW=$Workflow"
 )
 if (-not [string]::IsNullOrWhiteSpace($CompanyName)) { $argsList += "COMPANYNAME=`"$CompanyName`"" }

@@ -10,18 +10,20 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.2/Atlas-ScreenShot-1.2.2-x64.msi"><img src="docs/assets/download-msi-en.svg" alt="Download Atlas ScreenShot 1.2.2 — Windows x64 MSI" width="360"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-x64.msi"><img src="docs/assets/download-msi-en.svg" alt="Download Atlas ScreenShot 1.2.3 — Windows x64 MSI" width="272"></a>
   &nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki"><img src="docs/assets/open-wiki-en.svg" alt="Open Atlas ScreenShot Wiki and User Manual" width="340"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip"><img src="docs/assets/download-admx-en.svg" alt="Download ADMX/ADML Policies 1.2.3 — 50 Intune &amp; GPO Policies" width="265"></a>
+  &nbsp;
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki"><img src="docs/assets/open-wiki-en.svg" alt="Open Atlas ScreenShot Wiki and User Manual" width="258"></a>
 </p>
 
 <p align="center">
   <a href="#explore-the-experience">Explore the Experience</a> ·
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki"><b>Wiki &amp; User Manual</b></a> ·
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip"><b>Download ADMX/ADML (ZIP)</b></a> ·
   <a href="#shortcuts-and-quick-start">Shortcuts</a> ·
-  <a href="#installation-and-auto-updates">Silent Install &amp; Auto-Update</a> ·
-  <a href="#microsoft-intune-deployment">Microsoft Intune &amp; 36 ADMX</a> ·
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/tag/v1.2.2">Release Notes (v1.2.2)</a>
+  <a href="#microsoft-intune-deployment">Microsoft Intune &amp; 50 ADMX</a> ·
+  <a href="CHANGELOG.md">Release Notes (v1.2.3)</a>
 </p>
 
 <p align="center">
@@ -30,29 +32,29 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0EA5E9?style=flat-square" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/.NET%208-Self--Contained-6366F1?style=flat-square" alt="Self-Contained .NET 8">
-  <img src="https://img.shields.io/badge/Intune-MSI%20%2B%2036%20ADMX-D99B26?style=flat-square" alt="Microsoft Intune MSI + 36 ADMX">
+  <img src="https://img.shields.io/badge/Intune-MSI%20%2B%2050%20ADMX-D99B26?style=flat-square" alt="Microsoft Intune MSI + 50 ADMX">
 </p>
 
 <p align="center">
-  <img src="docs/assets/metrics-en.svg" alt="Atlas ScreenShot v1.2.2 Key Capabilities" width="100%">
+  <img src="docs/assets/metrics-en.svg" alt="Atlas ScreenShot v1.2.3 Key Capabilities" width="100%">
 </p>
 
 ---
 
-## Engineered for everyday speed, laptops &amp; enterprise customization
+## Engineered for everyday speed, laptops &amp; enterprise governance
 
-**Atlas ScreenShot v1.2.2** delivers a sleek, minimalist command hub (`960×620`) paired with a rock-solid **Hybrid Win32 `RegisterHotKey` + `WH_KEYBOARD_LL`** capture engine. Press `PrintScreen` (or laptop `Fn+Print` / `Ctrl+Fn+Print`, even over elevated Admin windows like `gpedit.msc` or Task Manager), extract text directly from your screen (`Ctrl+Shift+O`), drag recent thumbnails straight into Teams, Slack, or Email, polish screenshots in **Frameless Atlas Studio**, or customize company branding, logo, and IT Helpdesk links via **36 live-reloading ADMX/ADML policies**.
+**Atlas ScreenShot v1.2.3** delivers a refined minimalist command hub (`960×620`) for **both personal productivity and enterprise fleets**, paired with an upgraded **Hybrid Win32 `RegisterHotKey` + Dedicated `WH_KEYBOARD_LL`** capture engine, **true anti-termination persistence via a detached `AtlasGuardian.exe` host (~150ms)**, and **permanent taskbar tray visibility (never vanishing into Hidden Icons)**. Press `PrintScreen` (or laptop `Fn+Print` / firmware `Win+Shift+S`, even over elevated Admin windows), fine-tune crops with **8 interactive resize handles**, repeat your **Last Area (`Ctrl+Shift+R`)**, extract text via offline OCR (`Ctrl+Shift+O`), or govern fleets via **50 live-reloading ADMX/ADML policies (including Kiosk &amp; DLP Clipboard-Only modes)**.
 
-| Hybrid PrintScreen &amp; Laptop Engine | Minimalist Hub &amp; Frameless Studio | Enterprise Customization (36 ADMX) |
+| Hybrid PrintScreen &amp; Laptop Engine | Minimalist Hub &amp; Frameless Studio | `AtlasGuardian` &amp; Governance (50 ADMX) |
 | --- | --- | --- |
-| **Dual-layer `Win32 RegisterHotKey` + `WH_KEYBOARD_LL`** works across UIPI over elevated Admin windows, handles `WM_KEYUP` / `VK_PRINT` / `SysRq` laptops (`Fn+Print`), broadcasts `WM_SETTINGCHANGE`, and recovers after Sleep. | Compact `960×620` top-nav Hub, **1-click Post-Capture Workflows** (*Annotate / Quick Copy / Save / Studio*), **Direct Screen OCR (`Ctrl+Shift+O`)**, **Drag-and-Drop Shelf**, Mica-Glass HUD, 132×132 Optical Loupe, **6 Studio Gradients** &amp; `WebP/PNG/JPEG/BMP`. | Self-contained `.NET 8 + SkiaSharp` MSI (~62 MB), **36 live-reloading ADMX/ADML policies** (`en-US`, `pt-BR`, `es-ES`), **Corporate Branding** (`CompanyName`, custom logo, IT Support button, `{company}` token), Watchdog persistence &amp; SHA-256 updates. |
+| **Dual-layer `Win32 RegisterHotKey` + Dedicated `WH_KEYBOARD_LL`** works across UIPI over elevated Admin windows, handles `WM_KEYUP` / `VK_PRINT` / `SysRq` &amp; `Win+Shift+S` firmware laptops (`Fn+Print`), broadcasts `WM_SETTINGCHANGE`, and recovers after Sleep. | Minimalist scroll-free `960×620` Hub, **8 interactive crop handles**, **Repeat Last Region (`R`)**, **Direct Screen OCR (`Ctrl+Shift+O`)**, **Drag-and-Drop Shelf**, Mica-Glass HUD, 132×132 Optical Loupe, **6 Studio Gradients** &amp; `WebP/PNG/JPEG/BMP`. | Self-contained `.NET 8 + SkiaSharp` MSI (~64 MB), **50 live-reloading ADMX/ADML policies** (`en-US`, `pt-BR`, `es-ES`), detached **`AtlasGuardian.exe`** (`CREATE_BREAKAWAY_FROM_JOB` + DACL + OS Task), **Kiosk Mode (`EnforcedLockedUi`)**, **DLP (`DisableSaveToDisk`)** &amp; HTTPS SHA-256 updates. |
 
 ---
 
 <a id="explore-the-experience"></a>
 ## Explore the experience
 
-Every screenshot below is rendered directly from the compiled Windows `v1.2.2` executable during CI. Click any image to view full resolution.
+Every screenshot below is rendered directly from the compiled Windows `v1.2.3` executable during CI. Click any image to view full resolution.
 
 ### 01 · Redesigned Minimalist Command Hub (Dark &amp; Light)
 
@@ -90,7 +92,7 @@ Annotate immediately on the frozen screen (with single-key accelerators `A` Arro
 
 ### 04 · Hybrid PrintScreen Engine (Desktop, Laptop `Fn+Print` &amp; UIPI) &amp; Clean Settings
 
-Built to work reliably across personal desktops, compact laptops, and managed workstations: **Win32 `RegisterHotKey` + `WH_KEYBOARD_LL` (`WM_KEYUP` / `VK_PRINT` / `SysRq`)**, 1-click **Desktop (`PrintScreen`)** and **Laptop (`Ctrl+Shift+S / F12`)** keyboard profiles, clean horizontal preference rows, and `PNG / WebP / JPEG / BMP` output rules.
+Built to work reliably across personal desktops, modern laptops, and managed workstations: **Win32 `RegisterHotKey` + Dedicated STA `WH_KEYBOARD_LL` (`WM_KEYUP` / `VK_PRINT` / `SysRq` / `Win+Shift+S`)**, 3 1-click keyboard presets (**Desktop `PrintScreen`**, **Modern Laptop `Fn + PrintScreen`**, and **Compact `Ctrl+Shift+S / F12`**), Live Key Tester, `WebP/JPEG` quality slider (`50–100%`), and `PNG / WebP / JPEG / BMP` output rules.
 
 <table>
   <tr>
@@ -103,7 +105,7 @@ Built to work reliably across personal desktops, compact laptops, and managed wo
 
 ### 05 · Enterprise Branding via ADMX/ADML, Governance &amp; Guided Setup
 
-Organizations can optionally white-label and govern Atlas ScreenShot via **36 live-reloading ADMX/ADML policies** (reloaded every 5s — zero restart required): inject company name, custom PNG/ICO logo, a 1-click **IT Support / Helpdesk** button, `{company}` filename/watermark tokens, enforced workflows, Watchdog persistence, or hide GitHub updates when managed exclusively through Intune.
+Organizations can white-label, harden, and govern Atlas ScreenShot via **50 live-reloading ADMX/ADML policies (`v1.2.3`)** (reloaded every 5s — zero restart required): inject company name, custom PNG/ICO logo, a 1-click **IT Support / Helpdesk** button, `{company}` filename/watermark tokens, detached **`AtlasGuardian.exe`** self-healing persistence, **Kiosk UI Lock (`EnforcedLockedUi`)**, **DLP Clipboard-Only mode (`DisableSaveToDisk`)**, or hide GitHub updates when managed exclusively through Intune.
 
 <table>
   <tr>
@@ -113,7 +115,7 @@ Organizations can optionally white-label and govern Atlas ScreenShot via **36 li
 </table>
 
 <details>
-<summary><b>View Interactive Setup Wizard (v1.2.2)</b></summary>
+<summary><b>View Interactive Setup Wizard (v1.2.3)</b></summary>
 <br>
 <a href="docs/screenshots/installer-wizard.png"><img src="docs/screenshots/installer-wizard.png" alt="Interactive Setup Completion Wizard" width="620"></a>
 </details>
@@ -123,7 +125,7 @@ Organizations can optionally white-label and govern Atlas ScreenShot via **36 li
 <a id="shortcuts-and-quick-start"></a>
 ## Get started in three steps &amp; keyboard shortcuts
 
-1. **Install:** Click **Download MSI 1.2.2** above and complete the guided wizard (or extract the portable ZIP).
+1. **Install:** Click **Download MSI 1.2.3** above and complete the guided wizard (or extract the portable ZIP).
 2. **Capture or Extract Text:** Press **`PrintScreen`** (`Fn+Print` on laptops) to capture, or **`Ctrl+Shift+O`** to drag over any text on screen and copy it via offline WinRT OCR.
 3. **Deliver:** Annotate (`A`, `R`, `B`, `S`), hold **`Ctrl`** on mouse release for instant 1-step copy, press **`Enter`** to copy, **`Ctrl+S`** to save, or drag thumbnails straight into Teams, Slack, or Email.
 
@@ -134,7 +136,7 @@ Organizations can optionally white-label and govern Atlas ScreenShot via **36 li
 | --- | --- | --- |
 | Primary capture (default mode) | `PrintScreen` (`Fn+Print` / `Shift+Print`) | Global (Win32 HotKey + Hook) |
 | Direct Screen Text Extraction (Offline OCR) | `Ctrl+Shift+O` | Global |
-| Rectangular / Circular area capture | `Ctrl+Shift+S` · `Ctrl+Shift+C` | Global |
+| Rectangular / Circular / Freeform / Repeat Last Region | `Ctrl+Shift+S` · `Ctrl+Shift+C` · `Ctrl+Shift+L` · `Ctrl+Shift+R` | Global |
 | Window / Single Monitor / All Screens | `Alt+PrintScreen` · `Ctrl+Alt+PrintScreen` · `Ctrl+PrintScreen` | Global |
 | Delayed capture / Color Picker / Open Hub | `Ctrl+Shift+D` · `Ctrl+Shift+P` · `Ctrl+Shift+A` | Global |
 | Paste clipboard image into Atlas Studio | `Ctrl+V` | Command Hub |
@@ -149,7 +151,7 @@ Organizations can optionally white-label and govern Atlas ScreenShot via **36 li
 
 <a id="installation-and-auto-updates"></a>
 <a id="microsoft-intune-deployment"></a>
-## 06 · Enterprise deployment — Microsoft Intune &amp; 36 ADMX policies
+## 06 · Enterprise deployment — Microsoft Intune &amp; 50 ADMX policies
 
 ```mermaid
 flowchart LR
@@ -160,11 +162,11 @@ flowchart LR
 ```
 
 ```powershell
-# Silent per-machine MSI install with optional Enterprise Branding (Intune LOB / Win32 / SCCM)
-msiexec /i Atlas-ScreenShot-1.2.2-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=en-US THEME=Dark ACCENT=4F6BF6 WORKFLOW=Annotate COMPANYNAME="Contoso Enterprise" SUPPORTLABEL="IT Support" SUPPORTURL="https://support.contoso.com" ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
+# Silent per-machine MSI install with AtlasGuardian & Enterprise Branding (Intune LOB / Win32 / SCCM)
+msiexec /i Atlas-ScreenShot-1.2.3-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 FORCEPRINTSCREEN=1 INTERCEPTWINSHIFTS=1 ALWAYSSHOWTRAY=1 PROTECTIONPROFILE=2 DEFAULTLANG=en-US THEME=Dark ACCENT=4F6BF6 WORKFLOW=Annotate COMPANYNAME="Contoso Enterprise" SUPPORTLABEL="IT Support" SUPPORTURL="https://support.contoso.com" ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1 PROTECTDACL=1
 
 # Interactive upgrade with clean progress bar
-msiexec /i Atlas-ScreenShot-1.2.2-x64.msi /passive /norestart
+msiexec /i Atlas-ScreenShot-1.2.3-x64.msi /passive /norestart
 
 # Silent SHA-256 verified update & JSON health diagnostics (Intune Proactive Remediations)
 AtlasScreenShot.exe --update --silent
@@ -173,23 +175,23 @@ AtlasScreenShot.exe --status
 
 | Deployment Channel | Included Files &amp; Usage |
 | --- | --- |
-| **Intune LOB (MSI)** | Upload `Atlas-ScreenShot-1.2.2-x64.msi` with silent properties (`AUTOSTART`, `REPLACEPRINTSCREEN`, `COMPANYNAME`, `SUPPORTURL`, `WORKFLOW`, `PREVENTEXIT`, `ENABLEWATCHDOG`, `PROTECTDACL`) |
+| **Intune LOB (MSI)** | Upload [`Atlas-ScreenShot-1.2.3-x64.msi`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-x64.msi) with silent properties (`AUTOSTART`, `REPLACEPRINTSCREEN`, `FORCEPRINTSCREEN`, `INTERCEPTWINSHIFTS`, `ALWAYSSHOWTRAY`, `PROTECTIONPROFILE`, `DISABLESAVETODISK`, `COMPANYNAME`, `SUPPORTURL`, `WORKFLOW`, `PREVENTEXIT`, `ENABLEWATCHDOG`, `PROTECTDACL`) |
 | **Intune Win32 (`.intunewin`)** | Wrapper scripts in [`packaging/intune/`](packaging/intune/) (`Install-AtlasScreenShot.ps1` with immediate interactive launch, `Uninstall-AtlasScreenShot.ps1`, `Detect-AtlasScreenShot.ps1`) |
-| **Intune Import ADMX / GPO** | **36 live-reloading policies** in [`packaging/admx/`](packaging/admx/) (`en-US`, `pt-BR`, `es-ES`) covering hybrid PrintScreen presets, laptop fallbacks, corporate branding, workflows, watermarks, OCR/Pin, updates &amp; anti-termination |
-| **Proactive Remediations** | `Detect-AtlasScreenShotHealth.ps1` + `Remediate-AtlasScreenShot.ps1` + optional OS-level `Register-AtlasGuardianScheduledTask.ps1` |
+| **Intune Import ADMX / GPO** | **[Download `Atlas-ScreenShot-1.2.3-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip)** (or browse [`packaging/admx/`](packaging/admx/)) — **50 live-reloading policies** (`en-US`, `pt-BR`, `es-ES`) covering `Pol_ProtectionProfile`, Kiosk Mode (`EnforcedLockedUi`), DLP (`DisableSaveToDisk`), hybrid PrintScreen/laptop presets, annotation/redaction defaults &amp; HTTPS updates |
+| **Proactive Remediations** | `Detect-AtlasScreenShotHealth.ps1` + `Remediate-AtlasScreenShot.ps1` + built-in OS-level `AtlasGuardian.exe` task (`Register-AtlasGuardianScheduledTask.ps1`) |
 
 ---
 
 ## Release deliverables &amp; documentation
 
-| Artifact | Purpose |
+| Artifact (Direct Download) | Purpose |
 | --- | --- |
-| **`Atlas-ScreenShot-1.2.2-x64.msi`** (~62 MB) | Complete self-contained x64 installer (`.NET 8 + SkiaSharp + ZXing + 36 ADMX/ADML`), WDAC/AppLocker compliant |
-| **`Atlas-ScreenShot-1.2.2-portable-x64.zip`** (~74 MB) | Single-file self-contained portable executable with built-in per-user installer (`--install`) |
-| **`Atlas-ScreenShot-1.2.2-admx-policies.zip`** | All 36 ADMX/ADML policy templates (`en-US`, `pt-BR`, `es-ES`) + Intune scripts &amp; guides |
-| **`SHA256SUMS.txt`** | Cryptographic SHA-256 verification manifest + GitHub build provenance attestation (`gh attestation verify`) |
+| **[`Atlas-ScreenShot-1.2.3-x64.msi`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-x64.msi)** (~64 MB) | Complete self-contained x64 installer (`.NET 8 + AtlasGuardian.exe + SkiaSharp + ZXing + 50 ADMX/ADML`), WDAC/AppLocker compliant |
+| **[`Atlas-ScreenShot-1.2.3-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip)** | All **50 ADMX/ADML policy templates (`v1.2.3`)** (`en-US`, `pt-BR`, `es-ES`) + Intune scripts &amp; deployment guides |
+| **[`Atlas-ScreenShot-1.2.3-portable-x64.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-portable-x64.zip)** (~76 MB) | Self-contained portable package (`AtlasScreenShot.exe` + `AtlasGuardian.exe`) with built-in per-user installer (`--install`) |
+| **[`SHA256SUMS.txt`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/SHA256SUMS.txt)** | Cryptographic SHA-256 verification manifest + GitHub build provenance attestation (`gh attestation verify`) |
 
-**Documentation Hub:** [Official Wiki &amp; User Manual](https://github.com/sesantanajr/Atlas-ScreenShot/wiki) · [Intune Deployment Guide](docs/INTUNE-DEPLOYMENT.md) · [36-Policy ADMX Reference](docs/GROUP-POLICY-ADMX.md) · [Changelog](CHANGELOG.md) · [Security Policy](SECURITY.md) · [Code Signing Policy](CODE_SIGNING_POLICY.md)
+**Documentation Hub:** [Official Wiki &amp; User Manual](https://github.com/sesantanajr/Atlas-ScreenShot/wiki) · [Download ADMX Policies (ZIP)](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip) · [Intune Deployment Guide](docs/INTUNE-DEPLOYMENT.md) · [50-Policy ADMX Reference](docs/GROUP-POLICY-ADMX.md) · [Changelog](CHANGELOG.md) · [Security Policy](SECURITY.md) · [Code Signing Policy](CODE_SIGNING_POLICY.md)
 
 ---
 

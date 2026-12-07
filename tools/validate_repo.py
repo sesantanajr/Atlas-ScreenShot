@@ -46,6 +46,12 @@ def check_localization() -> None:
                 if p0 != p1:
                     ERRORS.append(f"Placeholder mismatch for key '{k}' in {lang}: {p0} vs {p1}")
 
+    # Guard UI strings invariant tested in StabilityAndUiTests.UpdatesUi_Labels_DoNotIncludeIntune
+    for key in ("Nav_UpdatesIntune", "Updates_Title", "Updates_Subtitle", "Intune_CardTitle", "Intune_CardSubtitle"):
+        for lang, data in loaded.items():
+            if "intune" in data.get(key, "").lower():
+                ERRORS.append(f"Localization key '{key}' in {lang} must not contain 'Intune'")
+
     # Verify every {l:T Key} in XAML exists in Strings.pt-BR.json
     xaml_ref_rx = re.compile(r"\{l:T\s+([A-Za-z0-9_]+)\}")
     for xaml in (REPO / "src" / "AtlasScreenShot").rglob("*.xaml"):
@@ -61,9 +67,14 @@ def check_admx() -> None:
     root = ET.fromstring(raw)
     ns = {"p": "http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions"}
 
+    rev_rx = re.compile(r"^[0-9]{1,4}\.[0-9]{1,5}$")
+    admx_rev = root.attrib.get("revision", "")
+    if not rev_rx.match(admx_rev):
+        ERRORS.append(f"ADMX revision '{admx_rev}' violates Intune XSD versionType ([0-9]{{1,4}}\\.[0-9]{{1,5}})")
+
     policies = root.findall(".//p:policy", ns)
-    if len(policies) < 15:
-        ERRORS.append(f"Expected >= 15 ADMX policies, found {len(policies)}")
+    if len(policies) < 50:
+        ERRORS.append(f"Expected >= 50 ADMX policies in v1.2.3, found {len(policies)}")
 
     for pol in policies:
         key = pol.attrib.get("key", "")
@@ -90,6 +101,9 @@ def check_admx() -> None:
             ERRORS.append(f"Missing ADML: {adml_path}")
             continue
         adml_root = ET.fromstring(adml_path.read_text(encoding="utf-8"))
+        adml_rev = adml_root.attrib.get("revision", "")
+        if adml_rev != admx_rev:
+            ERRORS.append(f"ADML {lang} revision '{adml_rev}' does not match ADMX revision '{admx_rev}'")
         strings = {el.attrib.get("id", "") for el in adml_root.findall(".//p:string", ns)}
         pres_nodes = {el.attrib.get("id", ""): el for el in adml_root.findall(".//p:presentation", ns)}
 
@@ -107,7 +121,12 @@ def check_admx() -> None:
 
 
 def check_xaml_and_wix() -> None:
-    for path in list((REPO / "src" / "AtlasScreenShot").rglob("*.xaml")) + [REPO / "packaging" / "msi" / "AtlasScreenShot.wxs"]:
+    xml_targets = (
+        list((REPO / "src" / "AtlasScreenShot").rglob("*.xaml"))
+        + [REPO / "packaging" / "msi" / "AtlasScreenShot.wxs"]
+        + list((REPO / "docs" / "assets").glob("*.svg"))
+    )
+    for path in xml_targets:
         try:
             ET.fromstring(path.read_text(encoding="utf-8"))
         except ET.ParseError as exc:

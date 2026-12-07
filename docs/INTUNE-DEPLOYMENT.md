@@ -7,10 +7,10 @@ Atlas ScreenShot was built from day one for zero-touch enterprise deployment via
 ## Option A — Intune Line-of-Business (LOB) MSI App (Fastest)
 1. Download `Atlas-ScreenShot-<version>-x64.msi` from [GitHub Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest).
 2. In **Microsoft Intune admin center**, go to **Apps > Windows > Add > Line-of-business app**.
-3. Upload `Atlas-ScreenShot-1.2.2-x64.msi`.
-4. Set **Command-line arguments** (optional corporate defaults, including branding & anti-termination persistence):
+3. Upload `Atlas-ScreenShot-1.2.3-x64.msi`.
+4. Set **Command-line arguments** (optional corporate defaults, including branding, tray visibility & anti-termination persistence):
    ```text
-   /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 DEFAULTLANG=en-US THEME=Dark ACCENT=4F6BF6 CAPTUREMODE=Region WORKFLOW=Annotate COMPANYNAME="Contoso Enterprise" SUPPORTLABEL="IT Support" SUPPORTURL="https://support.contoso.com" DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1
+   /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 FORCEPRINTSCREEN=1 INTERCEPTWINSHIFTS=1 ALWAYSSHOWTRAY=1 PROTECTIONPROFILE=2 DEFAULTLANG=pt-BR THEME=Dark ACCENT=4F6BF6 CAPTUREMODE=Region WORKFLOW=Annotate COMPANYNAME="Contoso Enterprise" SUPPORTLABEL="Suporte TI" SUPPORTURL="https://support.contoso.com" DELAYSECONDS=0 ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1 PROTECTDACL=1 GUARDIANTASK=1
    ```
 5. Assign to your target device or user groups (**Required** or **Available**).
 
@@ -24,17 +24,17 @@ Atlas ScreenShot was built from day one for zero-touch enterprise deployment via
 
 ---
 
-## Option E — OS-Level Anti-Termination Guardian Scheduled Task (Optional Hardening)
-For environments where you want OS-level persistence in addition to the ADMX policies `PreventUserExit`, `EnableWatchdogGuardian`, and `ProtectProcessDacl`:
+## Option E — OS-Level Anti-Termination Guardian Scheduled Task (Built into MSI + Standalone Intune Script)
+Starting in `v1.2.3`, the MSI installer **automatically registers** `\AtlasScreenShot\AtlasScreenShot-Guardian` (invoking the dedicated headless `AtlasGuardian.exe --ensure-running` every 1 minute via language-neutral SID `S-1-5-32-545`), which silently activates whenever `ProtectionProfile=2`, `PreventUserExit=1`, or `EnableWatchdogGuardian=1` is pushed via ADMX/Intune. For Portable deployments or standalone remediation:
 1. In **Microsoft Intune admin center**, go to **Devices > Scripts and remediations > Platform scripts > Add > Windows 10 and later**.
 2. Upload [`packaging/intune/Register-AtlasGuardianScheduledTask.ps1`](../packaging/intune/Register-AtlasGuardianScheduledTask.ps1) running in **64-bit PowerShell** as **System**.
-3. This registers `\AtlasScreenShot\AtlasScreenShot-Guardian` with interactive user logon trigger and `RestartOnFailure` (`RestartCount=999`, every 1 minute). Standard users cannot disable it from Task Manager Startup.
+3. This registers `\AtlasScreenShot\AtlasScreenShot-Guardian` pointing to `AtlasGuardian.exe` with interactive user logon trigger, 1-minute repetition, and `RestartOnFailure` (`RestartCount=999`). Standard users cannot disable it from Task Manager Startup.
 
 ---
 
 ## Option B — Intune Win32 App (`.intunewin`) with Custom Wrapper
 Use the scripts in `packaging/intune/` when you prefer Win32 app delivery (recommended alongside Autopilot):
-1. Place `Atlas-ScreenShot-1.2.2-x64.msi`, `Install-AtlasScreenShot.ps1`, and `Uninstall-AtlasScreenShot.ps1` in a folder and package with `IntuneWinAppUtil.exe` (or [J365 IntunePSApp](https://github.com/sesantanajr/J365-IntunePSApp)).
+1. Place `Atlas-ScreenShot-1.2.3-x64.msi`, `Install-AtlasScreenShot.ps1`, and `Uninstall-AtlasScreenShot.ps1` in a folder and package with `IntuneWinAppUtil.exe` (or [J365 IntunePSApp](https://github.com/sesantanajr/J365-IntunePSApp)).
 2. **Install command:**
    ```powershell
    powershell.exe -ExecutionPolicy Bypass -File Install-AtlasScreenShot.ps1 -Language en-US -Theme Dark -Accent "#4F6BF6" -AutoStart 1 -ReplacePrintScreen 1 -CompanyName "Contoso Enterprise"
@@ -57,7 +57,7 @@ Use the scripts in `packaging/intune/` when you prefer Win32 app delivery (recom
 4. Create a new **Configuration Profile**:
    - **Platform:** Windows 10 and later
    - **Profile type:** Templates > **Imported Administrative templates (Preview)**
-5. Expand **Atlas ScreenShot (Jornada 365)** and configure all **36 ADMX policies**: hybrid PrintScreen & notebook shortcuts, corporate branding (`CompanyName`, `CustomLogoPath`, `CustomSupportUrl`), post-capture workflow (`Annotate` / `QuickCopy` / `QuickSaveAndCopy` / `OpenStudio`), default Studio backdrop, file naming pattern (`{company}`), save folder (`%OneDriveCommercial%\Pictures\Screenshots`), and `Enforced` vs `SeedDefaults` governance mode. Policies reload live within 5 seconds — no restart or reboot required.
+5. Expand **Atlas ScreenShot (Jornada 365)** and configure all **50 ADMX policies**: protection profiles (`Pol_ProtectionProfile`: `Standard`, `ManagedTray`, or `MaximumResilience` with detached `AtlasGuardian.exe`), permanent taskbar tray visibility (`AlwaysShowTrayIcon`), forced PrintScreen & notebook `Fn+Print` (`ForcePrintScreenKey`, `InterceptWinShiftS`, `LockHotkeys`, `PrimaryPrintHotkeyPreset`), custom shortcuts (`FreeformHotkey`, `RepeatLastRegionHotkey`), DLP clipboard-only mode (`Pol_DisableSaveToDisk`), annotation & redaction governance (`Pol_DefaultAnnotationStyle`, `Pol_PrivacyRedactionDefaults`, `Pol_DisableQrScanner`), JPEG/WebP quality (`Pol_JpegQuality`), corporate branding (`CompanyName`, `CustomLogoPath`, `CustomSupportUrl`, `TrayClickAction`), and `Enforced` vs `SeedDefaults` vs **`EnforcedLockedUi` (Concise Kiosk)** governance mode. Policies reload live within 5 seconds — no restart or reboot required.
 
 ---
 

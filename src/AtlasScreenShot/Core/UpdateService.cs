@@ -84,9 +84,12 @@ namespace Atlas.ScreenShot.Core
                 if (string.IsNullOrWhiteSpace(exePath)) return;
                 string dir = Path.GetDirectoryName(exePath);
                 if (string.IsNullOrEmpty(dir)) return;
-                foreach (var old in Directory.GetFiles(dir, "AtlasScreenShot.exe*.old"))
+                foreach (var pattern in new[] { "AtlasScreenShot.exe*.old", "AtlasGuardian.exe*.old" })
                 {
-                    try { File.Delete(old); } catch { }
+                    foreach (var old in Directory.GetFiles(dir, pattern))
+                    {
+                        try { File.Delete(old); } catch { }
+                    }
                 }
             }
             catch { }
@@ -172,6 +175,37 @@ namespace Atlas.ScreenShot.Core
             return (DateTime.UtcNow - lastUtc.ToUniversalTime()).TotalHours >= eff.UpdateCheckIntervalHours;
         }
 
+        /// <summary>
+        /// Validates a custom update source: allows either a clean GitHub "owner/repo" slug or an explicit HTTPS URL.
+        /// Rejects plain HTTP, file://, UNC, or script URIs to prevent MITM supply-chain tampering.
+        /// </summary>
+        public static bool TryResolveSafeUpdateEndpoint(string rawCustomUrl, out string repoSlug, out string repoBaseUrl)
+        {
+            repoSlug = DefaultRepoSlug;
+            repoBaseUrl = $"https://github.com/{DefaultRepoSlug}";
+            if (string.IsNullOrWhiteSpace(rawCustomUrl)) return true;
+
+            string custom = rawCustomUrl.Trim().TrimEnd('/');
+            if (custom.Contains("://") || custom.StartsWith(@"\\", StringComparison.OrdinalIgnoreCase))
+            {
+                if (Uri.TryCreate(custom, UriKind.Absolute, out var uri) &&
+                    uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
+                {
+                    repoBaseUrl = custom;
+                    return true;
+                }
+                return false;
+            }
+
+            if (Regex.IsMatch(custom, @"^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$"))
+            {
+                repoSlug = custom;
+                repoBaseUrl = $"https://github.com/{repoSlug}";
+                return true;
+            }
+            return false;
+        }
+
         public static async Task<UpdateCheckResult> CheckForUpdatesAsync(CancellationToken ct = default)
         {
             var eff = ConfigStore.Effective;
@@ -184,18 +218,10 @@ namespace Atlas.ScreenShot.Core
 
             try
             {
-                string repoSlug = DefaultRepoSlug;
-                string repoUrl = $"https://github.com/{repoSlug}";
-                if (!string.IsNullOrWhiteSpace(eff.CustomUpdateUrl))
+                if (!TryResolveSafeUpdateEndpoint(eff.CustomUpdateUrl, out string repoSlug, out string repoUrl))
                 {
-                    var custom = eff.CustomUpdateUrl.Trim().TrimEnd('/');
-                    if (custom.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-                        repoUrl = custom;
-                    else if (custom.Contains("/"))
-                    {
-                        repoSlug = custom;
-                        repoUrl = $"https://github.com/{repoSlug}";
-                    }
+                    res.ErrorMessage = "Invalid or non-HTTPS CustomUpdateUrl rejected for security.";
+                    return res;
                 }
 
                 UpdateReleaseInfo found = null;
@@ -266,26 +292,42 @@ namespace Atlas.ScreenShot.Core
 
             bool useMsi = SelfInstallerService.IsMachineMsiInstalled();
             string downloadUrl = useMsi ? release.MsiUrl : release.PortableZipUrl;
-            string fileName = useMsi ? release.MsiFileName : release.PortableZipFileName;
+            string fileName = Path.GetFileName(useMsi ? release.MsiFileName : release.PortableZipFileName);
+            if (!downloadUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                !release.ChecksumsUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, "Insecure non-HTTPS update URL blocked.");
+            }
 
-            string tempDir = Path.Combine(Path.GetTempPath(), $"AtlasScreenShot-Update-{release.Version}");
-            Directory.CreateDirectory(tempDir);
-            string packagePath = Path.Combine(tempDir, fileName);
+            string baseStage = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AtlasScreenShot",
+                "Updates",
+                $"{release.Version}-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(baseStage);
+            string packagePath = Path.Combine(baseStage, fileName);
 
             try
             {
                 progress?.Invoke(10, $"Downloading {fileName}...");
                 await DownloadFileAsync(downloadUrl, packagePath, p => progress?.Invoke(10 + (int)(p * 0.65), $"Downloading {fileName} ({p}%)..."), ct);
 
-                // Verify SHA-256 against SHA256SUMS.txt
+                // Verify SHA-256 against SHA256SUMS.txt using constant-time byte comparison
                 progress?.Invoke(78, "Verifying SHA-256 checksum...");
-                string sumsText = await Client.GetStringAsync(release.ChecksumsUrl);
+                string sumsText;
+                using (var sumsResp = await Client.GetAsync(release.ChecksumsUrl, ct))
+                {
+                    sumsResp.EnsureSuccessStatusCode();
+                    sumsText = await sumsResp.Content.ReadAsStringAsync();
+                }
                 string expectedHash = FindExpectedSha256(sumsText, fileName);
                 if (string.IsNullOrEmpty(expectedHash))
                     return (false, $"SHA256SUMS.txt did not contain an entry for {fileName}.");
 
                 string actualHash = ComputeFileSha256(packagePath);
-                if (!actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
+                byte[] expectedBytes = Encoding.ASCII.GetBytes(expectedHash.ToUpperInvariant());
+                byte[] actualBytes = Encoding.ASCII.GetBytes(actualHash.ToUpperInvariant());
+                if (!CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes))
                 {
                     try { File.Delete(packagePath); } catch { }
                     return (false, $"SHA-256 verification failed! Expected {expectedHash}, got {actualHash}.");
@@ -299,7 +341,7 @@ namespace Atlas.ScreenShot.Core
                 }
                 else
                 {
-                    return ApplyPortableUpdate(packagePath, tempDir, silent);
+                    return ApplyPortableUpdate(packagePath, baseStage, release.Version, silent);
                 }
             }
             catch (Exception ex)
@@ -334,39 +376,19 @@ namespace Atlas.ScreenShot.Core
 
         private static (bool, string) ApplyMsiUpdate(string msiPath, bool silent)
         {
-            string exePath = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? @"C:\Program Files\Atlas ScreenShot\AtlasScreenShot.exe";
             bool isElevated = IsCurrentProcessElevated();
-            int currentPid = Process.GetCurrentProcess().Id;
-
-            // A perMachine MSI in Program Files cannot install with /qn from a non-elevated user token:
-            // when elevated (SYSTEM / Intune / Admin) run /qn silently; otherwise request UAC with /passive.
             string uiFlag = (silent && isElevated) ? "/qn" : "/passive";
-            string scriptPath = Path.Combine(Path.GetDirectoryName(msiPath), "apply-update.cmd");
+            string msiexecPath = Path.Combine(Environment.SystemDirectory, "msiexec.exe");
 
-            string script = $@"@echo off
-setlocal
-for /L %%i in (1,1,10) do (
-  tasklist /FI ""PID eq {currentPid}"" 2>nul | find /I ""{currentPid}"" >nul
-  if errorlevel 1 goto runmsi
-  timeout /t 1 /nobreak >nul
-)
-:runmsi
-msiexec.exe /i ""{msiPath}"" {uiFlag} /norestart
-set EC=%ERRORLEVEL%
-if exist ""{exePath}"" start """" ""{exePath}"" --background
-exit /b %EC%
-";
-            File.WriteAllText(scriptPath, script, Encoding.ASCII);
-
-            // Pause watchdog across processes before spawning elevated updater
+            // Pause watchdog across processes before spawning directly verified msiexec.exe (no intermediate .cmd batch!)
             WatchdogService.BeginMaintenanceWindow(TimeSpan.FromMinutes(3));
 
             try
             {
                 var psi = new ProcessStartInfo
                 {
-                    FileName = "cmd.exe",
-                    Arguments = $"/c \"{scriptPath}\"",
+                    FileName = msiexecPath,
+                    Arguments = $"/i \"{msiPath}\" {uiFlag} /norestart",
                     UseShellExecute = !isElevated,
                     Verb = isElevated ? string.Empty : "runas",
                     WindowStyle = ProcessWindowStyle.Hidden,
@@ -377,7 +399,6 @@ exit /b %EC%
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
             {
-                // User cancelled UAC prompt: restore normal operation and DO NOT close the app
                 WatchdogService.ClearMaintenanceWindow();
                 return (false, Loc.Get("Updates_UacCancelled"));
             }
@@ -388,11 +409,29 @@ exit /b %EC%
             }
         }
 
-        private static (bool, string) ApplyPortableUpdate(string zipPath, string tempDir, bool silent)
+        private static (bool, string) ApplyPortableUpdate(string zipPath, string tempDir, string newVersion, bool silent)
         {
-            string extractDir = Path.Combine(tempDir, "extracted");
+            string extractDir = Path.GetFullPath(Path.Combine(tempDir, "extracted"));
             if (Directory.Exists(extractDir)) Directory.Delete(extractDir, true);
-            ZipFile.ExtractToDirectory(zipPath, extractDir);
+            Directory.CreateDirectory(extractDir);
+
+            // Extract with strict Zip-Slip path traversal verification
+            using (var archive = ZipFile.OpenRead(zipPath))
+            {
+                string rootPrefix = extractDir.EndsWith(Path.DirectorySeparatorChar.ToString())
+                    ? extractDir
+                    : extractDir + Path.DirectorySeparatorChar;
+
+                foreach (var entry in archive.Entries)
+                {
+                    if (string.IsNullOrEmpty(entry.Name)) continue;
+                    string destPath = Path.GetFullPath(Path.Combine(extractDir, entry.FullName));
+                    if (!destPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+                        return (false, "Blocked unsafe archive entry path inside portable update.");
+                    Directory.CreateDirectory(Path.GetDirectoryName(destPath) ?? extractDir);
+                    entry.ExtractToFile(destPath, overwrite: true);
+                }
+            }
 
             string newExe = Path.Combine(extractDir, "AtlasScreenShot.exe");
             if (!File.Exists(newExe))
@@ -408,7 +447,27 @@ exit /b %EC%
             File.Move(currentExe, backupExe);
             File.Copy(newExe, currentExe, overwrite: true);
 
-            SelfInstallerService.RefreshRegisteredVersion(App.AppVersion);
+            // Also swap companion AtlasGuardian.exe when bundled in portable archive
+            string newGuardian = Path.Combine(extractDir, "AtlasGuardian.exe");
+            string currentDir = Path.GetDirectoryName(currentExe);
+            if (File.Exists(newGuardian) && !string.IsNullOrEmpty(currentDir))
+            {
+                string targetGuardian = Path.Combine(currentDir, "AtlasGuardian.exe");
+                try
+                {
+                    WatchdogService.StopGuardianFromMainProcess();
+                    if (File.Exists(targetGuardian))
+                    {
+                        string oldGuardian = targetGuardian + ".old";
+                        try { if (File.Exists(oldGuardian)) File.Delete(oldGuardian); } catch { }
+                        try { File.Move(targetGuardian, oldGuardian); } catch { }
+                    }
+                    File.Copy(newGuardian, targetGuardian, overwrite: true);
+                }
+                catch { }
+            }
+
+            SelfInstallerService.RefreshRegisteredVersion(string.IsNullOrWhiteSpace(newVersion) ? App.AppVersion : newVersion);
 
             Process.Start(new ProcessStartInfo
             {
