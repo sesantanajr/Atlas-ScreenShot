@@ -8,6 +8,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -39,7 +40,7 @@ namespace Atlas.ScreenShot.Core
 
     /// <summary>
     /// GitHub Releases automatic & silent updater, fully governed by ADMX/ADML policies
-    /// (EnableAutoUpdate, AutoUpdateMode, UpdateCheckIntervalHours, UpdateChannel, CustomUpdateUrl).
+    /// (EnableAutoUpdate, AutoUpdateMode, UpdateCheckIntervalHours, CustomUpdateUrl).
     /// Verifies SHA-256 against SHA256SUMS.txt before applying either a silent MSI upgrade or atomic portable swap.
     /// </summary>
     public static class UpdateService
@@ -111,7 +112,7 @@ namespace Atlas.ScreenShot.Core
         public static string ExtractVersionFromReleaseUrl(string url)
         {
             if (string.IsNullOrWhiteSpace(url)) return null;
-            var m = Regex.Match(url, @"/releases/tag/v?(?<v>\d+\.\d+(?:\.\d+)?(?:\.\d+)?)", RegexOptions.IgnoreCase);
+            var m = Regex.Match(url, @"/releases/tag/v?(?<v>\d+\.\d+(?:\.\d+)?(?:\.\d+)?)/?$", RegexOptions.IgnoreCase);
             return m.Success ? m.Groups["v"].Value : null;
         }
 
@@ -199,10 +200,10 @@ namespace Atlas.ScreenShot.Core
                 }
 
                 UpdateReleaseInfo found = null;
-                bool includePreview = string.Equals(eff.UpdateChannel, "Preview", StringComparison.OrdinalIgnoreCase);
+
 
                 // Strategy 1: GitHub Releases redirect URL (zero API rate-limit issues on corporate NATs)
-                if (!includePreview && repoUrl.IndexOf("github.com", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (Uri.TryCreate(repoUrl, UriKind.Absolute, out var repoUri) && repoUri.Scheme == "https" && repoUri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
                 {
                     try
                     {
@@ -211,32 +212,38 @@ namespace Atlas.ScreenShot.Core
                         {
                             string finalUri = resp.RequestMessage?.RequestUri?.ToString();
                             string ver = ExtractVersionFromReleaseUrl(finalUri);
-                            if (!string.IsNullOrEmpty(ver))
+                            if (resp.IsSuccessStatusCode && !string.IsNullOrEmpty(ver))
                                 found = BuildReleaseInfo(repoUrl, ver, false, "github-redirect");
                         }
                     }
                     catch { }
                 }
 
-                // Strategy 2: GitHub REST API (supports Preview channel & custom mirrors)
+                // Strategy 2: stable-only GitHub REST API / compatible corporate mirror.
                 if (found == null)
                 {
-                    string apiUrl = repoUrl.IndexOf("api.github.com", StringComparison.OrdinalIgnoreCase) >= 0
-                        ? repoUrl
-                        : includePreview
-                            ? $"https://api.github.com/repos/{repoSlug}/releases?per_page=5"
-                            : $"https://api.github.com/repos/{repoSlug}/releases/latest";
+                    string apiUrl = Uri.TryCreate(repoUrl, UriKind.Absolute, out var sourceUri) &&
+                        sourceUri.Scheme == "https" && sourceUri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
+                        ? $"https://api.github.com/repos/{sourceUri.AbsolutePath.Trim('/')}/releases/latest"
+                        : repoUrl;
+                    if (!Uri.TryCreate(apiUrl, UriKind.Absolute, out var apiUri) || apiUri.Scheme != "https")
+                        throw new InvalidOperationException("Update source must use HTTPS.");
 
                     using (var resp = await Client.GetAsync(apiUrl, ct))
                     {
                         if (resp.IsSuccessStatusCode)
                         {
                             string json = await resp.Content.ReadAsStringAsync();
-                            var mTag = Regex.Match(json, @"""tag_name""\s*:\s*""v?(?<v>\d+\.\d+(?:\.\d+)?(?:\.\d+)?)""", RegexOptions.IgnoreCase);
-                            if (mTag.Success)
+                            using var document = JsonDocument.Parse(json);
+                            var item = document.RootElement;
+                            if (item.ValueKind == JsonValueKind.Object &&
+                                item.TryGetProperty("prerelease", out var pre) && pre.ValueKind == JsonValueKind.False &&
+                                item.TryGetProperty("draft", out var draft) && draft.ValueKind == JsonValueKind.False &&
+                                item.TryGetProperty("tag_name", out var tag) && tag.ValueKind == JsonValueKind.String)
                             {
-                                bool pre = Regex.IsMatch(json, @"""prerelease""\s*:\s*true", RegexOptions.IgnoreCase);
-                                found = BuildReleaseInfo(repoUrl, mTag.Groups["v"].Value, pre, "github-api");
+                                var version = tag.GetString()?.TrimStart('v', 'V');
+                                if (Version.TryParse(version, out _))
+                                    found = BuildReleaseInfo(repoUrl, version, false, "github-api");
                             }
                         }
                     }
@@ -263,6 +270,8 @@ namespace Atlas.ScreenShot.Core
             CancellationToken ct = default)
         {
             if (release == null) return (false, "No release info.");
+            if (release.IsPrerelease || !Version.TryParse(release.Version, out _))
+                return (false, "Only stable production releases are supported.");
 
             bool useMsi = SelfInstallerService.IsMachineMsiInstalled();
             string downloadUrl = useMsi ? release.MsiUrl : release.PortableZipUrl;

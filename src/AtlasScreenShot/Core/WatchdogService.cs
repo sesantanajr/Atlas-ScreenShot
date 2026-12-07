@@ -360,11 +360,12 @@ namespace Atlas.ScreenShot.Core
             if (!SingleInstanceManager.IsPrimaryInstanceRunning()) return -1;
             try
             {
+                using var current = Process.GetCurrentProcess();
                 foreach (var proc in Process.GetProcessesByName("AtlasScreenShot"))
                 {
                     try
                     {
-                        if (proc.Id != excludePid && !proc.HasExited)
+                        if (proc.Id != excludePid && !proc.HasExited && proc.SessionId == current.SessionId)
                             return proc.Id;
                     }
                     catch { }
@@ -380,8 +381,10 @@ namespace Atlas.ScreenShot.Core
             if (pid <= 0) return false;
             try
             {
-                var p = Process.GetProcessById(pid);
-                return !p.HasExited && p.ProcessName.IndexOf("AtlasScreenShot", StringComparison.OrdinalIgnoreCase) >= 0;
+                using var p = Process.GetProcessById(pid);
+                using var current = Process.GetCurrentProcess();
+                return !p.HasExited && p.SessionId == current.SessionId &&
+                    string.Equals(p.ProcessName, "AtlasScreenShot", StringComparison.OrdinalIgnoreCase);
             }
             catch
             {

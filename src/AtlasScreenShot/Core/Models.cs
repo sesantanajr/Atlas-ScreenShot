@@ -204,8 +204,7 @@ namespace Atlas.ScreenShot.Core
 
         public static string NormalizeUpdateChannel(string value)
         {
-            if (string.Equals(value, "Preview", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(value, "Beta", StringComparison.OrdinalIgnoreCase)) return "Preview";
+            // Legacy persisted values are accepted for migration, never for selection.
             return "Stable";
         }
 

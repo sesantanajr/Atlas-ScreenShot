@@ -2,7 +2,6 @@
   "App_Name": "Atlas ScreenShot",
   "App_Subtitle": "por Jornada 365",
   "App_Tagline": "Suíte moderna de captura, anotação Studio, OCR e QR Code para Windows 10 e 11",
-
   "Nav_Capture": "Capturar",
   "Nav_CaptureSettings": "Captura e Tempo",
   "Nav_Hotkeys": "Teclas de Atalho",
@@ -10,12 +9,10 @@
   "Nav_Appearance": "Aparência e Sistema",
   "Nav_UpdatesIntune": "Atualizações",
   "Nav_About": "Sobre",
-
   "Header_PrintActive": "PrintScreen ativo",
   "Header_PrintDefault": "PrintScreen padrão do Windows",
   "Header_AutoUpdateOn": "Atualização GitHub ativa",
   "Header_AutoUpdateOff": "Atualização gerenciada",
-
   "Mode_ColorPicker": "Conta-gotas de Cor",
   "Mode_ColorPickerDesc": "Lupa 12× para inspecionar pixels e copiar o código #HEX e RGB instantaneamente.",
   "Tool_BeautyFrame": "Moldura e sombra de apresentação",
@@ -24,12 +21,10 @@
   "Settings_EnableWatermark": "Aplicar carimbo / marca d'água corporativa nas capturas",
   "Settings_WatermarkTemplate": "Modelo da marca d'água ({user}, {machine}, {date}, {time})",
   "Settings_BeautyFrameDefault": "Aplicar moldura arredondada com sombra por padrão",
-
   "Tray_ColorPicker": "Conta-gotas de Cor (#HEX)",
   "Tray_CheckUpdates": "Verificar Atualizações (GitHub)",
   "ColorPicker_Hint": "Clique para copiar #HEX · Botão direito copia RGB · Esc cancela",
   "ColorPicker_Copied": "Cor copiada: {0}",
-
   "Updates_Title": "Atualizações Automáticas",
   "Updates_Subtitle": "Mantenha o Atlas ScreenShot sempre atualizado pelo GitHub com verificação criptográfica SHA-256.",
   "Updates_CardTitle": "Atualização Automática pelo GitHub",
@@ -52,13 +47,11 @@
   "Updates_StatusUpToDate": "Você já está na versão mais recente (v{0}).",
   "Updates_StatusAvailable": "Nova versão disponível: v{0} (SHA-256 verificado).",
   "Updates_StatusError": "Não foi possível consultar atualizações: {0}",
-
   "Intune_CardTitle": "Instalação e Diagnóstico",
   "Intune_CardSubtitle": "Execute o assistente de instalação local ou copie o relatório JSON de diagnóstico do sistema.",
   "Intune_OpenSetup": "Abrir Assistente de Instalação",
   "Intune_ExportDiag": "Exportar Diagnóstico JSON",
   "Intune_DiagCopied": "Diagnóstico JSON copiado para a área de transferência!",
-
   "Setup_WindowTitle": "Instalação — Atlas ScreenShot",
   "Setup_HeaderTitle": "Instalar Atlas ScreenShot",
   "Setup_HeaderSubtitle": "Configuração rápida, leve e pronta para produtividade no Windows 10 e 11",
@@ -73,12 +66,10 @@
   "Setup_CompleteTitle": "Instalação concluída com sucesso!",
   "Setup_CompleteSubtitle": "O Atlas ScreenShot está pronto para uso no seu computador.",
   "Setup_OptLaunchNow": "Abrir e executar o Atlas ScreenShot agora",
-
   "Sidebar_QuickCapture": "Nova Captura",
   "Sidebar_ThemeTip": "Alternar tema claro/escuro",
   "Sidebar_PolicyActive": "Política corporativa ativa",
   "Sidebar_PolicyLocal": "Configuração local",
-
   "Home_Title": "Captura Rápida",
   "Home_Subtitle": "Escolha o modo de captura, defina o atraso opcional ou pressione {0} a qualquer momento.",
   "Home_QuickControls": "Opções rápidas da próxima captura",
@@ -86,7 +77,6 @@
   "Home_StepStartLabel": "Iniciar numeração em",
   "Home_NoDelay": "Imediato (0s)",
   "Home_Seconds": "{0} segundos",
-
   "Mode_Region": "Área Retangular",
   "Mode_RegionDesc": "Selecione qualquer região retangular com lupa de precisão e ferramentas imediatas.",
   "Mode_Circular": "Área Circular",
@@ -99,7 +89,6 @@
   "Mode_FullScreenDesc": "Captura toda a área de trabalho virtual em múltiplos monitores.",
   "Mode_Freeform": "Forma Livre",
   "Mode_FreeformDesc": "Desenhe um contorno livre ao redor de qualquer elemento na tela.",
-
   "Home_RecentTitle": "Capturas Recentes",
   "Home_RecentEmpty": "Nenhuma captura realizada nesta sessão ainda. Pressione PrintScreen ou clique em um modo acima.",
   "Home_OpenFolder": "Abrir pasta",
@@ -108,7 +97,6 @@
   "Home_Edit": "Editar",
   "Home_Copy": "Copiar",
   "Home_Pin": "Fixar",
-
   "Settings_CaptureTitle": "Captura, Modo Padrão e Temporizador",
   "Settings_CaptureSubtitle": "Defina o comportamento padrão ao acionar o PrintScreen e onde salvar suas capturas.",
   "Settings_DefaultMode": "Modo de captura padrão ao pressionar o atalho principal",
@@ -122,7 +110,6 @@
   "Settings_Browse": "Escolher...",
   "Settings_FilePattern": "Padrão do nome do arquivo",
   "Settings_ImageFormat": "Formato de imagem padrão",
-
   "Settings_HotkeysTitle": "Teclas de Atalho e PrintScreen",
   "Settings_HotkeysSubtitle": "Substitua o recurso padrão do Windows e configure atalhos para cada modo de captura.",
   "Settings_ReplacePrintScreen": "Substituir o botão PrintScreen padrão do Windows pelo Atlas ScreenShot",
@@ -137,7 +124,6 @@
   "Settings_HotkeyDelayed": "Capturar com atraso (timer)",
   "Settings_HotkeyOpenApp": "Abrir painel do Atlas ScreenShot",
   "Settings_RestoreDefaults": "Restaurar padrões",
-
   "Settings_AnnotationsTitle": "Anotações, Esmaecer e Numeração Sequencial",
   "Settings_AnnotationsSubtitle": "Configure o número inicial da sequência 1, 2, 3..., a intensidade do esmaecimento e o estilo padrão dos objetos.",
   "Settings_StepStart": "Número inicial padrão da sequência (1, 2, 3...)",
@@ -146,7 +132,6 @@
   "Settings_DefaultThickness": "Espessura padrão do traço (px)",
   "Settings_DimOpacity": "Opacidade do esmaecimento / foco (Esmaecer)",
   "Settings_BlurStrength": "Intensidade do desfoque e pixelização",
-
   "Settings_AppearanceTitle": "Aparência, Idioma e Inicialização",
   "Settings_AppearanceSubtitle": "Personalize o idioma, o tema, a cor de destaque e o comportamento ao iniciar o Windows.",
   "Settings_Language": "Idioma da interface",
@@ -161,7 +146,6 @@
   "Settings_StartMinimized": "Iniciar minimizado na bandeja do sistema (segundo plano)",
   "Settings_CloseToTray": "Ao fechar a janela, manter ativo na bandeja do sistema",
   "Settings_ShowNotifications": "Exibir notificação ao copiar ou salvar capturas",
-
   "Policy_BannerTitle": "Gerenciado pela sua organização",
   "Policy_BannerEnforced": "Algumas opções estão bloqueadas pelas políticas ADMX aplicadas em {0}.",
   "Policy_BannerSeed": "Padrões corporativos foram pré-carregados por política ADMX (edição permitida ao usuário).",
@@ -170,7 +154,6 @@
   "Policy_ColSetting": "Política",
   "Policy_ColSource": "Origem",
   "Policy_ColValue": "Valor",
-
   "Overlay_DragHint": "Arraste para capturar · Espaço move seleção · C copia HEX · Esc cancela",
   "Overlay_DelayTip": "Alternar atraso da captura (0s / 3s / 5s)",
   "Overlay_WindowHint": "Passe o mouse sobre uma janela e clique para capturar · Esc cancela",
@@ -187,7 +170,6 @@
   "Overlay_ChipWatermark": "Marca d'água",
   "Overlay_CountdownTitle": "Capturando em",
   "Overlay_StepStartShort": "Início #:",
-
   "Tool_Select": "Selecionar / Mover",
   "Tool_SpotlightDim": "Esmaecer (Foco)",
   "Tool_Blur": "Desfocar",
@@ -212,7 +194,6 @@
   "Tool_Copy": "Copiar (Enter)",
   "Tool_Close": "Cancelar (Esc)",
   "Tool_ResetStep": "Reiniciar contagem",
-
   "Editor_Title": "Editor — Atlas ScreenShot",
   "Editor_Copied": "Captura copiada para a área de transferência!",
   "Editor_Saved": "Captura salva em: {0}",
@@ -225,13 +206,11 @@
   "Studio_BackdropLabel": "Fundo Studio:",
   "Studio_PaddingLabel": "Margem:",
   "Studio_WindowHeader": "Barra de janela",
-
   "Pin_OpacityHint": "Roda do mouse ajusta opacidade · Arraste para mover · Duplo clique fecha",
   "Pin_AlwaysOnTop": "Sempre no topo",
   "Pin_CopyImage": "Copiar imagem",
   "Pin_SaveImage": "Salvar como...",
   "Pin_Close": "Fechar fixação",
-
   "Tray_CaptureRegion": "Capturar Área Retangular",
   "Tray_CaptureCircular": "Capturar Área Circular",
   "Tray_CaptureWindow": "Capturar Janela",
@@ -243,7 +222,6 @@
   "Tray_Settings": "Configurações",
   "Tray_Exit": "Sair",
   "Tray_ProtectedByPolicy": "Protegido por política corporativa",
-
   "Header_ProtectedOn": "Proteção ativa",
   "Home_QuickCursor": "Cursor",
   "Security_CardTitle": "Segurança e Persistência (Anti-Encerramento)",
@@ -251,7 +229,6 @@
   "Security_PreventExit": "Impedir que o usuário feche ou encerre o aplicativo na bandeja",
   "Security_Watchdog": "Auto-recuperação Watchdog (reabre em <1s se finalizado no Gerenciador de Tarefas)",
   "Security_ProtectDacl": "Endurecer DACL do processo (restringe término por usuários padrão)",
-
   "About_Title": "Atlas ScreenShot",
   "About_CreatedBy": "Criado por",
   "About_AuthorName": "Sergio Sant'Ana Júnior",
@@ -263,7 +240,6 @@
   "About_VersionLabel": "Versão {0} · Windows x64 · Licença MIT Open Source",
   "About_JornadaTitle": "Projeto da comunidade Jornada 365",
   "About_JornadaSubtitle": "Conhecimento prático, ferramentas gratuitas e scripts prontos para Microsoft 365, Intune e Windows corporativo.",
-
   "Nav_SettingsShort": "Ajustes",
   "Nav_HotkeysShort": "Atalhos",
   "Nav_GovernanceShort": "Sistema",
@@ -315,5 +291,17 @@
   "Policy_BrandingActive": "Marca corporativa: {0}",
   "Overlay_QuickOcrTip": "Modo OCR Direto: arraste sobre texto para copiar automaticamente",
   "Overlay_QuickOcrHint": "Modo OCR Direto · Arraste sobre qualquer texto para copiar automaticamente · Esc cancela",
-  "Tray_QuickOcr": "Extrair Texto da Tela (OCR Direto)"
+  "Tray_QuickOcr": "Extrair Texto da Tela (OCR Direto)",
+  "Branding_Title": "Identidade corporativa",
+  "Branding_Description": "Configure preferências locais ou implante por ADMX. Campos gerenciados são somente leitura.",
+  "Branding_Company": "Nome da empresa",
+  "Branding_Subtitle": "Subtítulo do aplicativo",
+  "Branding_Logo": "Caminho local do logotipo (PNG, JPEG, ICO)",
+  "Branding_SupportLabel": "Texto do botão de suporte",
+  "Branding_SupportUrl": "URL de suporte",
+  "Branding_Browse": "Procurar logotipo",
+  "Branding_Save": "Salvar personalização",
+  "Branding_InvalidLogo": "Não foi possível carregar o logotipo. Selecione uma imagem local compatível de até 10 MB.",
+  "Branding_InvalidUrl": "Informe um link HTTPS ou mailto compatível.",
+  "Branding_Saved": "Personalização salva."
 }

@@ -70,7 +70,7 @@ namespace Atlas.ScreenShot.Tests
             Assert.True(eff.EnableAutoUpdate);
             Assert.Equal("NotifyOnly", eff.AutoUpdateMode);
             Assert.Equal(12, eff.UpdateCheckIntervalHours);
-            Assert.Equal("Preview", eff.UpdateChannel);
+            Assert.Equal("Stable", eff.UpdateChannel);
             Assert.Equal("https://mirror.corp.local/atlas-screenshot", eff.CustomUpdateUrl);
             Assert.True(eff.EnableWatermark);
             Assert.Equal("CONFIDENTIAL - {date}", eff.WatermarkTemplate);
@@ -123,5 +123,13 @@ namespace Atlas.ScreenShot.Tests
 
             PolicyManager.LoadFromDictionaries(null, null);
         }
+        [Theory]
+        [InlineData("https://github.com/org/repo/releases/tag/v1.2.3-beta")]
+        [InlineData("https://github.com/org/repo/releases/tag/v1.2.3-rc.1")]
+        public void ReleaseRedirect_RejectsNonStableTags(string url)
+        {
+            Assert.True(string.IsNullOrEmpty(UpdateService.ExtractVersionFromReleaseUrl(url)));
+        }
+
     }
 }

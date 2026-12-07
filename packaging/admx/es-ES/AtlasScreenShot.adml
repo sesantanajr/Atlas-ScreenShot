@@ -26,7 +26,7 @@
       <string id="Cat_EnterpriseBranding_Explain">Permite personalizar el nombre de la empresa, logotipo, enlace de Soporte TI, nombres de archivo y visibilidad de pestañas en equipos corporativos.</string>
 
       <string id="Pol_PolicyEnforcementMode">Modo de aplicación de directivas</string>
-      <string id="Pol_PolicyEnforcementMode_Explain">Elige si las directivas serán obligatorias (bloqueando cambios del usuario) o valores iniciales predeterminados (permitiendo personalización).</string>
+      <string id="Pol_PolicyEnforcementMode_Explain">Elija políticas obligatorias o valores iniciales. Las políticas configuradas de atajos y protección de salida/Guardian siempre son obligatorias, incluso en modo de valores iniciales.</string>
       <string id="Opt_Enforced">Obligatorio (bloquear controles en la interfaz)</string>
       <string id="Opt_SeedDefaults">Valores iniciales (permitir edición al usuario)</string>
 
@@ -130,10 +130,6 @@
       <string id="Pol_UpdateCheckIntervalHours">Intervalo de comprobación (horas)</string>
       <string id="Pol_UpdateCheckIntervalHours_Explain">Define cada cuántas horas (1 a 720) se consulta GitHub Releases.</string>
 
-      <string id="Pol_UpdateChannel">Canal de actualizaciones</string>
-      <string id="Pol_UpdateChannel_Explain">Elige entre versiones estables o vistas previas (beta).</string>
-      <string id="UpdChan_Stable">Estable (producción)</string>
-      <string id="UpdChan_Preview">Vista previa (beta)</string>
 
       <string id="Pol_CustomUpdateUrl">Repositorio o URL corporativa de actualización</string>
       <string id="Pol_CustomUpdateUrl_Explain">Opcional: especifica un repositorio GitHub personalizado (owner/repo) o una URL HTTPS interna.</string>
@@ -248,9 +244,6 @@
       </presentation>
       <presentation id="Pres_UpdateCheckIntervalHours">
         <decimalTextBox refId="El_UpdateCheckIntervalHours" defaultValue="24" spinStep="1">Intervalo en horas (1–720):</decimalTextBox>
-      </presentation>
-      <presentation id="Pres_UpdateChannel">
-        <dropdownList refId="El_UpdateChannel" defaultItem="0">Canal:</dropdownList>
       </presentation>
       <presentation id="Pres_CustomUpdateUrl">
         <textBox refId="El_CustomUpdateUrl">

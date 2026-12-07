@@ -63,7 +63,7 @@ flowchart LR
 ```
 
 > [!IMPORTANT]
-> **`PolicyEnforcementMode`:** Set to **`0` (`Enforced`, default)** to lock controls in the UI, or **`1` (`SeedDefaults`)** to pre-populate corporate defaults while allowing users to personalize settings later.
+> **`PolicyEnforcementMode`:** Set to **`0` (`Enforced`, default)** to lock controls in the UI, or **`1` (`SeedDefaults`)** to pre-populate corporate defaults while allowing users to personalize settings later. Configured shortcuts and exit/Guardian protection always remain enforced.
 
 ### All 7 Policy Categories (36 Policies)
 - **Governance:** `PolicyEnforcementMode`
@@ -71,7 +71,7 @@ flowchart LR
 - **Shortcuts & Workflows:** `ReplacePrintScreen`, `PrimaryPrintHotkeyPreset`, `PrimaryPrintHotkey`, `AllowPrintScreenFallbacks`, `PostCaptureWorkflow`, `RegionHotkey`, `CircularHotkey`, `WindowHotkey`, `MonitorHotkey`, `FullScreenHotkey`, `DelayedCaptureHotkey`, `QuickOcrHotkey`, `ColorPickerHotkey`, `OpenAppHotkey`
 - **Capture & Output:** `DefaultCaptureMode`, `DefaultDelaySeconds`, `AutoCopyToClipboard`, `AutoSaveCaptures`, `DefaultSaveFolder`, `DefaultFileNamePattern`, `DefaultImageFormat` (`PNG`/`WEBP`/`JPEG`/`BMP`), `DefaultStepStartNumber`, `EnforceWatermark`, `WatermarkTemplate`, `MaxHistoryItems`, `DisableOcr`, `DisablePinToScreen`
 - **Appearance & Studio:** `AppLanguage`, `AppThemeMode`, `ThemeAccentPreset`, `ThemeAccentColor`, `DefaultStudioBackdrop`, `StartWithWindows`
-- **Updates:** `EnableAutoUpdate`, `AutoUpdateMode`, `UpdateCheckIntervalHours`, `UpdateChannel`, `CustomUpdateUrl`
+- **Updates:** `EnableAutoUpdate`, `AutoUpdateMode`, `UpdateCheckIntervalHours`, `CustomUpdateUrl` (stable production releases only)
 - **Anti-Termination & Persistence:** `PreventUserExit`, `EnableWatchdogGuardian`, `ProtectProcessDacl`
 
 ---

@@ -57,7 +57,7 @@ Use the scripts in `packaging/intune/` when you prefer Win32 app delivery (recom
 4. Create a new **Configuration Profile**:
    - **Platform:** Windows 10 and later
    - **Profile type:** Templates > **Imported Administrative templates (Preview)**
-5. Expand **Atlas ScreenShot (Jornada 365)** and configure all **36 ADMX policies**: hybrid PrintScreen & notebook shortcuts, corporate branding (`CompanyName`, `CustomLogoPath`, `CustomSupportUrl`), post-capture workflow (`Annotate` / `QuickCopy` / `QuickSaveAndCopy` / `OpenStudio`), default Studio backdrop, file naming pattern (`{company}`), save folder (`%OneDriveCommercial%\Pictures\Screenshots`), and `Enforced` vs `SeedDefaults` governance mode. Policies reload live within 5 seconds — no restart or reboot required.
+5. Expand **Atlas ScreenShot (Jornada 365)** and configure the available ADMX policies: hybrid PrintScreen & notebook shortcuts, corporate branding (`CompanyName`, `CustomLogoPath`, `CustomSupportUrl`), post-capture workflow (`Annotate` / `QuickCopy` / `QuickSaveAndCopy` / `OpenStudio`), default Studio backdrop, file naming pattern (`{company}`), save folder (`%OneDriveCommercial%\Pictures\Screenshots`), and `Enforced` vs `SeedDefaults` governance mode. Policies are checked every 5 seconds. Some Windows shortcut conflicts may require additional action. See [enterprise validation checklist](ENTERPRISE-HARDENING.md).
 
 ---
 

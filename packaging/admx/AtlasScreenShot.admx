@@ -475,27 +475,6 @@
       </elements>
     </policy>
 
-    <!-- 24. Update Channel -->
-    <policy name="Pol_UpdateChannel"
-            class="Both"
-            displayName="$(string.Pol_UpdateChannel)"
-            explainText="$(string.Pol_UpdateChannel_Explain)"
-            presentation="$(presentation.Pres_UpdateChannel)"
-            key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_UpdatesMaintenance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <elements>
-        <enum id="El_UpdateChannel" valueName="UpdateChannel">
-          <item displayName="$(string.UpdChan_Stable)">
-            <value><string>Stable</string></value>
-          </item>
-          <item displayName="$(string.UpdChan_Preview)">
-            <value><string>Preview</string></value>
-          </item>
-        </enum>
-      </elements>
-    </policy>
-
     <!-- 25. Custom GitHub / Enterprise Mirror Update URL -->
     <policy name="Pol_CustomUpdateUrl"
             class="Both"

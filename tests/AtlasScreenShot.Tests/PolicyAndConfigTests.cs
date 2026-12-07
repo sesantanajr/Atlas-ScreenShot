@@ -157,5 +157,43 @@ namespace Atlas.ScreenShot.Tests
         {
             Assert.Equal(expected, AppSettings.NormalizeSafeSupportUrl(raw));
         }
+        [Fact]
+        public void SeedDefaults_StillEnforcesConfiguredShortcutsAndExitPolicy()
+        {
+            PolicyManager.LoadFromDictionaries(new Dictionary<string, object>
+            {
+                ["PolicyEnforcementMode"] = 1,
+                ["RegionHotkey"] = "Ctrl+Shift+R",
+                ["PreventUserExit"] = 1
+            }, null);
+            try
+            {
+                var effective = PolicyManager.ResolveEffective(new AppSettings { RegionHotkey = "F12" });
+                Assert.Equal("Ctrl+Shift+R", effective.RegionHotkey);
+                Assert.True(effective.PreventUserExit);
+                Assert.True(effective.CloseToTray);
+                Assert.True(effective.StartWithWindows);
+                Assert.True(PolicyManager.IsSettingLocked("RegionHotkey"));
+                Assert.True(PolicyManager.IsSettingLocked("PreventUserExit"));
+            }
+            finally { PolicyManager.LoadFromDictionaries(null, null); }
+        }
+
+        [Fact]
+        public void MachinePrimaryPreset_WinsOverUserCustomShortcut()
+        {
+            PolicyManager.LoadFromDictionaries(
+                new Dictionary<string, object> { ["PrimaryPrintHotkeyPreset"] = "PrintScreen" },
+                new Dictionary<string, object> { ["PrimaryPrintHotkey"] = "F12" });
+            try
+            {
+                var effective = PolicyManager.ResolveEffective(new AppSettings());
+                Assert.Equal("PrintScreen", effective.PrimaryPrintHotkey);
+                Assert.True(effective.ReplacePrintScreen);
+                Assert.True(PolicyManager.IsSettingLocked("ReplacePrintScreen"));
+            }
+            finally { PolicyManager.LoadFromDictionaries(null, null); }
+        }
+
     }
 }

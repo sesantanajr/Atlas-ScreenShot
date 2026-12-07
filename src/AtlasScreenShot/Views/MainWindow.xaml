@@ -771,7 +771,7 @@
                     <CheckBox x:Name="ChkEnableAutoUpdate" Style="{StaticResource Switch}" FontSize="12" Content="{l:T Updates_EnableAuto}" Click="SettingsChanged_Handler"/>
 
                     <Grid Margin="0,6,0,0">
-                      <Grid.ColumnDefinitions><ColumnDefinition Width="1.85*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="96"/></Grid.ColumnDefinitions>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
                       <StackPanel Grid.Column="0">
                         <TextBlock Text="{l:T Updates_ModeLabel}" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,0,0,3"/>
                         <ComboBox x:Name="CmbAutoUpdateMode" MinHeight="30" Height="30" FontSize="11.5" SelectionChanged="ComboChanged_Handler">
@@ -782,13 +782,6 @@
                         </ComboBox>
                       </StackPanel>
                       <StackPanel Grid.Column="2">
-                        <TextBlock Text="{l:T Updates_ChannelLabel}" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,0,0,3"/>
-                        <ComboBox x:Name="CmbUpdateChannel" MinHeight="30" Height="30" FontSize="11.5" SelectionChanged="ComboChanged_Handler">
-                          <ComboBoxItem Content="{l:T Updates_ChannelStable}" Tag="Stable"/>
-                          <ComboBoxItem Content="{l:T Updates_ChannelPreview}" Tag="Preview"/>
-                        </ComboBox>
-                      </StackPanel>
-                      <StackPanel Grid.Column="4">
                         <TextBlock Text="{l:T Updates_IntervalLabel}" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,0,0,3"/>
                         <TextBox x:Name="TxtUpdateInterval" Style="{StaticResource ModernTextBox}" MinHeight="30" Height="30" FontSize="12" HorizontalContentAlignment="Center" LostFocus="SettingsChanged_Handler"/>
                       </StackPanel>
@@ -824,6 +817,28 @@
                 </Border>
               </Grid>
 
+              <!-- Corporate branding: local preferences; ADMX values are read-only. -->
+              <Border Style="{StaticResource SectionCard}" Padding="16,13" Margin="0,0,0,12">
+                <StackPanel>
+                  <TextBlock Text="{l:T Branding_Title}" Style="{StaticResource H3}" Margin="0,0,0,4"/>
+                  <TextBlock Text="{l:T Branding_Description}" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                  <TextBlock Text="{l:T Branding_Company}" Foreground="{DynamicResource Muted}" Margin="0,4,0,3"/>
+                  <TextBox x:Name="TxtBrandCompanyName" Style="{StaticResource ModernTextBox}" MinHeight="32" MaxLength="128"/>
+                  <TextBlock Text="{l:T Branding_Subtitle}" Foreground="{DynamicResource Muted}" Margin="0,4,0,3"/>
+                  <TextBox x:Name="TxtBrandCustomAppSubtitle" Style="{StaticResource ModernTextBox}" MinHeight="32" MaxLength="128"/>
+                  <TextBlock Text="{l:T Branding_Logo}" Foreground="{DynamicResource Muted}" Margin="0,4,0,3"/>
+                  <TextBox x:Name="TxtBrandCustomLogoPath" Style="{StaticResource ModernTextBox}" MinHeight="32" MaxLength="260"/>
+                  <TextBlock Text="{l:T Branding_SupportLabel}" Foreground="{DynamicResource Muted}" Margin="0,4,0,3"/>
+                  <TextBox x:Name="TxtBrandCustomSupportLabel" Style="{StaticResource ModernTextBox}" MinHeight="32" MaxLength="128"/>
+                  <TextBlock Text="{l:T Branding_SupportUrl}" Foreground="{DynamicResource Muted}" Margin="0,4,0,3"/>
+                  <TextBox x:Name="TxtBrandCustomSupportUrl" Style="{StaticResource ModernTextBox}" MinHeight="32" MaxLength="2048"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <Button Style="{StaticResource SecondaryButton}" Content="{l:T Branding_Browse}" Click="BrowseBrandLogo_Click" x:Name="BtnBrowseBrandLogo" Margin="0,0,8,0"/>
+                    <Button Style="{StaticResource PrimaryButton}" Content="{l:T Branding_Save}" Click="SaveBranding_Click"/>
+                  </StackPanel>
+                  <TextBlock x:Name="TxtBrandingFeedback" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                </StackPanel>
+              </Border>
               <!-- Bottom Card: Enterprise Customization & Active ADMX Policies -->
               <Border Style="{StaticResource SectionCard}" Padding="16,13" Margin="0">
                 <StackPanel>
