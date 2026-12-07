@@ -100,6 +100,8 @@ namespace Atlas.ScreenShot.Core
             if (TryGetBool(values, "ProtectProcessDacl", out bool dacl)) target.ProtectProcessDacl = dacl;
             if (TryGetString(values, "PostCaptureWorkflow", out string workflow)) target.PostCaptureWorkflow = AppSettings.NormalizePostCaptureWorkflow(workflow);
             if (TryGetString(values, "CompanyName", out string company)) target.CompanyName = company;
+            if (TryGetString(values, "CustomLogoPath", out string logo)) target.CustomLogoPath = logo;
+            if (TryGetString(values, "CustomAppSubtitle", out string subtitle)) target.CustomAppSubtitle = subtitle;
             if (TryGetString(values, "CustomSupportLabel", out string supportLabel)) target.CustomSupportLabel = supportLabel;
             if (TryGetString(values, "CustomSupportUrl", out string supportUrl)) target.CustomSupportUrl = AppSettings.NormalizeSafeSupportUrl(supportUrl);
         }

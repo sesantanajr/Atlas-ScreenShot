@@ -26,7 +26,7 @@
       <string id="Cat_EnterpriseBranding_Explain">Permite que empresas personalizem nome da organização, logotipo, link de Suporte TI, modelo de arquivos e visibilidade de seções da interface.</string>
 
       <string id="Pol_PolicyEnforcementMode">Modo de aplicação das políticas</string>
-      <string id="Pol_PolicyEnforcementMode_Explain">Escolha se as políticas aplicadas serão obrigatórias (bloqueando edição pelo usuário) ou usadas apenas como valores padrão iniciais (permitindo personalização posterior).</string>
+      <string id="Pol_PolicyEnforcementMode_Explain">Escolha políticas obrigatórias ou padrões iniciais. As políticas configuradas de atalhos e proteção de saída/Guardian são sempre obrigatórias, inclusive no modo de padrões iniciais.</string>
       <string id="Opt_Enforced">Obrigatório (bloquear controles na interface)</string>
       <string id="Opt_SeedDefaults">Padrão inicial (permitir alteração pelo usuário)</string>
 
@@ -130,10 +130,6 @@
       <string id="Pol_UpdateCheckIntervalHours">Intervalo de verificação de atualização (horas)</string>
       <string id="Pol_UpdateCheckIntervalHours_Explain">Define de quantas em quantas horas (1 a 720) o aplicativo consulta o GitHub Releases.</string>
 
-      <string id="Pol_UpdateChannel">Canal de atualizações</string>
-      <string id="Pol_UpdateChannel_Explain">Escolha entre lançamentos estáveis de produção ou versões prévias (beta).</string>
-      <string id="UpdChan_Stable">Estável (produção)</string>
-      <string id="UpdChan_Preview">Prévia (beta)</string>
 
       <string id="Pol_CustomUpdateUrl">Repositório ou URL corporativa de atualização</string>
       <string id="Pol_CustomUpdateUrl_Explain">Opcional: informe um repositório GitHub personalizado (owner/repo) ou URL HTTPS de espelho interno para anéis de homologação.</string>
@@ -248,9 +244,6 @@
       </presentation>
       <presentation id="Pres_UpdateCheckIntervalHours">
         <decimalTextBox refId="El_UpdateCheckIntervalHours" defaultValue="24" spinStep="1">Intervalo em horas (1–720):</decimalTextBox>
-      </presentation>
-      <presentation id="Pres_UpdateChannel">
-        <dropdownList refId="El_UpdateChannel" defaultItem="0">Canal:</dropdownList>
       </presentation>
       <presentation id="Pres_CustomUpdateUrl">
         <textBox refId="El_CustomUpdateUrl">

@@ -186,6 +186,8 @@ namespace Atlas.ScreenShot.Core
         private readonly List<int> _registeredIds = new List<int>();
 
         private long _lastTriggerTick;
+        private long _lastRegistrationAttempt;
+        private int _bindingConflicts;
         private long _lastSettingBroadcastTick;
         private bool _snapshotHandledOnKeyDown;
         private bool _powerEventsSubscribed;
@@ -238,9 +240,13 @@ namespace Atlas.ScreenShot.Core
         public void EnsureHealthy()
         {
             if (_disposed) return;
+            bool sinkLost = _hwndSource == null || _hwndSource.IsDisposed;
             EnsureMessageWindow();
             if (_hookId == IntPtr.Zero)
                 InstallHookIfNeeded(forceReinstall: true);
+            if (sinkLost || (_osClaimedBindings.Count < _bindings.Count &&
+                Environment.TickCount64 - _lastRegistrationAttempt >= 30000))
+                ReloadBindings();
         }
 
         private void EnsureMessageWindow()
@@ -312,6 +318,8 @@ namespace Atlas.ScreenShot.Core
             EnsureMessageWindow();
             UnregisterAllOsHotkeys();
             _bindings.Clear();
+            _bindingConflicts = 0;
+            _lastRegistrationAttempt = Environment.TickCount64;
 
             // Sync Windows 11 PrintScreen Snipping Tool registry & broadcast WM_SETTINGCHANGE BEFORE RegisterHotKey!
             SyncWindowsPrintScreenSetting(s.ReplacePrintScreen);
@@ -323,8 +331,7 @@ namespace Atlas.ScreenShot.Core
             if (s.ReplacePrintScreen)
             {
                 RegisterBinding(s.PrimaryPrintHotkey, HotkeyAction.PrimaryPrint);
-                if (!primaryIsBarePrint && s.AllowPrintScreenFallbacks)
-                    RegisterBinding("PrintScreen", HotkeyAction.PrimaryPrint);
+
             }
             else if (!primaryIsBarePrint)
             {
@@ -345,6 +352,9 @@ namespace Atlas.ScreenShot.Core
             // Notebook keyboard resilience: ensure Shift+PrintScreen (and Ctrl+PrintScreen if unbound) also trigger PrimaryPrint
             if (s.ReplacePrintScreen && s.AllowPrintScreenFallbacks)
             {
+                var barePrint = new HotkeyBinding(0, NativeMethods.VK_SNAPSHOT);
+                if (!_bindings.ContainsKey(barePrint))
+                    _bindings[barePrint] = HotkeyAction.PrimaryPrint;
                 var shiftPrint = new HotkeyBinding(NativeMethods.MOD_SHIFT, NativeMethods.VK_SNAPSHOT);
                 if (!_bindings.ContainsKey(shiftPrint))
                     _bindings[shiftPrint] = HotkeyAction.PrimaryPrint;
@@ -379,8 +389,11 @@ namespace Atlas.ScreenShot.Core
 
             LastOsRegisteredCount = _osClaimedBindings.Count;
             LastTotalBindingsCount = _bindings.Count;
-            LastPrimaryPrintActive = _bindings.ContainsValue(HotkeyAction.PrimaryPrint);
             bool hookActive = _hookId != IntPtr.Zero;
+            LastPrimaryPrintActive = false;
+            foreach (var binding in _bindings)
+                if (binding.Value == HotkeyAction.PrimaryPrint && (_osClaimedBindings.Contains(binding.Key) || hookActive))
+                    LastPrimaryPrintActive = true;
             if (_osClaimedBindings.Count > 0 && hookActive)
                 LastEngineSummary = $"Win32 HotKey ({_osClaimedBindings.Count}/{_bindings.Count}) + Hook";
             else if (_osClaimedBindings.Count > 0)
@@ -389,16 +402,40 @@ namespace Atlas.ScreenShot.Core
                 LastEngineSummary = "LowLevelHook (Fallback)";
             else
                 LastEngineSummary = "Inactive";
+            if (_bindingConflicts > 0)
+                LastEngineSummary += $" | Conflicts: {_bindingConflicts}";
         }
 
         private void RegisterBinding(string shortcut, HotkeyAction action)
         {
             if (HotkeyBinding.TryParse(shortcut, out var binding) && binding.IsValid)
             {
-                if (!_bindings.ContainsKey(binding))
+                if (!_bindings.TryGetValue(binding, out var existing))
                     _bindings[binding] = action;
+                else if (existing != action)
+                {
+                    _bindingConflicts++;
+                    if (PolicyManager.IsSettingLocked(PolicyKey(action)) &&
+                        !PolicyManager.IsSettingLocked(PolicyKey(existing)))
+                        _bindings[binding] = action;
+                }
             }
         }
+
+        private static string PolicyKey(HotkeyAction action) => action switch
+        {
+            HotkeyAction.PrimaryPrint => "PrimaryPrintHotkey",
+            HotkeyAction.RegionCapture => "RegionHotkey",
+            HotkeyAction.CircularCapture => "CircularHotkey",
+            HotkeyAction.WindowCapture => "WindowHotkey",
+            HotkeyAction.MonitorCapture => "MonitorHotkey",
+            HotkeyAction.FullScreenCapture => "FullScreenHotkey",
+            HotkeyAction.DelayedCapture => "DelayedCaptureHotkey",
+            HotkeyAction.QuickOcrCapture => "QuickOcrHotkey",
+            HotkeyAction.ColorPicker => "ColorPickerHotkey",
+            HotkeyAction.OpenApp => "OpenAppHotkey",
+            _ => string.Empty
+        };
 
         public static void SyncWindowsPrintScreenSetting(bool replacePrintScreen)
         {
@@ -523,11 +560,12 @@ namespace Atlas.ScreenShot.Core
                         if (vk == NativeMethods.VK_SNAPSHOT)
                             _snapshotHandledOnKeyDown = true;
 
-                        TriggerAction(action);
-
-                        // Suppress default Windows handler (e.g., Snipping Tool / OneDrive PrintScreen)
+                        // An OS-registered non-PrintScreen shortcut is dispatched by WM_HOTKEY only.
                         if (vk == NativeMethods.VK_SNAPSHOT || !_osClaimedBindings.Contains(candidate))
+                        {
+                            TriggerAction(action);
                             return (IntPtr)1;
+                        }
                     }
                 }
                 else if (msg == NativeMethods.WM_KEYUP || msg == NativeMethods.WM_SYSKEYUP)

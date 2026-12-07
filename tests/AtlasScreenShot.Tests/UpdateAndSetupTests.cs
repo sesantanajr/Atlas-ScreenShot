@@ -70,7 +70,7 @@ namespace Atlas.ScreenShot.Tests
             Assert.True(eff.EnableAutoUpdate);
             Assert.Equal("NotifyOnly", eff.AutoUpdateMode);
             Assert.Equal(12, eff.UpdateCheckIntervalHours);
-            Assert.Equal("Preview", eff.UpdateChannel);
+            Assert.Equal("Stable", eff.UpdateChannel);
             Assert.Equal("https://mirror.corp.local/atlas-screenshot", eff.CustomUpdateUrl);
             Assert.True(eff.EnableWatermark);
             Assert.Equal("CONFIDENTIAL - {date}", eff.WatermarkTemplate);

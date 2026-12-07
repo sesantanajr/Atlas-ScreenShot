@@ -96,16 +96,38 @@ namespace Atlas.ScreenShot.Core
         private static Dictionary<string, object> GetMergedValues()
         {
             var merged = new Dictionary<string, object>(_userPolicies, StringComparer.OrdinalIgnoreCase);
+            // Treat the preset and custom primary shortcut as one policy across scopes.
+            if (_machinePolicies.ContainsKey("PrimaryPrintHotkey") || _machinePolicies.ContainsKey("PrimaryPrintHotkeyPreset"))
+            {
+                merged.Remove("PrimaryPrintHotkey");
+                merged.Remove("PrimaryPrintHotkeyPreset");
+            }
             foreach (var kv in _machinePolicies)
                 merged[kv.Key] = kv.Value; // HKLM wins over HKCU
+            merged.Remove("UpdateChannel"); // obsolete: production releases only
             return merged;
         }
 
+        private static readonly HashSet<string> AlwaysEnforcedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "PrimaryPrintHotkey", "PrimaryPrintHotkeyPreset", "ReplacePrintScreen", "AllowPrintScreenFallbacks", "RegionHotkey", "CircularHotkey", "WindowHotkey", "MonitorHotkey", "FullScreenHotkey", "DelayedCaptureHotkey", "QuickOcrHotkey", "ColorPickerHotkey", "OpenAppHotkey", "PreventUserExit", "EnableWatchdogGuardian", "ProtectProcessDacl"
+        };
+
+        private static bool IsAlwaysEnforced(string key) => AlwaysEnforcedKeys.Contains(key);
+
         public static bool IsSettingLocked(string policyKey)
         {
-            if (EnforcementMode != PolicyEnforcementMode.Enforced) return false;
+            if (EnforcementMode != PolicyEnforcementMode.Enforced && !IsAlwaysEnforced(policyKey)) return false;
             if (_machinePolicies.ContainsKey(policyKey) || _userPolicies.ContainsKey(policyKey))
                 return true;
+            if (policyKey.Equals("ReplacePrintScreen", StringComparison.OrdinalIgnoreCase))
+            {
+                var merged = GetMergedValues();
+                if ((ConfigStore.TryGetString(merged, "PrimaryPrintHotkey", out var shortcut) ||
+                     ConfigStore.TryGetString(merged, "PrimaryPrintHotkeyPreset", out shortcut)) &&
+                    HotkeyBinding.TryParse(shortcut, out var binding) && binding.VirtualKey == NativeMethods.VK_SNAPSHOT)
+                    return true;
+            }
             if (policyKey.Equals("PrimaryPrintHotkey", StringComparison.OrdinalIgnoreCase))
                 return _machinePolicies.ContainsKey("PrimaryPrintHotkeyPreset") || _userPolicies.ContainsKey("PrimaryPrintHotkeyPreset");
             return false;
@@ -123,7 +145,7 @@ namespace Atlas.ScreenShot.Core
                     Key = kv.Key,
                     Source = _machinePolicies.ContainsKey(kv.Key) ? "HKLM (Device / Intune)" : "HKCU (User / GPO)",
                     Value = kv.Value?.ToString() ?? string.Empty,
-                    Enforced = EnforcementMode == PolicyEnforcementMode.Enforced
+                    Enforced = EnforcementMode == PolicyEnforcementMode.Enforced || IsAlwaysEnforced(kv.Key)
                 });
             }
             return list;
@@ -144,8 +166,8 @@ namespace Atlas.ScreenShot.Core
             bool applyOverrides = EnforcementMode == PolicyEnforcementMode.Enforced;
             if (!applyOverrides)
             {
-                ConfigStore.Normalize(result);
-                return result;
+                merged = merged.Where(kv => IsAlwaysEnforced(kv.Key))
+                    .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
             }
 
             ApplyPoliciesToSettings(result, merged);
@@ -237,7 +259,7 @@ namespace Atlas.ScreenShot.Core
             if (ConfigStore.TryGetBool(merged, "EnableAutoUpdate", out bool autoUpd)) target.EnableAutoUpdate = autoUpd;
             if (ConfigStore.TryGetString(merged, "AutoUpdateMode", out string updMode)) target.AutoUpdateMode = AppSettings.NormalizeAutoUpdateMode(updMode);
             if (ConfigStore.TryGetInt(merged, "UpdateCheckIntervalHours", out int updHours)) target.UpdateCheckIntervalHours = AppSettings.ClampUpdateInterval(updHours);
-            if (ConfigStore.TryGetString(merged, "UpdateChannel", out string updChan)) target.UpdateChannel = AppSettings.NormalizeUpdateChannel(updChan);
+            target.UpdateChannel = "Stable";
             if (ConfigStore.TryGetString(merged, "CustomUpdateUrl", out string customUrl)) target.CustomUpdateUrl = customUrl;
             if (ConfigStore.TryGetBool(merged, "EnforceWatermark", out bool wmEnf)) target.EnableWatermark = wmEnf;
             if (ConfigStore.TryGetString(merged, "WatermarkTemplate", out string wmTpl)) target.WatermarkTemplate = wmTpl;
