@@ -68,31 +68,53 @@ namespace Atlas.ScreenShot.Core
         }
 
         /// <summary>
-        /// Checks whether another live thread actively owns the primary mutex right now.
-        /// Unlike Mutex.TryOpenExisting, this accurately returns false when the previous owner was killed in Task Manager.
+        /// Checks whether any live thread (including the caller's own thread) actively owns the primary mutex right now.
+        /// Probes from a dedicated short-lived OS thread because Win32 named mutexes are recursive on the owning thread,
+        /// while also handling AbandonedMutexException when a previous owner was forcibly killed in Task Manager.
         /// </summary>
         public static bool IsPrimaryInstanceRunning()
         {
+            bool running = false;
             try
             {
-                using (var probe = new Mutex(false, PrimaryMutexName))
+                var probeThread = new Thread(() =>
                 {
-                    bool weAcquired;
-                    try { weAcquired = probe.WaitOne(0, false); }
-                    catch (AbandonedMutexException) { weAcquired = true; }
-
-                    if (weAcquired)
+                    try
                     {
-                        try { probe.ReleaseMutex(); } catch { }
-                        return false;
+                        using (var probe = new Mutex(false, PrimaryMutexName))
+                        {
+                            bool weAcquired;
+                            try { weAcquired = probe.WaitOne(0, false); }
+                            catch (AbandonedMutexException) { weAcquired = true; }
+
+                            if (weAcquired)
+                            {
+                                try { probe.ReleaseMutex(); } catch { }
+                                running = false;
+                            }
+                            else
+                            {
+                                running = true;
+                            }
+                        }
                     }
-                    return true;
-                }
+                    catch
+                    {
+                        running = false;
+                    }
+                })
+                {
+                    IsBackground = true,
+                    Name = "AtlasMutexProbe"
+                };
+                probeThread.Start();
+                probeThread.Join(1000);
             }
             catch
             {
                 return false;
             }
+            return running;
         }
 
         public static void SignalQuit()
