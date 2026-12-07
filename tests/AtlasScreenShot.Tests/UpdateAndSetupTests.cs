@@ -123,5 +123,13 @@ namespace Atlas.ScreenShot.Tests
 
             PolicyManager.LoadFromDictionaries(null, null);
         }
+        [Theory]
+        [InlineData("https://github.com/org/repo/releases/tag/v1.2.3-beta")]
+        [InlineData("https://github.com/org/repo/releases/tag/v1.2.3-rc.1")]
+        public void ReleaseRedirect_RejectsNonStableTags(string url)
+        {
+            Assert.True(string.IsNullOrEmpty(UpdateService.ExtractVersionFromReleaseUrl(url)));
+        }
+
     }
 }

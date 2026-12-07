@@ -69,7 +69,7 @@ flowchart LR
 ```
 
 > [!IMPORTANT]
-> **`PolicyEnforcementMode`:** Use **`0` (`Enforced`, padrão)** para bloquear os controles na interface ou **`1` (`SeedDefaults`)** para preencher padrões corporativos iniciais permitindo personalização posterior.
+> **`PolicyEnforcementMode`:** Use **`0` (`Enforced`, padrão)** para bloquear os controles na interface ou **`1` (`SeedDefaults`)** para preencher padrões corporativos iniciais permitindo personalização posterior. Atalhos e proteção de saída/Guardian configurados permanecem obrigatórios. Atualizações são exclusivamente estáveis.
 
 ---
 

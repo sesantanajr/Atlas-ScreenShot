@@ -43,7 +43,7 @@ flowchart LR
 ```
 
 > [!IMPORTANT]
-> **`PolicyEnforcementMode`:** `0` (`Enforced`) bloquea los controles en la interfaz; `1` (`SeedDefaults`) precarga valores iniciales permitiendo personalización local.
+> **`PolicyEnforcementMode`:** `0` (`Enforced`) bloquea los controles en la interfaz; `1` (`SeedDefaults`) precarga valores iniciales permitiendo personalización local. Los atajos y la protección de salida/Guardian configurados siempre son obligatorios. Solo se admiten versiones estables.
 
 ---
 

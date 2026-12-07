@@ -112,7 +112,7 @@ namespace Atlas.ScreenShot.Core
         public static string ExtractVersionFromReleaseUrl(string url)
         {
             if (string.IsNullOrWhiteSpace(url)) return null;
-            var m = Regex.Match(url, @"/releases/tag/v?(?<v>\d+\.\d+(?:\.\d+)?(?:\.\d+)?)", RegexOptions.IgnoreCase);
+            var m = Regex.Match(url, @"/releases/tag/v?(?<v>\d+\.\d+(?:\.\d+)?(?:\.\d+)?)/?$", RegexOptions.IgnoreCase);
             return m.Success ? m.Groups["v"].Value : null;
         }
 

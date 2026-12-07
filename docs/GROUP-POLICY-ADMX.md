@@ -10,7 +10,7 @@ All policies support both **Computer Configuration** (`HKLM\Software\Policies\At
 
 ## Enforcement Modes (`PolicyEnforcementMode`)
 - **`0` (`Enforced`, default):** Policy values override user configuration at runtime and lock the corresponding controls in the UI with a *"Managed by your organization (Intune / GPO)"* indicator.
-- **`1` (`SeedDefaults`):** Policy values pre-populate initial settings on first launch, while allowing users to personalize settings later.
+- **`1` (`SeedDefaults`):** Policy values pre-populate initial settings on first launch, while allowing users to personalize settings later. Configured shortcuts and exit/Guardian protection remain enforced.
 
 ## Policy Catalog (`Software\Policies\AtlasScreenShot` — 36 Policies, Live-Reloaded Every 5s)
 
@@ -53,7 +53,6 @@ All policies support both **Computer Configuration** (`HKLM\Software\Policies\At
 | `EnableAutoUpdate` | `DWORD` | `1` (Enabled), `0` (Disabled) | Enable or disable GitHub automatic update checks |
 | `AutoUpdateMode` | `SZ` | `AutoInstall`, `NotifyOnly`, `ManualOnly`, `Disabled` | Controls silent background updates vs notify vs Intune-only |
 | `UpdateCheckIntervalHours` | `DWORD` | `1` – `720` | Hours between automatic GitHub release checks |
-| `UpdateChannel` | `SZ` | `Stable`, `Preview` | Release channel (`Stable` recommended for production) |
 | `CustomUpdateUrl` | `SZ` | `owner/repo` or `https://...` | Optional custom GitHub repo or internal HTTPS mirror URL |
 | `PreventUserExit` | `DWORD` | `1` (Enabled), `0` (Disabled) | Hides Tray Exit, locks CloseToTray & StartWithWindows, blocks unprivileged Alt+F4 / `--quit` |
 | `EnableWatchdogGuardian` | `DWORD` | `1` (Enabled), `0` (Disabled) | Runs lightweight companion watchdog (`--watchdog`) that restarts the app in <1s if killed in Task Manager |
