@@ -234,7 +234,17 @@ namespace Atlas.ScreenShot.Core
 
         private static void ApplyPoliciesToSettings(AppSettings target, Dictionary<string, object> merged)
         {
-            if (ConfigStore.TryGetBool(merged, "StartWithWindows", out bool startWin)) target.StartWithWindows = startWin;
+            // Snapshot of the user's own protection choices before any policy is layered on top.
+            var baseSettings = new AppSettings
+            {
+                PreventUserExit = target.PreventUserExit,
+                EnableWatchdogGuardian = target.EnableWatchdogGuardian,
+                ProtectProcessDacl = target.ProtectProcessDacl,
+                StartWithWindows = target.StartWithWindows
+            };
+
+            bool? policyAutoStart = null;
+            if (ConfigStore.TryGetBool(merged, "StartWithWindows", out bool startWin)) { target.StartWithWindows = startWin; policyAutoStart = startWin; }
 
             bool explicitReplacePolicy = ConfigStore.TryGetBool(merged, "ReplacePrintScreen", out bool replacePrt);
             if (explicitReplacePolicy) target.ReplacePrintScreen = replacePrt;
@@ -350,7 +360,11 @@ namespace Atlas.ScreenShot.Core
             if (ConfigStore.TryGetString(merged, "AutoUpdateMode", out string updMode)) target.AutoUpdateMode = AppSettings.NormalizeAutoUpdateMode(updMode);
             if (ConfigStore.TryGetInt(merged, "UpdateCheckIntervalHours", out int updHours)) target.UpdateCheckIntervalHours = AppSettings.ClampUpdateInterval(updHours);
             if (ConfigStore.TryGetString(merged, "UpdateChannel", out string updChan)) target.UpdateChannel = AppSettings.NormalizeUpdateChannel(updChan);
-            if (ConfigStore.TryGetString(merged, "CustomUpdateUrl", out string customUrl) &&
+            // The update source decides which binaries get installed, so it is honoured ONLY from machine policy
+            // (HKLM\Software\Policies). HKCU\Software\Policies and settings.json are writable by the user and by
+            // any unprivileged process, which could otherwise redirect updates to an attacker-controlled package.
+            target.CustomUpdateUrl = string.Empty;
+            if (ConfigStore.TryGetString(_machinePolicies, "CustomUpdateUrl", out string customUrl) &&
                 UpdateService.TryResolveSafeUpdateEndpoint(customUrl, out _, out _))
             {
                 target.CustomUpdateUrl = customUrl.Trim();
@@ -390,22 +404,24 @@ namespace Atlas.ScreenShot.Core
             if (ConfigStore.TryGetBool(merged, "HideUpdateSettings", out bool hideUpd)) target.HideUpdateSettings = hideUpd;
             if (ConfigStore.TryGetBool(merged, "HideAboutSection", out bool hideAbout)) target.HideAboutSection = hideAbout;
 
-            // Apply ProtectionProfile tiers (1 = ManagedTray, 2 = MaximumResilience)
-            if (hasProfile && target.ProtectionProfile >= 1 && !explicitPrevExit)
-                target.PreventUserExit = true;
+            // Apply ProtectionProfile tiers (1 = ManagedTray, 2 = MaximumResilience) through the resolver shared with
+            // AtlasGuardian, so both processes always agree on whether the Guardian is required.
+            var protection = Atlas.ScreenShot.Shared.ProtectionPolicyResolver.Resolve(
+                baseSettings.PreventUserExit, baseSettings.EnableWatchdogGuardian, baseSettings.ProtectProcessDacl, baseSettings.StartWithWindows,
+                hasProfile ? protProfile : (int?)null,
+                explicitPrevExit ? prevExit : (bool?)null,
+                explicitWatch ? watch : (bool?)null,
+                explicitDacl ? dacl : (bool?)null,
+                policyAutoStart);
+            target.PreventUserExit = protection.PreventExit;
+            target.EnableWatchdogGuardian = protection.Watchdog;
+            target.ProtectProcessDacl = protection.Dacl;
+            target.StartWithWindows = protection.AutoStart;
 
             if (target.PreventUserExit)
             {
                 target.CloseToTray = true;
-                target.StartWithWindows = true;
                 if (!explicitTrayVis) target.AlwaysShowTrayIcon = true;
-
-                bool maxResilience = !hasProfile || target.ProtectionProfile >= 2 || explicitPrevExit;
-                if (maxResilience)
-                {
-                    if (!explicitWatch) target.EnableWatchdogGuardian = true;
-                    if (!explicitDacl) target.ProtectProcessDacl = true;
-                }
             }
 
             if (target.DisableSaveToDisk)

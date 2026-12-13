@@ -16,11 +16,13 @@ Atlas ScreenShot was built from day one for zero-touch enterprise deployment via
 
 ---
 
-## Option D — Intune Proactive Remediations (Fleet Health & Silent Auto-Update)
+## Option D — Intune Proactive Remediations (Fleet Health)
 1. In **Microsoft Intune admin center**, go to **Devices > Scripts and remediations > Remediations > Create**.
 2. Upload [`packaging/intune/Detect-AtlasScreenShotHealth.ps1`](../packaging/intune/Detect-AtlasScreenShotHealth.ps1) as the **Detection script** (queries `AtlasScreenShot.exe --status` JSON and validates minimum version).
-3. Upload [`packaging/intune/Remediate-AtlasScreenShot.ps1`](../packaging/intune/Remediate-AtlasScreenShot.ps1) as the **Remediation script** (triggers `AtlasScreenShot.exe --update --silent` with SHA-256 verification).
+3. Upload [`packaging/intune/Remediate-AtlasScreenShot.ps1`](../packaging/intune/Remediate-AtlasScreenShot.ps1) as the **Remediation script**. By default it **does not download anything**: it restarts the Guardian task and, when the version is below `-MinVersion`, reports that a new Win32 app version must be published.
 4. Run in **64-bit PowerShell** under **System** context.
+
+> **Version updates on managed devices belong to Intune.** Publish each new MSI as a new Win32 app version with supersedence (rings, pilots and detection stay consistent). `Install-AtlasScreenShot.ps1` now installs with `AUTOUPDATEMODE=NotifyOnly` by default, so devices only notify about new releases. Updating from the internet as SYSTEM (`Remediate-AtlasScreenShot.ps1 -AllowInternetUpdate`) is an explicit opt-in: it changes the MSI ProductCode outside Intune, so a Win32 app detected by ProductCode will show as "not detected" until the new version is published there too.
 
 ---
 

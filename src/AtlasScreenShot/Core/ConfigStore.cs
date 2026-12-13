@@ -60,6 +60,8 @@ namespace Atlas.ScreenShot.Core
                                 if (string.IsNullOrWhiteSpace(deserialized.TrayClickAction)) deserialized.TrayClickAction = "StartCapture";
                                 deserialized.ConfigSchemaVersion = 2;
                             }
+                            // Never trust an update source from the user-writable settings file (machine policy only).
+                            deserialized.CustomUpdateUrl = string.Empty;
                             loaded = deserialized;
                             hasSavedFile = true;
                         }
@@ -116,6 +118,15 @@ namespace Atlas.ScreenShot.Core
             if (TryGetBool(values, "ForcePrintScreenKey", out bool forcePrt)) target.ForcePrintScreenKey = forcePrt;
             if (TryGetBool(values, "InterceptWinShiftS", out bool winShiftS)) target.InterceptWinShiftS = winShiftS;
             if (TryGetBool(values, "LockHotkeys", out bool lockHk)) target.LockHotkeys = lockHk;
+
+            // Protection flags go through the shared resolver so AtlasGuardian derives exactly the same baseline
+            // (the MSI writes every property, "0" meaning "not requested": a profile can only raise the flags).
+            var baseline = Atlas.ScreenShot.Shared.ProtectionPolicyResolver.ResolveMsiDefaults(
+                target.ProtectionProfile, target.PreventUserExit, target.EnableWatchdogGuardian, target.ProtectProcessDacl, target.StartWithWindows);
+            target.PreventUserExit = baseline.PreventExit;
+            target.EnableWatchdogGuardian = baseline.Watchdog;
+            target.ProtectProcessDacl = baseline.Dacl;
+            target.StartWithWindows = baseline.AutoStart;
             if (TryGetString(values, "TrayClickAction", out string trayAct)) target.TrayClickAction = AppSettings.NormalizeTrayClickAction(trayAct);
             if (TryGetString(values, "PostCaptureWorkflow", out string workflow)) target.PostCaptureWorkflow = AppSettings.NormalizePostCaptureWorkflow(workflow);
             if (TryGetString(values, "CompanyName", out string company)) target.CompanyName = company;

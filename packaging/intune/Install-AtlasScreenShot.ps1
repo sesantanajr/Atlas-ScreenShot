@@ -43,6 +43,12 @@ param(
     [string]$CompanyName = "",
     [string]$SupportLabel = "",
     [string]$SupportUrl = "",
+    # Intune owns the version lifecycle (rings, supersedence, detection): by default the app only NOTIFIES about
+    # new releases instead of upgrading itself behind Intune's back. Use AutoInstall only for unmanaged devices.
+    [ValidateSet(0, 1)]
+    [int]$EnableAutoUpdate = 1,
+    [ValidateSet("NotifyOnly", "ManualOnly", "AutoInstall", "Disabled")]
+    [string]$AutoUpdateMode = "NotifyOnly",
     [string]$LogPath = "$env:ProgramData\Microsoft\IntuneManagementExtension\Logs\AtlasScreenShot-Install.log"
 )
 
@@ -79,7 +85,9 @@ $argsList = @(
     "DISABLESAVETODISK=$DisableSaveToDisk",
     "DISABLEQR=$DisableQr",
     "JPEGQUALITY=$JpegQuality",
-    "WORKFLOW=$Workflow"
+    "WORKFLOW=$Workflow",
+    "ENABLEAUTOUPDATE=$EnableAutoUpdate",
+    "AUTOUPDATEMODE=$AutoUpdateMode"
 )
 if (-not [string]::IsNullOrWhiteSpace($CompanyName)) { $argsList += "COMPANYNAME=`"$CompanyName`"" }
 if (-not [string]::IsNullOrWhiteSpace($SupportLabel)) { $argsList += "SUPPORTLABEL=`"$SupportLabel`"" }
@@ -88,7 +96,8 @@ if (-not [string]::IsNullOrWhiteSpace($SupportUrl)) { $argsList += "SUPPORTURL=`
 $proc = Start-Process -FilePath "msiexec.exe" -ArgumentList $argsList -Wait -PassThru
 
 # Ensure PrintScreen works immediately without reboot if an interactive user session is active
-if ($proc.ExitCode -eq 0 -and $AutoStart -eq 1) {
+# 3010 = success, restart required (a valid result for Intune, which handles the restart prompt)
+if (($proc.ExitCode -eq 0 -or $proc.ExitCode -eq 3010) -and $AutoStart -eq 1) {
     try {
         $guardian = Get-ScheduledTask -TaskPath "\AtlasScreenShot\" -TaskName "AtlasScreenShot-Guardian" -ErrorAction SilentlyContinue
         if ($guardian) {

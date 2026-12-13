@@ -7,6 +7,7 @@ using System.Security.Principal;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
+using Atlas.ScreenShot.Shared;
 
 namespace Atlas.Guardian
 {
@@ -130,16 +131,17 @@ namespace Atlas.Guardian
                         return 0;
                     }
 
-                    if (!guardianRequired) return 0;
+                    if (!guardianRequired) return ProtectionPolicyResolver.GuardianExitNotRequired;
                     if (hardenDacl) HardenCurrentProcessDacl();
 
-                    int consecutiveFastCrashes = 0;
-                    DateTime lastSpawnUtc = DateTime.MinValue;
+                    int exitCode = 0;
+                    var breaker = new RespawnBreaker(8, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
 
                     while (true)
                     {
                         EvaluatePolicyState(out guardianRequired, out hardenDacl, out machineEnforced, out _);
-                        if (!guardianRequired || IsShutdownAuthorized(machineEnforced))
+                        if (!guardianRequired) { exitCode = ProtectionPolicyResolver.GuardianExitNotRequired; break; }
+                        if (IsShutdownAuthorized(machineEnforced))
                             break;
 
                         if (!machineEnforced && stopEvent != null && stopEvent.WaitOne(0))
@@ -152,7 +154,8 @@ namespace Atlas.Guardian
                         Thread.Sleep(180);
 
                         EvaluatePolicyState(out guardianRequired, out _, out machineEnforced, out _);
-                        if (!guardianRequired || IsShutdownAuthorized(machineEnforced))
+                        if (!guardianRequired) { exitCode = ProtectionPolicyResolver.GuardianExitNotRequired; break; }
+                        if (IsShutdownAuthorized(machineEnforced))
                             break;
                         if (!machineEnforced && stopEvent != null && stopEvent.WaitOne(0))
                             break;
@@ -165,31 +168,30 @@ namespace Atlas.Guardian
                             continue;
                         }
 
-                        // Smart crash backoff: if previous spawn ran healthy (>= 2.5s) before user killed it in Task Manager,
-                        // reset crash counter so recovery stays instant (~250ms) even across 50+ repeated manual kill tests!
-                        if (lastSpawnUtc != DateTime.MinValue && (DateTime.UtcNow - lastSpawnUtc).TotalSeconds >= 2.5)
-                            consecutiveFastCrashes = 0;
-
-                        if (consecutiveFastCrashes >= 5)
+                        // Sliding-window circuit breaker: quick recovery from an occasional kill, but an app that keeps
+                        // crashing is no longer relaunched once per second forever (exponential pause, logged).
+                        var pause = breaker.NextDelay(DateTime.UtcNow);
+                        if (pause > TimeSpan.Zero)
                         {
-                            int backoffMs = Math.Min(10000, 1000 * (consecutiveFastCrashes - 3));
-                            Thread.Sleep(backoffMs);
+                            ResilienceLog.Write("guardian", $"Respawn breaker tripped; pausing {pause.TotalSeconds:0}s before relaunching the app.");
+                            bool stopRequested = stopEvent != null ? stopEvent.WaitOne(pause) : SleepAndFalse(pause);
+                            if (stopRequested && !machineEnforced) break;
+                            continue;
                         }
 
-                        lastSpawnUtc = DateTime.UtcNow;
+                        breaker.RecordSpawn(DateTime.UtcNow, afterPause: false);
                         int spawnedPid = StartDetachedProcess(targetExe, "--background");
                         if (spawnedPid > 0)
                         {
                             watchedPid = spawnedPid;
-                            consecutiveFastCrashes++;
                             Thread.Sleep(450);
                         }
                         else
                         {
-                            consecutiveFastCrashes++;
                             Thread.Sleep(1000);
                         }
                     }
+                    return exitCode;
                 }
                 finally
                 {
@@ -197,7 +199,12 @@ namespace Atlas.Guardian
                     try { mutex.ReleaseMutex(); } catch { }
                 }
             }
-            return 0;
+        }
+
+        private static bool SleepAndFalse(TimeSpan pause)
+        {
+            Thread.Sleep(pause);
+            return false;
         }
 
         private static string GetCurrentUserSidToken()
@@ -334,13 +341,11 @@ namespace Atlas.Guardian
 
         private static void EvaluatePolicyState(out bool guardianRequired, out bool hardenDacl, out bool machineEnforced, out bool startAtLogon)
         {
-            bool preventExit = false;
-            bool watchdog = false;
-            bool dacl = false;
-            bool autoStart = true;
-            machineEnforced = false;
-
-            // 1. User settings.json baseline
+            // Baseline mirrors ConfigStore.Load(): settings.json wins; MSI machine defaults are used only when the
+            // user has no settings.json yet (previously the MSI defaults overrode the user's own choice here, while
+            // the app did the opposite, which made the two processes disagree and respawn each other).
+            bool preventExit = false, watchdog = false, dacl = false, autoStart = true;
+            bool haveUserFile = false;
             try
             {
                 string dataDir = Environment.GetEnvironmentVariable("ATLAS_SCREENSHOT_DATA");
@@ -350,34 +355,70 @@ namespace Atlas.Guardian
                 if (File.Exists(jsonPath))
                 {
                     string json = File.ReadAllText(jsonPath);
+                    haveUserFile = true;
                     if (TryMatchJsonBool(json, "PreventUserExit", out bool uPrev)) preventExit = uPrev;
                     if (TryMatchJsonBool(json, "EnableWatchdogGuardian", out bool uWatch)) watchdog = uWatch;
                     if (TryMatchJsonBool(json, "ProtectProcessDacl", out bool uDacl)) dacl = uDacl;
                     if (TryMatchJsonBool(json, "StartWithWindows", out bool uAuto)) autoStart = uAuto;
-                    if (TryMatchJsonInt(json, "ProtectionProfile", out int uProf))
-                    {
-                        if (uProf >= 2) { preventExit = true; watchdog = true; dacl = true; autoStart = true; }
-                        else if (uProf == 1) { preventExit = true; autoStart = true; }
-                    }
                 }
             }
             catch { }
 
-            // 2. MSI Machine Defaults fallback
-            ApplyRegOverrides(Registry.LocalMachine, DefaultsRegPath, ref preventExit, ref watchdog, ref dacl, ref autoStart, out _);
+            if (!haveUserFile)
+            {
+                try
+                {
+                    using (var key = Registry.LocalMachine.OpenSubKey(DefaultsRegPath))
+                    {
+                        if (key != null)
+                        {
+                            int? profile = TryReadRegInt(key, "ProtectionProfile", out int prof) ? prof : (int?)null;
+                            if (TryReadRegBool(key, "PreventUserExit", out bool p)) preventExit = p;
+                            if (TryReadRegBool(key, "EnableWatchdogGuardian", out bool w)) watchdog = w;
+                            if (TryReadRegBool(key, "ProtectProcessDacl", out bool d)) dacl = d;
+                            if (TryReadRegBool(key, "AutoStart", out bool a)) autoStart = a;
+                            var seeded = ProtectionPolicyResolver.ResolveMsiDefaults(profile, preventExit, watchdog, dacl, autoStart);
+                            preventExit = seeded.PreventExit; watchdog = seeded.Watchdog; dacl = seeded.Dacl; autoStart = seeded.AutoStart;
+                        }
+                    }
+                }
+                catch { }
+            }
 
-            // 3. Policies (HKCU then HKLM, unless PolicyEnforcementMode == 1 SeedDefaults)
+            // Policy layer (HKCU then HKLM, HKLM wins), skipped in SeedDefaults mode exactly like PolicyManager.IsEnforcing.
+            int? polProfile = null;
+            bool? polPrevent = null, polWatch = null, polDacl = null, polAuto = null;
+            bool hklmProtectionHit = false;
             int enfMode = ReadPolicyEnforcementMode();
             if (enfMode != 1)
             {
-                ApplyRegOverrides(Registry.CurrentUser, PolicyRegPath, ref preventExit, ref watchdog, ref dacl, ref autoStart, out _);
-                ApplyRegOverrides(Registry.LocalMachine, PolicyRegPath, ref preventExit, ref watchdog, ref dacl, ref autoStart, out bool hklmHit);
-                machineEnforced = hklmHit && (preventExit || watchdog);
+                ReadPolicyLayer(Registry.CurrentUser, ref polProfile, ref polPrevent, ref polWatch, ref polDacl, ref polAuto, out _);
+                ReadPolicyLayer(Registry.LocalMachine, ref polProfile, ref polPrevent, ref polWatch, ref polDacl, ref polAuto, out hklmProtectionHit);
             }
 
-            guardianRequired = watchdog;
-            hardenDacl = dacl;
-            startAtLogon = autoStart || preventExit || watchdog;
+            var state = ProtectionPolicyResolver.Resolve(preventExit, watchdog, dacl, autoStart, polProfile, polPrevent, polWatch, polDacl, polAuto);
+            guardianRequired = state.GuardianRequired;
+            hardenDacl = state.Dacl;
+            startAtLogon = state.StartAtLogon;
+            machineEnforced = hklmProtectionHit && (state.PreventExit || state.Watchdog);
+        }
+
+        private static void ReadPolicyLayer(RegistryKey root, ref int? profile, ref bool? preventExit, ref bool? watchdog, ref bool? dacl, ref bool? autoStart, out bool protectionHit)
+        {
+            protectionHit = false;
+            try
+            {
+                using (var key = root.OpenSubKey(PolicyRegPath))
+                {
+                    if (key == null) return;
+                    if (TryReadRegInt(key, "ProtectionProfile", out int prof)) { profile = prof; protectionHit = true; }
+                    if (TryReadRegBool(key, "PreventUserExit", out bool p)) { preventExit = p; protectionHit = true; }
+                    if (TryReadRegBool(key, "EnableWatchdogGuardian", out bool w)) { watchdog = w; protectionHit = true; }
+                    if (TryReadRegBool(key, "ProtectProcessDacl", out bool d)) dacl = d;
+                    if (TryReadRegBool(key, "StartWithWindows", out bool a)) autoStart = a;
+                }
+            }
+            catch { }
         }
 
         private static int ReadPolicyEnforcementMode()
@@ -396,58 +437,6 @@ namespace Atlas.Guardian
                 catch { }
             }
             return 0;
-        }
-
-        private static void ApplyRegOverrides(RegistryKey root, string subPath, ref bool preventExit, ref bool watchdog, ref bool dacl, ref bool autoStart, out bool anyMatched)
-        {
-            anyMatched = false;
-            try
-            {
-                using (var key = root.OpenSubKey(subPath))
-                {
-                    if (key == null) return;
-                    if (TryReadRegBool(key, "StartWithWindows", out bool s)) { autoStart = s; anyMatched = true; }
-
-                    bool hasExplicitWatch = TryReadRegBool(key, "EnableWatchdogGuardian", out bool w);
-                    bool hasExplicitDacl = TryReadRegBool(key, "ProtectProcessDacl", out bool d);
-                    bool hasProfile = TryReadRegInt(key, "ProtectionProfile", out int profile);
-                    if (hasExplicitWatch) { watchdog = w; anyMatched = true; }
-                    if (hasExplicitDacl) { dacl = d; anyMatched = true; }
-
-                    if (hasProfile)
-                    {
-                        anyMatched = true;
-                        if (profile >= 2)
-                        {
-                            preventExit = true;
-                            autoStart = true;
-                            if (!hasExplicitWatch) watchdog = true;
-                            if (!hasExplicitDacl) dacl = true;
-                        }
-                        else if (profile == 1)
-                        {
-                            preventExit = true;
-                            autoStart = true;
-                        }
-                    }
-
-                    if (TryReadRegBool(key, "PreventUserExit", out bool p))
-                    {
-                        preventExit = p;
-                        anyMatched = true;
-                        if (p)
-                        {
-                            autoStart = true;
-                            if (!hasProfile || profile != 1)
-                            {
-                                if (!hasExplicitWatch) watchdog = true;
-                                if (!hasExplicitDacl) dacl = true;
-                            }
-                        }
-                    }
-                }
-            }
-            catch { }
         }
 
         private static bool TryReadRegBool(RegistryKey key, string name, out bool value)

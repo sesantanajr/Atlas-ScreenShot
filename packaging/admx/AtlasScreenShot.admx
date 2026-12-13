@@ -525,7 +525,7 @@
 
     <!-- 25. Custom GitHub / Enterprise Mirror Update URL -->
     <policy name="Pol_CustomUpdateUrl"
-            class="Both"
+            class="Machine"
             displayName="$(string.Pol_CustomUpdateUrl)"
             explainText="$(string.Pol_CustomUpdateUrl_Explain)"
             presentation="$(presentation.Pres_CustomUpdateUrl)"

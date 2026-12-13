@@ -24,4 +24,9 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Single source of truth shared by AtlasScreenShot and AtlasGuardian (protection policy, respawn breaker). -->
+    <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

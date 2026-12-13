@@ -37,12 +37,16 @@ namespace Atlas.ScreenShot.Core
 
         public event Action<string> CommandReceived;
 
-        public bool TryAcquire()
+        public bool TryAcquire() => TryAcquire(0);
+
+        /// <param name="waitMilliseconds">How long to wait for a previous instance to exit (used right after a
+        /// portable update, when the new process starts before the old one has released the mutex).</param>
+        public bool TryAcquire(int waitMilliseconds)
         {
             _mutex = new Mutex(false, PrimaryMutexName);
             try
             {
-                IsPrimary = _mutex.WaitOne(0, false);
+                IsPrimary = _mutex.WaitOne(Math.Max(0, waitMilliseconds), false);
             }
             catch (AbandonedMutexException)
             {

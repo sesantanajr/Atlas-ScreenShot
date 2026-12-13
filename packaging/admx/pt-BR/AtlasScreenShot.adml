@@ -144,7 +144,9 @@
       <string id="UpdChan_Preview">Prévia (beta)</string>
 
       <string id="Pol_CustomUpdateUrl">Repositório ou URL corporativa de atualização</string>
-      <string id="Pol_CustomUpdateUrl_Explain">Opcional: informe um repositório GitHub personalizado (owner/repo) ou URL HTTPS de espelho interno para anéis de homologação.</string>
+      <string id="Pol_CustomUpdateUrl_Explain">Opcional: informe um repositório GitHub personalizado (owner/repo ou https://github.com/owner/repo) ou um espelho HTTPS interno com a mesma estrutura do GitHub Releases (/releases/latest redirecionando para /releases/tag/vX.Y.Z, e /releases/download/vX.Y.Z/ com os pacotes e o SHA256SUMS.txt).
+
+Somente política de computador: a origem da atualização decide quais binários são instalados, por isso valores em HKCU ou no settings.json são ignorados. Os pacotes continuam verificados por SHA-256 e, depois que uma versão assinada estiver instalada, precisam ter o mesmo publicador Authenticode.</string>
 
       <string id="Pol_PreventUserExit">Impedir que o usuário encerre ou feche o aplicativo</string>
       <string id="Pol_PreventUserExit_Explain">Habilite para impedir o encerramento do Atlas ScreenShot: remove a opção Sair da bandeja, bloqueia Alt+F4 / --quit / --uninstall sem privilégios administrativos, impõe início automático com o Windows e ativa automaticamente o Watchdog Guardian, o endurecimento de DACL do processo e a visibilidade permanente do ícone fora dos ícones ocultos (salvo se desativados explicitamente). Upgrades via MSI/Intune continuam funcionando normalmente.</string>

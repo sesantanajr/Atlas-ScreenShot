@@ -231,6 +231,8 @@ namespace Atlas.ScreenShot.Core
         private readonly Dictionary<int, HotkeyAction> _idToAction = new Dictionary<int, HotkeyAction>();
         private readonly HashSet<HotkeyBinding> _osClaimedBindings = new HashSet<HotkeyBinding>();
         private readonly List<int> _registeredIds = new List<int>();
+        private const int FirstHotkeyId = 0x4100;
+        private int _nextHotkeyId = FirstHotkeyId;
 
         private volatile bool _effectiveReplacePrintScreen = true;
         private volatile bool _effectiveAllowPrintFallbacks = true;
@@ -470,6 +472,7 @@ namespace Atlas.ScreenShot.Core
             }
             _registeredIds.Clear();
             _idToAction.Clear();
+            _nextHotkeyId = FirstHotkeyId; // every id was unregistered above, so the range is free again
             _osClaimedBindings.Clear();
         }
 
@@ -568,7 +571,6 @@ namespace Atlas.ScreenShot.Core
             IntPtr hwnd = (_hwndSource != null && !_hwndSource.IsDisposed) ? _hwndSource.Handle : IntPtr.Zero;
             if (hwnd != IntPtr.Zero)
             {
-                int nextId = 0x4100 + _registeredIds.Count;
                 foreach (var kv in _bindings)
                 {
                     if (_osClaimedBindings.Contains(kv.Key)) continue;
@@ -578,13 +580,17 @@ namespace Atlas.ScreenShot.Core
                         (kv.Key.VirtualKey == NativeMethods.VK_SNAPSHOT || kv.Key.VirtualKey == 'S'))
                         continue;
 
-                    int id = nextId++;
+                    // The candidate id only advances after a SUCCESSFUL registration. The old code advanced it on
+                    // failure too, so a retry (e.g. PrintScreen still held by Explorer at logon) reused the id of
+                    // another live hotkey: one registration then leaked until the process exited.
+                    int id = _nextHotkeyId;
                     bool ok = NativeMethods.RegisterHotKey(hwnd, id, kv.Key.Modifiers | NativeMethods.MOD_NOREPEAT, kv.Key.VirtualKey);
                     if (!ok)
                         ok = NativeMethods.RegisterHotKey(hwnd, id, kv.Key.Modifiers, kv.Key.VirtualKey);
 
                     if (ok)
                     {
+                        _nextHotkeyId++;
                         _registeredIds.Add(id);
                         _idToAction[id] = kv.Value;
                         _osClaimedBindings.Add(kv.Key);

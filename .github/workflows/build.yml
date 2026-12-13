@@ -8,24 +8,32 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+# Least privilege: read-only by default. Only the separate "release" job (tags only) can write releases.
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
 jobs:
   build-windows:
     name: Build, Test, Snapshot & Self-Contained MSI (windows-x64)
     runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write       # build provenance attestation (OIDC)
+      attestations: write
     env:
       SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
       SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
       SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
+      # Repository variables (Settings > Secrets and variables > Actions > Variables):
+      #   REQUIRE_SIGNING=true        -> a tag build FAILS instead of publishing unsigned binaries
+      #   UPDATE_SIGNER_SUBJECT=CN=...-> publisher pinned into the updater (optional; signer continuity applies otherwise)
+      REQUIRE_SIGNING: ${{ vars.REQUIRE_SIGNING }}
+      UPDATE_SIGNER_SUBJECT: ${{ vars.UPDATE_SIGNER_SUBJECT }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup .NET 8 SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: '8.0.x'
 
@@ -42,6 +50,17 @@ jobs:
           "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
           Write-Host "Resolved build version: $v"
 
+      - name: Signing gate (tag builds)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGNING_ACCOUNT)) {
+            if ($env:REQUIRE_SIGNING -eq 'true') {
+              throw "REQUIRE_SIGNING=true but Azure Trusted Signing is not configured: refusing to publish unsigned binaries for $env:GITHUB_REF_NAME."
+            }
+            Write-Host "::warning::Release $env:GITHUB_REF_NAME will be UNSIGNED. Installed apps accept it on SHA-256 only. Configure Azure Trusted Signing and set the REQUIRE_SIGNING variable to 'true'."
+          }
+
       - name: Install WiX Toolset v5 + UI Extension
         shell: pwsh
         run: |
@@ -56,16 +75,16 @@ jobs:
       - name: Publish Self-Contained .NET 8 + SkiaSharp payload (MSI & Portable)
         shell: pwsh
         run: |
-          dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/msi
+          dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true "-p:UpdateSignerSubject=$env:UPDATE_SIGNER_SUBJECT" -o publish/msi
           dotnet publish src/AtlasGuardian/AtlasGuardian.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/msi
-          dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/portable
+          dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true "-p:UpdateSignerSubject=$env:UPDATE_SIGNER_SUBJECT" -o publish/portable
           dotnet publish src/AtlasGuardian/AtlasGuardian.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/portable
 
           $msiDirMb = [math]::Round(((Get-ChildItem -Recurse publish/msi | Measure-Object Length -Sum).Sum / 1MB), 1)
           $portMb = [math]::Round(((Get-Item publish/portable/AtlasScreenShot.exe).Length / 1MB), 1)
           Write-Host "Self-contained MSI payload folder: $msiDirMb MB | Single-file Portable EXE: $portMb MB"
 
-      - name: Optional Authenticode signing for EXE (Azure Artifact Signing)
+      - name: Authenticode signing for EXE (Azure Artifact Signing)
         if: env.SIGNING_ACCOUNT != '' && github.event_name != 'pull_request'
         shell: pwsh
         env:
@@ -73,7 +92,7 @@ jobs:
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
         run: |
-          Install-Module -Name TrustedSigning -Scope CurrentUser -Force -AllowClobber
+          Install-Module -Name TrustedSigning -RequiredVersion 0.5.8 -Scope CurrentUser -Force -AllowClobber
           Invoke-TrustedSigning -Endpoint $env:SIGNING_ENDPOINT -CodeSigningAccountName $env:SIGNING_ACCOUNT -CertificateProfileName $env:SIGNING_PROFILE `
             -Files @(
               (Resolve-Path publish/msi/AtlasScreenShot.exe).Path,
@@ -81,6 +100,12 @@ jobs:
               (Resolve-Path publish/portable/AtlasScreenShot.exe).Path,
               (Resolve-Path publish/portable/AtlasGuardian.exe).Path
             ) -FileDigest SHA256 -TimestampRfc3161 'http://timestamp.acs.microsoft.com' -TimestampDigest SHA256
+
+          foreach ($f in 'publish/msi/AtlasScreenShot.exe','publish/msi/AtlasGuardian.exe','publish/portable/AtlasScreenShot.exe','publish/portable/AtlasGuardian.exe') {
+            $sig = Get-AuthenticodeSignature -FilePath $f
+            if ($sig.Status -ne 'Valid') { throw "Signature check failed for ${f}: $($sig.Status) $($sig.StatusMessage)" }
+            Write-Host "Signed OK: $f -> $($sig.SignerCertificate.Subject)"
+          }
 
       - name: CLI --version and --status smoke tests
         shell: pwsh
@@ -112,7 +137,7 @@ jobs:
 
       - name: Upload rendered interface captures
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: interface-captures
           path: visual-checks/
@@ -131,7 +156,7 @@ jobs:
           Write-Host "Self-contained MSI built: $($msi.Name) ($mb MB)"
           if ($msi.Length -lt 20MB) { throw "Expected self-contained MSI > 20 MB, got $mb MB" }
 
-      - name: Optional Authenticode signing for MSI (Azure Artifact Signing)
+      - name: Authenticode signing for MSI (Azure Artifact Signing)
         if: env.SIGNING_ACCOUNT != '' && github.event_name != 'pull_request'
         shell: pwsh
         env:
@@ -141,6 +166,8 @@ jobs:
         run: |
           Invoke-TrustedSigning -Endpoint $env:SIGNING_ENDPOINT -CodeSigningAccountName $env:SIGNING_ACCOUNT -CertificateProfileName $env:SIGNING_PROFILE `
             -Files (Resolve-Path "dist/Atlas-ScreenShot-$env:VERSION-x64.msi").Path -FileDigest SHA256 -TimestampRfc3161 'http://timestamp.acs.microsoft.com' -TimestampDigest SHA256
+          $sig = Get-AuthenticodeSignature -FilePath "dist/Atlas-ScreenShot-$env:VERSION-x64.msi"
+          if ($sig.Status -ne 'Valid') { throw "MSI signature check failed: $($sig.Status) $($sig.StatusMessage)" }
 
       - name: Real MSI silent install, Intune detection, health check & uninstall test
         shell: pwsh
@@ -202,43 +229,72 @@ jobs:
           Get-Content dist/SHA256SUMS.txt
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: atlas-screenshot-dist
           path: dist/
 
       - name: Attest build provenance
         if: github.event_name != 'pull_request'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: |
             dist/Atlas-ScreenShot-*-x64.msi
             dist/Atlas-ScreenShot-*-admx-policies.zip
             dist/Atlas-ScreenShot-*-portable-x64.zip
+            dist/Atlas-ScreenShot-*-source.zip
+            dist/SHA256SUMS.txt
 
-      - name: Publish GitHub Release on version tag
-        if: startsWith(github.ref, 'refs/tags/v')
+  release:
+    name: Publish immutable GitHub Release
+    needs: build-windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    # Create a "release" environment with required reviewers to make every publication an explicit approval.
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: atlas-screenshot-dist
+          path: dist
+
+      - name: Create release (never replaces an existing one)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: pwsh
+        shell: bash
         run: |
-          $tag = $env:GITHUB_REF_NAME
-          $notes = @"
-          ## Atlas ScreenShot $env:VERSION — Blindagem AtlasGuardian, Hub Minimalista, Precisão High-DPI & 50 Políticas ADMX
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
 
-          Evolução profunda de segurança, resiliência anti-encerramento, design minimalista e governança corporativa para **uso pessoal, notebooks Windows 11 e frotas gerenciadas pelo Microsoft Intune**.
+          # Installed apps update themselves from this release: assets of a published version must never change.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Release $tag already exists. Releases are immutable; publish a new version instead of replacing assets."
+            exit 1
+          fi
 
-          ### Destaques da $env:VERSION
-          - **Anti-Encerramento Real (`AtlasGuardian.exe` Desacoplado + Bandeja Imune aos Ícones Ocultos):** novo host dedicado `AtlasGuardian.exe` executado fora do Job Object do Explorer (`CREATE_BREAKAWAY_FROM_JOB`), imune ao agrupamento do Gerenciador de Tarefas, com recuperação de Mutex abandonado em `~150ms`, DACL reversível no Kernel, Tarefa Agendada automática no MSI e promoção contínua `IsPromoted = 1` para o ícone nunca desaparecer em *Ícones ocultos*.
-          - **Repaginada Completa ADMX/ADML (50 Políticas em `pt-BR`, `es-ES`, `en-US`):** novos perfis unificados `Pol_ProtectionProfile`, 3º nível **Modo Quiosque Conciso (`EnforcedLockedUi`)**, modo **DLP Somente Área de Transferência (`Pol_DisableSaveToDisk`)**, atalhos forçados (`Pol_ForcePrintScreenKey`, `Pol_InterceptWinShiftS` para `Fn+Print` com firmware `Win+Shift+S`, `Pol_LockHotkeys`), padronização de anotações/blur (`Pol_DefaultAnnotationStyle`, `Pol_PrivacyRedactionDefaults`, `Pol_DisableQrScanner`) e qualidade WebP/JPEG (`Pol_JpegQuality`).
-          - **Design Minimalista Refinado & Correção High-DPI (125%–200%):** Hub `960×620` coeso sem rolagem infinita, notificações toast flutuantes não-bloqueantes, 8 alças interativas de recorte pós-seleção, `Repetir Última Área (Ctrl+Shift+R)`, precisão 1:1 de setas/blur em telas High-DPI, zoom `Ctrl+Scroll` no Studio e na janela `Pin` + OCR rápido (`O`).
+          # Release notes come from the matching CHANGELOG.md section (no more hard-coded text per version).
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { on=1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "::error::CHANGELOG.md has no section for [$version]."
+            exit 1
+          fi
+          {
+            echo
+            echo "### Verification"
+            echo "- \`SHA256SUMS.txt\` lists the SHA-256 of every asset."
+            echo "- Build provenance: \`gh attestation verify <file> -R ${GITHUB_REPOSITORY}\`"
+          } >> notes.md
 
-          ### Artefatos
-          - **``Atlas-ScreenShot-$env:VERSION-x64.msi``** — Instalador MSI x64 completo e autossuficiente (.NET 8 + SkiaSharp + AtlasGuardian + 50 ADMX)
-          - **``Atlas-ScreenShot-$env:VERSION-admx-policies.zip``** — 50 políticas ``ADMX`` + ``ADML`` (``pt-BR``, ``es-ES``, ``en-US``) + scripts Intune
-          - **``Atlas-ScreenShot-$env:VERSION-portable-x64.zip``** — Pacote portátil self-contained (``AtlasScreenShot.exe`` + ``AtlasGuardian.exe``) com autoinstalador integrado
-          - **``SHA256SUMS.txt``** — Hashes SHA-256 para auditoria de integridade
-          "@
-          $notes | Out-File release-notes.md -Encoding utf8
-          gh release delete $tag --yes 2>$null
-          gh release create $tag dist/* --title "Atlas ScreenShot $env:VERSION" --notes-file release-notes.md
+          prerelease=()
+          case "$version" in *-*) prerelease=(--prerelease) ;; esac
+
+          gh release create "$tag" dist/* --verify-tag --title "Atlas ScreenShot $version" --notes-file notes.md "${prerelease[@]}"

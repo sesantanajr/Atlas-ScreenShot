@@ -1,4 +1,5 @@
 using System;
+using Atlas.ScreenShot.Shared;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -39,6 +40,8 @@ namespace Atlas.ScreenShot.Core
         private static volatile bool _sessionEnding;
         private static volatile bool _authorizedInternalExit;
         private static DispatcherTimer _guardianTimer;
+        private static readonly RespawnBreaker _guardianSpawnBreaker = new RespawnBreaker(6, TimeSpan.FromSeconds(60), TimeSpan.FromMinutes(5));
+        private static bool _guardianBreakerLogged;
         private static Process _watchedGuardianProc;
         private static int _childWatchdogPid = -1;
         private static byte[] _originalProcessDaclBytes;
@@ -212,8 +215,10 @@ namespace Atlas.ScreenShot.Core
             var eff = ConfigStore.Effective;
             ApplyProcessProtectionIfEnabled(eff.ProtectProcessDacl);
 
-            bool needGuardian = eff.EnableWatchdogGuardian || eff.PreventUserExit;
-            SyncUserScheduledTaskAsync(needGuardian);
+            // The Guardian is required if and only if the resolved watchdog flag is on (same rule as AtlasGuardian,
+            // see Shared/ProtectionPolicyResolver.cs). PreventUserExit alone (ManagedTray) only blocks the UI exit.
+            bool needGuardian = eff.EnableWatchdogGuardian;
+            SyncUserScheduledTaskAsync(needGuardian || eff.PreventUserExit);
 
             if (needGuardian)
             {
@@ -225,7 +230,7 @@ namespace Atlas.ScreenShot.Core
                     _guardianTimer.Tick += (s, e) =>
                     {
                         var cur = ConfigStore.Effective;
-                        if (IsAuthorizedShutdownAllowed() || !(cur.EnableWatchdogGuardian || cur.PreventUserExit))
+                        if (IsAuthorizedShutdownAllowed() || !cur.EnableWatchdogGuardian)
                         {
                             StopGuardianFromMainProcess();
                             return;
@@ -323,6 +328,19 @@ namespace Atlas.ScreenShot.Core
                     if (IsWatchdogMutexActivelyOwned())
                         return;
 
+                    // Circuit breaker: a Guardian that keeps dying must not be respawned several times per second.
+                    var nowUtc = DateTime.UtcNow;
+                    if (_guardianSpawnBreaker.IsTripped(nowUtc))
+                    {
+                        if (!_guardianBreakerLogged)
+                        {
+                            _guardianBreakerLogged = true;
+                            ResilienceLog.Write("app", "Guardian respawn breaker tripped: too many Guardian starts in a short window; pausing respawns.");
+                        }
+                        return;
+                    }
+                    _guardianBreakerLogged = false;
+
                     string mainExe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
                     if (string.IsNullOrEmpty(mainExe)) return;
 
@@ -334,6 +352,7 @@ namespace Atlas.ScreenShot.Core
                         ? StartDetachedProcess(dedicatedGuardianExe, $"--pid {myPid} --target \"{mainExe}\"")
                         : StartDetachedProcess(mainExe, $"--watchdog {myPid}");
 
+                    _guardianSpawnBreaker.RecordSpawn(nowUtc, afterPause: false);
                     if (spawnedPid > 0)
                     {
                         _childWatchdogPid = spawnedPid;
@@ -374,11 +393,19 @@ namespace Atlas.ScreenShot.Core
                 proc.Exited += (s, e) =>
                 {
                     if (IsAuthorizedShutdownAllowed()) return;
+                    int exitCode = int.MinValue;
+                    try { exitCode = ((Process)s).ExitCode; } catch { }
+                    if (exitCode == ProtectionPolicyResolver.GuardianExitNotRequired)
+                    {
+                        // The Guardian evaluated the shared policy and decided it is not needed: respawning it would
+                        // only recreate the old spawn loop. The 900 ms timer re-evaluates if policy changes.
+                        return;
+                    }
                     Task.Run(async () =>
                     {
                         await Task.Delay(120).ConfigureAwait(false);
                         var cur = ConfigStore.Effective;
-                        if (!IsAuthorizedShutdownAllowed() && (cur.EnableWatchdogGuardian || cur.PreventUserExit))
+                        if (!IsAuthorizedShutdownAllowed() && cur.EnableWatchdogGuardian)
                             EnsureWatchdogRunning();
                     });
                 };
@@ -487,6 +514,12 @@ namespace Atlas.ScreenShot.Core
         /// <summary>
         /// Portable / fallback headless companion loop (--watchdog &lt;mainPid&gt;) when AtlasGuardian.exe is not separate on disk.
         /// </summary>
+        private static bool SleepAndFalse(TimeSpan pause)
+        {
+            Thread.Sleep(pause);
+            return false;
+        }
+
         public static int RunWatchdogLoop(int initialMainPid)
         {
             using (var mutex = new Mutex(false, WatchdogMutexName))
@@ -505,8 +538,7 @@ namespace Atlas.ScreenShot.Core
                     ApplyProcessProtectionIfEnabled(ConfigStore.Effective.ProtectProcessDacl);
                     int myPid = Process.GetCurrentProcess().Id;
                     int guardedPid = initialMainPid;
-                    int consecutiveFastCrashes = 0;
-                    DateTime lastSpawnUtc = DateTime.MinValue;
+                    var mainBreaker = new RespawnBreaker(8, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
 
                     while (true)
                     {
@@ -520,7 +552,7 @@ namespace Atlas.ScreenShot.Core
                         PolicyManager.Refresh();
                         ConfigStore.Load();
                         var eff = ConfigStore.Effective;
-                        if (!(eff.EnableWatchdogGuardian || eff.PreventUserExit) || IsAuthorizedShutdownAllowed())
+                        if (!eff.EnableWatchdogGuardian || IsAuthorizedShutdownAllowed())
                             break;
                         if (stopEvent != null && stopEvent.WaitOne(0) && !IsMachineAntiTerminationEnforced())
                             break;
@@ -532,23 +564,25 @@ namespace Atlas.ScreenShot.Core
                             continue;
                         }
 
-                        if (lastSpawnUtc != DateTime.MinValue && (DateTime.UtcNow - lastSpawnUtc).TotalSeconds >= 2.5)
-                            consecutiveFastCrashes = 0;
+                        // Sliding-window breaker instead of the old "reset after 2.5 s" counter, which allowed one
+                        // respawn per second forever when the app crashed a few seconds after starting.
+                        var pause = mainBreaker.NextDelay(DateTime.UtcNow);
+                        if (pause > TimeSpan.Zero)
+                        {
+                            ResilienceLog.Write("watchdog", $"Respawn breaker tripped; pausing {pause.TotalSeconds:0}s.");
+                            if (stopEvent != null ? stopEvent.WaitOne(pause) && !IsMachineAntiTerminationEnforced() : SleepAndFalse(pause))
+                                break;
+                        }
 
-                        if (consecutiveFastCrashes >= 5)
-                            Thread.Sleep(Math.Min(10000, 1000 * (consecutiveFastCrashes - 3)));
-
-                        lastSpawnUtc = DateTime.UtcNow;
+                        mainBreaker.RecordSpawn(DateTime.UtcNow, pause > TimeSpan.Zero);
                         int newPid = SpawnMainBackgroundInstance();
                         if (newPid > 0)
                         {
                             guardedPid = newPid;
-                            consecutiveFastCrashes++;
                             Thread.Sleep(450);
                         }
                         else
                         {
-                            consecutiveFastCrashes++;
                             Thread.Sleep(1000);
                         }
                     }

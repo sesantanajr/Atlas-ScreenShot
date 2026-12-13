@@ -44,7 +44,6 @@ namespace Atlas.ScreenShot
             RegisterGlobalExceptionGuards();
 
             var args = e.Args ?? Array.Empty<string>();
-            UpdateService.CleanupOldBinaries();
 
             // Fast CLI utilities (MSI, Intune Proactive Remediations, CI verification)
             if (args.Any(a => a.Equals("--version", StringComparison.OrdinalIgnoreCase)))
@@ -113,8 +112,19 @@ namespace Atlas.ScreenShot
             {
                 if (isSilent)
                 {
-                    SelfInstallerService.InstallAsync(new InstallOptions { LaunchAfterFinish = false }).GetAwaiter().GetResult();
-                    Shutdown(0);
+                    // Run on the thread pool: InstallAsync awaits without ConfigureAwait(false) (the Setup wizard needs
+                    // its progress callbacks on the UI thread), so blocking the Dispatcher thread here deadlocked forever.
+                    int installExit = 0;
+                    try
+                    {
+                        Task.Run(() => SelfInstallerService.InstallAsync(new InstallOptions { LaunchAfterFinish = false })).GetAwaiter().GetResult();
+                    }
+                    catch (Exception ex)
+                    {
+                        installExit = 1;
+                        try { Console.Error.WriteLine("Atlas ScreenShot silent install failed: " + ex.Message); } catch { }
+                    }
+                    Shutdown(installExit);
                     return;
                 }
                 var wizard = new SetupWindow();
@@ -147,7 +157,8 @@ namespace Atlas.ScreenShot
             CaptureMode? immediateCapture = ParseCaptureArg(args);
 
             _singleInstance = new SingleInstanceManager();
-            if (!_singleInstance.TryAcquire())
+            bool afterUpdate = args.Any(a => a.Equals("--after-update", StringComparison.OrdinalIgnoreCase));
+            if (!_singleInstance.TryAcquire(afterUpdate ? 20000 : 0))
             {
                 if (immediateCapture.HasValue)
                     SingleInstanceManager.TrySendCommand("CAPTURE:" + immediateCapture.Value);
@@ -256,6 +267,15 @@ namespace Atlas.ScreenShot
             _updateTimer.Tick += async (s, e) => await CheckBackgroundUpdateIfDueAsync();
             _updateTimer.Start();
 
+            // Keep the previous binaries (*.old) until this version has run healthily for two minutes, so a broken
+            // update can still be rolled back by hand; only then remove them and stale update staging folders.
+            Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromMinutes(2));
+                UpdateService.CleanupOldBinaries();
+                UpdateService.CleanupStaleStagingFolders();
+            });
+
             // Non-blocking check 8 seconds after startup if due
             Task.Run(async () =>
             {
@@ -297,6 +317,13 @@ namespace Atlas.ScreenShot
                 if (apply.Success)
                 {
                     ExitApplication(internalAuthorized: true);
+                }
+                else if (apply.Retryable)
+                {
+                    // Transient failure (network, installer busy): allow a new attempt at the next scheduled check.
+                    // Verification failures (hash/signature) stay blocked for this version.
+                    ConfigStore.UserSettings.LastAttemptedAutoUpdateVersion = string.Empty;
+                    ConfigStore.Save(raiseEvent: false);
                 }
             }
             else if (eff.AutoUpdateMode == "NotifyOnly")
