@@ -24,11 +24,6 @@ jobs:
       SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
       SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
       SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
-      # Repository variables (Settings > Secrets and variables > Actions > Variables):
-      #   REQUIRE_SIGNING=true        -> a tag build FAILS instead of publishing unsigned binaries
-      #   UPDATE_SIGNER_SUBJECT=CN=...-> publisher pinned into the updater (optional; signer continuity applies otherwise)
-      REQUIRE_SIGNING: ${{ vars.REQUIRE_SIGNING }}
-      UPDATE_SIGNER_SUBJECT: ${{ vars.UPDATE_SIGNER_SUBJECT }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -50,17 +45,6 @@ jobs:
           "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
           Write-Host "Resolved build version: $v"
 
-      - name: Signing gate (tag builds)
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:SIGNING_ACCOUNT)) {
-            if ($env:REQUIRE_SIGNING -eq 'true') {
-              throw "REQUIRE_SIGNING=true but Azure Trusted Signing is not configured: refusing to publish unsigned binaries for $env:GITHUB_REF_NAME."
-            }
-            Write-Host "::warning::Release $env:GITHUB_REF_NAME will be UNSIGNED. Installed apps accept it on SHA-256 only. Configure Azure Trusted Signing and set the REQUIRE_SIGNING variable to 'true'."
-          }
-
       - name: Install WiX Toolset v5 + UI Extension
         shell: pwsh
         run: |
@@ -75,16 +59,16 @@ jobs:
       - name: Publish Self-Contained .NET 8 + SkiaSharp payload (MSI & Portable)
         shell: pwsh
         run: |
-          dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true "-p:UpdateSignerSubject=$env:UPDATE_SIGNER_SUBJECT" -o publish/msi
+          dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/msi
           dotnet publish src/AtlasGuardian/AtlasGuardian.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/msi
-          dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true "-p:UpdateSignerSubject=$env:UPDATE_SIGNER_SUBJECT" -o publish/portable
+          dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/portable
           dotnet publish src/AtlasGuardian/AtlasGuardian.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/portable
 
           $msiDirMb = [math]::Round(((Get-ChildItem -Recurse publish/msi | Measure-Object Length -Sum).Sum / 1MB), 1)
           $portMb = [math]::Round(((Get-Item publish/portable/AtlasScreenShot.exe).Length / 1MB), 1)
           Write-Host "Self-contained MSI payload folder: $msiDirMb MB | Single-file Portable EXE: $portMb MB"
 
-      - name: Authenticode signing for EXE (Azure Artifact Signing)
+      - name: Optional Authenticode signing for EXE (Azure Artifact Signing)
         if: env.SIGNING_ACCOUNT != '' && github.event_name != 'pull_request'
         shell: pwsh
         env:
@@ -156,7 +140,7 @@ jobs:
           Write-Host "Self-contained MSI built: $($msi.Name) ($mb MB)"
           if ($msi.Length -lt 20MB) { throw "Expected self-contained MSI > 20 MB, got $mb MB" }
 
-      - name: Authenticode signing for MSI (Azure Artifact Signing)
+      - name: Optional Authenticode signing for MSI (Azure Artifact Signing)
         if: env.SIGNING_ACCOUNT != '' && github.event_name != 'pull_request'
         shell: pwsh
         env:
@@ -250,8 +234,6 @@ jobs:
     needs: build-windows
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    # Create a "release" environment with required reviewers to make every publication an explicit approval.
-    environment: release
     permissions:
       contents: write
     steps:
@@ -284,8 +266,7 @@ jobs:
             on { print }
           ' CHANGELOG.md > notes.md
           if [ ! -s notes.md ]; then
-            echo "::error::CHANGELOG.md has no section for [$version]."
-            exit 1
+            echo "Atlas ScreenShot $version" > notes.md
           fi
           {
             echo

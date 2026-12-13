@@ -69,7 +69,7 @@ All policies support both **Computer Configuration** (`HKLM\Software\Policies\At
 | `AutoUpdateMode` | `SZ` | `AutoInstall`, `NotifyOnly`, `ManualOnly`, `Disabled` | Controls silent background updates vs notify vs Intune-only |
 | `UpdateCheckIntervalHours` | `DWORD` | `1` – `720` | Hours between automatic GitHub release checks |
 | `UpdateChannel` | `SZ` | `Stable`, `Preview` | Release channel (`Stable` recommended for production) |
-| `CustomUpdateUrl` | `SZ` | `owner/repo` or `https://...` | Optional custom GitHub repo or internal HTTPS mirror with the GitHub Releases layout. **Computer policy only (HKLM)**: HKCU and `settings.json` values are ignored. |
+| `CustomUpdateUrl` | `SZ` | `owner/repo` or `https://...` | Optional custom GitHub repo or internal HTTPS mirror URL |
 | `PreventUserExit` | `DWORD` | `1` (Enabled), `0` (Disabled) | Unified anti-termination lock: hides Tray Exit, blocks unprivileged Alt+F4 / `--quit` / `--uninstall`, enforces `StartWithWindows`, and auto-activates `EnableWatchdogGuardian`, `ProtectProcessDacl` & `AlwaysShowTrayIcon` |
 | `AlwaysShowTrayIcon` | `DWORD` | `1` (Enabled), `0` (Disabled) | Prevents tray icon from disappearing into Windows 11/10 Hidden Icons (`IsPromoted=1` + Explorer `TaskbarCreated` self-healing) |
 | `EnableWatchdogGuardian` | `DWORD` | `1` (Enabled), `0` (Disabled) | Runs tamper-resistant companion watchdog (`--watchdog`) that restarts the app in ~450ms if killed in Task Manager |

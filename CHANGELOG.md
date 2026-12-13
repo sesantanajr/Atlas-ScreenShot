@@ -3,23 +3,23 @@
 All notable changes to **Atlas ScreenShot** will be documented in this file.
 
 ## [Unreleased]
-### Fixed — Stability (P0)
-- **Guardian spawn loop:** the app and `AtlasGuardian.exe` disagreed about when the Guardian is required (the app used `EnableWatchdogGuardian || PreventUserExit`, the Guardian only `EnableWatchdogGuardian`, and the Guardian let the MSI machine defaults override the user's `settings.json`). With *ManagedTray* (UI or `ProtectionProfile=1`), `PreventUserExit=1` + `EnableWatchdogGuardian=0`, or *Maximum resilience* chosen in the UI of an MSI install, the app respawned a Guardian that exited at once — 2–5 processes per second, forever. Both executables now compile the same `src/Shared/ProtectionPolicyResolver.cs`; the Guardian exits with code `3` ("not required") and the app does not respawn it.
-- **Respawn circuit breaker:** app ↔ Guardian and Guardian ↔ app relaunches use a sliding-window breaker (exponential pause up to 5 min, logged to `%LOCALAPPDATA%\AtlasScreenShot\Logs\resilience.log`) instead of a counter that reset after 2.5 s.
-- **`--install --silent` deadlock:** the CLI blocked the Dispatcher thread on an `async` method that resumes on it; it now runs on the thread pool and returns exit code `1` on failure.
-- **Global hotkey id reuse:** a failed `RegisterHotKey` (e.g. PrintScreen still held by Explorer at logon) consumed an id that the retry then reused for another live hotkey, leaking one registration until exit. Ids now advance only on success.
-- **Portable update relaunch:** the new process started before the old one released the single-instance mutex and exited immediately; it now waits up to 20 s (`--after-update`).
+### Fixed — Stability
+- **Guardian spawn loop:** the app and `AtlasGuardian.exe` disagreed about when the Guardian is required, so with *ManagedTray* (UI or `ProtectionProfile=1`), `PreventUserExit=1` + `EnableWatchdogGuardian=0`, or *Maximum resilience* chosen in the UI of an MSI install, the app kept respawning a Guardian that exited at once (2–5 processes per second). Both executables now share one rule (`src/Shared/ProtectionPolicyResolver.cs`); the Guardian exits with code `3` when it is not needed and the app does not respawn it.
+- **Respawn limit:** app ↔ Guardian relaunches use a sliding-window limit with an increasing pause (up to 5 min), logged to `%LOCALAPPDATA%\AtlasScreenShot\Logs\resilience.log`.
+- **`--install --silent` no longer hangs** and returns exit code `1` on failure.
+- **Global hotkeys:** a failed `RegisterHotKey` at logon no longer makes the retry reuse the id of another live hotkey.
 
-### Security — Updater & release chain (P0)
-- **Authenticode publisher check for updates:** packages (MSI, or the EXEs inside the portable zip) are verified with `WinVerifyTrust`. A signed running build only accepts updates signed by the **same publisher** (signer continuity); an optional build-time pin is available (`-p:UpdateSignerSubject=...` / repository variable `UPDATE_SIGNER_SUBJECT`). Unsigned builds keep the legacy SHA-256-only channel until signing is enabled.
-- **No swap between verification and installation:** the downloaded package stays open with a deny-write/delete handle while it is hashed, signature-checked and read by `msiexec`; the portable zip is extracted from the same locked stream that was hashed.
-- **`CustomUpdateUrl` is computer policy only:** values from `HKCU\Software\Policies` or `settings.json` (user-writable) are ignored. The ADMX policy `Pol_CustomUpdateUrl` is now `class="Machine"` — re-import the ADMX; a value previously deployed in the *User* scope must be moved to *Device*.
-- **Update source parsing:** exact host match (`github.com.evil.example` is no longer treated as GitHub), `https://github.com/owner/repo` resolves its own slug, `api.github.com` URLs are rejected, and GitHub-compatible mirrors are discovered from their own `/releases/latest` (version and download always come from the same source).
-- **MSI updates report the real result:** `msiexec` runs with `/l*v` logging and the updater waits for its exit code (0/3010/1641 success, 1618/1603 retried later, others reported with the log path) instead of reporting success as soon as it started.
-- **Portable updates are transactional:** a failed swap restores both `AtlasScreenShot.exe` and `AtlasGuardian.exe`; `*.old` binaries are kept until the new version has run for two minutes; stale staging folders are cleaned.
-- **SemVer 2.0 + Preview channel:** pre-releases compare correctly (`1.3.0` > `1.3.0-beta.2` > `1.3.0-beta.1`) and the Preview channel picks the highest non-draft release from the API (parsed as JSON, not regex). A failed or rate-limited check no longer postpones the next one; transient failures are retried for the same version.
-- **Intune:** `Remediate-AtlasScreenShot.ps1` no longer downloads updates as SYSTEM by default (it restarts the Guardian task and reports when a new Win32 app version must be published); internet update is an explicit `-AllowInternetUpdate` opt-in verified by re-reading the installed version. `Install-AtlasScreenShot.ps1` installs with `AUTOUPDATEMODE=NotifyOnly` by default so Intune keeps ownership of versions.
-- **CI/CD:** read-only default permissions; a separate tag-only `release` job (environment `release`) is the only one with `contents: write`; all actions pinned by commit SHA; `TrustedSigning` module pinned; signatures verified after signing; `REQUIRE_SIGNING=true` makes tag builds fail instead of publishing unsigned binaries; existing releases are never deleted/recreated (immutable); release notes come from this changelog; provenance attestation also covers the source zip and `SHA256SUMS.txt`.
+### Improved — GitHub auto-update (same flow, more reliable)
+- The app still checks GitHub Releases and installs new versions automatically; the downloaded package is kept locked from the SHA-256 check until it is installed.
+- MSI updates are logged (`/l*v`) and the real `msiexec` result is reported; transient failures (network, another installation running) are retried at the next check instead of being skipped for that version.
+- Portable updates replace `AtlasScreenShot.exe` and `AtlasGuardian.exe` together and roll back if anything fails; the new instance waits for the old one to close; previous binaries are kept for two minutes and old download folders are cleaned.
+- Versions compare correctly including pre-releases (`1.3.0` > `1.3.0-beta.1`); the Preview channel picks the highest release from the GitHub API (parsed as JSON); a failed check no longer postpones the next one.
+- Update source parsing uses the real host (`github.com.evil.example` is not GitHub), `https://github.com/owner/repo` URLs use their own repository, and mirrors are checked through their own `/releases/latest`.
+- Intune remediation keeps updating from GitHub, but now reports success only when the installed version actually changed (or was already current); the installer wrapper accepts exit code `3010`.
+
+### CI
+- Read-only default permissions; only the tag-triggered `release` job can publish. Actions pinned by commit SHA and the signing module pinned to a version; signatures are checked after the optional signing step.
+- A published release is never deleted and recreated (installed apps update from it); release notes come from this changelog.
 
 ## [1.2.3] - 2026-12-07
 ### Added, Fixed & Refactored — Dedicated `AtlasGuardian.exe` Resilience Host, Minimalist Polish, High-DPI Precision & 50 ADMX/ADML Policies

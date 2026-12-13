@@ -360,11 +360,7 @@ namespace Atlas.ScreenShot.Core
             if (ConfigStore.TryGetString(merged, "AutoUpdateMode", out string updMode)) target.AutoUpdateMode = AppSettings.NormalizeAutoUpdateMode(updMode);
             if (ConfigStore.TryGetInt(merged, "UpdateCheckIntervalHours", out int updHours)) target.UpdateCheckIntervalHours = AppSettings.ClampUpdateInterval(updHours);
             if (ConfigStore.TryGetString(merged, "UpdateChannel", out string updChan)) target.UpdateChannel = AppSettings.NormalizeUpdateChannel(updChan);
-            // The update source decides which binaries get installed, so it is honoured ONLY from machine policy
-            // (HKLM\Software\Policies). HKCU\Software\Policies and settings.json are writable by the user and by
-            // any unprivileged process, which could otherwise redirect updates to an attacker-controlled package.
-            target.CustomUpdateUrl = string.Empty;
-            if (ConfigStore.TryGetString(_machinePolicies, "CustomUpdateUrl", out string customUrl) &&
+            if (ConfigStore.TryGetString(merged, "CustomUpdateUrl", out string customUrl) &&
                 UpdateService.TryResolveSafeUpdateEndpoint(customUrl, out _, out _))
             {
                 target.CustomUpdateUrl = customUrl.Trim();

@@ -144,9 +144,7 @@
       <string id="UpdChan_Preview">Preview (beta)</string>
 
       <string id="Pol_CustomUpdateUrl">Custom GitHub repository or enterprise mirror URL</string>
-      <string id="Pol_CustomUpdateUrl_Explain">Optional: point updates to a custom GitHub repository (owner/repo or https://github.com/owner/repo) or to an internal HTTPS mirror with the same layout as GitHub Releases (/releases/latest redirecting to /releases/tag/vX.Y.Z, and /releases/download/vX.Y.Z/ containing the packages and SHA256SUMS.txt).
-
-Computer policy only: the update source decides which binaries are installed, so values under HKCU or in settings.json are ignored. Packages are still verified by SHA-256 and, once a signed build is installed, must carry the same Authenticode publisher.</string>
+      <string id="Pol_CustomUpdateUrl_Explain">Optional: point updates to a custom GitHub repository (owner/repo) or internal HTTPS mirror for staged Intune rings.</string>
 
       <string id="Pol_PreventUserExit">Prevent users from closing or exiting the application</string>
       <string id="Pol_PreventUserExit_Explain">Enable to block closing Atlas ScreenShot: hides Exit in the system tray, rejects unprivileged Alt+F4 / --quit / --uninstall, enforces Start with Windows, and automatically activates Watchdog Guardian self-healing, process DACL hardening, and permanent taskbar tray visibility outside Hidden Icons (unless explicitly overridden). Verified updates and MSI/Intune maintenance continue to work cleanly.</string>

@@ -47,16 +47,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="AtlasScreenShot.Tests" />
   </ItemGroup>
-
-  <!-- Optional publisher pin for the updater (e.g. -p:UpdateSignerSubject="CN=..., O=..., C=BR").
-       Empty = signer continuity: a signed build only accepts updates signed by its own publisher. -->
-  <PropertyGroup>
-    <UpdateSignerSubject Condition="'$(UpdateSignerSubject)' == ''"></UpdateSignerSubject>
-  </PropertyGroup>
-  <ItemGroup>
-    <AssemblyMetadata Include="UpdateSignerSubject" Value="$(UpdateSignerSubject)" />
-  </ItemGroup>
-
   <ItemGroup>
     <!-- Single source of truth shared by AtlasScreenShot and AtlasGuardian (protection policy, respawn breaker). -->
     <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />

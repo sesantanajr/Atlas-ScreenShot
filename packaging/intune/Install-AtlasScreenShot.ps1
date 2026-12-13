@@ -43,12 +43,6 @@ param(
     [string]$CompanyName = "",
     [string]$SupportLabel = "",
     [string]$SupportUrl = "",
-    # Intune owns the version lifecycle (rings, supersedence, detection): by default the app only NOTIFIES about
-    # new releases instead of upgrading itself behind Intune's back. Use AutoInstall only for unmanaged devices.
-    [ValidateSet(0, 1)]
-    [int]$EnableAutoUpdate = 1,
-    [ValidateSet("NotifyOnly", "ManualOnly", "AutoInstall", "Disabled")]
-    [string]$AutoUpdateMode = "NotifyOnly",
     [string]$LogPath = "$env:ProgramData\Microsoft\IntuneManagementExtension\Logs\AtlasScreenShot-Install.log"
 )
 
@@ -85,9 +79,7 @@ $argsList = @(
     "DISABLESAVETODISK=$DisableSaveToDisk",
     "DISABLEQR=$DisableQr",
     "JPEGQUALITY=$JpegQuality",
-    "WORKFLOW=$Workflow",
-    "ENABLEAUTOUPDATE=$EnableAutoUpdate",
-    "AUTOUPDATEMODE=$AutoUpdateMode"
+    "WORKFLOW=$Workflow"
 )
 if (-not [string]::IsNullOrWhiteSpace($CompanyName)) { $argsList += "COMPANYNAME=`"$CompanyName`"" }
 if (-not [string]::IsNullOrWhiteSpace($SupportLabel)) { $argsList += "SUPPORTLABEL=`"$SupportLabel`"" }

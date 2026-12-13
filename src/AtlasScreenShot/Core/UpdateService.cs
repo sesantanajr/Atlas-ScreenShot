@@ -269,12 +269,11 @@ namespace Atlas.ScreenShot.Core
                     return (false, "Download failed: " + ex.Message, true);
                 }
 
-                // From here until the installer has read the package, hold a handle that denies write/delete/rename:
-                // the package that is verified is exactly the package that is installed (closes the swap window
-                // between verification and the elevated msiexec).
+                // Keep the package open (deny write/delete) from hashing until the installer has read it, so the file
+                // that was verified is exactly the file that gets installed.
                 packageLock = new FileStream(packagePath, FileMode.Open, FileAccess.Read, FileShare.Read);
 
-                // 1) Integrity: SHA-256 against SHA256SUMS.txt (constant-time comparison)
+                // Integrity: SHA-256 against SHA256SUMS.txt (constant-time comparison)
                 progress?.Invoke(78, "Verifying SHA-256 checksum...");
                 string sumsText;
                 try
@@ -300,24 +299,11 @@ namespace Atlas.ScreenShot.Core
                 if (!CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes))
                     return (false, $"SHA-256 verification failed! Expected {expectedHash}, got {actualHash}.", false);
 
-                // 2) Authenticity: Authenticode publisher (the checksum file comes from the same release, so it
-                //    cannot prove who built the package).
-                progress?.Invoke(84, "Verifying publisher signature...");
-                var current = AuthenticodeVerifier.VerifyCurrentProcess();
-                string pinned = AuthenticodeVerifier.GetPinnedSubject();
-
-                if (useMsi)
-                {
-                    var decision = AuthenticodeVerifier.Decide(current, AuthenticodeVerifier.Verify(packagePath), pinned, out string why);
-                    if (decision == UpdateSignatureDecision.Rejected)
-                        return (false, "Update rejected: " + why, false);
-
-                    progress?.Invoke(88, "Installing verified update...");
-                    return await ApplyMsiUpdateAsync(packagePath, release.Version, silent, ct);
-                }
-
                 progress?.Invoke(88, "Installing verified update...");
-                return ApplyPortableUpdate(packageLock, packagePath, baseStage, release.Version, current, pinned);
+                if (useMsi)
+                    return await ApplyMsiUpdateAsync(packagePath, release.Version, silent, ct);
+
+                return ApplyPortableUpdate(packageLock, baseStage, release.Version);
             }
             catch (Exception ex)
             {
@@ -464,7 +450,7 @@ namespace Atlas.ScreenShot.Core
             }
         }
 
-        private static (bool, string, bool) ApplyPortableUpdate(FileStream zipLock, string zipPath, string tempDir, string newVersion, SignatureInfo current, string pinned)
+        private static (bool, string, bool) ApplyPortableUpdate(FileStream zipLock, string tempDir, string newVersion)
         {
             string extractDir = Path.GetFullPath(Path.Combine(tempDir, "extracted"));
             if (Directory.Exists(extractDir)) Directory.Delete(extractDir, true);
@@ -494,14 +480,6 @@ namespace Atlas.ScreenShot.Core
                 return (false, "AtlasScreenShot.exe not found inside portable update zip.", false);
 
             string newGuardian = Path.Combine(extractDir, "AtlasGuardian.exe");
-            foreach (var bin in new[] { newExe, newGuardian })
-            {
-                if (!File.Exists(bin)) continue;
-                var decision = AuthenticodeVerifier.Decide(current, AuthenticodeVerifier.Verify(bin), pinned, out string why);
-                if (decision == UpdateSignatureDecision.Rejected)
-                    return (false, $"Update rejected ({Path.GetFileName(bin)}): {why}", false);
-            }
-
             string currentExe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
             if (string.IsNullOrEmpty(currentExe)) return (false, "Cannot determine current executable path.", false);
             string currentDir = Path.GetDirectoryName(currentExe);

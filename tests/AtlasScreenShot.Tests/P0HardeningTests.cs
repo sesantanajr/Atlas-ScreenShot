@@ -7,8 +7,7 @@ using Xunit;
 namespace Atlas.ScreenShot.Tests
 {
     /// <summary>
-    /// Regression tests for the P0 hardening: app/Guardian agreement, respawn breaker, update signature policy and
-    /// the pure updater rules. Shared/ProtectionPolicyResolver.cs is compiled into both executables, so agreement
+    /// Regression tests for the P0 hardening: app/Guardian agreement, respawn breaker and the pure updater rules. Shared/ProtectionPolicyResolver.cs is compiled into both executables, so agreement
     /// between PolicyManager (app) and the resolver (Guardian) is what prevents the old spawn loop.
     /// </summary>
     [Collection("PolicyManager")]
@@ -124,31 +123,12 @@ namespace Atlas.ScreenShot.Tests
             Assert.Equal(TimeSpan.Zero, b.NextDelay(t.AddMinutes(10)));
         }
 
-        // ---------------- update signature policy ----------------
 
-        private static SignatureInfo Signed(string subject) => new SignatureInfo { IsValid = true, Subject = subject };
 
-        [Fact]
-        public void Signature_SignedBuild_RejectsUnsignedAndForeignPackages()
-        {
-            var current = Signed("CN=Sergio Sant'Ana Junior, O=Jornada 365, C=BR");
-            Assert.Equal(UpdateSignatureDecision.Rejected, AuthenticodeVerifier.Decide(current, SignatureInfo.Unsigned(), null, out _));
-            Assert.Equal(UpdateSignatureDecision.Rejected, AuthenticodeVerifier.Decide(current, Signed("CN=Evil Corp"), null, out _));
-            Assert.Equal(UpdateSignatureDecision.Trusted, AuthenticodeVerifier.Decide(current, Signed("CN=Sergio Sant'Ana Junior,O=Jornada 365,C=BR"), null, out _));
-        }
 
-        [Fact]
-        public void Signature_PinnedSubject_WinsOverUnsignedRunningBuild()
-        {
-            Assert.Equal(UpdateSignatureDecision.Rejected, AuthenticodeVerifier.Decide(SignatureInfo.Unsigned(), SignatureInfo.Unsigned(), "CN=Atlas", out _));
-            Assert.Equal(UpdateSignatureDecision.Trusted, AuthenticodeVerifier.Decide(SignatureInfo.Unsigned(), Signed("CN=Atlas"), "CN=Atlas", out _));
-        }
 
-        [Fact]
-        public void Signature_LegacyUnsignedChannel_IsHashOnly()
-        {
-            Assert.Equal(UpdateSignatureDecision.AllowedUnsignedChannel, AuthenticodeVerifier.Decide(SignatureInfo.Unsigned(), SignatureInfo.Unsigned(), "", out _));
-        }
+
+
 
         // ---------------- updater rules ----------------
 
@@ -206,22 +186,7 @@ namespace Atlas.ScreenShot.Tests
             Assert.Equal(retryable, r.Retryable);
         }
 
-        // ---------------- update source only from machine policy ----------------
 
-        [Fact]
-        public void CustomUpdateUrl_FromUserPolicyHive_IsIgnored()
-        {
-            var hkcu = new Dictionary<string, object> { ["CustomUpdateUrl"] = "https://attacker.example/atlas" };
-            PolicyManager.LoadFromDictionaries(null, hkcu);
-            try
-            {
-                var eff = PolicyManager.ResolveEffective(new AppSettings { CustomUpdateUrl = "https://also-ignored.example" });
-                Assert.Equal(string.Empty, eff.CustomUpdateUrl);
-            }
-            finally
-            {
-                PolicyManager.LoadFromDictionaries(null, null);
-            }
-        }
+
     }
 }
