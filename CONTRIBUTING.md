@@ -10,12 +10,19 @@ Thank you for your interest in contributing to **Atlas ScreenShot**!
    ```
 3. Build the application:
    ```powershell
-   dotnet build src/AtlasScreenShot/AtlasScreenShot.csproj -c Release
+   dotnet build Atlas-ScreenShot.sln -c Release
    ```
-4. Build the MSI installer:
+4. Build the MSI installer (the same commands the CI runs, in `.github/workflows/build.yml`). The MSI takes the
+   self-contained, non single-file publish of both programs:
    ```powershell
-   wix build packaging/msi/AtlasScreenShot.wxs -arch x64 -d Version=1.0.0 -d PublishDir=src/AtlasScreenShot/bin/Release/net48 -o dist/Atlas-ScreenShot-1.0.0-x64.msi
+   $v = '1.2.7'
+   dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$v -o publish/msi
+   dotnet publish src/AtlasGuardian/AtlasGuardian.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$v -o publish/msi
+   wix extension add -g WixToolset.UI.wixext/5.0.2
+   wix build packaging/msi/AtlasScreenShot.wxs -ext WixToolset.UI.wixext -culture pt-BR -arch x64 -pdbtype none -b "PublishDir=$((Resolve-Path publish/msi).Path)" -d Version=$v -o "dist/Atlas-ScreenShot-$v-x64.msi"
    ```
+   WiX only runs on Windows. The CI also installs this MSI silently, upgrades the published release to it and
+   runs a silent update through the `AtlasScreenShot-Updater` task: see the workflow before changing the installer.
 
 ## Localization & ADMX Guidelines
 - Any new UI string must be added to all three files: `Strings.pt-BR.json`, `Strings.es-ES.json`, and `Strings.en-US.json`.

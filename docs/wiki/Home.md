@@ -3,74 +3,52 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/wiki-hero-en.svg" alt="Atlas ScreenShot Official Wiki" width="100%">
+  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/wiki-hero-en.svg" alt="Atlas ScreenShot Wiki, version 1.2.7" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-en.svg" alt="Download Atlas ScreenShot 1.2.6 MSI" width="320"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-en.svg" alt="Download Atlas ScreenShot 1.2.7 MSI" width="320"></a>
   &nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-admx-policies.zip"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-en.svg" alt="Download 49 ADMX/ADML Policies 1.2.6" width="312"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-admx-policies.zip"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-en.svg" alt="Download ADMX/ADML policies 1.2.7 (49 policies)" width="312"></a>
 </p>
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/metrics-en.svg" alt="Atlas ScreenShot Key Metrics" width="100%">
-</p>
+# Atlas ScreenShot wiki
 
-> [!TIP]
-> **New to Atlas ScreenShot?** Start with **[Chapter 1 — Getting Started & Installation](Getting-Started-and-Installation)**, or press **`PrintScreen`** right after installing to experience the redesigned **Mica-Glass Command Dock** and **132×132 Circular Optical Loupe**.
+Atlas ScreenShot is a free, open-source tool for Windows 10 and 11. It captures the screen, annotates the image, reads text (OCR) and scans QR codes. Everything runs on your PC. This wiki covers version **1.2.7**.
 
----
+## Find what you need
 
-## Complete User & Admin Manual
+| I want to... | Read |
+| --- | --- |
+| Install the app | [Getting started and installation](Getting-Started-and-Installation) |
+| Take a screenshot | [Capture modes and HUD](Capture-Modes-and-HUD) |
+| Draw arrows, blur secrets, copy text from an image | [Annotations, Studio, OCR and QR](Annotations-Studio-OCR-and-QR) |
+| Change shortcuts, theme or save folder | [Shortcuts and settings](Shortcuts-Settings-and-Updates) |
+| Install without a wizard, or understand updates | [Updates and silent install](Updates-and-Silent-Install) |
+| Roll it out with Intune or Group Policy | [Enterprise: Intune and ADMX](Enterprise-Intune-and-ADMX-Policies) |
+| Fix a problem | [Troubleshooting and FAQ](Troubleshooting-and-FAQ) |
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>1. <a href="Getting-Started-and-Installation">Getting Started &amp; Installation</a></h3>
-      Interactive MSI wizard, portable single-file edition, silent CLI flags, Windows auto-start, and system tray ergonomics.
-    </td>
-    <td width="50%" valign="top">
-      <h3>2. <a href="Capture-Modes-and-HUD">Capture Modes &amp; Mica-Glass HUD</a></h3>
-      Native <code>PrintScreen</code> replacement, all 6 capture modes, Circular Optical Loupe, live <code>0s/3s/5s</code> HUD delay, alignment hairlines, Spacebar drag, and mixed-DPI multi-monitor accuracy.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>3. <a href="Annotations-Studio-OCR-and-QR">Annotations, Studio Editor, OCR &amp; QR</a></h3>
-      Spotlight Dim, native SkiaSharp Gaussian Blur &amp; Mosaic, Pixel Ruler (<code>px</code>), custom-start <code>1·2·3</code> steps, offline WinRT OCR, offline QR scanner, Pin to Screen, <code>Ctrl+V</code> Paste &amp; Edit, and 6 Studio gradient backdrops.
-    </td>
-    <td width="50%" valign="top">
-      <h3>4. <a href="Shortcuts-Settings-and-Updates">Shortcuts, Settings &amp; Automatic Updates</a></h3>
-      Hybrid <code>Win32 RegisterHotKey + Dedicated STA Hook</code> engine (Desktop, Laptop <code>Fn+Print</code> / <code>Win+Shift+S</code> &amp; Admin windows), 12 global shortcuts, Personalization Studio, permanent tray visibility, and HTTPS SHA-256 updates.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>5. <a href="Enterprise-Intune-and-ADMX-Policies">Enterprise Intune &amp; 49 ADMX Policies</a></h3>
-      Zero-touch Intune LOB MSI &amp; Win32 rollout, <b>49 live-reloading ADMX/ADML policies</b>, <code>Pol_ProtectionProfile</code> with detached <code>AtlasGuardian.exe</code> resilience, Kiosk Mode (<code>EnforcedLockedUi</code>), and DLP (<code>DisableSaveToDisk</code>).
-    </td>
-    <td width="50%" valign="top">
-      <h3>6. <a href="Troubleshooting-and-FAQ">Troubleshooting &amp; FAQ</a></h3>
-      Resolving <code>PrintScreen</code> conflicts (Snipping Tool / OneDrive), UAC updates, mixed-DPI setups, OCR language packs, and diagnostic logs.
-    </td>
-  </tr>
-</table>
+## Quick start
 
----
+1. Install the [MSI](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-x64.msi), or run the portable ZIP.
+2. Press **`PrintScreen`** and drag over the area you want.
+3. Annotate if you like, then press **`Enter`** to copy or **`Ctrl+S`** to save.
 
-## End-to-End Capture Workflow
+To copy text from the screen, press **`Ctrl+Shift+O`** and drag over it.
 
-```mermaid
-flowchart LR
-  A["Press PrintScreen<br/>(or Tray / Hotkey)"] --> B["Mica-Glass HUD<br/>6 Modes • Live Delay • 132px Loupe"]
-  B --> C["Drag Area<br/>Hold Space to Move • Shift 1:1"]
-  C --> D["Floating Studio Dock<br/>Blur • Spotlight • Ruler • 1·2·3 • OCR • QR"]
-  D --> E["Deliver<br/>Enter Copy • Ctrl+S Save • Pin • Studio"]
-```
+## At a glance
 
----
+| | |
+| --- | --- |
+| Version | 1.2.7 |
+| Works on | Windows 10 (1809 or later) and Windows 11, x64 |
+| Needs | Nothing else. .NET 8 is included |
+| Languages | English, Português (Brasil), Español. The app follows Windows or your choice |
+| Network use | Only to check GitHub for updates. No telemetry, no uploads |
+| License | MIT |
 
-## Browse in Other Languages
+## Links
 
-- **🇧🇷 Português (Brasil):** [Início (Português)](Inicio-PT) — manual completo com os 6 capítulos em português.
-- **🇪🇸 Español:** [Inicio (Español)](Inicio-ES) — manual completo con los 6 capítulos en español.
+- [Latest release](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest) · [Changelog](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/CHANGELOG.md) · [Source code](https://github.com/sesantanajr/Atlas-ScreenShot)
+- [ADMX policy reference](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/docs/GROUP-POLICY-ADMX.md) · [Intune deployment guide](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/docs/INTUNE-DEPLOYMENT.md) · [Enterprise hardening notes](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/docs/ENTERPRISE-HARDENING.md)
+- [Report a problem](https://github.com/sesantanajr/Atlas-ScreenShot/issues) · [Security policy](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/SECURITY.md)

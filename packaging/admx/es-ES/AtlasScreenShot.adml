@@ -19,7 +19,7 @@
       <string id="Cat_AnnotationsGovernance">Anotaciones y Gobernanza</string>
       <string id="Cat_AnnotationsGovernance_Explain">Controla la numeración secuencial inicial, marca de agua corporativa, historial, OCR y fijación en pantalla.</string>
       <string id="Cat_UpdatesMaintenance">Actualizaciones Automáticas (GitHub)</string>
-      <string id="Cat_UpdatesMaintenance_Explain">Administra actualizaciones automáticas silenciosas desde GitHub Releases, canal, intervalo y servidor espejo.</string>
+      <string id="Cat_UpdatesMaintenance_Explain">Administra las actualizaciones automáticas silenciosas desde GitHub Releases (solo versiones estables), el intervalo y el servidor espejo.</string>
       <string id="Cat_SecurityPersistence">Seguridad y Persistencia (Anti-Cierre)</string>
       <string id="Cat_SecurityPersistence_Explain">Controla directivas que impiden al usuario cerrar la aplicación, activan recuperación automática ante cierre forzado en el Administrador de tareas y endurecen la DACL del proceso.</string>
       <string id="Cat_EnterpriseBranding">Personalización Corporativa y Marca</string>

@@ -2,73 +2,114 @@
   <a href="Shortcuts-Settings-and-Updates">🇺🇸 English</a> · <a href="Atalhos-Configuracoes-e-Atualizacoes">🇧🇷 Português (Brasil)</a> · <strong>🇪🇸 Español</strong>
 </p>
 
-> [Inicio de la Wiki](Inicio-ES) › **Capítulo 4: Atajos, Configuración y Actualizaciones**
+> [Inicio de la wiki](Inicio-ES) › **Atajos y configuración**
 
-# 4. Atajos, Configuración y Actualizaciones
+# Atajos y configuración
 
-Cada cambio de configuración entra en vigor al instante en tiempo real — sin reiniciar el programa.
+Cambia los atajos globales, el comportamiento predeterminado y el aspecto de Atlas ScreenShot. Los cambios se aplican al instante. No hace falta reiniciar.
 
----
+## Atajos
 
-## Atajos Globales, Motor Híbrido PrintScreen y Perfiles de Portátil
+Abre la pestaña **Atajos**. Hay 12 atajos globales.
 
-Abre **Atajos** en la barra superior para personalizar los **12 atajos globales**, diagnosticar teclas en el **Probador de Teclas en Vivo** o aplicar uno de los **3 perfiles en 1 clic** (**Escritorio `PrintScreen`**, **Portátil Moderno `Fn + PrintScreen`** con interceptación `Win+Shift+S`, o **Teclado Compacto `Ctrl+Shift+S / F12`**). Haz clic en cualquier campo y pulsa la nueva combinación, o pulsa **`Retroceso`** para borrarlo.
+![Pestaña Atajos](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/settings-hotkeys.png)
 
-![Atajos de Teclado](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/settings-hotkeys.png)
-
-| Acción | Atajo Predeterminado |
+| Acción | Predeterminado |
 | --- | --- |
-| Captura principal (modo predeterminado) | `PrintScreen` (`Fn+Print` / `Shift+Print`) |
-| Extraer texto de la pantalla (OCR Directo offline) | `Ctrl+Shift+O` |
-| Capturar área rectangular | `Ctrl+Shift+S` |
-| Capturar área circular | `Ctrl+Shift+C` |
-| Capturar trazo libre (*Freeform*) | `Ctrl+Shift+L` |
-| Repetir última región capturada | `Ctrl+Shift+R` |
-| Capturar ventana | `Alt+PrintScreen` |
-| Capturar un monitor | `Ctrl+Alt+PrintScreen` |
-| Capturar todas las pantallas | `Ctrl+PrintScreen` |
-| Capturar con retraso (temporizador) | `Ctrl+Shift+D` |
-| Abrir cuentagotas de color (`#HEX` / `RGB`) | `Ctrl+Shift+P` |
-| Abrir Hub de Atlas ScreenShot | `Ctrl+Shift+A` |
+| Captura principal (usa tu modo de captura predeterminado) | `PrintScreen`. En portátiles, también `Fn+Print` y `Shift+Print` |
+| OCR directo (copiar texto de la pantalla) | `Ctrl+Shift+O` |
+| Área rectangular | `Ctrl+Shift+S` |
+| Área circular | `Ctrl+Shift+C` |
+| Lazo de forma libre | `Ctrl+Shift+L` |
+| Repetir la última área | `Ctrl+Shift+R` |
+| Ventana | `Alt+PrintScreen` |
+| Un monitor | `Ctrl+Alt+PrintScreen` |
+| Todos los monitores | `Ctrl+PrintScreen` |
+| Captura con retraso | `Ctrl+Shift+D` |
+| Cuentagotas de color | `Ctrl+Shift+P` |
+| Abrir Atlas ScreenShot | `Ctrl+Shift+A` |
 
-> [!NOTE]
-> **Motor Híbrido Dedicado (`Win32 RegisterHotKey` + Hilo STA `WH_KEYBOARD_LL`):** En `v1.2.6`, el hook de teclado se ejecuta en un **hilo STA dedicado en segundo plano** (inmune a pausas de interfaz y al `LowLevelHooksTimeout` de Windows), captura `PrintScreen` sobre ventanas de Administrador, intercepta portátiles modernos donde `Fn+Print` emite `Win+Shift+S` (`VK_LWIN + VK_SHIFT + 0x53`), difunde `WM_SETTINGCHANGE` para liberar Recortes de Windows 11 al instante y recarga directivas ADMX cada 5 segundos.
+**Para cambiar uno:** haz clic en su campo y pulsa la nueva combinación. Pulsa `Backspace` para borrarla. Aparece una advertencia si dos acciones usan la misma combinación.
 
----
+**Perfiles rápidos** (botones sobre la lista):
 
-## Captura, Flujo Post-Captura, Temporizador y Guardado Automático
+| Perfil | Qué hace |
+| --- | --- |
+| Escritorio (PrintScreen) | Devuelve todos los atajos a su valor predeterminado. Para un teclado completo |
+| Portátil (Fn+Print Híbrido) | Mantiene `PrintScreen` como atajo principal y activa los cuatro interruptores de abajo, incluida la interceptación de `Win+Shift+S`. Úsalo cuando `Fn+Print` abre la herramienta de Recortes de Windows o no hace nada |
+| Portátil (Ctrl+Shift+S / F12) | Activa los mismos cuatro interruptores, deja `Ctrl+Shift+S` como atajo principal, `F12` como área rectangular, y `Ctrl+Shift+W`, `Ctrl+Shift+M`, `Ctrl+Shift+F` para ventana, monitor y todos los monitores. Para teclados sin una tecla `PrintScreen` utilizable |
 
-![Configuración de Captura](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/settings-capture.png)
+**Interruptores:**
 
-- **Modo Predeterminado y Retraso (`0s–30s`):** usa 2s–10s para desplegar menús o tooltips antes de congelar la pantalla.
-- **Auto-Copiado y Auto-Guardado:** copia automáticamente cada captura completada y/o guárdala directamente en disco.
-- **Carpeta Inteligente:** soporta variables de Windows como `%USERPROFILE%\Pictures\Atlas ScreenShot` o `%OneDriveCommercial%\Pictures\Screenshots`.
-- **Flujo Post-Captura (`v1.2.6`):** elige si al soltar el ratón se abre la barra de anotaciones (*Anotar*), se copia al instante (*Copia rápida*), se guarda y copia (*Guardado rápido*) o se abre *Studio* (mantén `Ctrl` al soltar para copia instantánea o `Alt` para anotar).
-- **Tokens del Nombre de Archivo:** `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`, `{seq}` (predeterminado: `Atlas_{date}_{time}_{seq}`).
-- **Formato Predeterminado y Calidad WebP/JPEG (`50%–100%`):** exporta en `PNG`, `WebP`, `JPEG` o `BMP` con control deslizante en vivo de compresión `WebP/JPEG` (predeterminado `92%`, también gobernable por ADMX).
-- **Estudio de Personalización y Bandeja Siempre Visible:** organizado en dos subpestañas limpias (**Captura y Estilo** | **Identidad, Bandeja y HUD**) para configurar color de trazo, grosor `S/M/L`, Beauty Frame por defecto, intensidad de desenfoque/atenuación, densidad del HUD y **Visibilidad Permanente en la Bandeja (`AlwaysShowTrayIcon` / Windows 11 `IsPromoted = 1`)** incluso si se reinicia `explorer.exe`.
+| Interruptor | Qué hace |
+| --- | --- |
+| Reemplazar PrintScreen de Windows | Atlas le quita la tecla a Windows (predeterminado: activado) |
+| Forzar PrintScreen siempre activo | `PrintScreen` y `Fn+Print` capturan incluso cuando defines otro atajo principal |
+| Portátil Fn+Print / Shift+Print / KeyUp | Acepta también `Fn+Print`, `Shift+Print` y los eventos de tecla soltada (predeterminado: activado) |
+| Portátil moderno (interceptar Win+Shift+S) | Algunos portátiles envían `Win+Shift+S` con `Fn+Print`. Atlas captura eso en su lugar (predeterminado: desactivado) |
 
----
+El botón **Probar Tecla / Fn+Print** muestra exactamente qué teclas recibe Windows, lo que ayuda cuando una tecla del portátil no hace nada. **Restaurar predeterminados** restablece solo los atajos.
 
-## Apariencia, Temas e Idiomas al Instante
+Atlas registra los atajos en Windows (`RegisterHotKey`) y además vigila el teclado con un hook de bajo nivel. No puede anular los atajos que Windows se reserva, el escritorio seguro (avisos de UAC, pantalla de inicio de sesión) ni las teclas que solo gestiona el firmware del portátil. Consulta [Solución de problemas](Solucion-de-Problemas-y-FAQ#fnprint-abre-la-herramienta-de-recortes-o-no-hace-nada).
 
-- **3 Idiomas en Vivo:** alterna en cualquier momento entre **English (`EN`)**, **Português (`PT`)** y **Español (`ES`)** desde la barra superior del Hub.
-- **Temas:** **Oscuro (Obsidian-Graphite)**, **Claro (Alabaster)** o **Seguir el tema de Windows** (botón rápido Sol/Luna en la barra superior).
-- **Color de Acento:** 6 paletas armónicas (predeterminado `#4F6BF6`) o cualquier código `#RRGGBB`.
+Las teclas de anotación y las del HUD durante una captura están en [Modos de captura y HUD](Modos-de-Captura-y-HUD#consejos-de-precisión) y en [Anotaciones, Studio, OCR y QR](Anotaciones-Editor-Studio-OCR-y-QR#barra-de-anotaciones).
 
----
+## Ajustes
 
-## Actualizaciones Automáticas desde GitHub (SHA-256)
+La pestaña **Ajustes** tiene dos subpestañas.
 
-Abre **Sistema** en la barra superior para consultar tu versión, buscar actualizaciones o ajustar la política automática:
+![Pestaña Ajustes](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/settings-capture.png)
 
-![Actualizaciones Automáticas](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/updates-intune.png)
+### Captura y Estilo
 
-> [!TIP]
-> **HTTPS Estricto, Sin Scripts `%TEMP%` y Doble Intercambio Atómico (`v1.2.6`):** El actualizador exige **HTTPS estricto**, verifica **`SHA256SUMS.txt`**, actualiza conjuntamente `AtlasScreenShot.exe` y `AtlasGuardian.exe` sin scripts temporales de PowerShell y, en sesiones estándar con MSI en `Program Files`, solicita elevación UAC limpia únicamente al hacer clic en **Actualizar ahora**.
+| Ajuste | Predeterminado |
+| --- | --- |
+| Modo de captura predeterminado para el atajo principal | Área |
+| Retraso antes de capturar | 0 s (rango de 0 a 30 s) |
+| Incluir el cursor del ratón | Desactivado |
+| Tras capturar: Anotar, Copiar, Guardar o Studio | Anotar |
+| Copiar cada captura al portapapeles | Activado |
+| Guardar cada captura en la carpeta de guardado | Desactivado |
+| Carpeta de guardado | `%USERPROFILE%\Pictures\Atlas ScreenShot`. Funcionan variables de entorno como `%OneDriveCommercial%` |
+| Patrón de nombre de archivo | `Atlas_{date}_{time}_{seq}`. Tokens: `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`, `{seq}` |
+| Formato de imagen | PNG. Otros: WebP, JPEG, BMP |
+| Calidad de WebP y JPEG | 94 (rango de 50 a 100) |
+| Valores predeterminados de anotación | Color, grosor, primer número de paso, opacidad del atenuado, intensidad del desenfoque, fondo Studio, marco de presentación |
+| Marca de agua | Desactivada. La plantilla y los tokens se describen en [Editor Studio](Anotaciones-Editor-Studio-OCR-y-QR#editor-studio) |
+| Idioma | Automático (sigue a Windows). También English, Português, Español. Los botones **PT / ES / EN** de la barra superior lo cambian en cualquier momento |
+| Tema | Seguir el tema de Windows. También Oscuro o Claro. El botón del sol en la barra superior lo alterna |
+| Color de acento | `#4F6BF6`. Nueve colores predefinidos o cualquier `#RRGGBB` |
+| Iniciar con Windows | Activado |
+| Iniciar minimizado en la bandeja | Activado |
+| Seguir activo en la bandeja al cerrar la ventana | Activado |
+| Notificaciones al copiar o guardar | Activado |
+
+### Identidad, Bandeja y HUD
+
+| Ajuste | Predeterminado |
+| --- | --- |
+| Nombre de marca, subtítulo y logotipo (PNG, ICO o JPG) | Vacío |
+| Botón de acceso rápido (texto y URL: `https:`, `http:` o `mailto:`) | Vacío |
+| Un clic en el icono de la bandeja | Iniciar captura. Otras opciones: abrir el panel principal, OCR directo, repetir la última área |
+| Mantener siempre visible el icono de la bandeja | Activado |
+| Mostrar la lupa, mostrar las guías de alineación | Activado |
+| Reproducir un sonido tras la captura | Desactivado |
+
+Los ajustes bloqueados por tu organización muestran el aviso "Administrado por tu organización" y no se pueden editar. Consulta [Empresas](Despliegue-Corporativo-Intune-y-ADMX).
+
+## Pestaña Sistema
+
+| Tarjeta | Qué contiene |
+| --- | --- |
+| Actualización Automática desde GitHub | Versión instalada, interruptor de activación, modo de actualización, intervalo de comprobación y **Buscar actualizaciones ahora**. Consulta [Actualizaciones e instalación silenciosa](Actualizaciones-e-Instalacion-Silenciosa) |
+| Seguridad y Persistencia (Anti-Cierre) | Perfil de resiliencia e interruptores. Consulta [Perfiles de protección](Despliegue-Corporativo-Intune-y-ADMX#perfiles-de-protección) |
+| Instalación y Diagnóstico | **Asistente Local** (la ventana de instalación pequeña) y **Copiar Diagnóstico** (el mismo JSON que `--status`) |
+| Directivas Administrativas (ADMX / GPO) | Las directivas activas en este equipo, su origen y su valor |
+
+![Pestaña Sistema](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/updates-intune.png)
 
 ---
 
 | Anterior | Inicio | Siguiente |
 | :--- | :---: | ---: |
-| [← 3. Anotaciones, Studio, OCR y QR](Anotaciones-Editor-Studio-OCR-y-QR) | [Inicio de la Wiki](Inicio-ES) | [5. Despliegue Corporativo (Intune y ADMX) →](Despliegue-Corporativo-Intune-y-ADMX) |
+| [← Anotaciones, Studio, OCR y QR](Anotaciones-Editor-Studio-OCR-y-QR) | [Inicio de la wiki](Inicio-ES) | [Actualizaciones e instalación silenciosa →](Actualizaciones-e-Instalacion-Silenciosa) |

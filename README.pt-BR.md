@@ -1,200 +1,203 @@
-![Atlas ScreenShot — Suíte moderna de captura de tela, anotação Studio, OCR e QR Code para Windows](docs/assets/atlas-screenshot-cover.svg)
+![Atlas ScreenShot: capture, anote e compartilhe no Windows](docs/assets/atlas-screenshot-cover.svg)
 
 <p align="center">
   <a href="README.md">🇺🇸 English</a> · <strong>🇧🇷 Português (Brasil)</strong> · <a href="README.es.md">🇪🇸 Español</a>
 </p>
 
 <p align="center">
-  <b>Velocidade minimalista. Acabamento de estúdio. Feito para Desktop Pessoal, Notebook e Empresas.</b><br>
-  Suíte 100% autossuficiente (<code>.NET 8 + SkiaSharp + ZXing + WinRT OCR</code>) e open-source de captura de tela, anotação e personalização corporativa para Windows 10 e Windows 11.
+  <b>Captura e anotação de tela gratuita e de código aberto para Windows 10 e 11.</b><br>
+  Capture uma área, uma janela ou uma tela, anote, copie texto com OCR offline e compartilhe. Também instala, atualiza e é gerenciado em silêncio numa empresa, com Intune e 49 políticas ADMX.
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-x64.msi"><img src="docs/assets/download-msi-pt-BR.svg" alt="Baixar Atlas ScreenShot 1.2.6 — MSI Windows x64" width="272"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-x64.msi"><img src="docs/assets/download-msi-pt-BR.svg" alt="Baixar o Atlas ScreenShot 1.2.7, MSI para Windows x64" width="272"></a>
   &nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-admx-policies.zip"><img src="docs/assets/download-admx-pt-BR.svg" alt="Baixar Pacote ADMX/ADML 1.2.6 — 49 Políticas Microsoft Intune e GPO" width="265"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-admx-policies.zip"><img src="docs/assets/download-admx-pt-BR.svg" alt="Baixar as políticas ADMX 1.2.7, 49 políticas para Intune e GPO" width="265"></a>
   &nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Inicio-PT"><img src="docs/assets/open-wiki-pt-BR.svg" alt="Abrir Wiki e Manual de Uso do Atlas ScreenShot" width="258"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki"><img src="docs/assets/open-wiki-pt-BR.svg" alt="Abrir a wiki do Atlas ScreenShot" width="258"></a>
 </p>
 
 <p align="center">
-  <a href="#explore-os-recursos">Explorar Recursos</a> ·
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Inicio-PT"><b>Wiki e Manual de Uso</b></a> ·
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-admx-policies.zip"><b>Baixar ADMX/ADML (ZIP)</b></a> ·
-  <a href="#como-usar-e-atalhos">Atalhos</a> ·
-  <a href="#implantacao-no-microsoft-intune">Microsoft Intune e 49 ADMX</a> ·
-  <a href="CHANGELOG.md">Notas da Versão (v1.2.6)</a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/sesantanajr/Atlas-ScreenShot/build.yml?branch=main&style=flat-square&label=Windows%20CI" alt="Windows CI"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/sesantanajr/Atlas-ScreenShot/build.yml?branch=main&style=flat-square&label=Windows%20CI" alt="CI do Windows"></a>
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest"><img src="https://img.shields.io/github/v/release/sesantanajr/Atlas-ScreenShot?style=flat-square&color=4F6BF6&label=Vers%C3%A3o" alt="Última versão"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Licen%C3%A7a-MIT-10B981?style=flat-square" alt="Licença MIT"></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0EA5E9?style=flat-square" alt="Windows 10 e 11">
-  <img src="https://img.shields.io/badge/.NET%208-Autossuficiente-6366F1?style=flat-square" alt=".NET 8 Autossuficiente">
-  <img src="https://img.shields.io/badge/Intune-MSI%20%2B%2050%20ADMX-D99B26?style=flat-square" alt="Microsoft Intune MSI + 49 ADMX">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0EA5E9?style=flat-square" alt="Windows 10 e 11, x64">
+  <img src="https://img.shields.io/badge/.NET%208-autocontido-6366F1?style=flat-square" alt=".NET 8 autocontido">
+  <img src="https://img.shields.io/badge/Intune-MSI%20%2B%2049%20ADMX-D99B26?style=flat-square" alt="Intune: MSI e 49 políticas ADMX">
 </p>
 
 <p align="center">
-  <img src="docs/assets/metrics-pt-BR.svg" alt="Principais Indicadores do Atlas ScreenShot v1.2.6" width="100%">
+  <a href="#instalação">Instalação</a> ·
+  <a href="#atualizações">Atualizações</a> ·
+  <a href="#corporativo">Corporativo</a> ·
+  <a href="#atalhos">Atalhos</a> ·
+  <a href="#linha-de-comando">Linha de comando</a> ·
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki"><b>Wiki</b></a> ·
+  <a href="CHANGELOG.md">Notas da versão</a>
 </p>
 
----
-
-## Projetado para agilidade no dia a dia, notebooks e governança corporativa
-
-O **Atlas ScreenShot v1.2.6** apresenta um **Hub de Comando Minimalista (`960×620`)** para **uso pessoal e corporativo**, aliado a um **Motor Híbrido `Win32 RegisterHotKey` + Thread Dedicada `WH_KEYBOARD_LL`** ultraestável, **blindagem anti-encerramento real via `AtlasGuardian.exe` desacoplado (~150ms)** e **ícone permanente na bandeja (imune aos ícones ocultos)**. Pressione `PrintScreen` (ou `Fn+Print` / `Win+Shift+S` de firmware em notebooks modernos, inclusive sobre janelas de Administrador), ajuste o recorte pelas **8 alças interativas**, repita a **Última Área (`Ctrl+Shift+R`)**, extraia textos via OCR (`Ctrl+Shift+O`) ou governe toda a frota por **49 políticas ADMX/ADML com recarga ao vivo, Modo Kiosk e DLP**.
-
-| PrintScreen Híbrido e Notebooks (`Fn+Print`) | Hub Minimalista e Atlas Studio | Blindagem `AtlasGuardian` e Governança (49 ADMX) |
-| --- | --- | --- |
-| **Dupla camada `Win32 RegisterHotKey` + Thread Dedicada `WH_KEYBOARD_LL`** funciona sobre janelas elevadas (UIPI), trata `WM_KEYUP` / `VK_PRINT` / `SysRq` e intercepta `Win+Shift+S` de firmware em notebooks (`Fn+Print`), além de permitir atalhos personalizados e teste ao vivo. | Hub minimalista `960×620` sem rolagem infinita, **Estúdio de Personalização** (marca, logo, link, som, lupa, ação da bandeja), **8 alças interativas pós-seleção**, **Repetir Última Área (`R`)**, **OCR Direto (`Ctrl+Shift+O`)**, **Arrastar e Soltar**, **6 Fundos Studio** e `WebP/PNG/JPEG/BMP`. | MSI `.NET 8 + SkiaSharp` autossuficiente (~64 MB), **49 políticas ADMX/ADML ao vivo** (`pt-BR`, `es-ES`, `en-US`), **`AtlasGuardian.exe` fora da árvore Job Object** (`CREATE_BREAKAWAY_FROM_JOB` + DACL + Tarefa OS), **Modo Kiosk (`EnforcedLockedUi`)**, **DLP (`DisableSaveToDisk`)** e **Ícone Sempre Visível** (`IsPromoted=1`). |
-
----
-
-<a id="explore-os-recursos"></a>
-## Explore a experiência
-
-Todas as capturas abaixo são geradas automaticamente pelo executável Windows `v1.2.6` durante o CI. Clique em qualquer imagem para ampliar.
-
-### 01 · Novo Hub Minimalista de Comando (Escuro e Claro)
-
-Sem barras laterais pesadas ou janelas poluídas. Interface limpa e compacta (`960×620`) com navegação superior em pílulas, seletor de **Fluxo Pós-Captura** (*Anotar*, *Copiar Direto*, *Salvar*, *Studio*), **OCR Direto da Tela**, **Colar e Editar (`Ctrl+V`)**, `#HEX`, grade `3×2` de captura e **prateleira de Capturas Recentes com Arrastar e Soltar** direto para Teams, Slack, WhatsApp ou E-mail.
-
-<table>
-  <tr>
-    <td width="50%"><b>Hub Minimalista — Tema Escuro Obsidian</b><br><a href="docs/screenshots/dashboard-dark.png"><img src="docs/screenshots/dashboard-dark.png" alt="Hub Minimalista em tema escuro" width="100%"></a></td>
-    <td width="50%"><b>Hub Minimalista — Tema Claro Alabaster</b><br><a href="docs/screenshots/dashboard-light.png"><img src="docs/screenshots/dashboard-light.png" alt="Hub Minimalista em tema claro" width="100%"></a></td>
-  </tr>
-</table>
-
----
-
-### 02 · HUD Mica-Glass, OCR Direto da Tela e Lupa Óptica Circular
-
-Pressione **`PrintScreen`** para congelar um ou múltiplos monitores (mesmo com DPI misto) em resolução física 1:1. Alterne entre **Área**, **Círculo**, **Laço**, **Janela**, **Tela**, **Todas** ou **OCR Direto** no próprio HUD, segure **`Espaço`** para mover a seleção durante o arraste, segure **`Ctrl`** ao soltar para copiar em 1 passo ou pressione **`C`** para copiar a cor `#HEX` da **Lupa Óptica Circular (`132×132`)**.
-
-<a href="docs/screenshots/capture-hud.png"><img src="docs/screenshots/capture-hud.png" alt="HUD Mica-Glass com botão OCR Direto e Lupa Óptica Circular 132x132" width="100%"></a>
-
----
-
-### 03 · Barra Flutuante Compacta e Atlas Studio sem Bordas
-
-Anote direto sobre a tela congelada (com atalhos de tecla única: `A` Seta, `R` Retângulo, `B` Blur, `S` Passos `1·2·3`, `M` Régua, `O` OCR) ou finalize no **Atlas Studio sem bordas** com zoom ao vivo, **6 fundos gradientes SkiaSharp**, barra de janela estilizada e **painel inline de OCR / QR Code** (zero janelas popup bloqueantes).
-
-<table>
-  <tr>
-    <td width="50%"><b>Barra Flutuante Compacta (Ideal para Notebooks)</b><br><a href="docs/screenshots/capture-editor.png"><img src="docs/screenshots/capture-editor.png" alt="Barra Flutuante Studio com Desfoque SkiaSharp, Régua 426px, Esmaecer e Passos 3-4-5" width="100%"></a></td>
-    <td width="50%"><b>Atlas Studio sem Bordas e Painel OCR Inline</b><br><a href="docs/screenshots/studio-editor.png"><img src="docs/screenshots/studio-editor.png" alt="Atlas Studio com fundo Aurora e painel inline de OCR" width="100%"></a></td>
-  </tr>
-</table>
-
----
-
-### 04 · Motor Híbrido PrintScreen (Desktop, Notebook `Fn+Print` e UIPI) e Ajustes Limpos
-
-Projetado para nunca falhar em desktops, notebooks compactos ou estações corporativas: **Win32 `RegisterHotKey` + Thread STA Dedicada `WH_KEYBOARD_LL` (`WM_KEYUP` / `VK_PRINT` / `SysRq` / `Win+Shift+S`)**, 3 perfis em 1 clique (**Desktop `PrintScreen`**, **Notebook Moderno `Fn + PrintScreen`** e **Compacto `Ctrl+Shift+S / F12`**), testador de teclas ao vivo, controle de qualidade `WebP/JPEG` (`50–100%`) e exportação nativa em `PNG`, `WebP`, `JPEG` ou `BMP`.
-
-<table>
-  <tr>
-    <td width="50%"><b>Atalhos Híbridos e Perfis para Notebook</b><br><a href="docs/screenshots/settings-hotkeys.png"><img src="docs/screenshots/settings-hotkeys.png" alt="Atalhos Híbridos e Perfis para Desktop e Notebook" width="100%"></a></td>
-    <td width="50%"><b>Preferências Horizontais, Fluxo e Estilo</b><br><a href="docs/screenshots/settings-capture.png"><img src="docs/screenshots/settings-capture.png" alt="Preferências horizontais de captura, fluxo pós-captura e estilo" width="100%"></a></td>
-  </tr>
-</table>
-
----
-
-### 05 · Personalização Corporativa via ADMX/ADML, Governança e Assistente
-
-Empresas podem personalizar, blindar e padronizar o Atlas ScreenShot via **49 políticas ADMX/ADML (`v1.2.6`) com recarga ao vivo a cada 5s** (sem reiniciar o PC): exiba o nome e logotipo da organização no cabeçalho, botão **Suporte TI / Helpdesk** em 1 clique, token `{company}` em arquivos e marcas d'água, resiliência anti-encerramento **`AtlasGuardian.exe`**, **Modo Quiosque (`EnforcedLockedUi`)**, **DLP Somente Clipboard (`DisableSaveToDisk`)** e ocultação do card de updates quando gerenciado pelo Intune.
-
-<table>
-  <tr>
-    <td width="50%"><b>Personalização Corporativa e Políticas ADMX</b><br><a href="docs/screenshots/corporate-branding.png"><img src="docs/screenshots/corporate-branding.png" alt="Personalização Corporativa ADMX com badge da empresa, Suporte TI e tabela de políticas" width="100%"></a></td>
-    <td width="50%"><b>Updates SHA-256, Persistência e Diagnóstico</b><br><a href="docs/screenshots/updates-intune.png"><img src="docs/screenshots/updates-intune.png" alt="Atualizações automáticas SHA-256, segurança e diagnóstico" width="100%"></a></td>
-  </tr>
-</table>
+<p align="center">
+  <a href="docs/screenshots/dashboard-dark.png"><img src="docs/screenshots/dashboard-dark.png" alt="Janela principal do Atlas ScreenShot, tema escuro" width="82%"></a>
+</p>
 
 <details>
-<summary><b>Ver Assistente de Instalação Interativo (v1.2.6)</b></summary>
+<summary><b>Mais imagens</b></summary>
 <br>
-<a href="docs/screenshots/installer-wizard.png"><img src="docs/screenshots/installer-wizard.png" alt="Conclusão do assistente de instalação" width="620"></a>
-</details>
 
----
+<table>
+  <tr>
+    <td width="50%"><b>HUD de captura com lupa</b><br><a href="docs/screenshots/capture-hud.png"><img src="docs/screenshots/capture-hud.png" alt="HUD de captura com a barra de modos e a lupa" width="100%"></a></td>
+    <td width="50%"><b>Barra de anotações</b><br><a href="docs/screenshots/capture-editor.png"><img src="docs/screenshots/capture-editor.png" alt="Barra de anotações sobre uma área capturada" width="100%"></a></td>
+  </tr>
+  <tr>
+    <td width="50%"><b>Editor Studio</b><br><a href="docs/screenshots/studio-editor.png"><img src="docs/screenshots/studio-editor.png" alt="Editor Studio com fundo em degradê" width="100%"></a></td>
+    <td width="50%"><b>Tema claro</b><br><a href="docs/screenshots/dashboard-light.png"><img src="docs/screenshots/dashboard-light.png" alt="Janela principal, tema claro" width="100%"></a></td>
+  </tr>
+  <tr>
+    <td width="50%"><b>Atalhos</b><br><a href="docs/screenshots/settings-hotkeys.png"><img src="docs/screenshots/settings-hotkeys.png" alt="Aba Atalhos" width="100%"></a></td>
+    <td width="50%"><b>Ajustes</b><br><a href="docs/screenshots/settings-capture.png"><img src="docs/screenshots/settings-capture.png" alt="Ajustes de Captura e Estilo" width="100%"></a></td>
+  </tr>
+  <tr>
+    <td width="50%"><b>Atualizações, políticas e diagnóstico</b><br><a href="docs/screenshots/updates-intune.png"><img src="docs/screenshots/updates-intune.png" alt="Aba Sistema com atualizações automáticas e políticas ativas" width="100%"></a></td>
+    <td width="50%"><b>Identidade da empresa</b><br><a href="docs/screenshots/corporate-branding.png"><img src="docs/screenshots/corporate-branding.png" alt="Nome da empresa, logotipo e link de suporte definidos por política" width="100%"></a></td>
+  </tr>
+</table>
 
-<a id="como-usar-e-atalhos"></a>
-## Comece em três passos e atalhos essenciais
-
-1. **Instale:** Clique em **Baixar MSI 1.2.6** acima e conclua o assistente (ou extraia o ZIP portátil).
-2. **Capture ou Extraia Texto:** Pressione **`PrintScreen`** (`Fn+Print` em notebooks) para capturar ou **`Ctrl+Shift+O`** para arrastar sobre qualquer texto na tela e copiá-lo automaticamente via OCR offline.
-3. **Entregue:** Anote (`A`, `R`, `B`, `S`), segure **`Ctrl`** ao soltar para cópia direta em 1 passo, pressione **`Enter`** para copiar, **`Ctrl+S`** para salvar ou arraste miniaturas direto para Teams, Slack ou E-mail.
-
-<details>
-<summary><b>Ver tabela completa de atalhos (20+ atalhos)</b></summary>
-
-| Ação | Atalho Padrão | Contexto |
-| --- | --- | --- |
-| Captura principal (modo padrão) | `PrintScreen` (`Fn+Print` / `Shift+Print`) | Global (Win32 HotKey + Hook) |
-| Extrair texto da tela (OCR Direto offline) | `Ctrl+Shift+O` | Global |
-| Capturar área retangular / circular / laço livre / repetir última área | `Ctrl+Shift+S` · `Ctrl+Shift+C` · `Ctrl+Shift+L` · `Ctrl+Shift+R` | Global |
-| Janela / Uma Tela / Todas as Telas | `Alt+PrintScreen` · `Ctrl+Alt+PrintScreen` · `Ctrl+PrintScreen` | Global |
-| Atraso (timer) / Conta-gotas / Abrir Hub | `Ctrl+Shift+D` · `Ctrl+Shift+P` · `Ctrl+Shift+A` | Global |
-| Colar imagem no Atlas Studio | `Ctrl+V` | Hub Minimalista |
-| Mover seleção / Travar 1:1 / Copiar `#HEX` | Segurar `Espaço` · Segurar `Shift` · `C` | HUD de Captura |
-| Copiar imediato / Forçar anotações ao soltar | Segurar `Ctrl` · Segurar `Alt` | HUD de Captura |
-| Ferramentas de anotação (tecla única) | `V` Selecionar · `D` Esmaecer · `B` Blur · `X` Pixel · `A` Seta · `R` Retângulo · `E` Elipse · `L` Linha · `M` Régua · `P` Caneta · `H` Marca-texto · `T` Texto · `S` Passos · `O` OCR | Overlay e Studio |
-| Copiar / Salvar / Nova área / Desfazer / Refazer / Fechar | `Enter` · `Ctrl+S` · `Ctrl+R` · `Ctrl+Z` · `Ctrl+Y` · `Esc` | Overlay e Studio |
+<sub>As imagens foram feitas com a versão 1.2.6. O layout é o mesmo na 1.2.7.</sub>
 
 </details>
 
----
+## O que ele faz
 
-<a id="instalacao-e-atualizacoes"></a>
-<a id="implantacao-no-microsoft-intune"></a>
-## 06 · Implantação corporativa — Microsoft Intune e 49 políticas ADMX
+- **Seis modos de captura:** retângulo, círculo, laço livre, janela, um monitor ou todos os monitores. Pressione `PrintScreen` e arraste. Configurações com vários monitores e DPIs diferentes funcionam no tamanho real dos pixels.
+- **HUD de precisão:** lupa, 8 alças de redimensionamento, `Espaço` para mover a seleção, `Shift` para 1:1, `C` para copiar a cor `#HEX` sob o cursor e repetir a última área com uma tecla.
+- **Anote na hora:** seta, retângulo, elipse, linha, caneta, marca-texto, texto, passos numerados, régua, destaque, desfoque e pixelização. Ferramentas de uma tecla.
+- **Editor Studio:** fundos em degradê, margem, barra de janela, marca d'água e exportação para PNG, WebP, JPEG ou BMP.
+- **OCR e QR offline:** copie o texto de qualquer captura ou direto da tela e leia QR Codes e códigos de barras. Nada sai do seu PC.
+- **Também:** fixar uma captura sobre as outras janelas, conta-gotas de cor, captura com atraso, colar uma imagem da área de transferência para editar, arrastar capturas recentes para o chat ou o e-mail.
+- **Privado por padrão:** sem telemetria, sem conta, sem nuvem. O único tráfego de rede é a verificação de atualizações no GitHub.
+- **No seu idioma e do seu jeito:** português, inglês e espanhol, temas escuro e claro, cor de destaque, fica na bandeja do sistema.
 
-```mermaid
-flowchart LR
-  A["Política HKLM<br/>(Intune Dispositivo / GPO)"] --> B["Política HKCU<br/>(Intune Usuário / GPO)"]
-  B --> C["Padrões MSI da Máquina<br/>(HKLM\Software\AtlasScreenShot\Defaults)"]
-  C --> D["Configuração Local<br/>(%AppData%\AtlasScreenShot\settings.json)"]
-  D --> E["Configuração Efetiva ao Vivo<br/>(Recarrega a cada 5s · Zero reinício)"]
+## Instalação
+
+Windows 10 (versão 1809) ou Windows 11, 64 bits. Escolha uma opção:
+
+| Opção | Direitos de administrador | Atualizações | Baixar |
+| --- | --- | --- | --- |
+| **MSI** (recomendado) | Uma vez, para instalar | Silenciosas, em segundo plano, sem UAC | [`Atlas-ScreenShot-1.2.7-x64.msi`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-x64.msi) |
+| **ZIP portátil** | Nenhum | O app troca os próprios arquivos, em silêncio | [`Atlas-ScreenShot-1.2.7-portable-x64.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-portable-x64.zip) |
+| **Políticas ADMX e scripts do Intune** | Para administradores | | [`Atlas-ScreenShot-1.2.7-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-admx-policies.zip) |
+
+**MSI:** abra o arquivo e siga o assistente (o assistente do MSI é sempre em português; o app segue o idioma escolhido). Ele instala em `C:\Program Files\Atlas ScreenShot`, inicia com o Windows e assume a tecla `PrintScreen`. Para atualizar, execute o MSI de novo.
+
+**Instalação silenciosa** (scripts, Intune, outras ferramentas). Execute como administrador ou SYSTEM:
+
+```text
+msiexec /i Atlas-ScreenShot-1.2.7-x64.msi /qn /norestart /l*v "%TEMP%\atlas-install.log"
 ```
+
+Coloque opções depois, por exemplo `THEME=Dark DEFAULTLANG=pt-BR COMPANYNAME="Contoso" PROTECTIONPROFILE=2`. Em seguida, o app inicia oculto na bandeja para os usuários conectados em cerca de um minuto. Desinstalação silenciosa: `msiexec /x Atlas-ScreenShot-1.2.7-x64.msi /qn /norestart`. Todas as opções: [Atualizações e instalação silenciosa](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Atualizacoes-e-Instalacao-Silenciosa#propriedades-públicas).
+
+**Portátil:** extraia em qualquer pasta e execute `AtlasScreenShot.exe`. As configurações ficam em `%APPDATA%\AtlasScreenShot`. Para criar um atalho no menu Iniciar e uma entrada em Configurações › Aplicativos só para o usuário atual, execute `AtlasScreenShot.exe --install`.
+
+**Confira o download.** Compare o hash do arquivo com a linha correspondente de [`SHA256SUMS.txt`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/SHA256SUMS.txt):
 
 ```powershell
-# Instalação silenciosa via MSI com Blindagem AtlasGuardian e Personalização Corporativa (Intune LOB / Win32 / SCCM)
-msiexec /i Atlas-ScreenShot-1.2.6-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 FORCEPRINTSCREEN=1 INTERCEPTWINSHIFTS=1 ALWAYSSHOWTRAY=1 PROTECTIONPROFILE=2 DEFAULTLANG=pt-BR THEME=Dark ACCENT=4F6BF6 WORKFLOW=Annotate COMPANYNAME="Contoso Enterprise" SUPPORTLABEL="Suporte TI" SUPPORTURL="https://suporte.contoso.com" ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1 PROTECTDACL=1
-
-# Atualização rápida interativa com barra de progresso
-msiexec /i Atlas-ScreenShot-1.2.6-x64.msi /passive /norestart
-
-# Atualização silenciosa SHA-256 e diagnóstico JSON (Intune Proactive Remediations)
-AtlasScreenShot.exe --update --silent
-AtlasScreenShot.exe --status
+Get-FileHash .\Atlas-ScreenShot-1.2.7-x64.msi -Algorithm SHA256
 ```
 
-| Canal de Implantação | Arquivos e Uso |
+A procedência do build pode ser verificada com `gh attestation verify <arquivo> -R sesantanajr/Atlas-ScreenShot`.
+
+## Atualizações
+
+O Atlas consulta as versões no GitHub e instala só versões **estáveis**. Cada arquivo é conferido com o `SHA256SUMS.txt` antes de ser executado. Não há canal de atualização nem telemetria.
+
+- **Instalações MSI atualizam em silêncio (novidade da 1.2.7).** Quando encontra uma versão nova e nenhuma janela do Atlas está aberta, o app inicia uma tarefa agendada que roda como SYSTEM (`AtlasScreenShot-Updater`). Sem UAC, sem janela do instalador, sem notificação. O instalador fecha o app, instala com `msiexec /qn` e o app volta para a bandeja em cerca de um minuto. As opções da sua instalação são mantidas.
+- **Cópias portáteis** trocam os próprios arquivos no lugar, também em silêncio.
+- **O primeiro salto para a 1.2.7** é feito pela versão antiga. Saindo da 1.2.6 ou anterior, você pode ver o UAC e a janela do instalador uma vez. Toda atualização depois da 1.2.7 é silenciosa.
+- **Controle** no app (aba Sistema) ou por políticas: `EnableAutoUpdate`, `AutoUpdateMode` (`AutoInstall`, `NotifyOnly`, `ManualOnly`, `Disabled`), `UpdateCheckIntervalHours` e `CustomUpdateUrl` para um espelho interno.
+
+Detalhes e solução de problemas: [Atualizações e instalação silenciosa](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Atualizacoes-e-Instalacao-Silenciosa).
+
+## Corporativo
+
+- **MSI para Intune ou qualquer ferramenta de implantação.** Autocontido, sem runtime do .NET para instalar, com 25 opções de padrões (idioma, tema, perfil de proteção, identidade visual e mais). Scripts de instalação, desinstalação, detecção, verificação de saúde e remediação ficam em [`packaging/intune`](packaging/intune).
+- **49 políticas ADMX** em português, inglês e espanhol, para o Intune (Importar ADMX) e a Política de Grupo. A política do dispositivo vence a do usuário, e as mudanças valem em até 5 segundos, sem reiniciar.
+- **Modos de aplicação:** configurações travadas, padrões sugeridos ou um modo quiosque que esconde os ajustes.
+- **Perfis de proteção:** impedem o usuário de sair do app e, se quiser, trazem o app de volta em menos de um segundo se alguém o encerrar (o Guardian) e bloqueiam o encerramento do processo por usuários padrão.
+- **Prevenção de perda de dados:** modo só área de transferência (sem salvar em disco), marca d'água obrigatória e chaves para desligar OCR, leitura de QR e fixar na tela.
+- **Identidade visual:** nome da empresa, logotipo, subtítulo e um link de suporte de TI.
+
+Guias: [Corporativo: Intune e ADMX](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Implantacao-Corporativa-Intune-e-ADMX), [referência de Política de Grupo](docs/GROUP-POLICY-ADMX.md), [guia de implantação no Intune](docs/INTUNE-DEPLOYMENT.md), [notas de reforço corporativo](docs/ENTERPRISE-HARDENING.md). Esses três documentos estão em inglês.
+
+## Atalhos
+
+Todos os atalhos são globais e podem ser mudados na aba **Atalhos** (ou travados por política).
+
+| Ação | Padrão |
 | --- | --- |
-| **Intune LOB (MSI)** | Suba [`Atlas-ScreenShot-1.2.6-x64.msi`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-x64.msi) com propriedades silenciosas (`AUTOSTART`, `REPLACEPRINTSCREEN`, `FORCEPRINTSCREEN`, `INTERCEPTWINSHIFTS`, `ALWAYSSHOWTRAY`, `PROTECTIONPROFILE`, `DISABLESAVETODISK`, `COMPANYNAME`, `SUPPORTURL`, `WORKFLOW`, `PREVENTEXIT`, `ENABLEWATCHDOG`, `PROTECTDACL`) |
-| **Intune Win32 (`.intunewin`)** | Scripts prontos em [`packaging/intune/`](packaging/intune/) (`Install-AtlasScreenShot.ps1` com inicialização imediata na sessão ativa, `Uninstall-AtlasScreenShot.ps1`, `Detect-AtlasScreenShot.ps1`) |
-| **Intune Import ADMX / GPO** | **[Baixe `Atlas-ScreenShot-1.2.6-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-admx-policies.zip)** (ou acesse [`packaging/admx/`](packaging/admx/)) — **49 políticas com recarga ao vivo** (`en-US`, `pt-BR`, `es-ES`) cobrindo `Pol_ProtectionProfile`, Modo Kiosk (`EnforcedLockedUi`), DLP (`DisableSaveToDisk`), presets de PrintScreen/notebooks, estilo de anotação/blur e updates HTTPS |
-| **Proactive Remediations** | `Detect-AtlasScreenShotHealth.ps1` + `Remediate-AtlasScreenShot.ps1` + tarefa automática `AtlasGuardian.exe` (`Register-AtlasGuardianScheduledTask.ps1`) |
+| Capturar no modo padrão | `PrintScreen` (notebooks: também `Fn+Print`, `Shift+Print`) |
+| Área retangular | `Ctrl+Shift+S` |
+| Área circular | `Ctrl+Shift+C` |
+| Laço livre | `Ctrl+Shift+L` |
+| Repetir a última área | `Ctrl+Shift+R` |
+| Janela | `Alt+PrintScreen` |
+| Um monitor | `Ctrl+Alt+PrintScreen` |
+| Todos os monitores | `Ctrl+PrintScreen` |
+| Captura com atraso | `Ctrl+Shift+D` |
+| OCR: copiar texto da tela | `Ctrl+Shift+O` |
+| Conta-gotas de cor | `Ctrl+Shift+P` |
+| Abrir o Atlas ScreenShot | `Ctrl+Shift+A` |
 
----
+Se o `Fn+Print` abrir a Ferramenta de Captura do Windows, veja [Problemas e perguntas frequentes](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Solucao-de-Problemas-e-FAQ#fnprint-abre-a-ferramenta-de-captura-ou-não-faz-nada).
 
-## Artefatos da release e documentação
+## Linha de comando
 
-| Artefato (Download Direto) | Finalidade |
+| Comando | O que faz |
 | --- | --- |
-| **[`Atlas-ScreenShot-1.2.6-x64.msi`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-x64.msi)** (~64 MB) | Instalador x64 autossuficiente completo (`.NET 8 + AtlasGuardian.exe + SkiaSharp + ZXing + 49 ADMX/ADML`), compatível com WDAC/AppLocker |
-| **[`Atlas-ScreenShot-1.2.6-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-admx-policies.zip)** | Pacote com as **49 políticas ADMX/ADML (`v1.2.6`)** (`en-US`, `pt-BR`, `es-ES`) + scripts Intune e guias de implantação |
-| **[`Atlas-ScreenShot-1.2.6-portable-x64.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-portable-x64.zip)** (~76 MB) | Pacote portátil self-contained (`AtlasScreenShot.exe` + `AtlasGuardian.exe`) com autoinstalador (`--install`) |
-| **[`SHA256SUMS.txt`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/SHA256SUMS.txt)** | Manifesto criptográfico SHA-256 + atestado de proveniência GitHub (`gh attestation verify`) |
+| `AtlasScreenShot.exe --background` | Inicia oculto na bandeja |
+| `AtlasScreenShot.exe --capture [Region\|Circular\|Window\|Monitor\|FullScreen\|Freeform]` | Inicia uma captura no app em execução |
+| `AtlasScreenShot.exe --update [--silent]` | Procura e instala uma atualização |
+| `AtlasScreenShot.exe --status` | Mostra um relatório de saúde em JSON |
+| `AtlasScreenShot.exe --version` | Mostra a versão |
+| `AtlasScreenShot.exe --quit` | Fecha o app em execução |
+| `AtlasScreenShot.exe --install [--silent]` / `--uninstall` | Instalação e desinstalação por usuário da cópia portátil |
 
-**Central de Documentação:** [Wiki e Manual Oficial](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Inicio-PT) · [Baixar Pacote ADMX (ZIP)](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-admx-policies.zip) · [Guia Microsoft Intune](docs/INTUNE-DEPLOYMENT.md) · [Referência das 49 Políticas ADMX](docs/GROUP-POLICY-ADMX.md) · [Changelog](CHANGELOG.md) · [Segurança](SECURITY.md) · [Assinatura de Código](CODE_SIGNING_POLICY.md)
+## Documentação
 
----
+A [wiki](https://github.com/sesantanajr/Atlas-ScreenShot/wiki) é o manual do usuário, em português, inglês e espanhol.
 
-## Licença e Segurança
+| Página | O que tem |
+| --- | --- |
+| [Primeiros passos](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Instalacao-e-Primeiros-Passos) | Requisitos, tipos de instalação, primeiro uso, onde ficam os arquivos |
+| [Modos de captura e HUD](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Modos-de-Captura-e-HUD) | Os seis modos, o HUD e dicas de precisão |
+| [Anotações, Studio, OCR e QR](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Anotacoes-Editor-Studio-OCR-e-QR) | Ferramentas, editor, reconhecimento de texto e QR, fixar na tela |
+| [Atalhos e configurações](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Atalhos-Configuracoes-e-Atualizacoes) | Todos os atalhos e ajustes |
+| [Atualizações e instalação silenciosa](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Atualizacoes-e-Instalacao-Silenciosa) | Como as atualizações funcionam, opções do MSI, instalação e desinstalação silenciosas |
+| [Corporativo: Intune e ADMX](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Implantacao-Corporativa-Intune-e-ADMX) | Implantação, políticas, perfis de proteção |
+| [Problemas e perguntas frequentes](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Solucao-de-Problemas-e-FAQ) | Soluções para problemas comuns |
 
-Distribuído sob a licença [MIT](LICENSE). Código-fonte aberto e auditable, OCR e QR 100% offline, zero telemetria, conferência criptográfica `SHA256SUMS.txt` e atestado de proveniência GitHub.
+## Compilar a partir do código
+
+Você precisa do Windows, do SDK do .NET 8 e, para o MSI, do WiX 5.
+
+```powershell
+dotnet test tests/AtlasScreenShot.Tests -c Release
+
+dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -o publish/msi
+dotnet publish src/AtlasGuardian/AtlasGuardian.csproj -c Release -r win-x64 --self-contained true -o publish/msi
+
+dotnet tool install --global wix --version 5.0.2
+wix extension add -g WixToolset.UI.wixext/5.0.2
+New-Item -ItemType Directory -Force dist | Out-Null
+wix build packaging/msi/AtlasScreenShot.wxs -ext WixToolset.UI.wixext -culture pt-BR -arch x64 -pdbtype none -b "PublishDir=$PWD\publish\msi" -d Version=1.2.7 -o dist\Atlas-ScreenShot-1.2.7-x64.msi
+```
+
+`python3 tools/validate_repo.py` confere se os três idiomas continuam em sincronia e se os arquivos ADMX, ADML e XAML são válidos. O fluxo de release em [`.github/workflows/build.yml`](.github/workflows/build.yml) gera o MSI, o ZIP portátil, o ZIP de políticas e o `SHA256SUMS.txt`.
+
+## Contribuição, segurança e licença
+
+- [Como contribuir](CONTRIBUTING.md). Todo texto da interface vai nos três arquivos de idioma.
+- [Política de segurança](SECURITY.md): relate vulnerabilidades em particular.
+- [Política de assinatura de código](CODE_SIGNING_POLICY.md).
+- [Licença MIT](LICENSE), da [Jornada 365](https://jornada365.cloud).

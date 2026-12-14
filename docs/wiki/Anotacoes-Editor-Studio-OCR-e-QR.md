@@ -2,69 +2,93 @@
   <a href="Annotations-Studio-OCR-and-QR">🇺🇸 English</a> · <strong>🇧🇷 Português (Brasil)</strong> · <a href="Anotaciones-Editor-Studio-OCR-y-QR">🇪🇸 Español</a>
 </p>
 
-> [Início da Wiki](Inicio-PT) › **Capítulo 3: Anotações, Editor Studio, OCR e QR Code**
+> [Início da wiki](Inicio-PT) › **Anotações, Studio, OCR e QR**
 
-# 3. Anotações, Editor Studio, OCR e QR Code
+# Anotações, Studio, OCR e QR
 
-Ao soltar o mouse após selecionar a área, surge a **Barra Flutuante Studio** — equipada com ícones vetoriais SVG, processamento nativo **SkiaSharp**, **OCR WinRT offline** e leitor de **QR Code (`ZXing.Net`)**.
+Marque uma captura, esconda dados privados, dê um acabamento profissional, copie o texto dela e leia QR Codes. O OCR e a leitura de QR funcionam offline: nenhuma imagem sai do seu PC.
 
-![Barra Flutuante Studio e Anotações](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/capture-editor.png)
+## Barra de anotações
 
----
+Depois de selecionar uma área, a barra de anotações aparece ao lado dela (quando o seu [fluxo pós-captura](Modos-de-Captura-e-HUD#o-que-acontece-ao-soltar-o-mouse) é *Anotar*, o padrão). Pressione a letra indicada abaixo para escolher uma ferramenta. As mesmas teclas valem no editor Studio.
 
-## Linha 1 — Ferramentas de Anotação e Ações Inteligentes
+![Barra de anotações](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/capture-editor.png)
 
-### Foco, Privacidade e Precisão High-DPI 1:1 (`v1.2.6`)
-- **Precisão Física 1:1 (`100%–250%` DPI):** em `v1.2.6`, todas as coordenadas lógicas WPF são remapeadas automaticamente para pixels físicos reais — garantindo nitidez absoluta em desfoques, esmaecimentos, setas e textos em telas 4K e notebooks com escala de 125%, 150% ou 200%.
-- **Selecionar / Mover / Excluir:** clique em qualquer seta, forma, passo ou rótulo já criado para mover (`Delete` ou `Backspace` remove o item selecionado; segure `Alt + Arrastar` para reposicionar a janela de recorte inteira).
-- **Esmaecer / Foco (*Spotlight*):** desenhe uma ou mais regiões iluminadas enquanto escurece suavemente todo o entorno (opacidade padrão configurável via usuário ou política ADMX).
-- **Desfoque Gaussiano (`SkiaSharp`):** aplica `SKImageFilter.CreateBlur` real para ocultar chaves de API, senhas, Tenant IDs e dados pessoais (intensidade ajustável e governável via ADMX).
-- **Pixelizar (Mosaico):** ofuscação nítida em blocos de mosaico.
+| Tecla | Ferramenta | Observações |
+| --- | --- | --- |
+| `V` | Selecionar / Mover | Clique em um item para movê-lo ou redimensioná-lo. `Delete` ou `Backspace` remove |
+| `A` | Seta | |
+| `R` | Retângulo | |
+| `E` | Elipse | |
+| `L` | Linha | |
+| `P` | Caneta livre | |
+| `H` | Marca-texto | Marcador translúcido |
+| `T` | Texto | |
+| `S` | Marcadores de passos 1, 2, 3... | Selos numerados automaticamente. Defina o número inicial na barra (**Início #:**). O botão de reiniciar (**Reiniciar contagem**) recomeça a contagem |
+| `M` | Régua | Arraste entre duas bordas para mostrar a distância em pixels |
+| `D` | Esmaecer (foco) | Escurece tudo que fica fora das áreas que você desenhar |
+| `B` | Desfocar | Desfoque gaussiano para esconder tokens, senhas e dados pessoais |
+| `X` | Pixelizar | Mosaico em blocos, para o mesmo fim |
+| `O` | OCR | Copia o texto encontrado na imagem |
+| `Q` | QR / código de barras | Decodifica o código e copia o resultado |
 
-### Desenho Vetorial e Régua de Pixels (`px`)
-- **Seta, Retângulo, Elipse e Linha:** objetos vetoriais em 9 cores curadas e 3 espessuras rápidas (**`S` / `M` / `L`**).
-- **Régua Arquitetural (`Measure`):** arraste entre dois elementos para exibir a distância exata em pixels com marcas laterais e selo central **`px`** — excelente para revisões de UI/UX.
-- **Caneta Livre, Marca-texto e Texto em Balão:** traço suave, destaque semitransparente e rótulos de alto contraste.
+Cores e espessura: escolha uma das cores da paleta e a espessura `S`, `M` ou `L`. Os padrões (cor, espessura, intensidade do desfoque, opacidade do esmaecimento, número inicial dos passos) ficam em **Ajustes › Captura e Estilo**. A intensidade do desfoque vai de 4 a 28 (padrão 14). A opacidade do esmaecimento vai de 20% a 85% (padrão 55%).
 
-### Passos Sequenciais (`1, 2, 3...`) com Início Configurável
-Clique em **`1·2`** para marcar etapas numeradas em sequência:
-- Escolha qualquer número inicial na hora em **`Início #: - [ 6 ] +`** na Linha 2 (por exemplo, iniciar do **`3`** para produzir `3, 4, 5...` na continuação de um tutorial).
-- Ao desfazer (`Ctrl+Z`), o contador volta automaticamente; clique em **`↻`** para restaurar o número inicial padrão.
-
-> [!IMPORTANT]
-> **Inteligência 100% Offline:** Tanto o **OCR** (`Windows.Media.Ocr`, `< 60 ms`, zero `powershell.exe`) quanto o **Leitor de QR / Códigos de Barras** (`ZXing.Net`) rodam inteiramente em memória local — nenhuma imagem sai do seu computador.
-
-### Ações Inteligentes (Lado Direito)
-- **Nova Área (`Ctrl+R`)** · **Desfazer (`Ctrl+Z`)** · **Refazer (`Ctrl+Y`)**
-- **OCR (`O`):** extrai todo texto legível direto para a área de transferência.
-- **QR Code (`Q`):** decodifica QR Codes, URLs e códigos de barras offline copiando o resultado (pode ser desativado via política ADMX `DisableQrScanner`).
-- **Fixar na Tela (`Pin`):** mantém a captura flutuando sempre no topo — em `v1.2.6`, use **`Ctrl + Roda do mouse`** para zoom suave (`50%–250%`), **roda do mouse** para opacidade (`25%–100%`), tecla **`O`** (ou menu de contexto) para extrair OCR direto do cartão fixado e exportação em `PNG`, `WebP` ou `JPEG` (oculta automaticamente sob DLP `DisableSaveToDisk`).
-- **Editor Studio:** abre a janela completa do Studio Editor.
-- **Salvar (`Ctrl+S`)** (`PNG`, `WebP`, `JPEG`, `BMP`) · **Copiar (`Enter`)** · **Cancelar (`Esc`)**
-
----
-
-## Atlas Studio sem Bordas, OCR Direto (`Ctrl+Shift+O`) e Colar (`Ctrl+V`)
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/studio-editor.png" alt="Atlas Studio sem Bordas com Fundo Aurora e Painel OCR Inline" width="100%">
-</p>
-
-> [!TIP]
-> Precisa copiar texto de uma imagem, vídeo ou janela bloqueada? Pressione **`Ctrl+Shift+O`** (ou clique em **OCR Tela** no Hub / botão **OCR** no HUD) e arraste sobre o texto para copiá-lo em `< 60 ms` offline! Já copiou uma imagem? Pressione **`Ctrl+V`** no Hub para editá-la direto no **Atlas Studio**!
-
-No Atlas Studio sem bordas (`v1.2.6`), alterne espessuras **`S` / `M` / `L`** direto na barra superior, use **`Ctrl + Roda do mouse`** (ou `- / 100% / +`) para zoom suave no canvas, a faixa interativa **Fundo Studio** e os atalhos **`O`** (OCR) e **`Q`** (QR) no painel **OCR/QR inline** (sem janelas popup bloqueantes):
-
-| Recurso | Opções |
+| Ação | Teclas |
 | --- | --- |
-| **Fundos Gradientes** | `Nenhum`, `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset`, `Slate` (padrão configurável via ADMX) |
-| **Margem (Padding)** | `0 px`, `24 px`, `44 px`, `68 px` |
-| **Barra de Janela** | Pontos de janela estilo estúdio e sombra Skia realista |
-| **Marca d'água** | Carimbo opcional ou via ADMX com `{company} · {user} · {machine} · {date} {time}` |
-| **Exportação** | `PNG`, **`WebP`** (compressão moderna e leve), `JPEG`, `BMP` |
+| Desfazer / refazer | `Ctrl+Z` / `Ctrl+Y` |
+| Copiar para a área de transferência | `Enter` (ou `Ctrl+C`) |
+| Salvar | `Ctrl+S`. Formatos: PNG, WebP, JPEG, BMP |
+| Selecionar uma nova área | `Ctrl+R` |
+| Cancelar | `Esc` |
+
+A barra também tem **Fixar na tela**, **Abrir no editor** e dois botões: **Moldura Studio** (uma moldura de apresentação com sombra) e **Marca d'água**.
+
+## Editor Studio
+
+O editor Studio é uma janela completa para uma imagem. Abra-o pela barra de anotações, pelo fluxo *Studio*, com **Editar** em uma captura recente, ou com `Ctrl+V` na aba Capturar para editar uma imagem que você já copiou (**Colar e Editar**).
+
+![Editor Studio](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/studio-editor.png)
+
+| Opção | Escolhas |
+| --- | --- |
+| Fundo Studio | Nenhum (limpo), Obsidian, Aurora, Oceanic, Emerald, Sunset, Slate. O padrão pode ser definido em Ajustes ou por política |
+| Margem | 0, 24, 44 ou 68 px |
+| Barra de janela | Adiciona os pontinhos de uma janela no topo |
+| Marca d'água | Carimba um texto a partir de um modelo. Tokens: `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`. Modelo padrão: `{user} · {machine} · {date} {time}`. Uma política pode torná-la obrigatória |
+| Zoom | `Ctrl` + roda do mouse, ou os botões `-`, `100%` e `+` |
+| Traço | `S`, `M`, `L` e as cores da barra de ferramentas |
+
+Pressione `O` ou `Q` no Studio para abrir o **painel lateral de inspeção**. Ele mostra o texto ou o resultado do código sem atrapalhar o seu trabalho. `Esc` fecha o painel.
+
+## OCR e QR
+
+| | OCR | QR e códigos de barras |
+| --- | --- | --- |
+| Mecanismo | OCR nativo do Windows (`Windows.Media.Ocr`) | ZXing.Net |
+| Onde | `Ctrl+Shift+O` na tela, o botão **OCR Tela** na aba Capturar, `O` em uma captura, no Studio ou em uma imagem fixada | `Q` em uma captura ou no Studio |
+| Resultado | O texto é copiado para a área de transferência | O conteúdo decodificado é copiado para a área de transferência |
+| Precisa de | Um pacote de idioma de OCR do Windows ([como conferir](Solucao-de-Problemas-e-FAQ#ocr-não-encontra-texto)) | Nada |
+| Pode ser desativado por política | `DisableOcr` | `DisableQrScanner` |
+
+Para copiar o texto de qualquer coisa na tela, pressione `Ctrl+Shift+O` e arraste sobre ele. Não há etapa de anotação.
+
+## Fixar na tela
+
+Fixa uma captura como um cartão pequeno que fica sempre por cima, útil como referência.
+
+| Para... | Faça isto |
+| --- | --- |
+| Mover | Arraste |
+| Mudar a opacidade (25% a 100%) | Roda do mouse |
+| Dar zoom (50% a 250%) | `Ctrl` + roda do mouse |
+| Copiar o texto da imagem | `O`, ou o menu do botão direito |
+| Fechar | `Esc`, ou clique duplo |
+
+O menu do botão direito também copia ou salva a imagem. *Salvar* fica oculto quando uma política bloqueia o salvamento em disco. A fixação pode ser desativada com `DisablePinToScreen`.
 
 ---
 
 | Anterior | Início | Próximo |
 | :--- | :---: | ---: |
-| [← 2. Modos de Captura e HUD](Modos-de-Captura-e-HUD) | [Início da Wiki](Inicio-PT) | [4. Atalhos, Configurações e Atualizações →](Atalhos-Configuracoes-e-Atualizacoes) |
+| [← Modos de captura e HUD](Modos-de-Captura-e-HUD) | [Início da wiki](Inicio-PT) | [Atalhos e configurações →](Atalhos-Configuracoes-e-Atualizacoes) |

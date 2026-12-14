@@ -2,66 +2,81 @@
   <strong>🇺🇸 English</strong> · <a href="Modos-de-Captura-e-HUD">🇧🇷 Português (Brasil)</a> · <a href="Modos-de-Captura-y-HUD">🇪🇸 Español</a>
 </p>
 
-> [Wiki Home](Home) › **Chapter 2: Capture Modes & Mica-Glass HUD**
+> [Wiki Home](Home) › **Capture modes and HUD**
 
-# 2. Capture Modes & Mica-Glass HUD
+# Capture modes and HUD
 
-Pressing **`PrintScreen`** freezes your entire desktop at native 1:1 physical pixel resolution and opens the floating **Mica-Glass Command Dock** anchored cleanly inside the monitor under your cursor.
+How to start a capture, pick a mode and fine-tune the area before you release the mouse.
 
-![Mica-Glass Capture HUD and Circular Optical Loupe](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/capture-hud.png)
+Press **`PrintScreen`**. Atlas freezes every monitor at its real pixel size and shows the **capture HUD** on the monitor under your cursor. Drag to select. Press `Esc` to cancel at any time.
 
----
+![Capture HUD with the circular loupe](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/capture-hud.png)
 
-## Anatomy of the Pre-Selection Command Dock
+## Capture modes
 
-| Control | Purpose |
-| --- | --- |
-| **6 Mode Pills + OCR** | Switch live between **Region**, **Circle**, **Lasso**, **Window**, **Display**, **All**, or **Direct OCR** (`Ctrl+Shift+O`) |
-| **Live Delay Chip (`⏱ 0s`)** | Click directly inside the HUD to cycle **`0s` → `3s` → `5s` → `0s`** without opening Settings |
-| **Eyedropper Icon** | Copies the `#HEX` color magnified inside the circular loupe (same as pressing **`C`**) |
-| **Close (`×` / `Esc`)** | Cancels the capture without modifying the clipboard |
-| **Detached Whisper Pill** | Displays real-time keyboard tips cleanly beneath the dock |
-
----
-
-## All 6 Capture Modes + Dedicated Color Picker
-
-| Mode | Default Shortcut | Best For |
+| Mode | Default shortcut | What it does |
 | --- | --- | --- |
-| **Rectangular Area (`Region`)** | `PrintScreen` / `Ctrl+Shift+S` | Everyday screenshots with 132×132 circular loupe, alignment hairlines, and 8 circular precision handles |
-| **Circular / Elliptical (`Circular`)** | `Ctrl+Shift+C` | Round avatars, badges, and spotlight crops exported as transparent PNGs (hold **`Shift`** for a perfect circle) |
-| **Freeform Lasso (`Freeform`)** | `Ctrl+Shift+L` / HUD Pill | Freehand contours around irregular shapes or UI elements |
-| **Repeat Last Region** | `Ctrl+Shift+R` / Press `R` in HUD | Snaps immediately to the exact coordinates of your previous region capture |
-| **Window (`Window`)** | `Alt+PrintScreen` | Auto-detects the hovered window using clean DWM extended frame bounds (zero shadow bleed) |
-| **Single Monitor (`Monitor`)** | `Ctrl+Alt+PrintScreen` | Captures one complete monitor; on 2+ displays, hover over the target screen and click |
-| **All Monitors (`FullScreen`)** | `Ctrl+PrintScreen` | Captures the complete multi-monitor virtual desktop |
-| **Direct Screen OCR** | `Ctrl+Shift+O` / HUD `OCR` Pill | Drag over any text on screen to extract and copy it offline straight to the clipboard via native Windows OCR |
-| **Color Picker** | `Ctrl+Shift+P` | Dedicated `140×140` Circular Optical Loupe: **left-click** copies `#HEX`, **right-click** copies `rgb(r, g, b)` |
+| Region | `PrintScreen`, `Ctrl+Shift+S` | Drag a rectangle. `PrintScreen` uses your *default capture mode*, which is Region unless you change it |
+| Circle | `Ctrl+Shift+C` | Circle or ellipse with transparent corners. Hold `Shift` for a perfect circle |
+| Lasso (freeform) | `Ctrl+Shift+L` | Draw any outline around the area |
+| Window | `Alt+PrintScreen` | Hover a window and click. The capture uses the window's visible frame |
+| Display (one monitor) | `Ctrl+Alt+PrintScreen` | Hover the monitor you want and click |
+| All | `Ctrl+PrintScreen` | All monitors in one image |
+| Last area | `Ctrl+Shift+R`, or `R` in the HUD | Re-captures the exact coordinates of your previous region |
+| Delayed capture | `Ctrl+Shift+D` | Default mode after a countdown of at least 3 seconds. Use it to open menus and tooltips first |
+| Direct OCR | `Ctrl+Shift+O` | Drag over text to copy it to the clipboard. See [OCR](Annotations-Studio-OCR-and-QR#ocr-and-qr) |
+| Color picker | `Ctrl+Shift+P` | Click to copy `#HEX`, right-click to copy `rgb(r, g, b)`, `Esc` to cancel |
 
----
+All shortcuts can be changed in the **Shortcuts** tab ([details](Shortcuts-Settings-and-Updates#shortcuts)).
 
-## Precision Selection Tips
+## The HUD
 
-> [!TIP]
-> **Hold `Space` while dragging** to slide the entire selection rectangle across the screen without releasing the mouse button — ideal when your starting corner was a few pixels off!
+| Control | Use |
+| --- | --- |
+| Mode pills: Region, Circle, Lasso, Window, Display, All | Switch mode without leaving the capture. Keys `1` to `6` do the same, in that order |
+| OCR pill | Switches to direct OCR. Key `O` |
+| Delay chip | Click to cycle the delay `0s` → `3s` → `5s` → `0s` |
+| Eyedropper | Copies the `#HEX` color under the cursor. Key `C` |
+| Close | Cancels the capture. Key `Esc` |
 
-- **Circular Optical Loupe (`132×132`):** magnifies pixels under your cursor with dual-contrast optical crosshairs (crisp over both pure white and pure black surfaces) plus a `#HEX · X, Y` capsule readout.
-- **Dashed Alignment Hairlines:** horizontal and vertical alignment guides span the active monitor so you can line up UI borders before clicking.
-- **Hold `Shift` while dragging:** locks a **1:1 aspect ratio** (perfect square or perfect circle).
-- **Press `C` before locking:** copies the exact `#HEX` pixel color under the reticle.
-- **8 Interactive Post-Selection Handles & Pixel Nudging (`v1.2.6`):** after locking a selection, drag any of the **8 circular handles** to resize the crop (existing annotations stay aligned!), hold **`Alt + Drag`** to pan the crop box, or use **Arrow keys** (`1px`) / **`Ctrl + Arrows`** (`10px`) / **`Shift + Arrows`** (resize).
-- **HUD Single-Key Accelerators:** press `1–6` to switch modes, `O` for Direct OCR, `R` for Last Area, `L` to toggle loupe, `G` to toggle crosshair guides, and `C` to copy `#HEX`.
-- **Hold `Ctrl` or `Alt` when releasing the mouse:** override your default Post-Capture Workflow on the fly — hold **`Ctrl`** for instant copy to clipboard, or **`Alt`** to force the inline annotation bar.
-- **Press `Ctrl+R` after locking:** immediately resets selection on the same frozen capture.
+Other HUD keys: `R` snaps to the last area, `L` shows or hides the magnifier loupe, `G` shows or hides the alignment guides. The loupe and the guides can also be turned off in Settings › Identity, Tray & HUD.
 
----
+## Precision tips
 
-## Mixed-DPI Multi-Monitor Accuracy (Per-Monitor V2)
+| To... | Do this |
+| --- | --- |
+| Move the selection while you drag | Hold `Space` |
+| Get a perfect square or circle | Hold `Shift` while dragging |
+| Copy the color under the cursor | Press `C` |
+| Copy at once when you release | Hold `Ctrl` when you release the mouse |
+| Open the annotation bar even if your workflow skips it | Hold `Alt` when you release the mouse |
+| Resize after selecting | Drag one of the 8 handles (not for Circle and Lasso) |
+| Move the selection after selecting | Hold `Alt` and drag |
+| Nudge by 1 px or 10 px | Arrow keys, or `Ctrl` + arrow keys |
+| Resize with the keyboard | `Shift` + arrow keys |
+| Start the selection again on the same frozen screen | `Ctrl+R` |
 
-Atlas ScreenShot enumerates every attached display via `EnumDisplayMonitors`, captures each monitor at physical resolution with `CreateDC("DISPLAY")`, and pins the overlay via Win32 `SetWindowPos` while blocking `WM_DPICHANGED` jumps. Even when pairing a **150% laptop screen** with a **100% external monitor**, captures stay pixel-accurate 1:1 and floating toolbars never split across the bezel between two screens.
+The loupe is a 132 × 132 circular magnifier that shows the `#HEX` color and the pointer coordinates.
+
+## What happens when you release the mouse
+
+This depends on your **post-capture workflow**. Pick it on the Capture tab (**After capture** row) or in Settings.
+
+| Workflow | Result |
+| --- | --- |
+| Annotate (default) | The annotation bar opens next to the selection |
+| Copy | Copies the image to the clipboard |
+| Save | Saves to your save folder and copies |
+| Studio | Opens the image in the [Studio editor](Annotations-Studio-OCR-and-QR#studio-editor) |
+
+`Ctrl` on release always copies at once. `Alt` on release always opens the annotation bar. The *Save* workflow is hidden when a policy blocks saving to disk.
+
+## Several monitors and mixed scaling
+
+Atlas is per-monitor DPI aware. It reads each monitor at its own pixel size, so a 150% laptop screen next to a 100% external monitor gives sharp captures. The *Include mouse pointer* option (**Cursor** on the Capture tab) adds the pointer to captures.
 
 ---
 
 | Previous | Home | Next |
 | :--- | :---: | ---: |
-| [← 1. Getting Started](Getting-Started-and-Installation) | [Wiki Home](Home) | [3. Annotations, Studio, OCR & QR →](Annotations-Studio-OCR-and-QR) |
+| [← Getting started and installation](Getting-Started-and-Installation) | [Wiki Home](Home) | [Annotations, Studio, OCR and QR →](Annotations-Studio-OCR-and-QR) |

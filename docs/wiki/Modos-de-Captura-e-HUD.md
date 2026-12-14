@@ -2,66 +2,81 @@
   <a href="Capture-Modes-and-HUD">🇺🇸 English</a> · <strong>🇧🇷 Português (Brasil)</strong> · <a href="Modos-de-Captura-y-HUD">🇪🇸 Español</a>
 </p>
 
-> [Início da Wiki](Inicio-PT) › **Capítulo 2: Modos de Captura e HUD Mica-Glass**
+> [Início da wiki](Inicio-PT) › **Modos de captura e HUD**
 
-# 2. Modos de Captura e HUD Mica-Glass
+# Modos de captura e HUD
 
-Ao pressionar **`PrintScreen`**, toda a área de trabalho é congelada em resolução física 1:1 e surge o **HUD Mica-Glass Command Dock** ancorado de forma limpa dentro do monitor onde o mouse está posicionado.
+Como iniciar uma captura, escolher o modo e ajustar a área antes de soltar o mouse.
 
-![HUD Mica-Glass e Lupa Óptica Circular](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/capture-hud.png)
+Pressione **`PrintScreen`**. O Atlas congela todos os monitores no tamanho real em pixels e mostra o **HUD de captura** no monitor onde está o cursor. Arraste para selecionar. Pressione `Esc` para cancelar a qualquer momento.
 
----
+![HUD de captura com a lupa circular](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/capture-hud.png)
 
-## Anatomia da Barra Flutuante de Pré-Seleção
+## Modos de captura
 
-| Controle | Finalidade |
-| --- | --- |
-| **6 Pílulas de Modo + OCR** | Alternância instantânea entre **Área**, **Círculo**, **Laço**, **Janela**, **Tela**, **Todas** ou **OCR Direto** (`Ctrl+Shift+O`) |
-| **Chip de Atraso ao Vivo (`⏱ 0s`)** | Clique direto no HUD para alternar **`0s` → `3s` → `5s` → `0s`** sem abrir as Configurações |
-| **Ícone Conta-gotas** | Copia a cor `#HEX` ampliada na lupa circular (igual à tecla **`C`**) |
-| **Fechar (`×` / `Esc`)** | Cancela a captura sem alterar sua área de transferência |
-| **Pílula de Dicas Separada** | Exibe atalhos úteis em tempo real abaixo da barra principal |
-
----
-
-## Os 6 Modos de Captura + Conta-gotas Dedicado
-
-| Modo | Atalho Padrão | Melhor Uso |
+| Modo | Atalho padrão | O que faz |
 | --- | --- | --- |
-| **Área Retangular (`Region`)** | `PrintScreen` / `Ctrl+Shift+S` | Capturas diárias com lupa circular `132×132`, guias de alinhamento e 8 alças circulares |
-| **Área Circular / Elíptica (`Circular`)** | `Ctrl+Shift+C` | Avatares, selos e recortes redondos com PNG transparente (segure **`Shift`** para círculo perfeito) |
-| **Forma Livre (`Freeform`)** | `Ctrl+Shift+L` / Pílula HUD | Contornos à mão livre ao redor de elementos irregulares |
-| **Repetir Última Área** | `Ctrl+Shift+R` / Tecla `R` no HUD | Reaplica instantaneamente as coordenadas exatas do último recorte |
-| **Janela (`Window`)** | `Alt+PrintScreen` | Detecta automaticamente a janela sob o cursor com bordas DWM limpas (sem sobra de sombra) |
-| **Uma Tela / Monitor (`Monitor`)** | `Ctrl+Alt+PrintScreen` | Captura um monitor inteiro; em setups com 2+ telas, aponte o mouse para o monitor desejado e clique |
-| **Todas as Telas (`FullScreen`)** | `Ctrl+PrintScreen` | Captura toda a área de trabalho virtual multi-monitor |
-| **OCR Direto na Tela** | `Ctrl+Shift+O` / Pílula `OCR` no HUD | Arraste sobre qualquer texto da tela para extrair e copiar offline diretamente na área de transferência |
-| **Conta-gotas de Cor** | `Ctrl+Shift+P` | Lupa óptica circular dedicada `140×140`: **clique esquerdo** copia `#HEX`, **clique direito** copia `rgb(r, g, b)` |
+| Área retangular | `PrintScreen`, `Ctrl+Shift+S` | Arraste um retângulo. O `PrintScreen` usa o seu *modo de captura padrão*, que é Área retangular, a menos que você mude |
+| Área circular | `Ctrl+Shift+C` | Círculo ou elipse com cantos transparentes. Segure `Shift` para um círculo perfeito |
+| Forma livre (laço) | `Ctrl+Shift+L` | Desenhe qualquer contorno ao redor da área |
+| Janela | `Alt+PrintScreen` | Passe o mouse sobre uma janela e clique. A captura usa a moldura visível da janela |
+| Uma tela (monitor) | `Ctrl+Alt+PrintScreen` | Passe o mouse sobre o monitor que você quer e clique |
+| Todas as telas | `Ctrl+PrintScreen` | Todos os monitores em uma única imagem |
+| Última área | `Ctrl+Shift+R`, ou `R` no HUD | Captura de novo as coordenadas exatas da sua região anterior |
+| Captura com atraso | `Ctrl+Shift+D` | Modo padrão depois de uma contagem de pelo menos 3 segundos. Use para abrir menus e dicas de tela antes |
+| OCR direto | `Ctrl+Shift+O` | Arraste sobre um texto para copiá-lo para a área de transferência. Veja [OCR](Anotacoes-Editor-Studio-OCR-e-QR#ocr-e-qr) |
+| Conta-gotas de cor | `Ctrl+Shift+P` | Clique para copiar o `#HEX`, clique com o botão direito para copiar `rgb(r, g, b)`, `Esc` para cancelar |
 
----
+Todos os atalhos podem ser mudados na aba **Atalhos** ([detalhes](Atalhos-Configuracoes-e-Atualizacoes#atalhos)).
 
-## Truques Profissionais de Seleção
+## O HUD
 
-> [!TIP]
-> **Segure `Espaço` enquanto arrasta** para mover o retângulo inteiro pela tela sem soltar o botão do mouse — ideal quando o canto inicial ficou alguns pixels fora do alvo!
+| Controle | Para que serve |
+| --- | --- |
+| Botões de modo: Área, Círculo, Laço, Janela, Tela, Todas | Troque de modo sem sair da captura. As teclas `1` a `6` fazem o mesmo, nessa ordem |
+| Botão OCR | Muda para o OCR direto. Tecla `O` |
+| Botão de atraso | Clique para alternar o atraso `0s` → `3s` → `5s` → `0s` |
+| Conta-gotas | Copia a cor `#HEX` sob o cursor. Tecla `C` |
+| Fechar | Cancela a captura. Tecla `Esc` |
 
-- **Lupa Óptica Circular (`132×132`):** amplia os pixels sob o cursor com miras de duplo contraste (nítidas tanto sobre branco puro quanto sobre preto puro) e cápsula `#HEX · X, Y`.
-- **Guias de Alinhamento Tracejadas:** linhas horizontais e verticais percorrem o monitor ativo para alinhar cantos com exatidão de pixel.
-- **Segure `Shift` ao arrastar:** trava proporção **1:1** (quadrado perfeito ou círculo perfeito).
-- **Pressione `C` antes de confirmar:** copia imediatamente o código `#HEX` do pixel central.
-- **8 Alças Interativas Pós-Seleção e Ajuste Fino (`v1.2.6`):** após soltar o mouse, arraste qualquer uma das **8 alças circulares** para ajustar o recorte (as anotações já desenhadas mantêm o alinhamento!), segure **`Alt + Arraste`** para reposicionar o quadro ou use as **Setas** (`1px`) / **`Ctrl + Setas`** (`10px`) / **`Shift + Setas`** (redimensionar).
-- **Aceleradores no HUD:** teclas `1–6` trocam o modo, `O` ativa OCR Direto, `R` repete a Última Área, `L` alterna a lupa, `G` alterna as linhas guia e `C` copia o `#HEX`.
-- **Segure `Ctrl` ou `Alt` ao soltar o mouse:** substitua seu Fluxo Pós-Captura na hora — segure **`Ctrl`** para copiar imediatamente ou **`Alt`** para abrir a barra de anotações.
-- **Pressione `Ctrl+R` após confirmar:** refaz a seleção sobre a mesma imagem congelada.
+Outras teclas do HUD: `R` seleciona a última área, `L` mostra ou oculta a lupa, `G` mostra ou oculta as linhas guia de alinhamento. A lupa e as linhas guia também podem ser desativadas em Ajustes › Identidade, Bandeja e HUD.
 
----
+## Dicas de precisão
 
-## Precisão Multi-Monitor com DPI Misto (Per-Monitor V2)
+| Para... | Faça isto |
+| --- | --- |
+| Mover a seleção enquanto arrasta | Segure `Espaço` |
+| Obter um quadrado ou círculo perfeito | Segure `Shift` enquanto arrasta |
+| Copiar a cor sob o cursor | Pressione `C` |
+| Copiar na hora ao soltar | Segure `Ctrl` ao soltar o mouse |
+| Abrir a barra de anotações mesmo que o seu fluxo pule essa etapa | Segure `Alt` ao soltar o mouse |
+| Redimensionar depois de selecionar | Arraste uma das 8 alças (não vale para Círculo e Laço) |
+| Mover a seleção depois de selecionar | Segure `Alt` e arraste |
+| Ajustar em 1 px ou 10 px | Setas, ou `Ctrl` + setas |
+| Redimensionar pelo teclado | `Shift` + setas |
+| Recomeçar a seleção na mesma tela congelada | `Ctrl+R` |
 
-O Atlas ScreenShot enumera cada monitor com `EnumDisplayMonitors`, captura cada tela em resolução física via `CreateDC("DISPLAY")` e fixa a janela de sobreposição via `SetWindowPos`, bloqueando saltos de `WM_DPICHANGED`. Mesmo combinando um **notebook em 150%** com um **monitor externo em 100%**, as capturas mantêm proporção 1:1 e nenhuma barra fica dividida entre duas telas.
+A lupa é um magnificador circular de 132 × 132 que mostra a cor `#HEX` e as coordenadas do ponteiro.
+
+## O que acontece ao soltar o mouse
+
+Depende do seu **fluxo pós-captura**. Escolha na aba Capturar (linha **Fluxo:**) ou em Ajustes.
+
+| Fluxo | Resultado |
+| --- | --- |
+| Anotar (padrão) | A barra de anotações abre ao lado da seleção |
+| Copiar | Copia a imagem para a área de transferência |
+| Salvar | Salva na sua pasta de salvamento e copia |
+| Studio | Abre a imagem no [editor Studio](Anotacoes-Editor-Studio-OCR-e-QR#editor-studio) |
+
+`Ctrl` ao soltar sempre copia na hora. `Alt` ao soltar sempre abre a barra de anotações. O fluxo *Salvar* fica oculto quando uma política bloqueia o salvamento em disco.
+
+## Vários monitores e escalas diferentes
+
+O Atlas reconhece o DPI de cada monitor. Ele lê cada monitor no tamanho de pixels dele, então uma tela de notebook a 150% ao lado de um monitor externo a 100% gera capturas nítidas. A opção *Incluir o ponteiro do mouse na captura* (**Cursor** na aba Capturar) adiciona o ponteiro às capturas.
 
 ---
 
 | Anterior | Início | Próximo |
 | :--- | :---: | ---: |
-| [← 1. Instalação e Primeiros Passos](Instalacao-e-Primeiros-Passos) | [Início da Wiki](Inicio-PT) | [3. Anotações, Studio, OCR e QR →](Anotacoes-Editor-Studio-OCR-e-QR) |
+| [← Primeiros passos e instalação](Instalacao-e-Primeiros-Passos) | [Início da wiki](Inicio-PT) | [Anotações, Studio, OCR e QR →](Anotacoes-Editor-Studio-OCR-e-QR) |

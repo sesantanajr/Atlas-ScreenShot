@@ -2,83 +2,114 @@
   <strong>🇺🇸 English</strong> · <a href="Atalhos-Configuracoes-e-Atualizacoes">🇧🇷 Português (Brasil)</a> · <a href="Atajos-Configuracion-y-Actualizaciones">🇪🇸 Español</a>
 </p>
 
-> [Wiki Home](Home) › **Chapter 4: Shortcuts, Settings & Automatic Updates**
+> [Wiki Home](Home) › **Shortcuts and settings**
 
-# 4. Shortcuts, Settings & Automatic Updates
+# Shortcuts and settings
 
-Every setting in Atlas ScreenShot takes effect live in real time — no restart required.
+Change the global shortcuts, the default behavior and the look of Atlas ScreenShot. Changes take effect at once. There is no restart.
 
----
+## Shortcuts
 
-## Global Hotkeys, Hybrid PrintScreen Engine & Laptop Profiles
+Open the **Shortcuts** tab. There are 12 global shortcuts.
 
-Open **Shortcuts** in the top navigation bar to remap all **12 global shortcuts**, diagnose laptop keys in the **Live Key Tester**, or apply one of **3 1-click keyboard presets** (**Desktop `PrintScreen`**, **Modern Laptop `Fn + PrintScreen`** with `Win+Shift+S` firmware interception, or **Compact Keyboard `Ctrl+Shift+S / F12`**). Click any keycap box and press your shortcut, or press **`Backspace`** to clear it.
+![Shortcuts tab](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/settings-hotkeys.png)
 
-![Global Hotkeys Settings](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/settings-hotkeys.png)
-
-| Action | Default Shortcut |
+| Action | Default |
 | --- | --- |
-| Primary capture (default mode) | `PrintScreen` (`Fn+Print` / `Shift+Print`) |
-| Direct Screen OCR (copy text offline) | `Ctrl+Shift+O` |
-| Capture rectangular area | `Ctrl+Shift+S` |
-| Capture circular area | `Ctrl+Shift+C` |
-| Capture freeform lasso area | `Ctrl+Shift+L` |
-| Repeat last captured region | `Ctrl+Shift+R` |
-| Capture window | `Alt+PrintScreen` |
-| Capture single monitor | `Ctrl+Alt+PrintScreen` |
-| Capture all screens | `Ctrl+PrintScreen` |
-| Capture with delay timer | `Ctrl+Shift+D` |
-| Open Color Picker (`#HEX` / `RGB`) | `Ctrl+Shift+P` |
-| Open Atlas ScreenShot Hub | `Ctrl+Shift+A` |
+| Primary capture (uses your default capture mode) | `PrintScreen`. Laptops: also `Fn+Print` and `Shift+Print` |
+| Direct OCR (copy text from the screen) | `Ctrl+Shift+O` |
+| Rectangular area | `Ctrl+Shift+S` |
+| Circular area | `Ctrl+Shift+C` |
+| Freeform lasso | `Ctrl+Shift+L` |
+| Repeat last area | `Ctrl+Shift+R` |
+| Window | `Alt+PrintScreen` |
+| One monitor | `Ctrl+Alt+PrintScreen` |
+| All monitors | `Ctrl+PrintScreen` |
+| Delayed capture | `Ctrl+Shift+D` |
+| Color picker | `Ctrl+Shift+P` |
+| Open Atlas ScreenShot | `Ctrl+Shift+A` |
 
-> [!NOTE]
-> **Dedicated Hybrid Engine (`Win32 RegisterHotKey` + Dedicated STA `WH_KEYBOARD_LL`):** In `v1.2.6`, the low-level keyboard hook runs on its own **dedicated background STA message pump** (immune to UI thread pauses and Windows `LowLevelHooksTimeout` eviction), captures `PrintScreen` across UIPI over elevated Admin windows, intercepts modern laptop firmware where `Fn+Print` emits `Win+Shift+S` (`VK_LWIN + VK_SHIFT + 0x53`), broadcasts `WM_SETTINGCHANGE` to release Windows 11 Snipping Tool immediately, and live-reloads ADMX policies every 5 seconds.
+**To change one:** click its box and press the new combination. Press `Backspace` to clear it. A warning appears if two actions use the same combination.
 
----
+**Quick profiles** (buttons above the list):
 
-## Capture Modes, Delay Timer & Auto-Save
+| Profile | What it does |
+| --- | --- |
+| Desktop (PrintScreen) | Puts every shortcut back to its default. For a full keyboard |
+| Laptop (Fn+Print Hybrid) | Keeps `PrintScreen` as the primary shortcut and turns on the four switches below, including the `Win+Shift+S` interception. Use it when `Fn+Print` opens the Windows snipping tool or does nothing |
+| Laptop (Ctrl+Shift+S / F12) | Turns on the same four switches, makes `Ctrl+Shift+S` the primary shortcut, `F12` the rectangular area, and `Ctrl+Shift+W`, `Ctrl+Shift+M`, `Ctrl+Shift+F` window, monitor and all monitors. For keyboards without a usable `PrintScreen` key |
 
-![Capture & Output Settings](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/settings-capture.png)
+**Switches:**
 
-- **Default Capture Mode & Delay (`0s–30s`):** use 2s–10s delays to expand menus or tooltips before freezing the screen.
-- **Auto-Copy & Auto-Save:** automatically copy every completed capture to the clipboard and/or write it straight to disk.
-- **Smart Save Path:** expands Windows environment variables such as `%USERPROFILE%\Pictures\Atlas ScreenShot` or `%OneDriveCommercial%\Pictures\Screenshots`.
-- **Post-Capture Workflow (`v1.2.6`):** choose whether releasing the mouse opens annotations (*Annotate*), copies immediately (*Quick Copy*), saves & copies (*Quick Save*), or opens *Studio* (hold `Ctrl` on release for instant copy or `Alt` to force annotations).
-- **Filename Tokens:** `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`, `{seq}` (default: `Atlas_{date}_{time}_{seq}`).
-- **Default Format & WebP/JPEG Quality (`50%–100%`):** export as `PNG`, `WebP`, `JPEG`, or `BMP` with a live `WebP/JPEG` compression slider (default `92%`, also enforceable via ADMX).
-- **Personalization Studio & Always-Visible System Tray:** organized into two clean sub-views (**Capture & Style** | **Identity, Tray & HUD**) to customize default stroke color, `S/M/L` thickness, Beauty Frame by default, blur/dim strength, HUD density, tray left-click behavior, and **Permanent System Tray Visibility (`AlwaysShowTrayIcon` / Windows 11 `IsPromoted = 1`)** so the tray icon never disappears into the overflow flyout (even if `explorer.exe` restarts).
+| Switch | What it does |
+| --- | --- |
+| Replace default Windows PrintScreen key | Atlas takes the key from Windows (default: on) |
+| Force PrintScreen always active | `PrintScreen` and `Fn+Print` capture even when you set another primary shortcut |
+| Extended laptop compatibility | Also accepts `Fn+Print`, `Shift+Print` and key-up events (default: on) |
+| Modern laptop (intercept Win+Shift+S) | Some laptops send `Win+Shift+S` for `Fn+Print`. Atlas captures that instead (default: off) |
 
----
+The **Test Key / Fn+Print** button shows exactly which keys Windows receives, which helps when a laptop key does nothing. **Restore defaults** resets the shortcuts only.
 
-## Appearance, Themes & Instant Languages
+Atlas registers shortcuts with Windows (`RegisterHotKey`) and also watches the keyboard with a low-level hook. It cannot override shortcuts that Windows reserves, the secure desktop (UAC prompts, sign-in screen) or keys that only the laptop firmware handles. See [Troubleshooting](Troubleshooting-and-FAQ#fnprint-opens-the-snipping-tool-or-does-nothing).
 
-- **3 Live Languages:** switch anytime between **English (`EN`)**, **Português (`PT`)**, and **Español (`ES`)** from the top bar.
-- **Themes:** **Dark (Obsidian-Graphite)**, **Light (Alabaster)**, or **Follow Windows theme** (quick Sun/Moon button in the top bar).
-- **Accent Color:** 6 harmonious studio presets (default `#4F6BF6`) or any custom `#RRGGBB` hex code.
+In a capture, the annotation keys and the HUD keys are listed in [Capture modes and HUD](Capture-Modes-and-HUD#precision-tips) and [Annotations, Studio, OCR and QR](Annotations-Studio-OCR-and-QR#annotation-bar).
 
----
+## Settings
 
-## Cryptographic GitHub Automatic Updates (SHA-256)
+The **Settings** tab has two sub-tabs.
 
-Open **System** in the top navigation bar to inspect your current version, run on-demand checks, or adjust automatic update policies:
+![Settings tab](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/settings-capture.png)
 
-![Automatic Updates Screen](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/updates-intune.png)
+### Capture & Style
 
-```mermaid
-flowchart TD
-  A["Check GitHub Releases<br/>(Redirect + API Fallback)"] --> B["Download Package &amp;<br/>Verify SHA256SUMS.txt"]
-  B --> C{"MSI Install &amp;<br/>Standard User?"}
-  C -- "Yes" --> D["Notify User • Click Update Now<br/>UAC Prompt (/passive) • Safe if Cancelled"]
-  C -- "No (Elevated / SYSTEM / Portable)" --> E["Pause Watchdog Maintenance Window<br/>Silent Install (/qn or Atomic Swap)"]
-  D --> F["Relaunch Quietly in System Tray"]
-  E --> F
-```
+| Setting | Default |
+| --- | --- |
+| Default capture mode for the primary shortcut | Region |
+| Delay before capture | 0 s (range 0 to 30 s) |
+| Include the mouse pointer | Off |
+| After capture: Annotate, Copy, Save or Studio | Annotate |
+| Copy every capture to the clipboard | On |
+| Save every capture to the save folder | Off |
+| Save folder | `%USERPROFILE%\Pictures\Atlas ScreenShot`. Environment variables such as `%OneDriveCommercial%` work |
+| File name pattern | `Atlas_{date}_{time}_{seq}`. Tokens: `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`, `{seq}` |
+| Image format | PNG. Others: WebP, JPEG, BMP |
+| WebP and JPEG quality | 94 (range 50 to 100) |
+| Annotation defaults | Color, thickness, first step number, dim opacity, blur strength, Studio backdrop, presentation frame |
+| Watermark | Off. Template and tokens are described in [Studio editor](Annotations-Studio-OCR-and-QR#studio-editor) |
+| Language | Automatic (follows Windows). Also English, Português, Español. The **PT / ES / EN** buttons in the top bar switch it at any time |
+| Theme | Follow Windows. Also Dark or Light. The sun button in the top bar toggles it |
+| Accent color | `#4F6BF6`. Nine presets or any `#RRGGBB` |
+| Start with Windows | On |
+| Start minimized in the tray | On |
+| Keep running in the tray when the window is closed | On |
+| Notifications when copying or saving | On |
 
-> [!TIP]
-> **Strict HTTPS, Zero `%TEMP%` Scripts & Dual Atomic Swap (`v1.2.6`):** The updater enforces **strict HTTPS**, verifies **`SHA256SUMS.txt`** cryptographically, atomically swaps both `AtlasScreenShot.exe` and `AtlasGuardian.exe` without `%TEMP%` PowerShell scripts, and on standard user sessions with a `Program Files` MSI install never closes the running app without UAC confirmation.
+### Identity, Tray & HUD
+
+| Setting | Default |
+| --- | --- |
+| Brand name, subtitle and logo (PNG, ICO or JPG) | Empty |
+| Quick-link button (label and URL: `https:`, `http:` or `mailto:`) | Empty |
+| Single click on the tray icon | Start capture. Others: open the Hub, direct OCR, repeat last area |
+| Keep the tray icon always visible | On |
+| Show the magnifier loupe, show the alignment guides | On |
+| Play a sound after capture | Off |
+
+Settings locked by your organization show a "Managed by your organization" banner and cannot be edited. See [Enterprise](Enterprise-Intune-and-ADMX-Policies).
+
+## System tab
+
+| Card | What it has |
+| --- | --- |
+| GitHub Automatic Updates | Current version, on/off switch, update mode, check interval and **Check for updates now**. See [Updates and silent install](Updates-and-Silent-Install) |
+| Security & Persistence | Resilience profile and switches. See [Protection profiles](Enterprise-Intune-and-ADMX-Policies#protection-profiles) |
+| Setup & Diagnostics | **Setup Wizard** (the small setup window) and **Copy Diagnostics** (the same JSON as `--status`) |
+| Administrative Policies | The policies active on this PC, their source and value |
+
+![System tab](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/updates-intune.png)
 
 ---
 
 | Previous | Home | Next |
 | :--- | :---: | ---: |
-| [← 3. Annotations, Studio, OCR & QR](Annotations-Studio-OCR-and-QR) | [Wiki Home](Home) | [5. Enterprise Intune & ADMX →](Enterprise-Intune-and-ADMX-Policies) |
+| [← Annotations, Studio, OCR and QR](Annotations-Studio-OCR-and-QR) | [Wiki Home](Home) | [Updates and silent install →](Updates-and-Silent-Install) |

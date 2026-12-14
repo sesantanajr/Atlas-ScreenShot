@@ -25,31 +25,46 @@ namespace Atlas.ScreenShot.Tests
         public void EveryRememberedProperty_KeepsCommandLineValueOverRegistry()
         {
             var doc = LoadWxs();
-            var remembered = doc.Descendants(Wix + "Property")
+            var searches = doc.Descendants(Wix + "Property")
                 .Where(p => p.Element(Wix + "RegistrySearch") != null)
                 .ToList();
-            Assert.True(remembered.Count >= 20, "Expected the public MSI options to be remembered");
+            Assert.True(searches.Count >= 20, "Expected the public MSI options to be remembered");
 
             var setProps = doc.Descendants(Wix + "SetProperty").ToList();
-            foreach (var prop in remembered)
+            // The window between FindRelatedProducts (25) and AppSearch (50) only fits 24 actions
+            Assert.DoesNotContain(setProps, s => (string)s.Attribute("Before") == "AppSearch");
+
+            foreach (var remembered in searches)
             {
-                string id = (string)prop.Attribute("Id");
-                var search = prop.Element(Wix + "RegistrySearch");
+                string rememberedId = (string)remembered.Attribute("Id");
+                Assert.StartsWith("AtlasRemembered", rememberedId);
+                string id = rememberedId.Substring("AtlasRemembered".Length);
+
+                var search = remembered.Element(Wix + "RegistrySearch");
                 Assert.Equal("HKLM", (string)search.Attribute("Root"));
                 Assert.Equal(@"Software\AtlasScreenShot\Defaults", (string)search.Attribute("Key"));
                 Assert.Equal("raw", (string)search.Attribute("Type"));
-                Assert.Null(prop.Attribute("Value")); // a fixed default would be applied before the registry is read
+
+                // The public property has no fixed value (it would hide the remembered one) and reaches the server
+                var prop = doc.Descendants(Wix + "Property").Single(p => (string)p.Attribute("Id") == id);
+                Assert.Null(prop.Attribute("Value"));
                 Assert.Equal("yes", (string)prop.Attribute("Secure"));
 
-                // Saved before AppSearch, restored after it
-                Assert.Contains(setProps, s => (string)s.Attribute("Id") == "AtlasCmdLine" + id &&
-                                                (string)s.Attribute("Value") == "[" + id + "]" &&
-                                                (string)s.Attribute("Before") == "AppSearch");
-                Assert.Contains(setProps, s => (string)s.Attribute("Id") == id &&
-                                                (string)s.Attribute("Value") == "[AtlasCmdLine" + id + "]" &&
-                                                (string)s.Attribute("After") == "AppSearch");
+                // The remembered value applies only when the property was not passed on the command line
+                var use = setProps.Single(s => (string)s.Attribute("Id") == id && (string)s.Attribute("Value") == "[" + rememberedId + "]");
+                Assert.Equal("AppSearch", (string)use.Attribute("After"));
+                Assert.Equal("NOT " + id + " AND " + rememberedId, (string)use.Attribute("Condition"));
 
-                // The registry value the property is read from is the one the MSI writes
+                // A default, when there is one, applies last and only to an empty property
+                var defaults = setProps.Where(s => (string)s.Attribute("Id") == id && (string)s.Attribute("Value") != "[" + rememberedId + "]").ToList();
+                Assert.True(defaults.Count <= 1);
+                foreach (var d in defaults)
+                {
+                    Assert.Equal("CostInitialize", (string)d.Attribute("Before"));
+                    Assert.Equal("NOT " + id, (string)d.Attribute("Condition"));
+                }
+
+                // The registry value it is read from is the one the MSI writes
                 string regName = (string)search.Attribute("Name");
                 Assert.Contains(doc.Descendants(Wix + "RegistryValue"),
                     v => (string)v.Attribute("Name") == regName && (string)v.Attribute("Value") == "[" + id + "]");

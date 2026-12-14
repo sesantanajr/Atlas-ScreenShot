@@ -4,23 +4,26 @@ All policies support both **Computer Configuration** (`HKLM\Software\Policies\At
 
 ## Precedence Order
 1. **HKLM Policy** (`HKLM\Software\Policies\AtlasScreenShot`) — highest priority (Device Intune / Computer GPO)
-2. **HKCU Policy** (`HKCU\Software\Policies\AtlasScreenShot`) — User Intune / User GPO
-3. **MSI Machine Defaults** (`HKLM\Software\AtlasScreenShot\Defaults`) — seeded during silent MSI install
-4. **User Settings** (`%AppData%\AtlasScreenShot\settings.json`)
+2. **HKCU Policy** (`HKCU\Software\Policies\AtlasScreenShot`) — User Intune / User GPO. Used only for values the device policy does not set.
+3. **User Settings** (`%AppData%\AtlasScreenShot\settings.json`) — what the user changes in the app.
+4. **MSI Machine Defaults** (`HKLM\Software\AtlasScreenShot\Defaults`) — written by the MSI properties. They are only the starting point of a user who has no `settings.json` yet; after that the user's own settings win. To force a value, use a policy.
+5. **Built-in defaults.**
+
+The primary shortcut preset (`PrimaryPrintHotkeyPreset`) and the custom primary shortcut (`PrimaryPrintHotkey`) count as one setting: a device value for either one replaces both user values. Since 1.2.7, MSI properties given at install time are remembered under `Defaults` and kept on upgrades and silent updates.
 
 ## Enforcement Modes (`PolicyEnforcementMode`)
 - **`0` (`Enforced`, default):** Policy values override user configuration at runtime and lock the corresponding controls in the UI with a *"Managed by your organization (Intune / GPO)"* indicator.
 - **`1` (`SeedDefaults`):** Policy values pre-populate initial settings on first launch, while allowing users to personalize settings later. Exception: configured shortcut policies and exit/Guardian protection policies (`ProtectionProfile`, `PreventUserExit`, `EnableWatchdogGuardian`, `ProtectProcessDacl`) are always enforced.
-- **`2` (`EnforcedLockedUi` — Concise Enterprise Kiosk):** Enforces all policies, locks configuration globally, and collapses settings/system/about navigation tabs so users see only the concise Capture Hub.
+- **`2` (`EnforcedLockedUi` — Concise Enterprise Kiosk):** Enforces all policies and hides the navigation bar, so users see only the Home page of the Capture Hub. The tray menu loses *Settings* and *Check for updates*. It applies only while at least one policy is active.
 
-> **Upgrading to v1.2.6:** the `UpdateChannel` policy was removed (stable releases only; template revision `1.26`, 49 policies). Remove it from Intune configuration profiles before replacing the imported ADMX, or replace the files in the GPO central store. Old values are ignored. See [ENTERPRISE-HARDENING.md](ENTERPRISE-HARDENING.md).
+> **Since v1.2.6:** the `UpdateChannel` policy was removed (stable releases only; template revision `1.26`, 49 policies). Remove it from Intune configuration profiles before replacing the imported ADMX, or replace the files in the GPO central store. Old values are ignored. See [ENTERPRISE-HARDENING.md](ENTERPRISE-HARDENING.md).
 
-## Policy Catalog (`Software\Policies\AtlasScreenShot` — 49 Policies, `v1.2.6`, Live-Reloaded Every 5s)
+## Policy Catalog (`Software\Policies\AtlasScreenShot` — 49 Policies, 67 registry values, template revision `1.26`, Live-Reloaded Every 5s)
 
 | Registry Value | Type | Valid Values | Purpose |
 |---|---|---|---|
 | `PolicyEnforcementMode` | `DWORD` | `0` (Enforced), `1` (SeedDefaults), `2` (EnforcedLockedUi) | Controls whether policies lock managed controls, seed defaults, or lock UI in concise kiosk mode |
-| `ProtectionProfile` | `DWORD` | `0` (Standard), `1` (ManagedTray), `2` (MaximumResilience) | 1-dropdown persistence profile (`2` enables no-exit, pinned tray icon, detached `AtlasGuardian.exe`, kernel DACL & OS Task) |
+| `ProtectionProfile` | `DWORD` | `0` (Standard), `1` (ManagedTray), `2` (MaximumResilience) | 1-dropdown persistence profile. `1` = no exit for the user, autostart and an always-visible tray icon. `2` = `1` plus the detached `AtlasGuardian.exe` watchdog and the process DACL (higher profiles include the lower ones) |
 | `ReplacePrintScreen` | `DWORD` | `1` (Enabled), `0` (Disabled) | Replaces Windows PrintScreen via Hybrid `RegisterHotKey` + Dedicated `WH_KEYBOARD_LL` + `WM_SETTINGCHANGE` |
 | `ForcePrintScreenKey` | `DWORD` | `1` (Enabled), `0` (Disabled) | Forces `PrintScreen` and `Fn+Print` to always capture, even when a custom `PrimaryPrintHotkey` is also configured |
 | `InterceptWinShiftS` | `DWORD` | `1` (Enabled), `0` (Disabled) | Captures `Fn+Print` on modern Windows 11 laptops whose EC firmware emits `Win+Shift+S` |
@@ -43,7 +46,7 @@ All policies support both **Computer Configuration** (`HKLM\Software\Policies\At
 | `DefaultCaptureMode` | `SZ` | `Region`, `Circular`, `Window`, `Monitor`, `FullScreen`, `Freeform` | Default mode on primary shortcut |
 | `DefaultDelaySeconds` | `DWORD` | `0` – `30` | Countdown delay before screen freeze |
 | `AppThemeMode` | `SZ` | `System`, `Dark`, `Light` | Application theme mode |
-| `ThemeAccentPreset` | `SZ` | `#4F6BF6`, `#3B82F6`, `#06B6D4`, `#D99B26`, `#10B981`, `#8B5CF6`, `#F43F5E` | Corporate accent color preset |
+| `ThemeAccentPreset` | `SZ` | `#3B82F6`, `#06B6D4`, `#D99B26`, `#10B981`, `#8B5CF6`, `#EF4444`, `#F43F5E`, `#6366F1`, `#F97316`, `#64748B` | Corporate accent color preset |
 | `ThemeAccentColor` | `SZ` | `#RRGGBB` | Custom corporate HEX accent color override |
 | `DefaultStudioBackdrop` | `SZ` | `None`, `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset`, `Slate` | Default presentation gradient backdrop in Atlas Studio |
 | `AppLanguage` | `SZ` | `Auto`, `pt-BR`, `es-ES`, `en-US` | UI language |
@@ -66,14 +69,14 @@ All policies support both **Computer Configuration** (`HKLM\Software\Policies\At
 | `DisableSaveToDisk` | `DWORD` | `1` (Clipboard-Only DLP), `0` (Allowed) | DLP compliance: blocks local file saves & file drag-and-drop while allowing clipboard copy |
 | `EnforceWatermark` | `DWORD` | `1` (Enabled), `0` (Disabled) | Automatically stamp compliance watermark on captures |
 | `WatermarkTemplate` | `SZ` | Tokens: `{company}`, `{user}`, `{machine}`, `{date}`, `{time}` | Format string for corporate watermark |
-| `MaxHistoryItems` | `DWORD` | `0` – `100` | Maximum recent captures kept in session memory |
-| `EnableAutoUpdate` | `DWORD` | `1` (Enabled), `0` (Disabled) | Enable or disable GitHub automatic update checks |
-| `AutoUpdateMode` | `SZ` | `AutoInstall`, `NotifyOnly`, `ManualOnly`, `Disabled` | Controls silent background updates vs notify vs Intune-only |
+| `MaxHistoryItems` | `DWORD` | `0` – `100` | Maximum recent captures listed in the Hub (default `24`) |
+| `EnableAutoUpdate` | `DWORD` | `1` (Enabled), `0` (Disabled) | Enable or disable GitHub automatic update checks. Disabled also forces `AutoUpdateMode` to `Disabled` |
+| `AutoUpdateMode` | `SZ` | `AutoInstall`, `NotifyOnly`, `ManualOnly`, `Disabled` | `AutoInstall` installs in the background (MSI installs: through the SYSTEM updater task, no UAC), `NotifyOnly` only notifies, `ManualOnly` never checks by itself, `Disabled` is for PCs updated by Intune |
 | `UpdateCheckIntervalHours` | `DWORD` | `1` – `720` | Hours between automatic GitHub release checks |
 | `CustomUpdateUrl` | `SZ` | `owner/repo` or `https://...` | Optional custom GitHub repo or internal HTTPS mirror URL |
-| `PreventUserExit` | `DWORD` | `1` (Enabled), `0` (Disabled) | Unified anti-termination lock: hides Tray Exit, blocks unprivileged Alt+F4 / `--quit` / `--uninstall`, enforces `StartWithWindows`, and auto-activates `EnableWatchdogGuardian`, `ProtectProcessDacl` & `AlwaysShowTrayIcon` |
+| `PreventUserExit` | `DWORD` | `1` (Enabled), `0` (Disabled) | Unified anti-termination lock: replaces Tray Exit with "Protected by corporate policy", sends window close to the tray, blocks unprivileged `--quit` / `--uninstall`, enforces `StartWithWindows` and `AlwaysShowTrayIcon`, and also activates `EnableWatchdogGuardian` and `ProtectProcessDacl` unless `ProtectionProfile` is `1`. A separate `EnableWatchdogGuardian` or `ProtectProcessDacl` policy always wins |
 | `AlwaysShowTrayIcon` | `DWORD` | `1` (Enabled), `0` (Disabled) | Prevents tray icon from disappearing into Windows 11/10 Hidden Icons (`IsPromoted=1` + Explorer `TaskbarCreated` self-healing) |
-| `EnableWatchdogGuardian` | `DWORD` | `1` (Enabled), `0` (Disabled) | Runs tamper-resistant companion watchdog (`--watchdog`) that restarts the app in ~450ms if killed in Task Manager |
+| `EnableWatchdogGuardian` | `DWORD` | `1` (Enabled), `0` (Disabled) | Runs tamper-resistant companion watchdog (`--watchdog`) that restarts the app in under a second if it is killed in Task Manager (at most 8 restarts in 5 minutes, then a growing pause) |
 | `ProtectProcessDacl` | `DWORD` | `1` (Enabled), `0` (Disabled) | Hardens process DACL to omit `PROCESS_TERMINATE` for standard users while preserving `SYSTEM` and `Administrators` |
 | `TrayClickAction` | `SZ` | `StartCapture`, `OpenHub`, `QuickOcr`, `RepeatLastRegion` | Single-click behavior on the system tray icon |
 | `ShowMagnifierLoupe` | `DWORD` | `1` (Shown), `0` (Hidden) | Shows/hides circular optical magnifier loupe (`#HEX`) during PrintScreen capture |
@@ -81,8 +84,14 @@ All policies support both **Computer Configuration** (`HKLM\Software\Policies\At
 | `PlayCaptureSound` | `DWORD` | `1` (Enabled), `0` (Muted) | Plays subtle audio confirmation when capture finishes |
 | `CompanyName` | `SZ` | e.g. `Contoso Enterprise` | Displays corporate brand badge in header/tray and populates `{company}` token |
 | `CustomAppSubtitle` | `SZ` | e.g. `Corporate IT Standard` | Custom subtitle under the app title |
-| `CustomLogoPath` | `SZ` | e.g. `%ProgramData%\Company\logo.png` | Optional custom corporate PNG/ICO logo in the header |
+| `CustomLogoPath` | `SZ` | e.g. `%ProgramData%\Company\logo.png` | Optional corporate logo (PNG, ICO or JPG) in the header and tray. Local path only: UNC paths, `http:` and `file:` are ignored; the file must exist and be under 5 MB. Deploy it to a read-only local folder |
 | `CustomSupportLabel` | `SZ` | e.g. `IT Support` | Label for the 1-click helpdesk button in header and tray |
 | `CustomSupportUrl` | `SZ` | `https://...`, `http://...`, or `mailto:...` | Validated helpdesk URL opened when clicking Support |
 | `HideUpdateSettings` | `DWORD` | `1` (Hidden), `0` (Visible) | Replaces GitHub update controls with an IT-managed notice |
 | `HideAboutSection` | `DWORD` | `1` (Hidden), `0` (Visible) | Hides the About tab for minimal kiosk/enterprise UX |
+
+## Updates and the SYSTEM updater (1.2.7)
+
+On MSI installs the app starts the on-demand scheduled task `\AtlasScreenShot\AtlasScreenShot-Updater` (SYSTEM, `AtlasScreenShot.exe --update --silent`) when a new stable release is found and no window of the app is open. The task reads its settings **only from HKLM** (policies and MSI defaults), never from the HKCU of the user who started it. Configure the update policies (`EnableAutoUpdate`, `AutoUpdateMode`, `UpdateCheckIntervalHours`, `CustomUpdateUrl`) as **Computer** policies. A value set only under HKCU does not reach the SYSTEM task.
+
+The last result is in `HKLM\Software\AtlasScreenShot\Updater` (`State`, `Version`, `Message`, `LogPath`, `LastRunUtc`) and its logs are in `C:\Windows\System32\config\systemprofile\AppData\Local\AtlasScreenShot\Logs`. See the [wiki](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Updates-and-Silent-Install).

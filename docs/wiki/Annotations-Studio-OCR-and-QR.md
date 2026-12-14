@@ -2,69 +2,93 @@
   <strong>🇺🇸 English</strong> · <a href="Anotacoes-Editor-Studio-OCR-e-QR">🇧🇷 Português (Brasil)</a> · <a href="Anotaciones-Editor-Studio-OCR-y-QR">🇪🇸 Español</a>
 </p>
 
-> [Wiki Home](Home) › **Chapter 3: Annotations, Studio Editor, OCR & QR**
+> [Wiki Home](Home) › **Annotations, Studio, OCR and QR**
 
-# 3. Annotations, Studio Editor, OCR & QR Scanner
+# Annotations, Studio, OCR and QR
 
-Release your mouse after selecting an area to launch the **Floating Studio Annotation Dock** — engineered with crisp custom SVG icons, native **SkiaSharp** image processing, offline **WinRT OCR**, and offline **`ZXing.Net`** QR decoding.
+Mark up a capture, hide private data, give it a polished frame, copy text out of it and read QR codes. OCR and QR scanning work offline: no image leaves your PC.
 
-![Floating Studio Annotation Dock](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/capture-editor.png)
+## Annotation bar
 
----
+After you select an area, the annotation bar floats next to it (when your [post-capture workflow](Capture-Modes-and-HUD#what-happens-when-you-release-the-mouse) is *Annotate*, the default). Press the letter shown below to pick a tool. The same keys work in the Studio editor.
 
-## Row 1 — Annotation Tools & Smart Actions
+![Annotation bar](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/capture-editor.png)
 
-### Focus, Privacy & 1:1 High-DPI Precision (`v1.2.6`)
-- **True 1:1 Physical Pixel Scaling (`100%–250%` DPI):** in `v1.2.6`, logical WPF canvas coordinates map seamlessly to physical bitmap pixels — ensuring razor-sharp blurs, spotlights, arrows, and callouts on 4K monitors and 125%/150%/200% DPI Windows laptops.
-- **Select / Move / Delete:** select, drag, or reposition any placed arrow, shape, step badge, or text label (`Delete` or `Backspace` removes the selected item; hold `Alt + Drag` to pan a locked crop rectangle).
-- **Spotlight / Dim (`Esmaecer`):** draw one or more bright focus windows while smoothly dimming everything outside them (default dim opacity configurable by user or ADMX policy).
-- **Gaussian Blur (`SkiaSharp`):** real hardware-quality `SKImageFilter.CreateBlur` to redact API tokens, passwords, Tenant IDs, and PII (strength configurable and enforceable via ADMX).
-- **Mosaic Pixelate:** clean blocky redaction for sensitive regions.
+| Key | Tool | Notes |
+| --- | --- | --- |
+| `V` | Select / Move | Click an item to move or resize it. `Delete` or `Backspace` removes it |
+| `A` | Arrow | |
+| `R` | Rectangle | |
+| `E` | Ellipse | |
+| `L` | Line | |
+| `P` | Freehand pen | |
+| `H` | Highlighter | Translucent marker |
+| `T` | Text | |
+| `S` | Step markers 1, 2, 3... | Auto-numbered badges. Set the start number in the toolbar (**Start #**). The reset button restarts the count |
+| `M` | Ruler | Drag between two edges to show the distance in pixels |
+| `D` | Dim (spotlight) | Dims everything outside the areas you draw |
+| `B` | Blur | Gaussian blur to hide tokens, passwords and personal data |
+| `X` | Pixelate | Blocky mosaic for the same purpose |
+| `O` | OCR | Copies the text found in the image |
+| `Q` | QR / barcode | Decodes the code and copies the result |
 
-### Vector Drawing & Pixel Ruler (`px`)
-- **Arrow, Rectangle, Ellipse, Line:** crisp vector objects in 9 studio colors and 3 stroke weights (**`S` / `M` / `L`**).
-- **Architectural Pixel Ruler (`Measure`):** drag between any two edges to display an exact pixel distance line with end-caps and a centered **`px`** pill — ideal for UI/UX design specs.
-- **Freehand Pen, Highlighter & Text Callout:** smooth ink drawing, translucent marker strokes, and high-contrast pill text labels.
+Colors and thickness: pick one of the swatches, and the thickness `S`, `M` or `L`. Defaults (color, thickness, blur strength, dim opacity, first step number) are in **Settings › Capture & Style**. Blur strength goes from 4 to 28 (default 14). Dim opacity goes from 20% to 85% (default 55%).
 
-### Sequential Step Markers (`1, 2, 3...`) with Custom Start Number
-Click **`1·2`** to drop auto-incrementing numbered callouts:
-- Set any starting number live in Row 2 (**`Start #: - [ 6 ] +`**) — for example, start at **`3`** to annotate `3, 4, 5...` across multi-step documentation.
-- Undoing (`Ctrl+Z`) automatically rolls back the counter; click **`↻`** to reset to your default starting number.
+| Action | Keys |
+| --- | --- |
+| Undo / redo | `Ctrl+Z` / `Ctrl+Y` |
+| Copy to clipboard | `Enter` (or `Ctrl+C`) |
+| Save | `Ctrl+S`. Formats: PNG, WebP, JPEG, BMP |
+| Select a new area | `Ctrl+R` |
+| Cancel | `Esc` |
 
-> [!IMPORTANT]
-> **100% Offline Intelligence:** Both **OCR** (`Windows.Media.Ocr`, `< 60 ms`, zero `powershell.exe`) and **QR / Barcode Scanning** (`ZXing.Net`) run strictly in local memory — no image ever leaves your computer.
+The bar also has **Pin to screen**, **Open in editor** and two chips: **Studio Frame** (a presentation frame with a shadow) and **Watermark**.
 
-### Smart Actions (Right Side of Dock)
-- **Reselect (`Ctrl+R`)** · **Undo (`Ctrl+Z`)** · **Redo (`Ctrl+Y`)**
-- **OCR (`O`):** extracts all readable text directly to the clipboard.
-- **QR Scan (`Q`):** decodes QR codes, URLs, and barcodes offline and copies results to the clipboard (can be disabled via ADMX policy `DisableQrScanner`).
-- **Pin to Screen:** floats the capture as an always-on-top card — in `v1.2.6`, use **`Ctrl + MouseWheel`** for smooth scale zoom (`50%–250%`), **mouse wheel** for opacity (`25%–100%`), **`O`** (or right-click context menu) for instant Quick OCR straight from any pinned card, and `PNG`/`WebP`/`JPEG` export (automatically hidden under DLP `DisableSaveToDisk`).
-- **Studio Editor:** opens the full standalone Studio Editor window.
-- **Save (`Ctrl+S`)** (`PNG`, `WebP`, `JPEG`, `BMP`) · **Copy (`Enter`)** · **Cancel (`Esc`)**
+## Studio editor
 
----
+The Studio editor is a full window for one image. Open it from the annotation bar, from the *Studio* workflow, from **Edit** on a recent capture, or with `Ctrl+V` on the Capture tab to edit an image you already copied (**Paste & Edit**).
 
-## Frameless Atlas Studio, Direct Screen OCR (`Ctrl+Shift+O`) & Paste (`Ctrl+V`)
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/studio-editor.png" alt="Frameless Atlas Studio with Aurora Backdrop and Inline OCR Drawer" width="100%">
-</p>
-
-> [!TIP]
-> Need to extract text from a locked dialog, PDF, or video? Press **`Ctrl+Shift+O`** (or click **Screen OCR** in the Hub / **OCR** in the Capture HUD) and drag over any text to copy it offline in `< 60 ms`! Already copied an image? Press **`Ctrl+V`** in the Hub to polish it straight inside **Atlas Studio**!
-
-Inside the frameless Atlas Studio (`v1.2.6`), toggle **`S` / `M` / `L`** stroke weights right in the top toolbar, combine smooth **`Ctrl + MouseWheel`** canvas zoom (`- / 100% / +`), **Studio Gradient Backdrops**, and single-key **`O`** (OCR) / **`Q`** (QR) shortcuts for the non-blocking **inline OCR / QR Inspector Drawer**:
+![Studio editor](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/studio-editor.png)
 
 | Option | Choices |
 | --- | --- |
-| **Backdrop Presets** | `None`, `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset`, `Slate` (default configurable via ADMX) |
-| **Canvas Padding** | `0 px`, `24 px`, `44 px`, `68 px` |
-| **Studio Window Header** | Toggle optional studio titlebar dots & realistic Skia drop shadow |
-| **Compliance Watermark** | Optional or ADMX-enforced `{company} · {user} · {machine} · {date} {time}` stamp |
-| **Export Formats** | `PNG`, **`WebP`** (crisp modern web compression), `JPEG`, `BMP` |
+| Backdrop | None, Obsidian, Aurora, Oceanic, Emerald, Sunset, Slate. The default can be set in Settings or by policy |
+| Padding | 0, 24, 44 or 68 px |
+| Window header | Adds window-style dots at the top |
+| Watermark | Stamps text from a template. Tokens: `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`. Default template: `{user} · {machine} · {date} {time}`. A policy can force it |
+| Zoom | `Ctrl` + mouse wheel, or the `-`, `100%` and `+` buttons |
+| Stroke | `S`, `M`, `L` and the color swatches in the toolbar |
+
+Press `O` or `Q` in Studio to open the **inspector drawer** at the side. It shows the text or the code result without blocking your work. `Esc` closes it.
+
+## OCR and QR
+
+| | OCR | QR and barcodes |
+| --- | --- | --- |
+| Engine | Windows built-in OCR (`Windows.Media.Ocr`) | ZXing.Net |
+| Where | `Ctrl+Shift+O` on the screen, the **Screen OCR** button on the Capture tab, `O` on a capture, in Studio or on a pinned image | `Q` on a capture or in Studio |
+| Result | The text is copied to the clipboard | The decoded content is copied to the clipboard |
+| Needs | A Windows OCR language pack ([check](Troubleshooting-and-FAQ#ocr-finds-no-text)) | Nothing |
+| Can be disabled by policy | `DisableOcr` | `DisableQrScanner` |
+
+To copy text from anything on screen, press `Ctrl+Shift+O` and drag over it. No annotation step is involved.
+
+## Pin to screen
+
+Pins a capture as a small always-on-top card, handy as a reference.
+
+| To... | Do this |
+| --- | --- |
+| Move it | Drag |
+| Change opacity (25% to 100%) | Mouse wheel |
+| Zoom (50% to 250%) | `Ctrl` + mouse wheel |
+| Copy the text on it | `O`, or the right-click menu |
+| Close it | `Esc`, or double-click |
+
+The right-click menu also copies or saves the image. *Save* is hidden when a policy blocks saving to disk. Pinning can be disabled with `DisablePinToScreen`.
 
 ---
 
 | Previous | Home | Next |
 | :--- | :---: | ---: |
-| [← 2. Capture Modes & HUD](Capture-Modes-and-HUD) | [Wiki Home](Home) | [4. Shortcuts, Settings & Updates →](Shortcuts-Settings-and-Updates) |
+| [← Capture modes and HUD](Capture-Modes-and-HUD) | [Wiki Home](Home) | [Shortcuts and settings →](Shortcuts-Settings-and-Updates) |

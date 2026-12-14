@@ -26,160 +26,163 @@
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/sesantanajr/Atlas-ScreenShot" />
 
     <!-- Public properties configurable via msiexec / Intune command line.
-         They are remembered: each one is read back from HKLM\Software\AtlasScreenShot\Defaults (written by the
-         MachineDefaults component), so an upgrade or reinstall that does not pass it - including the silent updates -
-         keeps the value chosen at install time. A value passed on the command line still wins; the default applies
-         only when neither exists. (Before 1.2.7 every upgrade reset them to the defaults.) -->
-    <Property Id="AUTOSTART" Secure="yes">
-      <RegistrySearch Id="RememberAUTOSTART" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="AutoStart" Type="raw" />
-    </Property>
-    <Property Id="REPLACEPRINTSCREEN" Secure="yes">
-      <RegistrySearch Id="RememberREPLACEPRINTSCREEN" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ReplacePrintScreen" Type="raw" />
-    </Property>
-    <Property Id="DEFAULTLANG" Secure="yes">
-      <RegistrySearch Id="RememberDEFAULTLANG" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DefaultLanguage" Type="raw" />
-    </Property>
-    <Property Id="THEME" Secure="yes">
-      <RegistrySearch Id="RememberTHEME" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ThemeMode" Type="raw" />
-    </Property>
-    <Property Id="ACCENT" Secure="yes">
-      <RegistrySearch Id="RememberACCENT" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="AccentColor" Type="raw" />
-    </Property>
-    <Property Id="CAPTUREMODE" Secure="yes">
-      <RegistrySearch Id="RememberCAPTUREMODE" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DefaultCaptureMode" Type="raw" />
-    </Property>
-    <Property Id="DELAYSECONDS" Secure="yes">
-      <RegistrySearch Id="RememberDELAYSECONDS" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DefaultDelaySeconds" Type="raw" />
-    </Property>
-    <Property Id="ENABLEAUTOUPDATE" Secure="yes">
-      <RegistrySearch Id="RememberENABLEAUTOUPDATE" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="EnableAutoUpdate" Type="raw" />
-    </Property>
-    <Property Id="AUTOUPDATEMODE" Secure="yes">
-      <RegistrySearch Id="RememberAUTOUPDATEMODE" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="AutoUpdateMode" Type="raw" />
-    </Property>
-    <Property Id="PROTECTIONPROFILE" Secure="yes">
-      <RegistrySearch Id="RememberPROTECTIONPROFILE" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ProtectionProfile" Type="raw" />
-    </Property>
-    <Property Id="PREVENTEXIT" Secure="yes">
-      <RegistrySearch Id="RememberPREVENTEXIT" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="PreventUserExit" Type="raw" />
-    </Property>
-    <Property Id="ENABLEWATCHDOG" Secure="yes">
-      <RegistrySearch Id="RememberENABLEWATCHDOG" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="EnableWatchdogGuardian" Type="raw" />
-    </Property>
-    <Property Id="PROTECTDACL" Secure="yes">
-      <RegistrySearch Id="RememberPROTECTDACL" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ProtectProcessDacl" Type="raw" />
-    </Property>
-    <Property Id="ALWAYSSHOWTRAY" Secure="yes">
-      <RegistrySearch Id="RememberALWAYSSHOWTRAY" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="AlwaysShowTrayIcon" Type="raw" />
-    </Property>
-    <Property Id="FORCEPRINTSCREEN" Secure="yes">
-      <RegistrySearch Id="RememberFORCEPRINTSCREEN" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ForcePrintScreenKey" Type="raw" />
-    </Property>
-    <Property Id="INTERCEPTWINSHIFTS" Secure="yes">
-      <RegistrySearch Id="RememberINTERCEPTWINSHIFTS" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="InterceptWinShiftS" Type="raw" />
-    </Property>
-    <Property Id="LOCKHOTKEYS" Secure="yes">
-      <RegistrySearch Id="RememberLOCKHOTKEYS" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="LockHotkeys" Type="raw" />
-    </Property>
-    <Property Id="TRAYCLICKACTION" Secure="yes">
-      <RegistrySearch Id="RememberTRAYCLICKACTION" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="TrayClickAction" Type="raw" />
-    </Property>
-    <Property Id="DISABLESAVETODISK" Secure="yes">
-      <RegistrySearch Id="RememberDISABLESAVETODISK" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DisableSaveToDisk" Type="raw" />
-    </Property>
-    <Property Id="DISABLEQR" Secure="yes">
-      <RegistrySearch Id="RememberDISABLEQR" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DisableQrScanner" Type="raw" />
-    </Property>
-    <Property Id="JPEGQUALITY" Secure="yes">
-      <RegistrySearch Id="RememberJPEGQUALITY" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="JpegQuality" Type="raw" />
-    </Property>
-    <Property Id="WORKFLOW" Secure="yes">
-      <RegistrySearch Id="RememberWORKFLOW" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="PostCaptureWorkflow" Type="raw" />
-    </Property>
-    <Property Id="COMPANYNAME" Secure="yes">
-      <RegistrySearch Id="RememberCOMPANYNAME" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="CompanyName" Type="raw" />
-    </Property>
-    <Property Id="SUPPORTLABEL" Secure="yes">
-      <RegistrySearch Id="RememberSUPPORTLABEL" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="CustomSupportLabel" Type="raw" />
-    </Property>
-    <Property Id="SUPPORTURL" Secure="yes">
-      <RegistrySearch Id="RememberSUPPORTURL" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="CustomSupportUrl" Type="raw" />
-    </Property>
+         They are remembered: AppSearch reads each one back from HKLM\Software\AtlasScreenShot\Defaults (written by
+         the MachineDefaults component) into a private AtlasRemembered* property, used only when the property was not
+         passed. So an upgrade or repair that does not pass it, including the silent updates, keeps the value chosen at
+         install time; a value on the command line still wins, and the default applies only when neither exists.
+         (Before 1.2.7 every upgrade reset them to the defaults.) Nothing is scheduled before AppSearch: that window
+         (after FindRelatedProducts) only has room for 24 actions. -->
+    <Property Id="AUTOSTART" Secure="yes" />
+    <Property Id="REPLACEPRINTSCREEN" Secure="yes" />
+    <Property Id="DEFAULTLANG" Secure="yes" />
+    <Property Id="THEME" Secure="yes" />
+    <Property Id="ACCENT" Secure="yes" />
+    <Property Id="CAPTUREMODE" Secure="yes" />
+    <Property Id="DELAYSECONDS" Secure="yes" />
+    <Property Id="ENABLEAUTOUPDATE" Secure="yes" />
+    <Property Id="AUTOUPDATEMODE" Secure="yes" />
+    <Property Id="PROTECTIONPROFILE" Secure="yes" />
+    <Property Id="PREVENTEXIT" Secure="yes" />
+    <Property Id="ENABLEWATCHDOG" Secure="yes" />
+    <Property Id="PROTECTDACL" Secure="yes" />
+    <Property Id="ALWAYSSHOWTRAY" Secure="yes" />
+    <Property Id="FORCEPRINTSCREEN" Secure="yes" />
+    <Property Id="INTERCEPTWINSHIFTS" Secure="yes" />
+    <Property Id="LOCKHOTKEYS" Secure="yes" />
+    <Property Id="TRAYCLICKACTION" Secure="yes" />
+    <Property Id="DISABLESAVETODISK" Secure="yes" />
+    <Property Id="DISABLEQR" Secure="yes" />
+    <Property Id="JPEGQUALITY" Secure="yes" />
+    <Property Id="WORKFLOW" Secure="yes" />
+    <Property Id="COMPANYNAME" Secure="yes" />
+    <Property Id="SUPPORTLABEL" Secure="yes" />
+    <Property Id="SUPPORTURL" Secure="yes" />
     <Property Id="GUARDIANTASK" Value="0" Secure="yes" />
 
-    <!-- Remembered properties: keep the command-line value (AppSearch would replace it), then apply the default. -->
-    <SetProperty Id="AtlasCmdLineAUTOSTART" Value="[AUTOSTART]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_AUTOSTART" />
-    <SetProperty Id="AUTOSTART" Value="[AtlasCmdLineAUTOSTART]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineAUTOSTART" Action="AtlasUseCmdLine_AUTOSTART" />
-    <SetProperty Id="AUTOSTART" Value="1" After="AtlasUseCmdLine_AUTOSTART" Sequence="both" Condition="NOT AUTOSTART" Action="AtlasDefault_AUTOSTART" />
-    <SetProperty Id="AtlasCmdLineREPLACEPRINTSCREEN" Value="[REPLACEPRINTSCREEN]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_REPLACEPRINTSCREEN" />
-    <SetProperty Id="REPLACEPRINTSCREEN" Value="[AtlasCmdLineREPLACEPRINTSCREEN]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineREPLACEPRINTSCREEN" Action="AtlasUseCmdLine_REPLACEPRINTSCREEN" />
-    <SetProperty Id="REPLACEPRINTSCREEN" Value="1" After="AtlasUseCmdLine_REPLACEPRINTSCREEN" Sequence="both" Condition="NOT REPLACEPRINTSCREEN" Action="AtlasDefault_REPLACEPRINTSCREEN" />
-    <SetProperty Id="AtlasCmdLineDEFAULTLANG" Value="[DEFAULTLANG]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_DEFAULTLANG" />
-    <SetProperty Id="DEFAULTLANG" Value="[AtlasCmdLineDEFAULTLANG]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineDEFAULTLANG" Action="AtlasUseCmdLine_DEFAULTLANG" />
-    <SetProperty Id="DEFAULTLANG" Value="Auto" After="AtlasUseCmdLine_DEFAULTLANG" Sequence="both" Condition="NOT DEFAULTLANG" Action="AtlasDefault_DEFAULTLANG" />
-    <SetProperty Id="AtlasCmdLineTHEME" Value="[THEME]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_THEME" />
-    <SetProperty Id="THEME" Value="[AtlasCmdLineTHEME]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineTHEME" Action="AtlasUseCmdLine_THEME" />
-    <SetProperty Id="THEME" Value="System" After="AtlasUseCmdLine_THEME" Sequence="both" Condition="NOT THEME" Action="AtlasDefault_THEME" />
-    <SetProperty Id="AtlasCmdLineACCENT" Value="[ACCENT]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_ACCENT" />
-    <SetProperty Id="ACCENT" Value="[AtlasCmdLineACCENT]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineACCENT" Action="AtlasUseCmdLine_ACCENT" />
-    <SetProperty Id="ACCENT" Value="4F6BF6" After="AtlasUseCmdLine_ACCENT" Sequence="both" Condition="NOT ACCENT" Action="AtlasDefault_ACCENT" />
-    <SetProperty Id="AtlasCmdLineCAPTUREMODE" Value="[CAPTUREMODE]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_CAPTUREMODE" />
-    <SetProperty Id="CAPTUREMODE" Value="[AtlasCmdLineCAPTUREMODE]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineCAPTUREMODE" Action="AtlasUseCmdLine_CAPTUREMODE" />
-    <SetProperty Id="CAPTUREMODE" Value="Region" After="AtlasUseCmdLine_CAPTUREMODE" Sequence="both" Condition="NOT CAPTUREMODE" Action="AtlasDefault_CAPTUREMODE" />
-    <SetProperty Id="AtlasCmdLineDELAYSECONDS" Value="[DELAYSECONDS]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_DELAYSECONDS" />
-    <SetProperty Id="DELAYSECONDS" Value="[AtlasCmdLineDELAYSECONDS]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineDELAYSECONDS" Action="AtlasUseCmdLine_DELAYSECONDS" />
-    <SetProperty Id="DELAYSECONDS" Value="0" After="AtlasUseCmdLine_DELAYSECONDS" Sequence="both" Condition="NOT DELAYSECONDS" Action="AtlasDefault_DELAYSECONDS" />
-    <SetProperty Id="AtlasCmdLineENABLEAUTOUPDATE" Value="[ENABLEAUTOUPDATE]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_ENABLEAUTOUPDATE" />
-    <SetProperty Id="ENABLEAUTOUPDATE" Value="[AtlasCmdLineENABLEAUTOUPDATE]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineENABLEAUTOUPDATE" Action="AtlasUseCmdLine_ENABLEAUTOUPDATE" />
-    <SetProperty Id="ENABLEAUTOUPDATE" Value="1" After="AtlasUseCmdLine_ENABLEAUTOUPDATE" Sequence="both" Condition="NOT ENABLEAUTOUPDATE" Action="AtlasDefault_ENABLEAUTOUPDATE" />
-    <SetProperty Id="AtlasCmdLineAUTOUPDATEMODE" Value="[AUTOUPDATEMODE]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_AUTOUPDATEMODE" />
-    <SetProperty Id="AUTOUPDATEMODE" Value="[AtlasCmdLineAUTOUPDATEMODE]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineAUTOUPDATEMODE" Action="AtlasUseCmdLine_AUTOUPDATEMODE" />
-    <SetProperty Id="AUTOUPDATEMODE" Value="AutoInstall" After="AtlasUseCmdLine_AUTOUPDATEMODE" Sequence="both" Condition="NOT AUTOUPDATEMODE" Action="AtlasDefault_AUTOUPDATEMODE" />
-    <SetProperty Id="AtlasCmdLinePROTECTIONPROFILE" Value="[PROTECTIONPROFILE]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_PROTECTIONPROFILE" />
-    <SetProperty Id="PROTECTIONPROFILE" Value="[AtlasCmdLinePROTECTIONPROFILE]" After="AppSearch" Sequence="both" Condition="AtlasCmdLinePROTECTIONPROFILE" Action="AtlasUseCmdLine_PROTECTIONPROFILE" />
-    <SetProperty Id="PROTECTIONPROFILE" Value="0" After="AtlasUseCmdLine_PROTECTIONPROFILE" Sequence="both" Condition="NOT PROTECTIONPROFILE" Action="AtlasDefault_PROTECTIONPROFILE" />
-    <SetProperty Id="AtlasCmdLinePREVENTEXIT" Value="[PREVENTEXIT]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_PREVENTEXIT" />
-    <SetProperty Id="PREVENTEXIT" Value="[AtlasCmdLinePREVENTEXIT]" After="AppSearch" Sequence="both" Condition="AtlasCmdLinePREVENTEXIT" Action="AtlasUseCmdLine_PREVENTEXIT" />
-    <SetProperty Id="PREVENTEXIT" Value="0" After="AtlasUseCmdLine_PREVENTEXIT" Sequence="both" Condition="NOT PREVENTEXIT" Action="AtlasDefault_PREVENTEXIT" />
-    <SetProperty Id="AtlasCmdLineENABLEWATCHDOG" Value="[ENABLEWATCHDOG]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_ENABLEWATCHDOG" />
-    <SetProperty Id="ENABLEWATCHDOG" Value="[AtlasCmdLineENABLEWATCHDOG]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineENABLEWATCHDOG" Action="AtlasUseCmdLine_ENABLEWATCHDOG" />
-    <SetProperty Id="ENABLEWATCHDOG" Value="0" After="AtlasUseCmdLine_ENABLEWATCHDOG" Sequence="both" Condition="NOT ENABLEWATCHDOG" Action="AtlasDefault_ENABLEWATCHDOG" />
-    <SetProperty Id="AtlasCmdLinePROTECTDACL" Value="[PROTECTDACL]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_PROTECTDACL" />
-    <SetProperty Id="PROTECTDACL" Value="[AtlasCmdLinePROTECTDACL]" After="AppSearch" Sequence="both" Condition="AtlasCmdLinePROTECTDACL" Action="AtlasUseCmdLine_PROTECTDACL" />
-    <SetProperty Id="PROTECTDACL" Value="0" After="AtlasUseCmdLine_PROTECTDACL" Sequence="both" Condition="NOT PROTECTDACL" Action="AtlasDefault_PROTECTDACL" />
-    <SetProperty Id="AtlasCmdLineALWAYSSHOWTRAY" Value="[ALWAYSSHOWTRAY]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_ALWAYSSHOWTRAY" />
-    <SetProperty Id="ALWAYSSHOWTRAY" Value="[AtlasCmdLineALWAYSSHOWTRAY]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineALWAYSSHOWTRAY" Action="AtlasUseCmdLine_ALWAYSSHOWTRAY" />
-    <SetProperty Id="ALWAYSSHOWTRAY" Value="1" After="AtlasUseCmdLine_ALWAYSSHOWTRAY" Sequence="both" Condition="NOT ALWAYSSHOWTRAY" Action="AtlasDefault_ALWAYSSHOWTRAY" />
-    <SetProperty Id="AtlasCmdLineFORCEPRINTSCREEN" Value="[FORCEPRINTSCREEN]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_FORCEPRINTSCREEN" />
-    <SetProperty Id="FORCEPRINTSCREEN" Value="[AtlasCmdLineFORCEPRINTSCREEN]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineFORCEPRINTSCREEN" Action="AtlasUseCmdLine_FORCEPRINTSCREEN" />
-    <SetProperty Id="FORCEPRINTSCREEN" Value="0" After="AtlasUseCmdLine_FORCEPRINTSCREEN" Sequence="both" Condition="NOT FORCEPRINTSCREEN" Action="AtlasDefault_FORCEPRINTSCREEN" />
-    <SetProperty Id="AtlasCmdLineINTERCEPTWINSHIFTS" Value="[INTERCEPTWINSHIFTS]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_INTERCEPTWINSHIFTS" />
-    <SetProperty Id="INTERCEPTWINSHIFTS" Value="[AtlasCmdLineINTERCEPTWINSHIFTS]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineINTERCEPTWINSHIFTS" Action="AtlasUseCmdLine_INTERCEPTWINSHIFTS" />
-    <SetProperty Id="INTERCEPTWINSHIFTS" Value="0" After="AtlasUseCmdLine_INTERCEPTWINSHIFTS" Sequence="both" Condition="NOT INTERCEPTWINSHIFTS" Action="AtlasDefault_INTERCEPTWINSHIFTS" />
-    <SetProperty Id="AtlasCmdLineLOCKHOTKEYS" Value="[LOCKHOTKEYS]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_LOCKHOTKEYS" />
-    <SetProperty Id="LOCKHOTKEYS" Value="[AtlasCmdLineLOCKHOTKEYS]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineLOCKHOTKEYS" Action="AtlasUseCmdLine_LOCKHOTKEYS" />
-    <SetProperty Id="LOCKHOTKEYS" Value="0" After="AtlasUseCmdLine_LOCKHOTKEYS" Sequence="both" Condition="NOT LOCKHOTKEYS" Action="AtlasDefault_LOCKHOTKEYS" />
-    <SetProperty Id="AtlasCmdLineTRAYCLICKACTION" Value="[TRAYCLICKACTION]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_TRAYCLICKACTION" />
-    <SetProperty Id="TRAYCLICKACTION" Value="[AtlasCmdLineTRAYCLICKACTION]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineTRAYCLICKACTION" Action="AtlasUseCmdLine_TRAYCLICKACTION" />
-    <SetProperty Id="TRAYCLICKACTION" Value="StartCapture" After="AtlasUseCmdLine_TRAYCLICKACTION" Sequence="both" Condition="NOT TRAYCLICKACTION" Action="AtlasDefault_TRAYCLICKACTION" />
-    <SetProperty Id="AtlasCmdLineDISABLESAVETODISK" Value="[DISABLESAVETODISK]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_DISABLESAVETODISK" />
-    <SetProperty Id="DISABLESAVETODISK" Value="[AtlasCmdLineDISABLESAVETODISK]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineDISABLESAVETODISK" Action="AtlasUseCmdLine_DISABLESAVETODISK" />
-    <SetProperty Id="DISABLESAVETODISK" Value="0" After="AtlasUseCmdLine_DISABLESAVETODISK" Sequence="both" Condition="NOT DISABLESAVETODISK" Action="AtlasDefault_DISABLESAVETODISK" />
-    <SetProperty Id="AtlasCmdLineDISABLEQR" Value="[DISABLEQR]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_DISABLEQR" />
-    <SetProperty Id="DISABLEQR" Value="[AtlasCmdLineDISABLEQR]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineDISABLEQR" Action="AtlasUseCmdLine_DISABLEQR" />
-    <SetProperty Id="DISABLEQR" Value="0" After="AtlasUseCmdLine_DISABLEQR" Sequence="both" Condition="NOT DISABLEQR" Action="AtlasDefault_DISABLEQR" />
-    <SetProperty Id="AtlasCmdLineJPEGQUALITY" Value="[JPEGQUALITY]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_JPEGQUALITY" />
-    <SetProperty Id="JPEGQUALITY" Value="[AtlasCmdLineJPEGQUALITY]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineJPEGQUALITY" Action="AtlasUseCmdLine_JPEGQUALITY" />
-    <SetProperty Id="JPEGQUALITY" Value="94" After="AtlasUseCmdLine_JPEGQUALITY" Sequence="both" Condition="NOT JPEGQUALITY" Action="AtlasDefault_JPEGQUALITY" />
-    <SetProperty Id="AtlasCmdLineWORKFLOW" Value="[WORKFLOW]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_WORKFLOW" />
-    <SetProperty Id="WORKFLOW" Value="[AtlasCmdLineWORKFLOW]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineWORKFLOW" Action="AtlasUseCmdLine_WORKFLOW" />
-    <SetProperty Id="WORKFLOW" Value="Annotate" After="AtlasUseCmdLine_WORKFLOW" Sequence="both" Condition="NOT WORKFLOW" Action="AtlasDefault_WORKFLOW" />
-    <SetProperty Id="AtlasCmdLineCOMPANYNAME" Value="[COMPANYNAME]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_COMPANYNAME" />
-    <SetProperty Id="COMPANYNAME" Value="[AtlasCmdLineCOMPANYNAME]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineCOMPANYNAME" Action="AtlasUseCmdLine_COMPANYNAME" />
-    <SetProperty Id="AtlasCmdLineSUPPORTLABEL" Value="[SUPPORTLABEL]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_SUPPORTLABEL" />
-    <SetProperty Id="SUPPORTLABEL" Value="[AtlasCmdLineSUPPORTLABEL]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineSUPPORTLABEL" Action="AtlasUseCmdLine_SUPPORTLABEL" />
-    <SetProperty Id="AtlasCmdLineSUPPORTURL" Value="[SUPPORTURL]" Before="AppSearch" Sequence="both" Action="AtlasSaveCmdLine_SUPPORTURL" />
-    <SetProperty Id="SUPPORTURL" Value="[AtlasCmdLineSUPPORTURL]" After="AppSearch" Sequence="both" Condition="AtlasCmdLineSUPPORTURL" Action="AtlasUseCmdLine_SUPPORTURL" />
+    <Property Id="AtlasRememberedAUTOSTART">
+      <RegistrySearch Id="RememberAUTOSTART" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="AutoStart" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedREPLACEPRINTSCREEN">
+      <RegistrySearch Id="RememberREPLACEPRINTSCREEN" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ReplacePrintScreen" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedDEFAULTLANG">
+      <RegistrySearch Id="RememberDEFAULTLANG" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DefaultLanguage" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedTHEME">
+      <RegistrySearch Id="RememberTHEME" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ThemeMode" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedACCENT">
+      <RegistrySearch Id="RememberACCENT" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="AccentColor" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedCAPTUREMODE">
+      <RegistrySearch Id="RememberCAPTUREMODE" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DefaultCaptureMode" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedDELAYSECONDS">
+      <RegistrySearch Id="RememberDELAYSECONDS" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DefaultDelaySeconds" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedENABLEAUTOUPDATE">
+      <RegistrySearch Id="RememberENABLEAUTOUPDATE" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="EnableAutoUpdate" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedAUTOUPDATEMODE">
+      <RegistrySearch Id="RememberAUTOUPDATEMODE" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="AutoUpdateMode" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedPROTECTIONPROFILE">
+      <RegistrySearch Id="RememberPROTECTIONPROFILE" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ProtectionProfile" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedPREVENTEXIT">
+      <RegistrySearch Id="RememberPREVENTEXIT" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="PreventUserExit" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedENABLEWATCHDOG">
+      <RegistrySearch Id="RememberENABLEWATCHDOG" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="EnableWatchdogGuardian" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedPROTECTDACL">
+      <RegistrySearch Id="RememberPROTECTDACL" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ProtectProcessDacl" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedALWAYSSHOWTRAY">
+      <RegistrySearch Id="RememberALWAYSSHOWTRAY" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="AlwaysShowTrayIcon" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedFORCEPRINTSCREEN">
+      <RegistrySearch Id="RememberFORCEPRINTSCREEN" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ForcePrintScreenKey" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedINTERCEPTWINSHIFTS">
+      <RegistrySearch Id="RememberINTERCEPTWINSHIFTS" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="InterceptWinShiftS" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedLOCKHOTKEYS">
+      <RegistrySearch Id="RememberLOCKHOTKEYS" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="LockHotkeys" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedTRAYCLICKACTION">
+      <RegistrySearch Id="RememberTRAYCLICKACTION" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="TrayClickAction" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedDISABLESAVETODISK">
+      <RegistrySearch Id="RememberDISABLESAVETODISK" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DisableSaveToDisk" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedDISABLEQR">
+      <RegistrySearch Id="RememberDISABLEQR" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DisableQrScanner" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedJPEGQUALITY">
+      <RegistrySearch Id="RememberJPEGQUALITY" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="JpegQuality" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedWORKFLOW">
+      <RegistrySearch Id="RememberWORKFLOW" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="PostCaptureWorkflow" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedCOMPANYNAME">
+      <RegistrySearch Id="RememberCOMPANYNAME" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="CompanyName" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedSUPPORTLABEL">
+      <RegistrySearch Id="RememberSUPPORTLABEL" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="CustomSupportLabel" Type="raw" />
+    </Property>
+    <Property Id="AtlasRememberedSUPPORTURL">
+      <RegistrySearch Id="RememberSUPPORTURL" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="CustomSupportUrl" Type="raw" />
+    </Property>
+
+    <!-- Remembered value when the property was not passed (right after AppSearch), then the default (before costing). -->
+    <SetProperty Id="AUTOSTART" Value="[AtlasRememberedAUTOSTART]" After="AppSearch" Sequence="both" Condition="NOT AUTOSTART AND AtlasRememberedAUTOSTART" Action="AtlasUseRemembered_AUTOSTART" />
+    <SetProperty Id="REPLACEPRINTSCREEN" Value="[AtlasRememberedREPLACEPRINTSCREEN]" After="AppSearch" Sequence="both" Condition="NOT REPLACEPRINTSCREEN AND AtlasRememberedREPLACEPRINTSCREEN" Action="AtlasUseRemembered_REPLACEPRINTSCREEN" />
+    <SetProperty Id="DEFAULTLANG" Value="[AtlasRememberedDEFAULTLANG]" After="AppSearch" Sequence="both" Condition="NOT DEFAULTLANG AND AtlasRememberedDEFAULTLANG" Action="AtlasUseRemembered_DEFAULTLANG" />
+    <SetProperty Id="THEME" Value="[AtlasRememberedTHEME]" After="AppSearch" Sequence="both" Condition="NOT THEME AND AtlasRememberedTHEME" Action="AtlasUseRemembered_THEME" />
+    <SetProperty Id="ACCENT" Value="[AtlasRememberedACCENT]" After="AppSearch" Sequence="both" Condition="NOT ACCENT AND AtlasRememberedACCENT" Action="AtlasUseRemembered_ACCENT" />
+    <SetProperty Id="CAPTUREMODE" Value="[AtlasRememberedCAPTUREMODE]" After="AppSearch" Sequence="both" Condition="NOT CAPTUREMODE AND AtlasRememberedCAPTUREMODE" Action="AtlasUseRemembered_CAPTUREMODE" />
+    <SetProperty Id="DELAYSECONDS" Value="[AtlasRememberedDELAYSECONDS]" After="AppSearch" Sequence="both" Condition="NOT DELAYSECONDS AND AtlasRememberedDELAYSECONDS" Action="AtlasUseRemembered_DELAYSECONDS" />
+    <SetProperty Id="ENABLEAUTOUPDATE" Value="[AtlasRememberedENABLEAUTOUPDATE]" After="AppSearch" Sequence="both" Condition="NOT ENABLEAUTOUPDATE AND AtlasRememberedENABLEAUTOUPDATE" Action="AtlasUseRemembered_ENABLEAUTOUPDATE" />
+    <SetProperty Id="AUTOUPDATEMODE" Value="[AtlasRememberedAUTOUPDATEMODE]" After="AppSearch" Sequence="both" Condition="NOT AUTOUPDATEMODE AND AtlasRememberedAUTOUPDATEMODE" Action="AtlasUseRemembered_AUTOUPDATEMODE" />
+    <SetProperty Id="PROTECTIONPROFILE" Value="[AtlasRememberedPROTECTIONPROFILE]" After="AppSearch" Sequence="both" Condition="NOT PROTECTIONPROFILE AND AtlasRememberedPROTECTIONPROFILE" Action="AtlasUseRemembered_PROTECTIONPROFILE" />
+    <SetProperty Id="PREVENTEXIT" Value="[AtlasRememberedPREVENTEXIT]" After="AppSearch" Sequence="both" Condition="NOT PREVENTEXIT AND AtlasRememberedPREVENTEXIT" Action="AtlasUseRemembered_PREVENTEXIT" />
+    <SetProperty Id="ENABLEWATCHDOG" Value="[AtlasRememberedENABLEWATCHDOG]" After="AppSearch" Sequence="both" Condition="NOT ENABLEWATCHDOG AND AtlasRememberedENABLEWATCHDOG" Action="AtlasUseRemembered_ENABLEWATCHDOG" />
+    <SetProperty Id="PROTECTDACL" Value="[AtlasRememberedPROTECTDACL]" After="AppSearch" Sequence="both" Condition="NOT PROTECTDACL AND AtlasRememberedPROTECTDACL" Action="AtlasUseRemembered_PROTECTDACL" />
+    <SetProperty Id="ALWAYSSHOWTRAY" Value="[AtlasRememberedALWAYSSHOWTRAY]" After="AppSearch" Sequence="both" Condition="NOT ALWAYSSHOWTRAY AND AtlasRememberedALWAYSSHOWTRAY" Action="AtlasUseRemembered_ALWAYSSHOWTRAY" />
+    <SetProperty Id="FORCEPRINTSCREEN" Value="[AtlasRememberedFORCEPRINTSCREEN]" After="AppSearch" Sequence="both" Condition="NOT FORCEPRINTSCREEN AND AtlasRememberedFORCEPRINTSCREEN" Action="AtlasUseRemembered_FORCEPRINTSCREEN" />
+    <SetProperty Id="INTERCEPTWINSHIFTS" Value="[AtlasRememberedINTERCEPTWINSHIFTS]" After="AppSearch" Sequence="both" Condition="NOT INTERCEPTWINSHIFTS AND AtlasRememberedINTERCEPTWINSHIFTS" Action="AtlasUseRemembered_INTERCEPTWINSHIFTS" />
+    <SetProperty Id="LOCKHOTKEYS" Value="[AtlasRememberedLOCKHOTKEYS]" After="AppSearch" Sequence="both" Condition="NOT LOCKHOTKEYS AND AtlasRememberedLOCKHOTKEYS" Action="AtlasUseRemembered_LOCKHOTKEYS" />
+    <SetProperty Id="TRAYCLICKACTION" Value="[AtlasRememberedTRAYCLICKACTION]" After="AppSearch" Sequence="both" Condition="NOT TRAYCLICKACTION AND AtlasRememberedTRAYCLICKACTION" Action="AtlasUseRemembered_TRAYCLICKACTION" />
+    <SetProperty Id="DISABLESAVETODISK" Value="[AtlasRememberedDISABLESAVETODISK]" After="AppSearch" Sequence="both" Condition="NOT DISABLESAVETODISK AND AtlasRememberedDISABLESAVETODISK" Action="AtlasUseRemembered_DISABLESAVETODISK" />
+    <SetProperty Id="DISABLEQR" Value="[AtlasRememberedDISABLEQR]" After="AppSearch" Sequence="both" Condition="NOT DISABLEQR AND AtlasRememberedDISABLEQR" Action="AtlasUseRemembered_DISABLEQR" />
+    <SetProperty Id="JPEGQUALITY" Value="[AtlasRememberedJPEGQUALITY]" After="AppSearch" Sequence="both" Condition="NOT JPEGQUALITY AND AtlasRememberedJPEGQUALITY" Action="AtlasUseRemembered_JPEGQUALITY" />
+    <SetProperty Id="WORKFLOW" Value="[AtlasRememberedWORKFLOW]" After="AppSearch" Sequence="both" Condition="NOT WORKFLOW AND AtlasRememberedWORKFLOW" Action="AtlasUseRemembered_WORKFLOW" />
+    <SetProperty Id="COMPANYNAME" Value="[AtlasRememberedCOMPANYNAME]" After="AppSearch" Sequence="both" Condition="NOT COMPANYNAME AND AtlasRememberedCOMPANYNAME" Action="AtlasUseRemembered_COMPANYNAME" />
+    <SetProperty Id="SUPPORTLABEL" Value="[AtlasRememberedSUPPORTLABEL]" After="AppSearch" Sequence="both" Condition="NOT SUPPORTLABEL AND AtlasRememberedSUPPORTLABEL" Action="AtlasUseRemembered_SUPPORTLABEL" />
+    <SetProperty Id="SUPPORTURL" Value="[AtlasRememberedSUPPORTURL]" After="AppSearch" Sequence="both" Condition="NOT SUPPORTURL AND AtlasRememberedSUPPORTURL" Action="AtlasUseRemembered_SUPPORTURL" />
+    <SetProperty Id="AUTOSTART" Value="1" Before="CostInitialize" Sequence="both" Condition="NOT AUTOSTART" Action="AtlasDefault_AUTOSTART" />
+    <SetProperty Id="REPLACEPRINTSCREEN" Value="1" Before="CostInitialize" Sequence="both" Condition="NOT REPLACEPRINTSCREEN" Action="AtlasDefault_REPLACEPRINTSCREEN" />
+    <SetProperty Id="DEFAULTLANG" Value="Auto" Before="CostInitialize" Sequence="both" Condition="NOT DEFAULTLANG" Action="AtlasDefault_DEFAULTLANG" />
+    <SetProperty Id="THEME" Value="System" Before="CostInitialize" Sequence="both" Condition="NOT THEME" Action="AtlasDefault_THEME" />
+    <SetProperty Id="ACCENT" Value="4F6BF6" Before="CostInitialize" Sequence="both" Condition="NOT ACCENT" Action="AtlasDefault_ACCENT" />
+    <SetProperty Id="CAPTUREMODE" Value="Region" Before="CostInitialize" Sequence="both" Condition="NOT CAPTUREMODE" Action="AtlasDefault_CAPTUREMODE" />
+    <SetProperty Id="DELAYSECONDS" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT DELAYSECONDS" Action="AtlasDefault_DELAYSECONDS" />
+    <SetProperty Id="ENABLEAUTOUPDATE" Value="1" Before="CostInitialize" Sequence="both" Condition="NOT ENABLEAUTOUPDATE" Action="AtlasDefault_ENABLEAUTOUPDATE" />
+    <SetProperty Id="AUTOUPDATEMODE" Value="AutoInstall" Before="CostInitialize" Sequence="both" Condition="NOT AUTOUPDATEMODE" Action="AtlasDefault_AUTOUPDATEMODE" />
+    <SetProperty Id="PROTECTIONPROFILE" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT PROTECTIONPROFILE" Action="AtlasDefault_PROTECTIONPROFILE" />
+    <SetProperty Id="PREVENTEXIT" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT PREVENTEXIT" Action="AtlasDefault_PREVENTEXIT" />
+    <SetProperty Id="ENABLEWATCHDOG" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT ENABLEWATCHDOG" Action="AtlasDefault_ENABLEWATCHDOG" />
+    <SetProperty Id="PROTECTDACL" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT PROTECTDACL" Action="AtlasDefault_PROTECTDACL" />
+    <SetProperty Id="ALWAYSSHOWTRAY" Value="1" Before="CostInitialize" Sequence="both" Condition="NOT ALWAYSSHOWTRAY" Action="AtlasDefault_ALWAYSSHOWTRAY" />
+    <SetProperty Id="FORCEPRINTSCREEN" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT FORCEPRINTSCREEN" Action="AtlasDefault_FORCEPRINTSCREEN" />
+    <SetProperty Id="INTERCEPTWINSHIFTS" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT INTERCEPTWINSHIFTS" Action="AtlasDefault_INTERCEPTWINSHIFTS" />
+    <SetProperty Id="LOCKHOTKEYS" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT LOCKHOTKEYS" Action="AtlasDefault_LOCKHOTKEYS" />
+    <SetProperty Id="TRAYCLICKACTION" Value="StartCapture" Before="CostInitialize" Sequence="both" Condition="NOT TRAYCLICKACTION" Action="AtlasDefault_TRAYCLICKACTION" />
+    <SetProperty Id="DISABLESAVETODISK" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT DISABLESAVETODISK" Action="AtlasDefault_DISABLESAVETODISK" />
+    <SetProperty Id="DISABLEQR" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT DISABLEQR" Action="AtlasDefault_DISABLEQR" />
+    <SetProperty Id="JPEGQUALITY" Value="94" Before="CostInitialize" Sequence="both" Condition="NOT JPEGQUALITY" Action="AtlasDefault_JPEGQUALITY" />
+    <SetProperty Id="WORKFLOW" Value="Annotate" Before="CostInitialize" Sequence="both" Condition="NOT WORKFLOW" Action="AtlasDefault_WORKFLOW" />
 
     <!-- Interactive WiX v5 Wizard (Welcome -> License -> Feature Tree incl. AutoStart & Desktop -> Progress Bar -> Completion with Launch Checkbox & Finalizar) -->
     <!-- Automatically bypassed when running silently via Intune (msiexec /i ... /qn) -->

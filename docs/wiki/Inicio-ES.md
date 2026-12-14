@@ -3,74 +3,52 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/wiki-hero-es.svg" alt="Wiki Oficial de Atlas ScreenShot" width="100%">
+  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/wiki-hero-es.svg" alt="Wiki de Atlas ScreenShot, versión 1.2.7" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-es.svg" alt="Descargar Atlas ScreenShot 1.2.6 MSI" width="320"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-es.svg" alt="Descargar Atlas ScreenShot 1.2.7 MSI" width="320"></a>
   &nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-admx-policies.zip"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-es.svg" alt="Descargar 49 Directivas ADMX/ADML 1.2.6" width="312"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-admx-policies.zip"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-es.svg" alt="Descargar directivas ADMX/ADML 1.2.7 (49 directivas)" width="312"></a>
 </p>
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/metrics-es.svg" alt="Capacidades Clave de Atlas ScreenShot" width="100%">
-</p>
+# Wiki de Atlas ScreenShot
 
-> [!TIP]
-> **¿Primera vez con Atlas ScreenShot?** Comienza por el **[Capítulo 1 — Instalación y Primeros Pasos](Instalacion-y-Primeros-Pasos)** o presiona **`PrintScreen`** nada más instalar para probar el nuevo **HUD Mica-Glass** y la **Lupa Óptica Circular (`132×132`)**.
+Atlas ScreenShot es una herramienta gratuita y de código abierto para Windows 10 y 11. Captura la pantalla, anota la imagen, lee texto (OCR) y escanea códigos QR. Todo se ejecuta en tu equipo. Esta wiki cubre la versión **1.2.7**.
 
----
+## Encuentra lo que necesitas
 
-## Manual Completo de Uso y Administración
+| Quiero... | Lee |
+| --- | --- |
+| Instalar la aplicación | [Primeros pasos e instalación](Instalacion-y-Primeros-Pasos) |
+| Hacer una captura de pantalla | [Modos de captura y HUD](Modos-de-Captura-y-HUD) |
+| Dibujar flechas, ocultar datos secretos, copiar texto de una imagen | [Anotaciones, Studio, OCR y QR](Anotaciones-Editor-Studio-OCR-y-QR) |
+| Cambiar atajos, tema o carpeta de guardado | [Atajos y configuración](Atajos-Configuracion-y-Actualizaciones) |
+| Instalar sin asistente o entender las actualizaciones | [Actualizaciones e instalación silenciosa](Actualizaciones-e-Instalacion-Silenciosa) |
+| Desplegarla con Intune o directivas de grupo | [Empresas: Intune y ADMX](Despliegue-Corporativo-Intune-y-ADMX) |
+| Resolver un problema | [Problemas y preguntas frecuentes](Solucion-de-Problemas-y-FAQ) |
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>1. <a href="Instalacion-y-Primeros-Pasos">Instalación y Primeros Pasos</a></h3>
-      Asistente gráfico MSI, edición portátil autosuficiente, comandos silenciosos, inicio con Windows y manejo de la bandeja del sistema.
-    </td>
-    <td width="50%" valign="top">
-      <h3>2. <a href="Modos-de-Captura-y-HUD">Modos de Captura y HUD Mica-Glass</a></h3>
-      Reemplazo de <code>PrintScreen</code>, los 6 modos de captura, Lupa Óptica Circular, retraso en vivo <code>0s/3s/5s</code>, guías de alineación, arrastre con Espacio y precisión multimonitor.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>3. <a href="Anotaciones-Editor-Studio-OCR-y-QR">Anotaciones, Editor Studio, OCR y QR</a></h3>
-      Atenuar/Foco, Desenfoque Gaussiano SkiaSharp y Mosaico, Regla (<code>px</code>), pasos <code>1·2·3</code> con inicio configurable, OCR WinRT offline, lector QR, Fijar en Pantalla, <code>Ctrl+V</code> Pegar y Editar y 6 fondos Studio.
-    </td>
-    <td width="50%" valign="top">
-      <h3>4. <a href="Atajos-Configuracion-y-Actualizaciones">Atajos, Configuración y Actualizaciones</a></h3>
-      Motor híbrido <code>Win32 RegisterHotKey + Hilo STA Hook</code> (Escritorio, Portátil <code>Fn+Print</code> / <code>Win+Shift+S</code> y ventanas Admin), 12 atajos globales, Estudio de Personalización, bandeja permanente y updates HTTPS SHA-256.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>5. <a href="Despliegue-Corporativo-Intune-y-ADMX">Despliegue Corporativo (Intune y 49 ADMX)</a></h3>
-      Despliegue Intune LOB MSI y Win32, <b>49 directivas ADMX/ADML en vivo</b>, perfiles <code>Pol_ProtectionProfile</code> con <code>AtlasGuardian.exe</code> desacoplado, Modo Kiosco (<code>EnforcedLockedUi</code>) y DLP (<code>DisableSaveToDisk</code>).
-    </td>
-    <td width="50%" valign="top">
-      <h3>6. <a href="Solucion-de-Problemas-y-FAQ">Solución de Problemas y FAQ</a></h3>
-      Conflictos de <code>PrintScreen</code> (Recortes / OneDrive), UAC en actualizaciones, DPI mixto, paquetes OCR y registros de diagnóstico.
-    </td>
-  </tr>
-</table>
+## Inicio rápido
 
----
+1. Instala el [MSI](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-x64.msi) o ejecuta el ZIP portable.
+2. Pulsa **`PrintScreen`** y arrastra sobre el área que quieras.
+3. Anota si lo deseas y pulsa **`Enter`** para copiar o **`Ctrl+S`** para guardar.
 
-## Flujo Completo de Captura
+Para copiar texto de la pantalla, pulsa **`Ctrl+Shift+O`** y arrastra sobre él.
 
-```mermaid
-flowchart LR
-  A["Presiona PrintScreen<br/>(o Bandeja / Atajo)"] --> B["HUD Mica-Glass<br/>6 Modos • Retraso • Lupa 132px"]
-  B --> C["Selecciona el Área<br/>Espacio Mueve • Shift 1:1"]
-  C --> D["Barra Flotante Studio<br/>Blur • Foco • Regla • 1·2·3 • OCR • QR"]
-  D --> E["Entrega<br/>Enter Copia • Ctrl+S Guarda • Pin • Studio"]
-```
+## De un vistazo
 
----
+| | |
+| --- | --- |
+| Versión | 1.2.7 |
+| Funciona en | Windows 10 (1809 o posterior) y Windows 11, x64 |
+| Requisitos | Ninguno más. .NET 8 viene incluido |
+| Idiomas | English, Português (Brasil), Español. La aplicación sigue a Windows o a tu elección |
+| Uso de red | Solo para buscar actualizaciones en GitHub. Sin telemetría ni subidas |
+| Licencia | MIT |
 
-## Otros Idiomas
+## Enlaces
 
-- **🇺🇸 English:** [Wiki Home (English)](Home) — complete 6-chapter English manual.
-- **🇧🇷 Português (Brasil):** [Início (Português)](Inicio-PT) — manual completo com 6 capítulos em português.
+- [Última versión](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest) · [Registro de cambios](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/CHANGELOG.md) · [Código fuente](https://github.com/sesantanajr/Atlas-ScreenShot)
+- [Referencia de directivas ADMX](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/docs/GROUP-POLICY-ADMX.md) · [Guía de despliegue con Intune](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/docs/INTUNE-DEPLOYMENT.md) · [Notas de refuerzo empresarial](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/docs/ENTERPRISE-HARDENING.md)
+- [Informar de un problema](https://github.com/sesantanajr/Atlas-ScreenShot/issues) · [Política de seguridad](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/SECURITY.md)
