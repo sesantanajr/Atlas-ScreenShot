@@ -503,7 +503,7 @@
 
                   <Border Style="{StaticResource SettingRow}">
                     <Grid>
-                      <Grid.ColumnDefinitions><ColumnDefinition Width="1.7*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="118"/><ColumnDefinition Width="10"/><ColumnDefinition Width="136"/></Grid.ColumnDefinitions>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="1.7*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="Auto" MinWidth="118"/><ColumnDefinition Width="10"/><ColumnDefinition Width="136"/></Grid.ColumnDefinitions>
                       <StackPanel Grid.Column="0">
                         <TextBlock Text="{l:T Settings_SaveFolder}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                         <DockPanel>
@@ -525,7 +525,7 @@
                         </ComboBox>
                       </StackPanel>
                       <StackPanel Grid.Column="6">
-                        <DockPanel Margin="0,0,0,4">
+                        <DockPanel Margin="0,0,0,4" LastChildFill="False">
                           <TextBlock Text="{l:T Settings_JpegQuality}" Style="{StaticResource FieldLabel}" Margin="0"/>
                           <TextBlock x:Name="TxtJpegQualityValue" DockPanel.Dock="Right" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}"/>
                         </DockPanel>
@@ -606,15 +606,15 @@
                       </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                      <DockPanel Margin="0,0,0,4"><TextBlock Text="{l:T Settings_DefaultThickness}" Style="{StaticResource FieldLabel}" Margin="0"/><TextBlock x:Name="TxtThickValue" DockPanel.Dock="Right" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}"/></DockPanel>
+                      <DockPanel Margin="0,0,0,4" LastChildFill="False"><TextBlock Text="{l:T Settings_DefaultThickness}" Style="{StaticResource FieldLabel}" Margin="0"/><TextBlock x:Name="TxtThickValue" DockPanel.Dock="Right" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}"/></DockPanel>
                       <Slider x:Name="SldStrokeThickness" Minimum="1" Maximum="12" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="AnnotationSlider_ValueChanged"/>
                     </StackPanel>
                     <StackPanel Grid.Column="4">
-                      <DockPanel Margin="0,0,0,4"><TextBlock Text="{l:T Settings_DimOpacity}" Style="{StaticResource FieldLabel}" Margin="0"/><TextBlock x:Name="TxtDimValue" DockPanel.Dock="Right" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}"/></DockPanel>
+                      <DockPanel Margin="0,0,0,4" LastChildFill="False"><TextBlock Text="{l:T Settings_DimOpacity}" Style="{StaticResource FieldLabel}" Margin="0"/><TextBlock x:Name="TxtDimValue" DockPanel.Dock="Right" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}"/></DockPanel>
                       <Slider x:Name="SldDimOpacity" Minimum="20" Maximum="85" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="AnnotationSlider_ValueChanged"/>
                     </StackPanel>
                     <StackPanel Grid.Column="6">
-                      <DockPanel Margin="0,0,0,4"><TextBlock Text="{l:T Settings_BlurStrength}" Style="{StaticResource FieldLabel}" Margin="0"/><TextBlock x:Name="TxtBlurValue" DockPanel.Dock="Right" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}"/></DockPanel>
+                      <DockPanel Margin="0,0,0,4" LastChildFill="False"><TextBlock Text="{l:T Settings_BlurStrength}" Style="{StaticResource FieldLabel}" Margin="0"/><TextBlock x:Name="TxtBlurValue" DockPanel.Dock="Right" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}"/></DockPanel>
                       <Slider x:Name="SldBlurStrength" Minimum="4" Maximum="28" TickFrequency="2" IsSnapToTickEnabled="True" ValueChanged="AnnotationSlider_ValueChanged"/>
                     </StackPanel>
                   </Grid>

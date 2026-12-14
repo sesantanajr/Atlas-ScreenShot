@@ -28,7 +28,10 @@ namespace Atlas.ScreenShot.Views
         private static readonly string[] StrokePresets = { "#EF4444", "#F97316", "#FACC15", "#22C55E", "#06B6D4", "#3B82F6", "#A855F7", "#FFFFFF" };
         private static readonly BitmapImage DefaultBrandLogo = LoadPackLogo("pack://application:,,,/AtlasScreenShot;component/Assets/app-256.png");
 
-        private bool _loadingUi;
+        // True until the constructor has loaded the settings. While InitializeComponent applies the XAML, WPF raises
+        // ValueChanged (a Slider's Minimum moves its Value) and Checked (IsChecked="True"): those handlers saved the
+        // placeholder values over the user's settings (JPEG quality 50, stroke 1 px, dim 20%, blur 4, delay 0 s).
+        private bool _loadingUi = true;
         private int _quickDelaySeconds;
         private UpdateReleaseInfo _pendingRelease;
         private Point _recentDragStart;

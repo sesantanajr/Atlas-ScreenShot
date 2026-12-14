@@ -108,6 +108,8 @@ jobs:
         shell: pwsh
         run: |
           $outDir = Join-Path $env:GITHUB_WORKSPACE "visual-checks"
+          # Own settings folder: building the main window must leave the user's settings as they are
+          $env:ATLAS_SCREENSHOT_DATA = Join-Path $env:RUNNER_TEMP 'snapshot-data'
           $p = Start-Process -FilePath publish/msi/AtlasScreenShot.exe -ArgumentList @('--snapshot', "`"$outDir`"") -PassThru -WindowStyle Hidden
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Snapshot rendering timed out.' }
           if ($p.ExitCode -ne 0) {
@@ -116,6 +118,14 @@ jobs:
           }
           foreach ($f in 'dashboard-dark.png','dashboard-light.png','capture-hud.png','capture-editor.png','studio-editor.png','updates-intune.png','corporate-branding.png','installer-wizard.png','settings-hotkeys.png','settings-capture.png') {
             if (-not (Test-Path "$outDir/$f")) { throw "Missing snapshot: $f" }
+          }
+          $settingsFile = Join-Path $env:ATLAS_SCREENSHOT_DATA 'settings.json'
+          if (Test-Path $settingsFile) {
+            $s = Get-Content $settingsFile -Raw | ConvertFrom-Json
+            Write-Host "Settings after rendering: JpegQuality=$($s.JpegQuality) StrokeThickness=$($s.StrokeThickness) DimOpacity=$($s.DimOpacity) BlurStrength=$($s.BlurStrength)"
+            if ([int]$s.JpegQuality -ne 94 -or [double]$s.StrokeThickness -ne 3 -or [double]$s.DimOpacity -ne 0.55 -or [int]$s.BlurStrength -ne 14) {
+              throw 'Building the main window changed the user settings'
+            }
           }
           Get-ChildItem $outDir | Select-Object Name, Length
 
