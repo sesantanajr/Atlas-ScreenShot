@@ -63,7 +63,7 @@
   </tr>
 </table>
 
-<sub>The screenshots were taken with version 1.2.6 and the Portuguese interface. The layout is the same in 1.2.7.</sub>
+<sub>The screenshots were taken with version 1.2.7 and the Portuguese interface.</sub>
 
 </details>
 

@@ -63,7 +63,7 @@
   </tr>
 </table>
 
-<sub>Las imágenes se tomaron con la versión 1.2.6 y la interfaz en portugués. El diseño es el mismo en la 1.2.7.</sub>
+<sub>Las imágenes se tomaron con la versión 1.2.7 y la interfaz en portugués.</sub>
 
 </details>
 

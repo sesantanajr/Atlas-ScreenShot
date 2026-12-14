@@ -63,7 +63,7 @@
   </tr>
 </table>
 
-<sub>As imagens foram feitas com a versão 1.2.6. O layout é o mesmo na 1.2.7.</sub>
+<sub>As imagens foram feitas com a versão 1.2.7.</sub>
 
 </details>
 

@@ -23,7 +23,7 @@ Atlas ScreenShot was built from day one for zero-touch enterprise deployment via
 ## Option D — Intune Proactive Remediations (Fleet Health & Silent Auto-Update)
 1. In **Microsoft Intune admin center**, go to **Devices > Scripts and remediations > Remediations > Create**.
 2. Upload [`packaging/intune/Detect-AtlasScreenShotHealth.ps1`](../packaging/intune/Detect-AtlasScreenShotHealth.ps1) as the **Detection script** (queries `AtlasScreenShot.exe --status` JSON and validates minimum version).
-3. Upload [`packaging/intune/Remediate-AtlasScreenShot.ps1`](../packaging/intune/Remediate-AtlasScreenShot.ps1) as the **Remediation script** (triggers `AtlasScreenShot.exe --update --silent` with SHA-256 verification). The detection script's default `-MinVersion` is `1.2.6`; pass `-MinVersion 1.2.7` to require the new version.
+3. Upload [`packaging/intune/Remediate-AtlasScreenShot.ps1`](../packaging/intune/Remediate-AtlasScreenShot.ps1) as the **Remediation script** (triggers `AtlasScreenShot.exe --update --silent` with SHA-256 verification). The detection script's default `-MinVersion` is `1.2.7`. Intune runs remediation scripts without parameters, so change that default in the script to require another version.
 4. Run in **64-bit PowerShell** under **System** context.
 5. Since 1.2.7, an update run as SYSTEM logs to `C:\Windows\System32\config\systemprofile\AppData\Local\AtlasScreenShot\Logs` and records its last result in `HKLM\Software\AtlasScreenShot\Updater`.
 

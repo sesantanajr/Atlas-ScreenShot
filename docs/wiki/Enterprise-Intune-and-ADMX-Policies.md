@@ -96,7 +96,7 @@ What the scripts do:
 | --- | --- |
 | `Install-AtlasScreenShot.ps1` | Runs `msiexec /i /qn /norestart` with 17 properties (parameters such as `-Language`, `-Theme`, `-Accent`, `-ProtectionProfile`, `-CompanyName`). Then starts the Guardian task so the app appears without a restart. Log: `%ProgramData%\Microsoft\IntuneManagementExtension\Logs\AtlasScreenShot-Install.log` |
 | `Uninstall-AtlasScreenShot.ps1` | Sets maintenance mode so the Guardian does not restart the app, removes the Guardian tasks, closes the app, finds the product code in the Uninstall registry keys and runs `msiexec /x /qn /norestart`. Then deletes `HKLM\Software\AtlasScreenShot` |
-| `Detect-AtlasScreenShot.ps1` | Detection rule. Checks that the app is installed and at least at `-MinVersion` (the script's default is 1.2.6, so pass `-MinVersion 1.2.7` if you require the new version) |
+| `Detect-AtlasScreenShot.ps1` | Detection rule. Checks that the app is installed and at least at `-MinVersion` (1.2.7 by default. Intune runs detection scripts without parameters, so to accept older installs change the default in the script) |
 
 > [!NOTE]
 > The wrapper passes its own defaults on every run, so it overrides options remembered by the MSI. Use it for the first install, or give it the same parameters each time. For upgrades, the silent updater (below) or a plain `msiexec /i` keeps the stored options.
@@ -106,7 +106,7 @@ What the scripts do:
 Use a remediation to check the health of the fleet and to update PCs that cannot reach GitHub often, or to force an update now.
 
 1. **Devices › Scripts and remediations › Remediations › Create**.
-2. Detection script: `Detect-AtlasScreenShotHealth.ps1`. It runs `AtlasScreenShot.exe --status`, reads the JSON and checks the version (`-MinVersion`, default 1.2.6).
+2. Detection script: `Detect-AtlasScreenShotHealth.ps1`. It runs `AtlasScreenShot.exe --status`, reads the JSON and checks the version (`-MinVersion`, default 1.2.7).
 3. Remediation script: `Remediate-AtlasScreenShot.ps1`. It runs `AtlasScreenShot.exe --update --silent`, compares the version before and after, and starts the Guardian task.
 4. Run them with the **64-bit PowerShell** host, in the **System** context.
 

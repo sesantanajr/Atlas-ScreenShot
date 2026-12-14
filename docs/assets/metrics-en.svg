@@ -38,5 +38,5 @@
   <!-- KPI 5 -->
   <text x="972" y="48" text-anchor="middle" fill="#34D399" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="25" font-weight="800">Zero Deps</text>
   <text x="972" y="72" text-anchor="middle" fill="#E2E8F0" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="12.5" font-weight="600">Self-Contained .NET 8</text>
-  <text x="972" y="90" text-anchor="middle" fill="#8595B2" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="11">64 MB MSI • SHA-256 Updates</text>
+  <text x="972" y="90" text-anchor="middle" fill="#8595B2" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="11">65 MB MSI • SHA-256 Updates</text>
 </svg>

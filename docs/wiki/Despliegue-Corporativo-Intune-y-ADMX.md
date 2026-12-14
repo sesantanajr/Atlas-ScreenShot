@@ -96,7 +96,7 @@ Qué hacen los scripts:
 | --- | --- |
 | `Install-AtlasScreenShot.ps1` | Ejecuta `msiexec /i /qn /norestart` con 17 propiedades (parámetros como `-Language`, `-Theme`, `-Accent`, `-ProtectionProfile`, `-CompanyName`). Después inicia la tarea del Guardian para que la aplicación aparezca sin reiniciar. Registro: `%ProgramData%\Microsoft\IntuneManagementExtension\Logs\AtlasScreenShot-Install.log` |
 | `Uninstall-AtlasScreenShot.ps1` | Activa el modo de mantenimiento para que el Guardian no reinicie la aplicación, elimina las tareas del Guardian, cierra la aplicación, busca el código de producto en las claves de desinstalación del registro y ejecuta `msiexec /x /qn /norestart`. Después borra `HKLM\Software\AtlasScreenShot` |
-| `Detect-AtlasScreenShot.ps1` | Regla de detección. Comprueba que la aplicación esté instalada y, como mínimo, en `-MinVersion` (el valor predeterminado del script es 1.2.6, así que pasa `-MinVersion 1.2.7` si exiges la versión nueva) |
+| `Detect-AtlasScreenShot.ps1` | Regla de detección. Comprueba que la aplicación esté instalada y, como mínimo, en `-MinVersion` (1.2.7 de forma predeterminada. Intune ejecuta los scripts de detección sin parámetros: para aceptar instalaciones anteriores, cambia el valor predeterminado en el propio script) |
 
 > [!NOTE]
 > El script envoltorio pasa sus propios valores predeterminados en cada ejecución, de modo que anula las opciones recordadas por el MSI. Úsalo para la primera instalación o dale los mismos parámetros cada vez. Para actualizar, el actualizador silencioso (más abajo) o un simple `msiexec /i` conserva las opciones guardadas.
@@ -106,7 +106,7 @@ Qué hacen los scripts:
 Usa una remediación para comprobar el estado del parque de equipos y para actualizar los equipos que no llegan a GitHub con frecuencia, o para forzar una actualización ahora.
 
 1. **Dispositivos › Scripts y remediaciones › Remediaciones › Crear**.
-2. Script de detección: `Detect-AtlasScreenShotHealth.ps1`. Ejecuta `AtlasScreenShot.exe --status`, lee el JSON y comprueba la versión (`-MinVersion`, 1.2.6 de forma predeterminada).
+2. Script de detección: `Detect-AtlasScreenShotHealth.ps1`. Ejecuta `AtlasScreenShot.exe --status`, lee el JSON y comprueba la versión (`-MinVersion`, 1.2.7 de forma predeterminada).
 3. Script de remediación: `Remediate-AtlasScreenShot.ps1`. Ejecuta `AtlasScreenShot.exe --update --silent`, compara la versión antes y después, e inicia la tarea del Guardian.
 4. Ejecútalos con el host de PowerShell de **64 bits**, en el contexto **Sistema**.
 
