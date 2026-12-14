@@ -410,7 +410,7 @@
                                 Cursor="Hand" ToolTip="{l:T Home_DragDropHint}"
                                 PreviewMouseLeftButtonDown="RecentCard_MouseDown" MouseMove="RecentCard_MouseMove" Tag="{Binding}">
                           <StackPanel>
-                            <Border Height="106" CornerRadius="7" Background="#090E1A" ClipToBounds="True" Margin="0,0,0,7">
+                            <Border Height="106" CornerRadius="7" Background="{DynamicResource PreviewWell}" ClipToBounds="True" Margin="0,0,0,7">
                               <Image Source="{Binding Preview}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
                             </Border>
                             <DockPanel Margin="0,0,0,6">

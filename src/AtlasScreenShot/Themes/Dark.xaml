@@ -15,6 +15,8 @@
   <SolidColorBrush x:Key="CardBg" Color="#11141C"/>
   <SolidColorBrush x:Key="CardHoverBg" Color="#161A25"/>
   <SolidColorBrush x:Key="Subtle" Color="#0E1118"/>
+  <!-- Backdrop behind capture thumbnails (shows beside images of another aspect ratio) -->
+  <SolidColorBrush x:Key="PreviewWell" Color="#090E1A"/>
   <SolidColorBrush x:Key="InputBg" Color="#0A0C11"/>
   <SolidColorBrush x:Key="ButtonBg" Color="#171B26"/>
   <SolidColorBrush x:Key="ButtonHoverBg" Color="#202636"/>

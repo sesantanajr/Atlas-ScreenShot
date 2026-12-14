@@ -20,6 +20,7 @@ All notable changes to **Atlas ScreenShot** will be documented in this file.
 - The capture history keeps a small preview and the full image compressed (PNG) in memory. 24 captures of a 4K screen used about 800 MB of RAM for as long as the app ran.
 - Window capture mode: the highlight no longer stays on screen when no window is under the cursor; the pixel just past a window's right or bottom edge belongs to the window next to it; switching to Window mode highlights the window under the cursor at once.
 - The maximized main window no longer cuts about 8 px of content at the screen edges.
+- In the light theme, capture thumbnails in the history sit on a light backdrop instead of black bars.
 - Settings cards no longer use a drop shadow effect, which rendered all their text without ClearType.
 - The "Default capture mode" setting showed the delay hint; each setting has its own hint now. The System page was titled "Automatic Updates". Shorter label for "Keep the tray icon always visible".
 - The update status no longer says "SHA-256 verified" before anything is downloaded.
