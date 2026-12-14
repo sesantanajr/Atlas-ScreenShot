@@ -183,6 +183,11 @@ jobs:
             throw "MSI registry defaults mismatch!"
           }
 
+          # The setup registers the Guardian task with PowerShell; its exit code is ignored, so check the result
+          if (-not (Get-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Guardian' -ErrorAction SilentlyContinue)) {
+            throw "Guardian scheduled task was not registered by the MSI"
+          }
+
           # Test silent uninstall
           $uninstProc = Start-Process msiexec.exe -ArgumentList @('/x', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-uninstall.log') -Wait -PassThru
           if ($uninstProc.ExitCode -ne 0) {
@@ -191,6 +196,59 @@ jobs:
           }
           if (Test-Path $installedExe) { throw "Executable still present after uninstall!" }
           Write-Host "Self-contained MSI silent install, Intune detection, health script, defaults & clean uninstall PASSED!"
+
+      - name: In-app upgrade from the latest published release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Installed copies update themselves: a process named AtlasScreenShot.exe starts msiexec and (since 1.2.4)
+          # waits for it. The upgrade has to survive the previous version's own cleanup, which ends AtlasScreenShot.exe.
+          $work = Join-Path $env:RUNNER_TEMP 'upgrade'
+          New-Item -ItemType Directory -Force (Join-Path $work 'waiter') | Out-Null
+          $prev = (gh release view -R $env:GITHUB_REPOSITORY --json tagName --jq .tagName).TrimStart('v')
+          gh release download "v$prev" -R $env:GITHUB_REPOSITORY -p "Atlas-ScreenShot-$prev-x64.msi" -D $work
+          $prevMsi = Join-Path $work "Atlas-ScreenShot-$prev-x64.msi"
+          $newMsi = (Resolve-Path "dist/Atlas-ScreenShot-$env:VERSION-x64.msi").Path
+
+          $p = Start-Process msiexec.exe -ArgumentList @('/i', "`"$prevMsi`"", '/qn', '/norestart', '/l*v', 'msi-upgrade-prev.log') -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installing the published $prev failed with exit code $($p.ExitCode)" }
+
+          # Stand-in for the updater: same process name, starts msiexec as its child and waits for it
+          $src = 'using System;using System.Diagnostics;using System.IO;class P{static int Main(){string c=Environment.CommandLine.Trim();int i=c.StartsWith("\"")?c.IndexOf("\"",1,StringComparison.Ordinal)+1:c.IndexOf(" ",StringComparison.Ordinal);string rest=(i>0&&i<c.Length)?c.Substring(i).Trim():"";var psi=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"msiexec.exe"),rest){UseShellExecute=false,CreateNoWindow=true};using(var p=Process.Start(psi)){p.WaitForExit();return p.ExitCode;}}}''
+          Set-Content -Path (Join-Path $work 'waiter.cs') -Value $src
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$work\waiter\AtlasScreenShot.exe" (Join-Path $work 'waiter.cs')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not build the updater stand-in' }
+
+          $log = Join-Path (Get-Location) 'msi-upgrade.log'
+          $t0 = Get-Date
+          $w = Start-Process (Join-Path $work 'waiter\AtlasScreenShot.exe') -ArgumentList "/i `"$newMsi`" /qn /norestart /l*v `"$log`"" -PassThru
+          if (-not $w.WaitForExit(900000)) { throw 'The upgrade did not finish within 15 minutes' }
+          Write-Host "Updater stand-in exited with $($w.ExitCode) (the setup may end it on purpose)"
+
+          # The installation can go on in the Windows Installer service after its client ended: wait for its result
+          $deadline = (Get-Date).AddMinutes(10); $result = $null
+          while (-not $result -and (Get-Date) -lt $deadline) {
+            $result = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'MsiInstaller'; Id = 1033; StartTime = $t0 } -ErrorAction SilentlyContinue |
+              Where-Object { $_.Message -match [regex]::Escape("Product Version: $env:VERSION.") } | Select-Object -First 1
+            if (-not $result) { Start-Sleep -Seconds 3 }
+          }
+          $installed = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'Atlas ScreenShot')
+          Write-Host "MSI result: $(if ($result) { $result.Message -replace '\s+', ' ' } else { 'none' })"
+          Write-Host "Installed: $(($installed | ForEach-Object DisplayVersion) -join ', ')"
+          if (-not $result -or $result.Message -notmatch 'status: 0\.' -or $installed.Count -ne 1 -or $installed[0].DisplayVersion -ne $env:VERSION) {
+            Select-String -Path $log -Pattern 'Return value 3|Error |success or error status' -ErrorAction SilentlyContinue | Select-Object -Last 30 | ForEach-Object Line
+            throw "In-app upgrade from $prev to $env:VERSION failed"
+          }
+
+          $root = Get-ItemProperty 'HKLM:\Software\AtlasScreenShot' -ErrorAction SilentlyContinue
+          if ("$($root.MaintenanceMode)" -eq '1') { throw 'Maintenance flag left set after the upgrade' }
+          if (-not $root.LastSetupUtcTicks) { throw 'Setup marker (LastSetupUtcTicks) missing: the Guardian would not reopen the app' }
+          if (-not (Get-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Guardian' -ErrorAction SilentlyContinue)) { throw 'Guardian scheduled task missing after the upgrade' }
+
+          $u = Start-Process msiexec.exe -ArgumentList @('/x', "`"$newMsi`"", '/qn', '/norestart', '/l*v', 'msi-upgrade-uninstall.log') -Wait -PassThru
+          if ($u.ExitCode -ne 0) { throw "Uninstall after the upgrade test failed with exit code $($u.ExitCode)" }
+          Write-Host "In-app upgrade from $prev to $env:VERSION PASSED"
 
       - name: Package release bundles & SHA256SUMS
         shell: pwsh

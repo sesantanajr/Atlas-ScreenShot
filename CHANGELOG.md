@@ -2,6 +2,16 @@
 
 All notable changes to **Atlas ScreenShot** will be documented in this file.
 
+## [1.2.5] - 2026-12-13
+### Fixed — Installer and updates
+- **Guardian scheduled task is registered again.** MSI formatting removed the braces of a PowerShell block that contained `[INSTALLFOLDER]`, so the command failed (its exit code was ignored) and `\AtlasScreenShot\AtlasScreenShot-Guardian` was never created. The command no longer puts properties inside braces and CI now fails if the task is missing.
+- **The app comes back by itself after an update.** The setup closes the app to replace it; it now leaves a marker that the Guardian task (every minute, per user) uses to reopen the app once, in the background, for users who start it with Windows. It also ends the update's maintenance window, which could otherwise keep a protected app closed for up to 30 minutes.
+- The setup no longer ends the whole process tree of `AtlasScreenShot.exe` (`taskkill /T`): programs opened from the app stay open; only `AtlasScreenShot.exe` and `AtlasGuardian.exe` are closed.
+
+### CI
+- New **in-app upgrade test**: installs the latest published release, then upgrades to the new build from a process named `AtlasScreenShot.exe` that starts `msiexec` and waits for it (as the updater does), and checks the installed version, the Guardian task and the setup marker.
+- Interface captures show the real build version.
+
 ## [1.2.4] - 2026-12-13
 ### Fixed — Stability
 - **Guardian spawn loop:** the app and `AtlasGuardian.exe` disagreed about when the Guardian is required, so with *ManagedTray* (UI or `ProtectionProfile=1`), `PreventUserExit=1` + `EnableWatchdogGuardian=0`, or *Maximum resilience* chosen in the UI of an MSI install, the app kept respawning a Guardian that exited at once (2–5 processes per second). Both executables now share one rule (`src/Shared/ProtectionPolicyResolver.cs`); the Guardian exits with code `3` when it is not needed and the app does not respawn it.

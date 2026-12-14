@@ -17,6 +17,9 @@ namespace Atlas.Guardian
         private const string DefaultsRegPath = @"Software\AtlasScreenShot\Defaults";
         private const string MaintenanceRegPath = @"Software\AtlasScreenShot";
         private const string MaintenanceUntilValue = "MaintenanceUntilUtcTicks";
+        // HKLM value the MSI writes when an install/upgrade/repair finishes, and the per-user (HKCU) copy once handled.
+        private const string SetupMarkerValue = "LastSetupUtcTicks";
+        private const string SetupSeenValue = "LastSetupSeenUtcTicks";
 
         private const int SM_SHUTTINGDOWN = 0x2000;
         private const uint DACL_SECURITY_INFORMATION = 0x00000004;
@@ -122,12 +125,16 @@ namespace Atlas.Guardian
 
                 try
                 {
+                    // The setup closes the app to replace it; right after it finishes, bring the app back once
+                    // (the scheduled task runs this every minute) instead of leaving it closed until the next logon.
+                    bool afterSetup = TryConsumeSetupMarker();
+
                     EvaluatePolicyState(out bool guardianRequired, out bool hardenDacl, out bool machineEnforced, out bool startAtLogon);
 
-                    if (isAtLogon && startAtLogon && !guardianRequired && !IsShutdownAuthorized(machineEnforced))
+                    if ((isAtLogon || afterSetup) && startAtLogon && !guardianRequired && !IsShutdownAuthorized(machineEnforced))
                     {
                         if (!IsMutexActivelyOwnedByAnotherProcess(primaryMutexName))
-                            StartDetachedProcess(targetExe, "--background");
+                            StartDetachedProcess(targetExe, afterSetup ? "--background --after-update" : "--background");
                         return 0;
                     }
 
@@ -304,6 +311,39 @@ namespace Atlas.Guardian
             catch
             {
                 return -1;
+            }
+        }
+
+        /// <summary>
+        /// True once per finished MSI setup (per user) when it happened recently. Also ends the updater's own
+        /// maintenance window: it was opened for the installation, and left in place it would keep a protected app
+        /// closed for its full length after the update.
+        /// </summary>
+        private static bool TryConsumeSetupMarker()
+        {
+            try
+            {
+                long setupTicks;
+                using (var hklm = Registry.LocalMachine.OpenSubKey(MaintenanceRegPath))
+                {
+                    if (!long.TryParse(hklm?.GetValue(SetupMarkerValue)?.ToString()?.Trim(), out setupTicks)) return false;
+                }
+
+                using (var hkcu = Registry.CurrentUser.CreateSubKey(MaintenanceRegPath))
+                {
+                    if (hkcu == null) return false;
+                    long.TryParse(hkcu.GetValue(SetupSeenValue)?.ToString()?.Trim(), out long seenTicks);
+                    if (setupTicks <= seenTicks) return false;
+                    hkcu.SetValue(SetupSeenValue, setupTicks.ToString(), RegistryValueKind.String);
+                    hkcu.DeleteValue(MaintenanceUntilValue, throwOnMissingValue: false);
+                }
+
+                // A user who logs on much later is covered by the normal start at logon.
+                return DateTime.UtcNow.Ticks - setupTicks < TimeSpan.FromHours(12).Ticks;
+            }
+            catch
+            {
+                return false;
             }
         }
 

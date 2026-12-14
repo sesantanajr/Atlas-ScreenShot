@@ -125,7 +125,7 @@ namespace Atlas.ScreenShot
                 dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(255, 189, 46)), null, new Point(39, 25), 3.5, 3.5);
                 dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(39, 201, 63)), null, new Point(50, 25), 3.5, 3.5);
                 DrawDemoText(dc, label, 28, 46, 12.5, Colors.White, FontWeights.SemiBold);
-                DrawDemoText(dc, "Atlas ScreenShot v1.2.3", 28, 66, 10.5, Color.FromRgb(148, 163, 184), FontWeights.Normal);
+                DrawDemoText(dc, $"Atlas ScreenShot v{App.AppVersion}", 28, 66, 10.5, Color.FromRgb(148, 163, 184), FontWeights.Normal);
             }
             var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
             rtb.Render(dv);
@@ -253,7 +253,7 @@ namespace Atlas.ScreenShot
                 padding: 36,
                 showHeader: true,
                 demoItems: demoItems,
-                ocrSample: "Atlas ScreenShot v1.2.3\nAtlasGuardian.exe + Fn+Print (Win+Shift+S)\n50 Políticas ADMX/ADML · DLP & Bandeja Sempre Visível");
+                ocrSample: $"Atlas ScreenShot v{App.AppVersion}\nAtlasGuardian.exe + Fn+Print (Win+Shift+S)\n50 Políticas ADMX/ADML · DLP & Bandeja Sempre Visível");
 
             editor.Show();
             editor.UpdateLayout();
@@ -274,7 +274,7 @@ namespace Atlas.ScreenShot
             {
                 dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(248, 250, 252)), null, new Rect(0, 0, w, h));
                 dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(15, 23, 42)), null, new Rect(0, 0, w, 44));
-                DrawDemoText(dc, "Atlas ScreenShot 1.2.3  ·  Estação Desktop / Notebook / Intune", 20, 13, 13.5, Colors.White, FontWeights.SemiBold);
+                DrawDemoText(dc, $"Atlas ScreenShot {App.AppVersion}  ·  Estação Desktop / Notebook / Intune", 20, 13, 13.5, Colors.White, FontWeights.SemiBold);
 
                 DrawDemoText(dc, "Captura Concisa + Blindagem AtlasGuardian & ADMX", 24, 62, 16, Color.FromRgb(15, 23, 42), FontWeights.Bold);
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(203, 213, 225)), 1), new Rect(24, 96, w - 48, 66), 8, 8);
@@ -282,7 +282,7 @@ namespace Atlas.ScreenShot
                 DrawDemoText(dc, "Funciona sobre gpedit.msc, regedit, notebooks modernos e recarrega ADMX ao vivo.", 48, 132, 11.5, Color.FromRgb(71, 85, 105), FontWeights.Normal);
 
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(203, 213, 225)), 1), new Rect(24, 180, w - 48, 134), 8, 8);
-                DrawDemoText(dc, "Destaques v1.2.3", 42, 194, 13.5, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
+                DrawDemoText(dc, $"Destaques v{App.AppVersion}", 42, 194, 13.5, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
                 DrawDemoText(dc, "• AtlasGuardian.exe desacoplado (~150ms) + Bandeja Imune a Ícones Ocultos\n• Hub Minimalista 960×620 + 8 alças + Repetir Última Área (Ctrl+Shift+R)\n• OCR Direto da Tela (Ctrl+Shift+O) + Leitor QR offline sem popups bloqueantes\n• 50 Políticas ADMX/ADML: Perfis de Proteção, Modo Kiosk e DLP (Somente Clipboard)", 42, 220, 11.5, Color.FromRgb(51, 65, 85), FontWeights.Normal);
             }
             var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
@@ -421,7 +421,7 @@ namespace Atlas.ScreenShot
                 dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(248, 250, 252)), new Pen(new SolidColorBrush(Color.FromRgb(203, 213, 225)), 1), winRect, 12, 12);
 
                 dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(15, 23, 42)), null, new Rect(44, 42, 932, 48), 12, 12);
-                DrawDemoText(dc, "Atlas Cloud Studio  ·  Projetos > Arquitetura > Release 1.2.3", 68, 57, 14, Colors.White, FontWeights.SemiBold);
+                DrawDemoText(dc, $"Atlas Cloud Studio  ·  Projetos > Arquitetura > Release {App.AppVersion}", 68, 57, 14, Colors.White, FontWeights.SemiBold);
                 DrawDemoText(dc, "API Token: sk_live_8a365f40_xxxx_4e2b_j365", 614, 59, 12.5, Color.FromRgb(148, 163, 184), FontWeights.Normal);
 
                 dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(241, 245, 249)), null, new Rect(44, 90, 178, 492));
@@ -432,11 +432,11 @@ namespace Atlas.ScreenShot
                     DrawDemoText(dc, navs[i], 68, 119 + i * 38, 13, i == 3 ? Color.FromRgb(29, 78, 216) : Color.FromRgb(51, 65, 85), i == 3 ? FontWeights.SemiBold : FontWeights.Normal);
                 }
 
-                DrawDemoText(dc, "Atlas ScreenShot 1.2.3 — Hub Minimalista, AtlasGuardian & Governança ADMX", 248, 110, 18, Color.FromRgb(15, 23, 42), FontWeights.Bold);
+                DrawDemoText(dc, $"Atlas ScreenShot {App.AppVersion} — Hub Minimalista, AtlasGuardian & Governança ADMX", 248, 110, 18, Color.FromRgb(15, 23, 42), FontWeights.Bold);
                 DrawDemoText(dc, "Motor Híbrido PrintScreen (Desktop, Notebook Fn+Print e UIPI), OCR Direto e 50 Políticas ADMX", 248, 138, 12.5, Color.FromRgb(100, 116, 139), FontWeights.Normal);
 
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(248, 178, 694, 88), 10, 10);
-                DrawDemoText(dc, "Pacote: Atlas-ScreenShot-1.2.3-x64.msi  (Self-Contained .NET 8 · AtlasGuardian · SkiaSharp)", 268, 194, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
+                DrawDemoText(dc, $"Pacote: Atlas-ScreenShot-{App.AppVersion}-x64.msi  (Self-Contained .NET 8 · AtlasGuardian · SkiaSharp)", 268, 194, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
                 DrawDemoText(dc, "AtlasGuardian.exe desacoplado · Bandeja sempre visível · 50 Políticas ADMX + Modo DLP/Kiosk", 268, 224, 12, Color.FromRgb(71, 85, 105), FontWeights.Normal);
 
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(248, 286, 434, 194), 10, 10);

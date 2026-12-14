@@ -4,17 +4,17 @@
 
 > [Início da Wiki](Inicio-PT) › **Capítulo 5: Implantação Corporativa (Intune e 50 ADMX)**
 
-# 5. Implantação Corporativa — Microsoft Intune, Resiliência Guardian, DLP e 50 Políticas ADMX (`v1.2.3`)
+# 5. Implantação Corporativa — Microsoft Intune, Resiliência Guardian, DLP e 50 Políticas ADMX (`v1.2.5`)
 
-O Atlas ScreenShot **v1.2.3** foi arquitetado para governança corporativa de ponta no Windows 10 e Windows 11 — entregando **MSI autossuficiente compatível com WDAC/AppLocker** (`C:\Program Files\Atlas ScreenShot\`), **guardião dedicado `AtlasGuardian.exe`** (`CREATE_BREAKAWAY_FROM_JOB` + Tarefa Agendada automática `\AtlasScreenShot\AtlasScreenShot-Guardian` com recuperação em `~150 ms`), **visibilidade permanente na bandeja (`AlwaysShowTrayIcon`)**, **50 políticas ADMX/ADML trilíngues (`revision="1.23"`)** com recarga ao vivo a cada 5s, modo Quiosque (`PolicyEnforcementMode = 2`), DLP Somente Área de Transferência (`DisableSaveToDisk`) e interceptação `Fn+Print` (`InterceptWinShiftS`) para notebooks modernos.
+O Atlas ScreenShot **v1.2.5** foi arquitetado para governança corporativa de ponta no Windows 10 e Windows 11 — entregando **MSI autossuficiente compatível com WDAC/AppLocker** (`C:\Program Files\Atlas ScreenShot\`), **guardião dedicado `AtlasGuardian.exe`** (`CREATE_BREAKAWAY_FROM_JOB` + Tarefa Agendada automática `\AtlasScreenShot\AtlasScreenShot-Guardian` com recuperação em `~150 ms`), **visibilidade permanente na bandeja (`AlwaysShowTrayIcon`)**, **50 políticas ADMX/ADML trilíngues (`revision="1.23"`)** com recarga ao vivo a cada 5s, modo Quiosque (`PolicyEnforcementMode = 2`), DLP Somente Área de Transferência (`DisableSaveToDisk`) e interceptação `Fn+Print` (`InterceptWinShiftS`) para notebooks modernos.
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-x64.msi">
-    <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-pt-BR.svg" alt="Baixar MSI 1.2.3" height="54">
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-x64.msi">
+    <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-pt-BR.svg" alt="Baixar MSI 1.2.5" height="54">
   </a>
   &nbsp;&nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip">
-    <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-pt-BR.svg" alt="Baixar ADMX 1.2.3 (50 Políticas ZIP)" height="54">
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip">
+    <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-pt-BR.svg" alt="Baixar ADMX 1.2.5 (50 Políticas ZIP)" height="54">
   </a>
 </p>
 
@@ -26,7 +26,7 @@ O Atlas ScreenShot **v1.2.3** foi arquitetado para governança corporativa de po
 
 ## 1. Implantação via Intune LOB MSI (Mais Rápida)
 
-1. Baixe **[`Atlas-ScreenShot-1.2.3-x64.msi`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-x64.msi)** e **[`Atlas-ScreenShot-1.2.3-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip)**.
+1. Baixe **[`Atlas-ScreenShot-1.2.5-x64.msi`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-x64.msi)** e **[`Atlas-ScreenShot-1.2.5-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip)**.
 2. No **Microsoft Intune admin center**, acesse **Apps › Windows › Add › Line-of-business app**.
 3. Suba o `.msi` e informe as propriedades corporativas desejadas (incluindo perfil de proteção, `Fn+Print`, bandeja visível e marca opcional):
    ```text
@@ -34,7 +34,7 @@ O Atlas ScreenShot **v1.2.3** foi arquitetado para governança corporativa de po
    ```
 4. Atribua aos grupos de dispositivos ou usuários.
 
-### Matriz de Propriedades Públicas MSI (`v1.2.3` — 23 Propriedades)
+### Matriz de Propriedades Públicas MSI (`v1.2.5` — 23 Propriedades)
 
 | Propriedade | Padrão | Valores Aceitos |
 | --- | --- | --- |
@@ -64,19 +64,19 @@ O Atlas ScreenShot **v1.2.3** foi arquitetado para governança corporativa de po
 
 ---
 
-## 2. Governança, Resiliência e os 50 Modelos ADMX / ADML (`v1.2.3`)
+## 2. Governança, Resiliência e os 50 Modelos ADMX / ADML (`v1.2.5`)
 
-Baixe **[`Atlas-ScreenShot-1.2.3-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip)** (ou copie diretamente de `C:\Program Files\Atlas ScreenShot\Policies\`).
+Baixe **[`Atlas-ScreenShot-1.2.5-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip)** (ou copie diretamente de `C:\Program Files\Atlas ScreenShot\Policies\`).
 
 - **Microsoft Intune:** **Devices › Manage devices › Configuration › Import ADMX › Import** → envie `AtlasScreenShot.admx` (`revision="1.23"`, 100% compatível com o validador XSD do Intune) e `en-US\AtlasScreenShot.adml` (além de `pt-BR` / `es-ES`). Em seguida crie um perfil **Templates › Imported Administrative templates**.
 - **GPO Active Directory:** copie para `\\<domínio>\SYSVOL\<domínio>\Policies\PolicyDefinitions\`.
 - **Recarga ao vivo (5 segundos):** alterações aplicadas via `gpupdate /force` ou Microsoft Intune entram em vigor automaticamente em até **5 segundos** (inclusive reversão imediata de DACL, atalhos e visibilidade da bandeja).
 
-### Destaques das 50 Políticas ADMX na `v1.2.3`
+### Destaques das 50 Políticas ADMX na `v1.2.5`
 - **Resiliência Dupla & Anti-Encerramento (`Pol_ProtectionProfile` = `2`):** ativa simultaneamente `PreventUserExit`, o processo guardião independente **`AtlasGuardian.exe`** (desanexado via `CREATE_BREAKAWAY_FROM_JOB` para sobreviver ao *"Finalizar árvore de processos"* do Gerenciador de Tarefas do Windows 11 e relançar o app em `~150 ms`), a Tarefa Agendada de logon `\AtlasScreenShot\AtlasScreenShot-Guardian` e o endurecimento reversível de DACL.
 - **Ícone Permanente na Bandeja (`Pol_AlwaysShowTrayIcon`):** promove automaticamente o ícone na barra de tarefas do Windows 11 (`HKCU\Control Panel\NotifyIconSettings\...\IsPromoted = 1`) e monitora `TaskbarCreated` em janela top-level para nunca sumir nos ícones ocultos.
 - **PrintScreen Forçado & Notebooks `Fn+Print` (`Pol_ForcePrintScreenKey` + `Pol_InterceptWinShiftS` + `Pol_LockHotkeys`):** força a captura na tecla `PrintScreen`, intercepta `Win+Shift+S` disparado por firmwares de notebooks modernos ao pressionar `Fn+Print` e trava os 12 atalhos globais contra edição.
-- **DLP e Estilo Padrão (`v1.2.3`):** `Pol_DisableSaveToDisk` (modo Somente Clipboard sem gravação em disco), `Pol_DisableQrScanner`, `Pol_JpegQuality` (`50–100%`), `Pol_DefaultAnnotationStyle` (cor `#RRGGBB`, espessura `S/M/L` e Beauty Frame padrão) e `Pol_PrivacyRedactionDefaults` (intensidade do desfoque Gaussiano e opacidade do esmaecimento).
+- **DLP e Estilo Padrão (`v1.2.5`):** `Pol_DisableSaveToDisk` (modo Somente Clipboard sem gravação em disco), `Pol_DisableQrScanner`, `Pol_JpegQuality` (`50–100%`), `Pol_DefaultAnnotationStyle` (cor `#RRGGBB`, espessura `S/M/L` e Beauty Frame padrão) e `Pol_PrivacyRedactionDefaults` (intensidade do desfoque Gaussiano e opacidade do esmaecimento).
 - **Personalização de Marca (`Cat_EnterpriseBranding`):** `Pol_CompanyBranding` (`CompanyName`, `CustomAppSubtitle`, `CustomLogoPath`, `CustomTrayIconPath`, `CustomTrayTooltip`), `Pol_CompanySupportLink` e `Pol_HideUpdateSettings` / `Pol_HideAboutSection`.
 
 ```mermaid
@@ -93,7 +93,7 @@ flowchart LR
 
 ## 3. Proactive Remediations e Automação por CLI
 
-Scripts prontos em `packaging/intune/` e no pacote **`Atlas-ScreenShot-1.2.3-admx-policies.zip`**:
+Scripts prontos em `packaging/intune/` e no pacote **`Atlas-ScreenShot-1.2.5-admx-policies.zip`**:
 - **`Detect-AtlasScreenShotHealth.ps1`:** consulta `AtlasScreenShot.exe --status` (JSON completo com estado do `AtlasGuardian`, motor de atalhos, DLP e versão mínima).
 - **`Remediate-AtlasScreenShot.ps1`:** dispara `AtlasScreenShot.exe --update --silent` em contexto `SYSTEM` (atualização silenciosa HTTPS + SHA-256).
 - **`Register-AtlasGuardianScheduledTask.ps1`:** registra/repara a Tarefa Agendada `\AtlasScreenShot\AtlasScreenShot-Guardian` apontando para `AtlasGuardian.exe` com `RestartOnFailure`.

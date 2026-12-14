@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <?ifndef Version?>
-  <?define Version = "1.2.4"?>
+  <?define Version = "1.2.5"?>
 <?endif?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
@@ -80,7 +80,7 @@
 
     <CustomAction Id="ForceStopRunningInstances"
                   Directory="INSTALLFOLDER"
-                  ExeCommand="&quot;[System64Folder]taskkill.exe&quot; /F /IM AtlasGuardian.exe /IM AtlasScreenShot.exe /T"
+                  ExeCommand="&quot;[System64Folder]taskkill.exe&quot; /F /IM AtlasGuardian.exe /IM AtlasScreenShot.exe"
                   Execute="deferred"
                   Impersonate="no"
                   Return="ignore" />
@@ -88,14 +88,16 @@
     <!-- Elevated SYSTEM registration of OS Scheduled Task Guardian (universal SID S-1-5-32-545 = BUILTIN\Users on all Windows languages) -->
     <CustomAction Id="ClearMaintenanceFlag"
                   Directory="INSTALLFOLDER"
-                  ExeCommand='"[System64Folder]WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -Command "Remove-ItemProperty -Path HKLM:\Software\AtlasScreenShot -Name MaintenanceMode -ErrorAction SilentlyContinue"'
+                  ExeCommand='"[System64Folder]WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -Command "Remove-ItemProperty -Path HKLM:\Software\AtlasScreenShot -Name MaintenanceMode -ErrorAction SilentlyContinue; if (-not (Test-Path HKLM:\Software\AtlasScreenShot)) { New-Item -Path HKLM:\Software\AtlasScreenShot | Out-Null }; Set-ItemProperty -Path HKLM:\Software\AtlasScreenShot -Name LastSetupUtcTicks -Value ((Get-Date).ToUniversalTime().Ticks.ToString())"'
                   Execute="deferred"
                   Impersonate="no"
                   Return="ignore" />
 
+    <!-- MSI formatting drops the braces of a {...} block that contains a [Property], which used to break this
+         PowerShell (the task was never registered): keep [Property] references outside braces in these commands. -->
     <CustomAction Id="RegisterGuardianScheduledTask"
                   Directory="INSTALLFOLDER"
-                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;$exe = '[INSTALLFOLDER]AtlasGuardian.exe'; if (-not (Test-Path $exe)) { $exe = '[INSTALLFOLDER]AtlasScreenShot.exe' }; if (Test-Path $exe) { $a = New-ScheduledTaskAction -Execute $exe -Argument '--ensure-running'; $t1 = New-ScheduledTaskTrigger -AtLogOn; $t2 = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration (New-TimeSpan -Days 3650); $p = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited; $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -MultipleInstances IgnoreNew -StartWhenAvailable; Register-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Guardian' -Action $a -Trigger $t1,$t2 -Principal $p -Settings $s -Force | Out-Null }&quot;"
+                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;$dir = '[INSTALLFOLDER]'; $exe = Join-Path $dir 'AtlasGuardian.exe'; if (-not (Test-Path $exe)) { $exe = Join-Path $dir 'AtlasScreenShot.exe' }; if (Test-Path $exe) { $a = New-ScheduledTaskAction -Execute $exe -Argument '--ensure-running'; $t1 = New-ScheduledTaskTrigger -AtLogOn; $t2 = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration (New-TimeSpan -Days 3650); $p = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited; $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -MultipleInstances IgnoreNew -StartWhenAvailable; Register-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Guardian' -Action $a -Trigger $t1,$t2 -Principal $p -Settings $s -Force | Out-Null }&quot;"
                   Execute="deferred"
                   Impersonate="no"
                   Return="ignore" />

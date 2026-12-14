@@ -32,8 +32,8 @@
 ---
 
 ### Downloads & Links
-- [Download MSI v1.2.3 (64 MB)](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-x64.msi)
-- [Download 50 ADMX Policies (ZIP)](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip)
+- [Download MSI v1.2.5 (64 MB)](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-x64.msi)
+- [Download 50 ADMX Policies (ZIP)](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip)
 - [All Release Assets](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest)
 - [Repository README](https://github.com/sesantanajr/Atlas-ScreenShot)
 - [Changelog](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/CHANGELOG.md)

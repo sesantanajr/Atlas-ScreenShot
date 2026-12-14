@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-x64.msi"><img src="docs/assets/download-msi-pt-BR.svg" alt="Baixar Atlas ScreenShot 1.2.3 — MSI Windows x64" width="272"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-x64.msi"><img src="docs/assets/download-msi-pt-BR.svg" alt="Baixar Atlas ScreenShot 1.2.5 — MSI Windows x64" width="272"></a>
   &nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip"><img src="docs/assets/download-admx-pt-BR.svg" alt="Baixar Pacote ADMX/ADML 1.2.3 — 50 Políticas Microsoft Intune e GPO" width="265"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip"><img src="docs/assets/download-admx-pt-BR.svg" alt="Baixar Pacote ADMX/ADML 1.2.5 — 50 Políticas Microsoft Intune e GPO" width="265"></a>
   &nbsp;
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Inicio-PT"><img src="docs/assets/open-wiki-pt-BR.svg" alt="Abrir Wiki e Manual de Uso do Atlas ScreenShot" width="258"></a>
 </p>
@@ -20,10 +20,10 @@
 <p align="center">
   <a href="#explore-os-recursos">Explorar Recursos</a> ·
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Inicio-PT"><b>Wiki e Manual de Uso</b></a> ·
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip"><b>Baixar ADMX/ADML (ZIP)</b></a> ·
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip"><b>Baixar ADMX/ADML (ZIP)</b></a> ·
   <a href="#como-usar-e-atalhos">Atalhos</a> ·
   <a href="#implantacao-no-microsoft-intune">Microsoft Intune e 50 ADMX</a> ·
-  <a href="CHANGELOG.md">Notas da Versão (v1.2.3)</a>
+  <a href="CHANGELOG.md">Notas da Versão (v1.2.5)</a>
 </p>
 
 <p align="center">
@@ -36,14 +36,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/metrics-pt-BR.svg" alt="Principais Indicadores do Atlas ScreenShot v1.2.3" width="100%">
+  <img src="docs/assets/metrics-pt-BR.svg" alt="Principais Indicadores do Atlas ScreenShot v1.2.5" width="100%">
 </p>
 
 ---
 
 ## Projetado para agilidade no dia a dia, notebooks e governança corporativa
 
-O **Atlas ScreenShot v1.2.3** apresenta um **Hub de Comando Minimalista (`960×620`)** para **uso pessoal e corporativo**, aliado a um **Motor Híbrido `Win32 RegisterHotKey` + Thread Dedicada `WH_KEYBOARD_LL`** ultraestável, **blindagem anti-encerramento real via `AtlasGuardian.exe` desacoplado (~150ms)** e **ícone permanente na bandeja (imune aos ícones ocultos)**. Pressione `PrintScreen` (ou `Fn+Print` / `Win+Shift+S` de firmware em notebooks modernos, inclusive sobre janelas de Administrador), ajuste o recorte pelas **8 alças interativas**, repita a **Última Área (`Ctrl+Shift+R`)**, extraia textos via OCR (`Ctrl+Shift+O`) ou governe toda a frota por **50 políticas ADMX/ADML com recarga ao vivo, Modo Kiosk e DLP**.
+O **Atlas ScreenShot v1.2.5** apresenta um **Hub de Comando Minimalista (`960×620`)** para **uso pessoal e corporativo**, aliado a um **Motor Híbrido `Win32 RegisterHotKey` + Thread Dedicada `WH_KEYBOARD_LL`** ultraestável, **blindagem anti-encerramento real via `AtlasGuardian.exe` desacoplado (~150ms)** e **ícone permanente na bandeja (imune aos ícones ocultos)**. Pressione `PrintScreen` (ou `Fn+Print` / `Win+Shift+S` de firmware em notebooks modernos, inclusive sobre janelas de Administrador), ajuste o recorte pelas **8 alças interativas**, repita a **Última Área (`Ctrl+Shift+R`)**, extraia textos via OCR (`Ctrl+Shift+O`) ou governe toda a frota por **50 políticas ADMX/ADML com recarga ao vivo, Modo Kiosk e DLP**.
 
 | PrintScreen Híbrido e Notebooks (`Fn+Print`) | Hub Minimalista e Atlas Studio | Blindagem `AtlasGuardian` e Governança (50 ADMX) |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ O **Atlas ScreenShot v1.2.3** apresenta um **Hub de Comando Minimalista (`960×6
 <a id="explore-os-recursos"></a>
 ## Explore a experiência
 
-Todas as capturas abaixo são geradas automaticamente pelo executável Windows `v1.2.3` durante o CI. Clique em qualquer imagem para ampliar.
+Todas as capturas abaixo são geradas automaticamente pelo executável Windows `v1.2.5` durante o CI. Clique em qualquer imagem para ampliar.
 
 ### 01 · Novo Hub Minimalista de Comando (Escuro e Claro)
 
@@ -105,7 +105,7 @@ Projetado para nunca falhar em desktops, notebooks compactos ou estações corpo
 
 ### 05 · Personalização Corporativa via ADMX/ADML, Governança e Assistente
 
-Empresas podem personalizar, blindar e padronizar o Atlas ScreenShot via **50 políticas ADMX/ADML (`v1.2.3`) com recarga ao vivo a cada 5s** (sem reiniciar o PC): exiba o nome e logotipo da organização no cabeçalho, botão **Suporte TI / Helpdesk** em 1 clique, token `{company}` em arquivos e marcas d'água, resiliência anti-encerramento **`AtlasGuardian.exe`**, **Modo Quiosque (`EnforcedLockedUi`)**, **DLP Somente Clipboard (`DisableSaveToDisk`)** e ocultação do card de updates quando gerenciado pelo Intune.
+Empresas podem personalizar, blindar e padronizar o Atlas ScreenShot via **50 políticas ADMX/ADML (`v1.2.5`) com recarga ao vivo a cada 5s** (sem reiniciar o PC): exiba o nome e logotipo da organização no cabeçalho, botão **Suporte TI / Helpdesk** em 1 clique, token `{company}` em arquivos e marcas d'água, resiliência anti-encerramento **`AtlasGuardian.exe`**, **Modo Quiosque (`EnforcedLockedUi`)**, **DLP Somente Clipboard (`DisableSaveToDisk`)** e ocultação do card de updates quando gerenciado pelo Intune.
 
 <table>
   <tr>
@@ -115,7 +115,7 @@ Empresas podem personalizar, blindar e padronizar o Atlas ScreenShot via **50 po
 </table>
 
 <details>
-<summary><b>Ver Assistente de Instalação Interativo (v1.2.3)</b></summary>
+<summary><b>Ver Assistente de Instalação Interativo (v1.2.5)</b></summary>
 <br>
 <a href="docs/screenshots/installer-wizard.png"><img src="docs/screenshots/installer-wizard.png" alt="Conclusão do assistente de instalação" width="620"></a>
 </details>
@@ -125,7 +125,7 @@ Empresas podem personalizar, blindar e padronizar o Atlas ScreenShot via **50 po
 <a id="como-usar-e-atalhos"></a>
 ## Comece em três passos e atalhos essenciais
 
-1. **Instale:** Clique em **Baixar MSI 1.2.3** acima e conclua o assistente (ou extraia o ZIP portátil).
+1. **Instale:** Clique em **Baixar MSI 1.2.5** acima e conclua o assistente (ou extraia o ZIP portátil).
 2. **Capture ou Extraia Texto:** Pressione **`PrintScreen`** (`Fn+Print` em notebooks) para capturar ou **`Ctrl+Shift+O`** para arrastar sobre qualquer texto na tela e copiá-lo automaticamente via OCR offline.
 3. **Entregue:** Anote (`A`, `R`, `B`, `S`), segure **`Ctrl`** ao soltar para cópia direta em 1 passo, pressione **`Enter`** para copiar, **`Ctrl+S`** para salvar ou arraste miniaturas direto para Teams, Slack ou E-mail.
 
@@ -163,10 +163,10 @@ flowchart LR
 
 ```powershell
 # Instalação silenciosa via MSI com Blindagem AtlasGuardian e Personalização Corporativa (Intune LOB / Win32 / SCCM)
-msiexec /i Atlas-ScreenShot-1.2.3-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 FORCEPRINTSCREEN=1 INTERCEPTWINSHIFTS=1 ALWAYSSHOWTRAY=1 PROTECTIONPROFILE=2 DEFAULTLANG=pt-BR THEME=Dark ACCENT=4F6BF6 WORKFLOW=Annotate COMPANYNAME="Contoso Enterprise" SUPPORTLABEL="Suporte TI" SUPPORTURL="https://suporte.contoso.com" ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1 PROTECTDACL=1
+msiexec /i Atlas-ScreenShot-1.2.5-x64.msi /qn /norestart AUTOSTART=1 REPLACEPRINTSCREEN=1 FORCEPRINTSCREEN=1 INTERCEPTWINSHIFTS=1 ALWAYSSHOWTRAY=1 PROTECTIONPROFILE=2 DEFAULTLANG=pt-BR THEME=Dark ACCENT=4F6BF6 WORKFLOW=Annotate COMPANYNAME="Contoso Enterprise" SUPPORTLABEL="Suporte TI" SUPPORTURL="https://suporte.contoso.com" ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall PREVENTEXIT=1 ENABLEWATCHDOG=1 PROTECTDACL=1
 
 # Atualização rápida interativa com barra de progresso
-msiexec /i Atlas-ScreenShot-1.2.3-x64.msi /passive /norestart
+msiexec /i Atlas-ScreenShot-1.2.5-x64.msi /passive /norestart
 
 # Atualização silenciosa SHA-256 e diagnóstico JSON (Intune Proactive Remediations)
 AtlasScreenShot.exe --update --silent
@@ -175,9 +175,9 @@ AtlasScreenShot.exe --status
 
 | Canal de Implantação | Arquivos e Uso |
 | --- | --- |
-| **Intune LOB (MSI)** | Suba [`Atlas-ScreenShot-1.2.3-x64.msi`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-x64.msi) com propriedades silenciosas (`AUTOSTART`, `REPLACEPRINTSCREEN`, `FORCEPRINTSCREEN`, `INTERCEPTWINSHIFTS`, `ALWAYSSHOWTRAY`, `PROTECTIONPROFILE`, `DISABLESAVETODISK`, `COMPANYNAME`, `SUPPORTURL`, `WORKFLOW`, `PREVENTEXIT`, `ENABLEWATCHDOG`, `PROTECTDACL`) |
+| **Intune LOB (MSI)** | Suba [`Atlas-ScreenShot-1.2.5-x64.msi`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-x64.msi) com propriedades silenciosas (`AUTOSTART`, `REPLACEPRINTSCREEN`, `FORCEPRINTSCREEN`, `INTERCEPTWINSHIFTS`, `ALWAYSSHOWTRAY`, `PROTECTIONPROFILE`, `DISABLESAVETODISK`, `COMPANYNAME`, `SUPPORTURL`, `WORKFLOW`, `PREVENTEXIT`, `ENABLEWATCHDOG`, `PROTECTDACL`) |
 | **Intune Win32 (`.intunewin`)** | Scripts prontos em [`packaging/intune/`](packaging/intune/) (`Install-AtlasScreenShot.ps1` com inicialização imediata na sessão ativa, `Uninstall-AtlasScreenShot.ps1`, `Detect-AtlasScreenShot.ps1`) |
-| **Intune Import ADMX / GPO** | **[Baixe `Atlas-ScreenShot-1.2.3-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip)** (ou acesse [`packaging/admx/`](packaging/admx/)) — **50 políticas com recarga ao vivo** (`en-US`, `pt-BR`, `es-ES`) cobrindo `Pol_ProtectionProfile`, Modo Kiosk (`EnforcedLockedUi`), DLP (`DisableSaveToDisk`), presets de PrintScreen/notebooks, estilo de anotação/blur e updates HTTPS |
+| **Intune Import ADMX / GPO** | **[Baixe `Atlas-ScreenShot-1.2.5-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip)** (ou acesse [`packaging/admx/`](packaging/admx/)) — **50 políticas com recarga ao vivo** (`en-US`, `pt-BR`, `es-ES`) cobrindo `Pol_ProtectionProfile`, Modo Kiosk (`EnforcedLockedUi`), DLP (`DisableSaveToDisk`), presets de PrintScreen/notebooks, estilo de anotação/blur e updates HTTPS |
 | **Proactive Remediations** | `Detect-AtlasScreenShotHealth.ps1` + `Remediate-AtlasScreenShot.ps1` + tarefa automática `AtlasGuardian.exe` (`Register-AtlasGuardianScheduledTask.ps1`) |
 
 ---
@@ -186,12 +186,12 @@ AtlasScreenShot.exe --status
 
 | Artefato (Download Direto) | Finalidade |
 | --- | --- |
-| **[`Atlas-ScreenShot-1.2.3-x64.msi`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-x64.msi)** (~64 MB) | Instalador x64 autossuficiente completo (`.NET 8 + AtlasGuardian.exe + SkiaSharp + ZXing + 50 ADMX/ADML`), compatível com WDAC/AppLocker |
-| **[`Atlas-ScreenShot-1.2.3-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip)** | Pacote com as **50 políticas ADMX/ADML (`v1.2.3`)** (`en-US`, `pt-BR`, `es-ES`) + scripts Intune e guias de implantação |
-| **[`Atlas-ScreenShot-1.2.3-portable-x64.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-portable-x64.zip)** (~76 MB) | Pacote portátil self-contained (`AtlasScreenShot.exe` + `AtlasGuardian.exe`) com autoinstalador (`--install`) |
-| **[`SHA256SUMS.txt`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/SHA256SUMS.txt)** | Manifesto criptográfico SHA-256 + atestado de proveniência GitHub (`gh attestation verify`) |
+| **[`Atlas-ScreenShot-1.2.5-x64.msi`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-x64.msi)** (~64 MB) | Instalador x64 autossuficiente completo (`.NET 8 + AtlasGuardian.exe + SkiaSharp + ZXing + 50 ADMX/ADML`), compatível com WDAC/AppLocker |
+| **[`Atlas-ScreenShot-1.2.5-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip)** | Pacote com as **50 políticas ADMX/ADML (`v1.2.5`)** (`en-US`, `pt-BR`, `es-ES`) + scripts Intune e guias de implantação |
+| **[`Atlas-ScreenShot-1.2.5-portable-x64.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-portable-x64.zip)** (~76 MB) | Pacote portátil self-contained (`AtlasScreenShot.exe` + `AtlasGuardian.exe`) com autoinstalador (`--install`) |
+| **[`SHA256SUMS.txt`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/SHA256SUMS.txt)** | Manifesto criptográfico SHA-256 + atestado de proveniência GitHub (`gh attestation verify`) |
 
-**Central de Documentação:** [Wiki e Manual Oficial](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Inicio-PT) · [Baixar Pacote ADMX (ZIP)](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip) · [Guia Microsoft Intune](docs/INTUNE-DEPLOYMENT.md) · [Referência das 50 Políticas ADMX](docs/GROUP-POLICY-ADMX.md) · [Changelog](CHANGELOG.md) · [Segurança](SECURITY.md) · [Assinatura de Código](CODE_SIGNING_POLICY.md)
+**Central de Documentação:** [Wiki e Manual Oficial](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Inicio-PT) · [Baixar Pacote ADMX (ZIP)](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip) · [Guia Microsoft Intune](docs/INTUNE-DEPLOYMENT.md) · [Referência das 50 Políticas ADMX](docs/GROUP-POLICY-ADMX.md) · [Changelog](CHANGELOG.md) · [Segurança](SECURITY.md) · [Assinatura de Código](CODE_SIGNING_POLICY.md)
 
 ---
 

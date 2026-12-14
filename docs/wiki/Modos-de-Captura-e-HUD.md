@@ -49,7 +49,7 @@ Ao pressionar **`PrintScreen`**, toda a área de trabalho é congelada em resolu
 - **Guias de Alinhamento Tracejadas:** linhas horizontais e verticais percorrem o monitor ativo para alinhar cantos com exatidão de pixel.
 - **Segure `Shift` ao arrastar:** trava proporção **1:1** (quadrado perfeito ou círculo perfeito).
 - **Pressione `C` antes de confirmar:** copia imediatamente o código `#HEX` do pixel central.
-- **8 Alças Interativas Pós-Seleção e Ajuste Fino (`v1.2.3`):** após soltar o mouse, arraste qualquer uma das **8 alças circulares** para ajustar o recorte (as anotações já desenhadas mantêm o alinhamento!), segure **`Alt + Arraste`** para reposicionar o quadro ou use as **Setas** (`1px`) / **`Ctrl + Setas`** (`10px`) / **`Shift + Setas`** (redimensionar).
+- **8 Alças Interativas Pós-Seleção e Ajuste Fino (`v1.2.5`):** após soltar o mouse, arraste qualquer uma das **8 alças circulares** para ajustar o recorte (as anotações já desenhadas mantêm o alinhamento!), segure **`Alt + Arraste`** para reposicionar o quadro ou use as **Setas** (`1px`) / **`Ctrl + Setas`** (`10px`) / **`Shift + Setas`** (redimensionar).
 - **Aceleradores no HUD:** teclas `1–6` trocam o modo, `O` ativa OCR Direto, `R` repete a Última Área, `L` alterna a lupa, `G` alterna as linhas guia e `C` copia o `#HEX`.
 - **Segure `Ctrl` ou `Alt` ao soltar o mouse:** substitua seu Fluxo Pós-Captura na hora — segure **`Ctrl`** para copiar imediatamente ou **`Alt`** para abrir a barra de anotações.
 - **Pressione `Ctrl+R` após confirmar:** refaz a seleção sobre a mesma imagem congelada.

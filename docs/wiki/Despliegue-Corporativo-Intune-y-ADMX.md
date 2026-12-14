@@ -4,17 +4,17 @@
 
 > [Inicio de la Wiki](Inicio-ES) › **Capítulo 5: Despliegue Corporativo (Intune y 50 ADMX)**
 
-# 5. Despliegue Corporativo — Microsoft Intune, Resiliencia Guardian, DLP y 50 Directivas ADMX (`v1.2.3`)
+# 5. Despliegue Corporativo — Microsoft Intune, Resiliencia Guardian, DLP y 50 Directivas ADMX (`v1.2.5`)
 
-Atlas ScreenShot **v1.2.3** ofrece un **MSI autocontenido compatible con WDAC/AppLocker** (`C:\Program Files\Atlas ScreenShot\`), **guardián independiente `AtlasGuardian.exe`** (`CREATE_BREAKAWAY_FROM_JOB` + Tarea Programada automática `\AtlasScreenShot\AtlasScreenShot-Guardian` con recuperación en `~150 ms`), **visibilidad permanente en la bandeja (`AlwaysShowTrayIcon`)**, **50 directivas ADMX/ADML trilingües (`revision="1.23"`)** con recarga en vivo cada 5 segundos, modo Quiosco (`PolicyEnforcementMode = 2`), DLP Solo Portapapeles (`DisableSaveToDisk`) e interceptación `Fn+Print` (`InterceptWinShiftS`) para portátiles modernos.
+Atlas ScreenShot **v1.2.5** ofrece un **MSI autocontenido compatible con WDAC/AppLocker** (`C:\Program Files\Atlas ScreenShot\`), **guardián independiente `AtlasGuardian.exe`** (`CREATE_BREAKAWAY_FROM_JOB` + Tarea Programada automática `\AtlasScreenShot\AtlasScreenShot-Guardian` con recuperación en `~150 ms`), **visibilidad permanente en la bandeja (`AlwaysShowTrayIcon`)**, **50 directivas ADMX/ADML trilingües (`revision="1.23"`)** con recarga en vivo cada 5 segundos, modo Quiosco (`PolicyEnforcementMode = 2`), DLP Solo Portapapeles (`DisableSaveToDisk`) e interceptación `Fn+Print` (`InterceptWinShiftS`) para portátiles modernos.
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-x64.msi">
-    <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-es.svg" alt="Descargar MSI 1.2.3" height="54">
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-x64.msi">
+    <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-es.svg" alt="Descargar MSI 1.2.5" height="54">
   </a>
   &nbsp;&nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip">
-    <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-es.svg" alt="Descargar ADMX 1.2.3 (50 Directivas ZIP)" height="54">
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip">
+    <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-es.svg" alt="Descargar ADMX 1.2.5 (50 Directivas ZIP)" height="54">
   </a>
 </p>
 
@@ -27,8 +27,8 @@ Atlas ScreenShot **v1.2.3** ofrece un **MSI autocontenido compatible con WDAC/Ap
 ## 1. Despliegue Intune LOB MSI (`23` Propiedades Públicas)
 
 ```powershell
-# Instalación silenciosa MSI v1.2.3 con Resiliencia Guardian, Fn+Print y Marca Corporativa
-msiexec /i Atlas-ScreenShot-1.2.3-x64.msi /qn /norestart AUTOSTART=1 PROTECTIONPROFILE=2 FORCEPRINTSCREEN=1 INTERCEPTWINSHIFTS=1 ALWAYSSHOWTRAY=1 DEFAULTLANG=es-ES THEME=Dark ACCENT=4F6BF6 WORKFLOW=Annotate COMPANYNAME="Contoso Enterprise" SUPPORTLABEL="Soporte TI" SUPPORTURL="https://soporte.contoso.com" ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall
+# Instalación silenciosa MSI v1.2.5 con Resiliencia Guardian, Fn+Print y Marca Corporativa
+msiexec /i Atlas-ScreenShot-1.2.5-x64.msi /qn /norestart AUTOSTART=1 PROTECTIONPROFILE=2 FORCEPRINTSCREEN=1 INTERCEPTWINSHIFTS=1 ALWAYSSHOWTRAY=1 DEFAULTLANG=es-ES THEME=Dark ACCENT=4F6BF6 WORKFLOW=Annotate COMPANYNAME="Contoso Enterprise" SUPPORTLABEL="Soporte TI" SUPPORTURL="https://soporte.contoso.com" ENABLEAUTOUPDATE=1 AUTOUPDATEMODE=AutoInstall
 ```
 
 | Propiedad MSI | Predeterminado | Valores |
@@ -44,13 +44,13 @@ msiexec /i Atlas-ScreenShot-1.2.3-x64.msi /qn /norestart AUTOSTART=1 PROTECTIONP
 
 ---
 
-## 2. Importación de las 50 Directivas ADMX / ADML (`v1.2.3`)
+## 2. Importación de las 50 Directivas ADMX / ADML (`v1.2.5`)
 
-Descarga **[`Atlas-ScreenShot-1.2.3-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.3/Atlas-ScreenShot-1.2.3-admx-policies.zip)** e importa `AtlasScreenShot.admx` (`revision="1.23"`, compatible con el esquema XSD de Intune) y `AtlasScreenShot.adml` (`en-US`, `pt-BR`, `es-ES`) en **Intune › Devices › Configuration › Import ADMX** o cópialos al Central Store de GPO (`SYSVOL\...\PolicyDefinitions\`).
+Descarga **[`Atlas-ScreenShot-1.2.5-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip)** e importa `AtlasScreenShot.admx` (`revision="1.23"`, compatible con el esquema XSD de Intune) y `AtlasScreenShot.adml` (`en-US`, `pt-BR`, `es-ES`) en **Intune › Devices › Configuration › Import ADMX** o cópialos al Central Store de GPO (`SYSVOL\...\PolicyDefinitions\`).
 
 - **Resiliencia y Bandeja:** `Pol_ProtectionProfile` (`0/1/2` con `AtlasGuardian.exe`), `Pol_AlwaysShowTrayIcon` (`IsPromoted=1` + `TaskbarCreated`).
 - **PrintScreen Forzado y Portátiles `Fn+Print`:** `Pol_ForcePrintScreenKey`, `Pol_InterceptWinShiftS`, `Pol_LockHotkeys` y los 12 atajos globales.
-- **DLP, Estilo y Redacción (`v1.2.3`):** `Pol_DisableSaveToDisk` (Solo Portapapeles), `Pol_DisableQrScanner`, `Pol_JpegQuality`, `Pol_DefaultAnnotationStyle` (color, grosor `S/M/L`, Beauty Frame) y `Pol_PrivacyRedactionDefaults` (desenfoque Gaussiano y opacidad de foco).
+- **DLP, Estilo y Redacción (`v1.2.5`):** `Pol_DisableSaveToDisk` (Solo Portapapeles), `Pol_DisableQrScanner`, `Pol_JpegQuality`, `Pol_DefaultAnnotationStyle` (color, grosor `S/M/L`, Beauty Frame) y `Pol_PrivacyRedactionDefaults` (desenfoque Gaussiano y opacidad de foco).
 
 ```mermaid
 flowchart LR

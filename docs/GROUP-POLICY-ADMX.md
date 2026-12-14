@@ -13,7 +13,7 @@ All policies support both **Computer Configuration** (`HKLM\Software\Policies\At
 - **`1` (`SeedDefaults`):** Policy values pre-populate initial settings on first launch, while allowing users to personalize settings later.
 - **`2` (`EnforcedLockedUi` — Concise Enterprise Kiosk):** Enforces all policies, locks configuration globally, and collapses settings/system/about navigation tabs so users see only the concise Capture Hub.
 
-## Policy Catalog (`Software\Policies\AtlasScreenShot` — 50 Policies, `v1.2.3`, Live-Reloaded Every 5s)
+## Policy Catalog (`Software\Policies\AtlasScreenShot` — 50 Policies, `v1.2.5`, Live-Reloaded Every 5s)
 
 | Registry Value | Type | Valid Values | Purpose |
 |---|---|---|---|
