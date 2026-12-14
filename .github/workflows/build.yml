@@ -215,7 +215,7 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "Installing the published $prev failed with exit code $($p.ExitCode)" }
 
           # Stand-in for the updater: same process name, starts msiexec as its child and waits for it
-          $src = 'using System;using System.Diagnostics;using System.IO;class P{static int Main(){string c=Environment.CommandLine.Trim();int i=c.StartsWith("\"")?c.IndexOf("\"",1,StringComparison.Ordinal)+1:c.IndexOf(" ",StringComparison.Ordinal);string rest=(i>0&&i<c.Length)?c.Substring(i).Trim():"";var psi=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"msiexec.exe"),rest){UseShellExecute=false,CreateNoWindow=true};using(var p=Process.Start(psi)){p.WaitForExit();return p.ExitCode;}}}''
+          $src = 'using System;using System.Diagnostics;using System.IO;class P{static int Main(){string c=Environment.CommandLine.Trim();int i=c.StartsWith("\"")?c.IndexOf("\"",1,StringComparison.Ordinal)+1:c.IndexOf(" ",StringComparison.Ordinal);string rest=(i>0&&i<c.Length)?c.Substring(i).Trim():"";var psi=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"msiexec.exe"),rest){UseShellExecute=false,CreateNoWindow=true};using(var p=Process.Start(psi)){p.WaitForExit();return p.ExitCode;}}}'
           Set-Content -Path (Join-Path $work 'waiter.cs') -Value $src
           & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$work\waiter\AtlasScreenShot.exe" (Join-Path $work 'waiter.cs')
           if ($LASTEXITCODE -ne 0) { throw 'Could not build the updater stand-in' }
