@@ -37,8 +37,10 @@ namespace Atlas.ScreenShot.Tests
             foreach (var remembered in searches)
             {
                 string rememberedId = (string)remembered.Attribute("Id");
-                Assert.StartsWith("AtlasRemembered", rememberedId);
-                string id = rememberedId.Substring("AtlasRemembered".Length);
+                // WiX: a search property must be public (all uppercase)
+                Assert.Equal(rememberedId.ToUpperInvariant(), rememberedId);
+                Assert.StartsWith("REMEMBERED_", rememberedId);
+                string id = rememberedId.Substring("REMEMBERED_".Length);
 
                 var search = remembered.Element(Wix + "RegistrySearch");
                 Assert.Equal("HKLM", (string)search.Attribute("Root"));
