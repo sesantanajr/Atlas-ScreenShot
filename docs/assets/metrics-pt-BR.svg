@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="114" viewBox="0 0 1080 114" role="img" aria-labelledby="t">
-  <title id="t">Principais Indicadores do Atlas ScreenShot v1.2.5</title>
+  <title id="t">Principais Indicadores do Atlas ScreenShot v1.2.6</title>
   <defs>
     <linearGradient id="stripBg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#131826"/>
@@ -32,7 +32,7 @@
   <text x="540" y="72" text-anchor="middle" fill="#E2E8F0" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="12.5" font-weight="600">Editor Studio e Blur</text>
   <text x="540" y="90" text-anchor="middle" fill="#8595B2" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="11">6 Gradientes • Régua • WebP</text>
   <!-- KPI 4 -->
-  <text x="756" y="48" text-anchor="middle" fill="#F59E0B" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="25" font-weight="800">50 Políticas</text>
+  <text x="756" y="48" text-anchor="middle" fill="#F59E0B" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="25" font-weight="800">49 Políticas</text>
   <text x="756" y="72" text-anchor="middle" fill="#E2E8F0" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="12.5" font-weight="600">Intune ADMX e DLP</text>
   <text x="756" y="90" text-anchor="middle" fill="#8595B2" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="11">AtlasGuardian • Kiosk • Live Sync</text>
   <!-- KPI 5 -->

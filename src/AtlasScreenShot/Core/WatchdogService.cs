@@ -634,11 +634,14 @@ namespace Atlas.ScreenShot.Core
             if (!SingleInstanceManager.IsPrimaryInstanceRunning()) return -1;
             try
             {
+                // Only this Windows session: on shared PCs (fast user switching, RDS) another user's copy is not ours.
+                int session;
+                using (var self = Process.GetCurrentProcess()) session = self.SessionId;
                 foreach (var proc in Process.GetProcessesByName("AtlasScreenShot"))
                 {
                     try
                     {
-                        if (proc.Id != excludePid && !proc.HasExited)
+                        if (proc.Id != excludePid && !proc.HasExited && proc.SessionId == session)
                             return proc.Id;
                     }
                     catch { }

@@ -2,19 +2,19 @@
   <strong>🇺🇸 English</strong> · <a href="Implantacao-Corporativa-Intune-e-ADMX">🇧🇷 Português (Brasil)</a> · <a href="Despliegue-Corporativo-Intune-y-ADMX">🇪🇸 Español</a>
 </p>
 
-> [Wiki Home](Home) › **Chapter 5: Enterprise Intune & 50 ADMX Policies**
+> [Wiki Home](Home) › **Chapter 5: Enterprise Intune & 49 ADMX Policies**
 
-# 5. Enterprise Intune, Guardian Resilience, DLP & 50 ADMX Policies (`v1.2.5`)
+# 5. Enterprise Intune, Guardian Resilience, DLP & 49 ADMX Policies (`v1.2.6`)
 
-Atlas ScreenShot **v1.2.5** is engineered from the ground up for zero-compromise enterprise governance on Windows 10 and Windows 11 — delivering a **WDAC/AppLocker-compliant self-contained MSI** (`C:\Program Files\Atlas ScreenShot\`), a **detached `AtlasGuardian.exe` resilience host** (`CREATE_BREAKAWAY_FROM_JOB` + automatic MSI Scheduled Task `\AtlasScreenShot\AtlasScreenShot-Guardian` recovering Task Manager kills in `~150 ms`), **permanent System Tray visibility (`AlwaysShowTrayIcon`)**, **50 live-reloading trilingual ADMX/ADML policies (`revision="1.23"`)**, Kiosk UI lock (`PolicyEnforcementMode = 2`), DLP Clipboard-Only mode (`DisableSaveToDisk`), and modern laptop `Fn+Print` interception (`InterceptWinShiftS`).
+Atlas ScreenShot **v1.2.6** is engineered from the ground up for zero-compromise enterprise governance on Windows 10 and Windows 11 — delivering a **WDAC/AppLocker-compliant self-contained MSI** (`C:\Program Files\Atlas ScreenShot\`), a **detached `AtlasGuardian.exe` resilience host** (`CREATE_BREAKAWAY_FROM_JOB` + automatic MSI Scheduled Task `\AtlasScreenShot\AtlasScreenShot-Guardian` recovering Task Manager kills in `~150 ms`), **permanent System Tray visibility (`AlwaysShowTrayIcon`)**, **49 live-reloading trilingual ADMX/ADML policies (`revision="1.23"`)**, Kiosk UI lock (`PolicyEnforcementMode = 2`), DLP Clipboard-Only mode (`DisableSaveToDisk`), and modern laptop `Fn+Print` interception (`InterceptWinShiftS`).
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-x64.msi">
-    <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-en.svg" alt="Download MSI 1.2.5" height="54">
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-x64.msi">
+    <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-en.svg" alt="Download MSI 1.2.6" height="54">
   </a>
   &nbsp;&nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip">
-    <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-en.svg" alt="Download ADMX 1.2.5 (50 Policies ZIP)" height="54">
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-admx-policies.zip">
+    <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-en.svg" alt="Download ADMX 1.2.6 (49 Policies ZIP)" height="54">
   </a>
 </p>
 
@@ -26,7 +26,7 @@ Atlas ScreenShot **v1.2.5** is engineered from the ground up for zero-compromise
 
 ## 1. Intune LOB MSI Deployment (Fastest)
 
-1. Download **[`Atlas-ScreenShot-1.2.5-x64.msi`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-x64.msi)** and **[`Atlas-ScreenShot-1.2.5-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip)**.
+1. Download **[`Atlas-ScreenShot-1.2.6-x64.msi`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-x64.msi)** and **[`Atlas-ScreenShot-1.2.6-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-admx-policies.zip)**.
 2. In **Microsoft Intune admin center**, go to **Apps › Windows › Add › Line-of-business app**.
 3. Upload the `.msi` and pass your corporate MSI properties (including protection profile, `Fn+Print` interception, tray visibility, and optional branding):
    ```text
@@ -34,7 +34,7 @@ Atlas ScreenShot **v1.2.5** is engineered from the ground up for zero-compromise
    ```
 4. Assign to device or user groups.
 
-### MSI Public Properties Matrix (`v1.2.5` — 23 Properties)
+### MSI Public Properties Matrix (`v1.2.6` — 23 Properties)
 
 | Property | Default | Values |
 | --- | --- | --- |
@@ -64,9 +64,9 @@ Atlas ScreenShot **v1.2.5** is engineered from the ground up for zero-compromise
 
 ---
 
-## 2. Corporate Governance & Importing the 50 ADMX / ADML Templates (`v1.2.5`)
+## 2. Corporate Governance & Importing the 49 ADMX / ADML Templates (`v1.2.6`)
 
-Download **[`Atlas-ScreenShot-1.2.5-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip)** (or locate the templates deployed to `C:\Program Files\Atlas ScreenShot\Policies\`).
+Download **[`Atlas-ScreenShot-1.2.6-admx-policies.zip`](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-admx-policies.zip)** (or locate the templates deployed to `C:\Program Files\Atlas ScreenShot\Policies\`).
 
 - **Microsoft Intune:** **Devices › Manage devices › Configuration › Import ADMX › Import** → upload `AtlasScreenShot.admx` (`revision="1.23"`, 100% XSD-valid for Intune ADMX Import) and `en-US\AtlasScreenShot.adml` (plus `pt-BR` / `es-ES`). Then create a **Configuration Profile › Templates › Imported Administrative templates**.
 - **Active Directory GPO:** copy to `\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions\`.
@@ -80,22 +80,22 @@ flowchart LR
 ```
 
 > [!IMPORTANT]
-> **`PolicyEnforcementMode`:** Set to **`0` (`Enforced`, default)** to lock managed controls in the UI, **`1` (`SeedDefaults`)** to pre-populate corporate defaults while allowing personalization, or **`2` (`EnforcedLockedUi` — Kiosk Mode)** to hide *Shortcuts*, *Settings*, and *System* tabs across both the Hub and tray menu.
+> **`PolicyEnforcementMode`:** Set to **`0` (`Enforced`, default)** to lock managed controls in the UI, **`1` (`SeedDefaults`)** to pre-populate corporate defaults while allowing personalization, or **`2` (`EnforcedLockedUi` — Kiosk Mode)** to hide *Shortcuts*, *Settings*, and *System* tabs across both the Hub and tray menu. Configured shortcut and exit/Guardian protection policies are always enforced, even in `SeedDefaults`. Updates install stable releases only.
 
-### All 7 Policy Categories (50 Policies in `v1.2.5`)
+### All 7 Policy Categories (49 Policies in `v1.2.6`)
 - **Governance:** `PolicyEnforcementMode` (`0` Enforced · `1` SeedDefaults · `2` EnforcedLockedUi Kiosk)
 - **Enterprise Branding & Tray:** `CompanyName`, `CustomAppSubtitle`, `CustomLogoPath`, `CustomTrayIconPath`, `CustomTrayTooltip`, `CustomSupportLabel`, `CustomSupportUrl`, `AlwaysShowTrayIcon`, `TrayClickAction`, `ShowNotifications`, `HideUpdateSettings`, `HideAboutSection`
 - **Shortcuts, `Fn+Print` & Workflows:** `ForcePrintScreenKey`, `InterceptWinShiftS`, `LockHotkeys`, `ReplacePrintScreen`, `PrimaryPrintHotkeyPreset`, `PrimaryPrintHotkey`, `AllowPrintScreenFallbacks`, `PostCaptureWorkflow`, `RegionHotkey`, `CircularHotkey`, `FreeformHotkey`, `RepeatRegionHotkey`, `WindowHotkey`, `MonitorHotkey`, `FullScreenHotkey`, `DelayedCaptureHotkey`, `QuickOcrHotkey`, `ColorPickerHotkey`, `OpenAppHotkey`
 - **Capture, DLP & Redaction Defaults:** `DefaultCaptureMode`, `DefaultDelaySeconds`, `AutoCopyToClipboard`, `AutoSaveCaptures`, `DisableSaveToDisk` *(DLP Clipboard-Only)*, `DefaultSaveFolder`, `DefaultFileNamePattern`, `DefaultImageFormat` (`PNG`/`WEBP`/`JPEG`/`BMP`), `JpegQuality` (`50–100%`), `DefaultStepStartNumber`, `DefaultStrokeColor`, `DefaultStrokeThickness`, `BeautyFrameByDefault`, `BlurStrength`, `DimOpacityPercent`, `EnforceWatermark`, `WatermarkTemplate`, `MaxHistoryItems`, `DisableOcr`, `DisableQrScanner`, `DisablePinToScreen`
 - **Appearance & Studio:** `AppLanguage`, `AppThemeMode`, `ThemeAccentPreset`, `ThemeAccentColor`, `DefaultStudioBackdrop`, `HudDensity`, `StartWithWindows`
-- **Updates:** `EnableAutoUpdate`, `AutoUpdateMode`, `UpdateCheckIntervalHours`, `UpdateChannel`, `CustomUpdateUrl`
+- **Updates:** `EnableAutoUpdate`, `AutoUpdateMode`, `UpdateCheckIntervalHours`, `CustomUpdateUrl`
 - **Anti-Termination & Persistence:** `ProtectionProfile` (`0/1/2`), `PreventUserExit`, `EnableWatchdogGuardian` (`AtlasGuardian.exe`), `ProtectProcessDacl`
 
 ---
 
 ## 3. Proactive Remediations & CLI Automation
 
-Scripts in `packaging/intune/` and **`Atlas-ScreenShot-1.2.5-admx-policies.zip`**:
+Scripts in `packaging/intune/` and **`Atlas-ScreenShot-1.2.6-admx-policies.zip`**:
 - **`Detect-AtlasScreenShotHealth.ps1`:** runs `AtlasScreenShot.exe --status`, parses structured JSON health output (including `AtlasGuardian`, DLP, and hotkey engine state), and checks minimum version compliance.
 - **`Remediate-AtlasScreenShot.ps1`:** triggers `AtlasScreenShot.exe --update --silent` as `SYSTEM` (HTTPS + SHA-256 verified silent upgrade).
 - **`Register-AtlasGuardianScheduledTask.ps1`:** registers/repairs the OS-level Scheduled Task `\AtlasScreenShot\AtlasScreenShot-Guardian` targeting `AtlasGuardian.exe` with `RestartOnFailure`.

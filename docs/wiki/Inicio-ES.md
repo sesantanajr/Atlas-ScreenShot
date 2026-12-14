@@ -7,9 +7,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-es.svg" alt="Descargar Atlas ScreenShot 1.2.5 MSI" width="320"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-es.svg" alt="Descargar Atlas ScreenShot 1.2.6 MSI" width="320"></a>
   &nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-es.svg" alt="Descargar 50 Directivas ADMX/ADML 1.2.5" width="312"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-admx-policies.zip"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-es.svg" alt="Descargar 49 Directivas ADMX/ADML 1.2.6" width="312"></a>
 </p>
 
 <p align="center">
@@ -46,8 +46,8 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>5. <a href="Despliegue-Corporativo-Intune-y-ADMX">Despliegue Corporativo (Intune y 50 ADMX)</a></h3>
-      Despliegue Intune LOB MSI y Win32, <b>50 directivas ADMX/ADML en vivo</b>, perfiles <code>Pol_ProtectionProfile</code> con <code>AtlasGuardian.exe</code> desacoplado, Modo Kiosco (<code>EnforcedLockedUi</code>) y DLP (<code>DisableSaveToDisk</code>).
+      <h3>5. <a href="Despliegue-Corporativo-Intune-y-ADMX">Despliegue Corporativo (Intune y 49 ADMX)</a></h3>
+      Despliegue Intune LOB MSI y Win32, <b>49 directivas ADMX/ADML en vivo</b>, perfiles <code>Pol_ProtectionProfile</code> con <code>AtlasGuardian.exe</code> desacoplado, Modo Kiosco (<code>EnforcedLockedUi</code>) y DLP (<code>DisableSaveToDisk</code>).
     </td>
     <td width="50%" valign="top">
       <h3>6. <a href="Solucion-de-Problemas-y-FAQ">Solución de Problemas y FAQ</a></h3>

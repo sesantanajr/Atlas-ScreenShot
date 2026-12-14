@@ -100,15 +100,63 @@ namespace Atlas.ScreenShot.Core
         private static Dictionary<string, object> GetMergedValues()
         {
             var merged = new Dictionary<string, object>(_userPolicies, StringComparer.OrdinalIgnoreCase);
+            // The primary shortcut preset and the custom primary shortcut are one setting: a device (HKLM) value for
+            // either replaces both user (HKCU) values, so a user policy can never override the device's shortcut.
+            if (_machinePolicies.ContainsKey("PrimaryPrintHotkey") || _machinePolicies.ContainsKey("PrimaryPrintHotkeyPreset"))
+            {
+                merged.Remove("PrimaryPrintHotkey");
+                merged.Remove("PrimaryPrintHotkeyPreset");
+            }
             foreach (var kv in _machinePolicies)
                 merged[kv.Key] = kv.Value; // HKLM wins over HKCU
+            merged.Remove("UpdateChannel"); // obsolete since 1.2.6: stable releases only
             return merged;
+        }
+
+        /// <summary>
+        /// Shortcut and exit/Guardian protection policies are enforced in every mode. SeedDefaults (mode 1) only seeds
+        /// the other settings; AtlasGuardian applies the same rule to the protection policies.
+        /// </summary>
+        private static readonly HashSet<string> AlwaysEnforcedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "PrimaryPrintHotkey", "PrimaryPrintHotkeyPreset", "ReplacePrintScreen", "AllowPrintScreenFallbacks",
+            "ForcePrintScreenKey", "InterceptWinShiftS", "LockHotkeys", "RegionHotkey", "CircularHotkey", "FreeformHotkey",
+            "RepeatLastRegionHotkey", "WindowHotkey", "MonitorHotkey", "FullScreenHotkey", "DelayedCaptureHotkey",
+            "QuickOcrHotkey", "ColorPickerHotkey", "OpenAppHotkey",
+            "ProtectionProfile", "PreventUserExit", "EnableWatchdogGuardian", "ProtectProcessDacl"
+        };
+
+        internal static bool IsAlwaysEnforced(string policyKey) => policyKey != null && AlwaysEnforcedKeys.Contains(policyKey);
+
+        /// <summary>The policies that override the user's own settings: all of them, or only the always-enforced ones in SeedDefaults.</summary>
+        private static Dictionary<string, object> GetEnforcedValues()
+        {
+            var merged = GetMergedValues();
+            if (IsEnforcing) return merged;
+            return merged.Where(kv => IsAlwaysEnforced(kv.Key))
+                .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
         }
 
         public static bool IsMachinePolicyActive(string policyKey)
         {
-            if (!IsEnforcing) return false;
+            if (!IsEnforcing && !IsAlwaysEnforced(policyKey)) return false;
             return _machinePolicies.ContainsKey(policyKey);
+        }
+
+        /// <summary>
+        /// True when the managed primary shortcut makes ApplyPoliciesToSettings turn PrintScreen replacement on
+        /// (a PrintScreen-based or Fn shortcut), so the user cannot switch it off.
+        /// </summary>
+        private static bool ManagedPrimaryForcesPrintScreen(Dictionary<string, object> merged)
+        {
+            if (ConfigStore.TryGetString(merged, "PrimaryPrintHotkeyPreset", out string preset) &&
+                !preset.Equals("Custom", StringComparison.OrdinalIgnoreCase) &&
+                (preset.IndexOf("Fn+", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 (HotkeyBinding.TryParse(preset, out var presetBinding) && presetBinding.VirtualKey == NativeMethods.VK_SNAPSHOT)))
+                return true;
+            return ConfigStore.TryGetString(merged, "PrimaryPrintHotkey", out string custom) &&
+                   (custom.IndexOf("Fn", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    (HotkeyBinding.TryParse(custom, out var customBinding) && customBinding.VirtualKey == NativeMethods.VK_SNAPSHOT));
         }
 
         private static bool IsHotkeyPolicyKey(string key)
@@ -139,20 +187,23 @@ namespace Atlas.ScreenShot.Core
 
         public static bool IsSettingLocked(string policyKey)
         {
-            if (!IsEnforcing) return false;
+            if (string.IsNullOrEmpty(policyKey)) return false;
             if (EnforcementMode == PolicyEnforcementMode.EnforcedLockedUi && HasActivePolicies)
                 return true;
 
-            if (_machinePolicies.ContainsKey(policyKey) || _userPolicies.ContainsKey(policyKey))
-                return true;
+            // In SeedDefaults only the always-enforced policies (shortcuts, exit/Guardian protection) lock a control.
+            var merged = GetEnforcedValues();
+            if (merged.Count == 0) return false;
 
-            var merged = GetMergedValues();
+            if (merged.ContainsKey(policyKey))
+                return true;
 
             if (ConfigStore.TryGetBool(merged, "LockHotkeys", out bool lockHk) && lockHk && IsHotkeyPolicyKey(policyKey))
                 return true;
 
             if (policyKey.Equals("ReplacePrintScreen", StringComparison.OrdinalIgnoreCase) &&
-                ConfigStore.TryGetBool(merged, "ForcePrintScreenKey", out bool forcePrt) && forcePrt)
+                ((ConfigStore.TryGetBool(merged, "ForcePrintScreenKey", out bool forcePrt) && forcePrt) ||
+                 ManagedPrimaryForcesPrintScreen(merged)))
                 return true;
 
             if (policyKey.Equals("AutoSaveCaptures", StringComparison.OrdinalIgnoreCase) &&
@@ -178,7 +229,7 @@ namespace Atlas.ScreenShot.Core
             }
 
             if (policyKey.Equals("PrimaryPrintHotkey", StringComparison.OrdinalIgnoreCase))
-                return _machinePolicies.ContainsKey("PrimaryPrintHotkeyPreset") || _userPolicies.ContainsKey("PrimaryPrintHotkeyPreset");
+                return merged.ContainsKey("PrimaryPrintHotkeyPreset");
             return false;
         }
 
@@ -194,7 +245,7 @@ namespace Atlas.ScreenShot.Core
                     Key = kv.Key,
                     Source = _machinePolicies.ContainsKey(kv.Key) ? "HKLM (Device / Intune)" : "HKCU (User / GPO)",
                     Value = kv.Value?.ToString() ?? string.Empty,
-                    Enforced = IsEnforcing
+                    Enforced = IsEnforcing || IsAlwaysEnforced(kv.Key)
                 });
             }
             return list;
@@ -210,13 +261,17 @@ namespace Atlas.ScreenShot.Core
                 return result;
             }
 
-            // In SeedDefaults mode, policies apply only if the caller specifically resolves initial seeding;
-            // in Enforced mode, policies always override user values.
-            bool applyOverrides = IsEnforcing;
-            if (!applyOverrides)
+            // In Enforced mode every policy overrides the user's value. In SeedDefaults mode the other policies were
+            // only used to seed the first settings (ResolveSeeded), but shortcut and exit/Guardian protection
+            // policies keep overriding them.
+            if (!IsEnforcing)
             {
-                ConfigStore.Normalize(result);
-                return result;
+                merged = GetEnforcedValues();
+                if (merged.Count == 0)
+                {
+                    ConfigStore.Normalize(result);
+                    return result;
+                }
             }
 
             ApplyPoliciesToSettings(result, merged);
@@ -359,7 +414,7 @@ namespace Atlas.ScreenShot.Core
             if (ConfigStore.TryGetBool(merged, "EnableAutoUpdate", out bool autoUpd)) target.EnableAutoUpdate = autoUpd;
             if (ConfigStore.TryGetString(merged, "AutoUpdateMode", out string updMode)) target.AutoUpdateMode = AppSettings.NormalizeAutoUpdateMode(updMode);
             if (ConfigStore.TryGetInt(merged, "UpdateCheckIntervalHours", out int updHours)) target.UpdateCheckIntervalHours = AppSettings.ClampUpdateInterval(updHours);
-            if (ConfigStore.TryGetString(merged, "UpdateChannel", out string updChan)) target.UpdateChannel = AppSettings.NormalizeUpdateChannel(updChan);
+            target.UpdateChannel = "Stable"; // the UpdateChannel policy is obsolete: stable releases only
             if (ConfigStore.TryGetString(merged, "CustomUpdateUrl", out string customUrl) &&
                 UpdateService.TryResolveSafeUpdateEndpoint(customUrl, out _, out _))
             {

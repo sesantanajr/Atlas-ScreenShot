@@ -10,10 +10,12 @@ All policies support both **Computer Configuration** (`HKLM\Software\Policies\At
 
 ## Enforcement Modes (`PolicyEnforcementMode`)
 - **`0` (`Enforced`, default):** Policy values override user configuration at runtime and lock the corresponding controls in the UI with a *"Managed by your organization (Intune / GPO)"* indicator.
-- **`1` (`SeedDefaults`):** Policy values pre-populate initial settings on first launch, while allowing users to personalize settings later.
+- **`1` (`SeedDefaults`):** Policy values pre-populate initial settings on first launch, while allowing users to personalize settings later. Exception: configured shortcut policies and exit/Guardian protection policies (`ProtectionProfile`, `PreventUserExit`, `EnableWatchdogGuardian`, `ProtectProcessDacl`) are always enforced.
 - **`2` (`EnforcedLockedUi` — Concise Enterprise Kiosk):** Enforces all policies, locks configuration globally, and collapses settings/system/about navigation tabs so users see only the concise Capture Hub.
 
-## Policy Catalog (`Software\Policies\AtlasScreenShot` — 50 Policies, `v1.2.5`, Live-Reloaded Every 5s)
+> **Upgrading to v1.2.6:** the `UpdateChannel` policy was removed (stable releases only; template revision `1.26`, 49 policies). Remove it from Intune configuration profiles before replacing the imported ADMX, or replace the files in the GPO central store. Old values are ignored. See [ENTERPRISE-HARDENING.md](ENTERPRISE-HARDENING.md).
+
+## Policy Catalog (`Software\Policies\AtlasScreenShot` — 49 Policies, `v1.2.6`, Live-Reloaded Every 5s)
 
 | Registry Value | Type | Valid Values | Purpose |
 |---|---|---|---|
@@ -68,7 +70,6 @@ All policies support both **Computer Configuration** (`HKLM\Software\Policies\At
 | `EnableAutoUpdate` | `DWORD` | `1` (Enabled), `0` (Disabled) | Enable or disable GitHub automatic update checks |
 | `AutoUpdateMode` | `SZ` | `AutoInstall`, `NotifyOnly`, `ManualOnly`, `Disabled` | Controls silent background updates vs notify vs Intune-only |
 | `UpdateCheckIntervalHours` | `DWORD` | `1` – `720` | Hours between automatic GitHub release checks |
-| `UpdateChannel` | `SZ` | `Stable`, `Preview` | Release channel (`Stable` recommended for production) |
 | `CustomUpdateUrl` | `SZ` | `owner/repo` or `https://...` | Optional custom GitHub repo or internal HTTPS mirror URL |
 | `PreventUserExit` | `DWORD` | `1` (Enabled), `0` (Disabled) | Unified anti-termination lock: hides Tray Exit, blocks unprivileged Alt+F4 / `--quit` / `--uninstall`, enforces `StartWithWindows`, and auto-activates `EnableWatchdogGuardian`, `ProtectProcessDacl` & `AlwaysShowTrayIcon` |
 | `AlwaysShowTrayIcon` | `DWORD` | `1` (Enabled), `0` (Disabled) | Prevents tray icon from disappearing into Windows 11/10 Hidden Icons (`IsPromoted=1` + Explorer `TaskbarCreated` self-healing) |

@@ -61,18 +61,18 @@ namespace Atlas.ScreenShot.Views
                 ConfigStore.Save();
             });
 
-            BindHotkeyRecorder(HkPrimary, v => ConfigStore.UserSettings.PrimaryPrintHotkey = v);
-            BindHotkeyRecorder(HkRegion, v => ConfigStore.UserSettings.RegionHotkey = v);
-            BindHotkeyRecorder(HkCircular, v => ConfigStore.UserSettings.CircularHotkey = v);
-            BindHotkeyRecorder(HkFreeform, v => ConfigStore.UserSettings.FreeformHotkey = v);
-            BindHotkeyRecorder(HkRepeatRegion, v => ConfigStore.UserSettings.RepeatLastRegionHotkey = v);
-            BindHotkeyRecorder(HkWindow, v => ConfigStore.UserSettings.WindowHotkey = v);
-            BindHotkeyRecorder(HkMonitor, v => ConfigStore.UserSettings.MonitorHotkey = v);
-            BindHotkeyRecorder(HkFull, v => ConfigStore.UserSettings.FullScreenHotkey = v);
-            BindHotkeyRecorder(HkDelayed, v => ConfigStore.UserSettings.DelayedCaptureHotkey = v);
-            BindHotkeyRecorder(HkQuickOcr, v => ConfigStore.UserSettings.QuickOcrHotkey = v);
-            BindHotkeyRecorder(HkColorPicker, v => ConfigStore.UserSettings.ColorPickerHotkey = v);
-            BindHotkeyRecorder(HkOpenApp, v => ConfigStore.UserSettings.OpenAppHotkey = v);
+            BindHotkeyRecorder(HkPrimary, "PrimaryPrintHotkey", v => ConfigStore.UserSettings.PrimaryPrintHotkey = v);
+            BindHotkeyRecorder(HkRegion, "RegionHotkey", v => ConfigStore.UserSettings.RegionHotkey = v);
+            BindHotkeyRecorder(HkCircular, "CircularHotkey", v => ConfigStore.UserSettings.CircularHotkey = v);
+            BindHotkeyRecorder(HkFreeform, "FreeformHotkey", v => ConfigStore.UserSettings.FreeformHotkey = v);
+            BindHotkeyRecorder(HkRepeatRegion, "RepeatLastRegionHotkey", v => ConfigStore.UserSettings.RepeatLastRegionHotkey = v);
+            BindHotkeyRecorder(HkWindow, "WindowHotkey", v => ConfigStore.UserSettings.WindowHotkey = v);
+            BindHotkeyRecorder(HkMonitor, "MonitorHotkey", v => ConfigStore.UserSettings.MonitorHotkey = v);
+            BindHotkeyRecorder(HkFull, "FullScreenHotkey", v => ConfigStore.UserSettings.FullScreenHotkey = v);
+            BindHotkeyRecorder(HkDelayed, "DelayedCaptureHotkey", v => ConfigStore.UserSettings.DelayedCaptureHotkey = v);
+            BindHotkeyRecorder(HkQuickOcr, "QuickOcrHotkey", v => ConfigStore.UserSettings.QuickOcrHotkey = v);
+            BindHotkeyRecorder(HkColorPicker, "ColorPickerHotkey", v => ConfigStore.UserSettings.ColorPickerHotkey = v);
+            BindHotkeyRecorder(HkOpenApp, "OpenAppHotkey", v => ConfigStore.UserSettings.OpenAppHotkey = v);
 
             HotkeyManager.DiagnosticKeyObserved += OnDiagnosticKeyObserved;
             Closed += (s, e) =>
@@ -106,11 +106,11 @@ namespace Atlas.ScreenShot.Views
             }
         }
 
-        private void BindHotkeyRecorder(Controls.HotkeyBox box, Action<string> assign)
+        private void BindHotkeyRecorder(Controls.HotkeyBox box, string policyKey, Action<string> assign)
         {
             box.ShortcutRecorded += val =>
             {
-                if (_loadingUi) return;
+                if (_loadingUi || PolicyManager.IsSettingLocked(policyKey)) return;
                 assign(val);
                 ConfigStore.Save();
                 RefreshLocalizedLabels();
@@ -318,7 +318,6 @@ namespace Atlas.ScreenShot.Views
 
                 ChkEnableAutoUpdate.IsChecked = eff.EnableAutoUpdate;
                 SelectComboByTag(CmbAutoUpdateMode, eff.AutoUpdateMode);
-                SelectComboByTag(CmbUpdateChannel, eff.UpdateChannel);
                 TxtUpdateInterval.Text = eff.UpdateCheckIntervalHours.ToString();
 
                 SelectComboByTag(CmbProtectionProfile, eff.ProtectionProfile.ToString());
@@ -498,7 +497,6 @@ namespace Atlas.ScreenShot.Views
             ChkCloseToTray.IsEnabled = !ConfigStore.Effective.PreventUserExit;
             ChkEnableAutoUpdate.IsEnabled = !PolicyManager.IsSettingLocked("EnableAutoUpdate");
             CmbAutoUpdateMode.IsEnabled = !PolicyManager.IsSettingLocked("AutoUpdateMode");
-            CmbUpdateChannel.IsEnabled = !PolicyManager.IsSettingLocked("UpdateChannel");
             TxtUpdateInterval.IsEnabled = !PolicyManager.IsSettingLocked("UpdateCheckIntervalHours");
             if (CmbProtectionProfile != null)
                 CmbProtectionProfile.IsEnabled = !PolicyManager.IsSettingLocked("ProtectionProfile") && !PolicyManager.IsSettingLocked("PreventUserExit");
@@ -716,49 +714,52 @@ namespace Atlas.ScreenShot.Views
         {
             if (_loadingUi) return;
             var u = ConfigStore.UserSettings;
-            u.DefaultCaptureMode = GetComboTag(CmbDefaultMode, "Region");
-            u.PostCaptureWorkflow = GetComboTag(CmbPostWorkflow, "Annotate");
+            // A control locked by policy shows the policy value: never copy it over the user's own preference,
+            // which must come back unchanged when the policy is removed.
+            bool Free(string policyKey) => !PolicyManager.IsSettingLocked(policyKey);
+            if (Free("DefaultCaptureMode")) u.DefaultCaptureMode = GetComboTag(CmbDefaultMode, "Region");
+            if (Free("PostCaptureWorkflow")) u.PostCaptureWorkflow = GetComboTag(CmbPostWorkflow, "Annotate");
             u.IncludeCursor = ChkIncludeCursor.IsChecked == true;
-            u.AutoCopyToClipboard = ChkAutoCopy.IsChecked == true;
-            u.AutoSaveCaptures = ChkAutoSave.IsChecked == true;
-            u.SaveFolder = TxtSaveFolder.Text?.Trim();
-            u.FileNamePattern = TxtFilePattern.Text?.Trim();
-            u.ImageFormat = GetComboTag(CmbImageFormat, "PNG");
-            u.DefaultStudioBackdrop = GetComboTag(CmbStudioBackdrop, "None");
-            u.ReplacePrintScreen = ChkReplacePrintScreen.IsChecked == true;
-            u.ForcePrintScreenKey = ChkForcePrintScreen.IsChecked == true;
-            u.AllowPrintScreenFallbacks = ChkAllowPrintFallbacks.IsChecked == true;
-            u.InterceptWinShiftS = ChkInterceptWinShiftS.IsChecked == true;
-            if (int.TryParse(TxtDefaultStepStart.Text, out int stepStart))
+            if (Free("AutoCopyToClipboard")) u.AutoCopyToClipboard = ChkAutoCopy.IsChecked == true;
+            if (Free("AutoSaveCaptures")) u.AutoSaveCaptures = ChkAutoSave.IsChecked == true;
+            if (Free("DefaultSaveFolder")) u.SaveFolder = TxtSaveFolder.Text?.Trim();
+            if (Free("DefaultFileNamePattern")) u.FileNamePattern = TxtFilePattern.Text?.Trim();
+            if (Free("DefaultImageFormat")) u.ImageFormat = GetComboTag(CmbImageFormat, "PNG");
+            if (Free("DefaultStudioBackdrop")) u.DefaultStudioBackdrop = GetComboTag(CmbStudioBackdrop, "None");
+            if (Free("ReplacePrintScreen")) u.ReplacePrintScreen = ChkReplacePrintScreen.IsChecked == true;
+            if (Free("ForcePrintScreenKey")) u.ForcePrintScreenKey = ChkForcePrintScreen.IsChecked == true;
+            if (Free("AllowPrintScreenFallbacks")) u.AllowPrintScreenFallbacks = ChkAllowPrintFallbacks.IsChecked == true;
+            if (Free("InterceptWinShiftS")) u.InterceptWinShiftS = ChkInterceptWinShiftS.IsChecked == true;
+            if (Free("DefaultStepStartNumber") && int.TryParse(TxtDefaultStepStart.Text, out int stepStart))
                 u.DefaultStepStartNumber = AppSettings.ClampStepStart(stepStart);
-            u.BeautyFrameByDefault = ChkBeautyFrameDefault.IsChecked == true;
-            u.EnableWatermark = ChkEnableWatermark.IsChecked == true;
-            u.WatermarkTemplate = TxtWatermarkTemplate.Text?.Trim();
-            u.Language = GetComboTag(CmbLanguage, "Auto");
-            u.ThemeMode = GetComboTag(CmbTheme, "System");
-            u.StartWithWindows = ChkStartWithWindows.IsChecked == true;
+            if (Free("BeautyFrameByDefault")) u.BeautyFrameByDefault = ChkBeautyFrameDefault.IsChecked == true;
+            if (Free("EnforceWatermark")) u.EnableWatermark = ChkEnableWatermark.IsChecked == true;
+            if (Free("WatermarkTemplate")) u.WatermarkTemplate = TxtWatermarkTemplate.Text?.Trim();
+            if (Free("AppLanguage")) u.Language = GetComboTag(CmbLanguage, "Auto");
+            if (Free("AppThemeMode")) u.ThemeMode = GetComboTag(CmbTheme, "System");
+            // Exit protection forces these two on and disables their switches: keep the user's own choice.
+            if (Free("StartWithWindows") && !ConfigStore.Effective.PreventUserExit) u.StartWithWindows = ChkStartWithWindows.IsChecked == true;
             u.StartMinimizedInTray = ChkStartMinimized.IsChecked == true;
-            u.CloseToTray = ChkCloseToTray.IsChecked == true;
+            if (Free("CloseToTray") && !ConfigStore.Effective.PreventUserExit) u.CloseToTray = ChkCloseToTray.IsChecked == true;
             u.ShowNotifications = ChkShowNotifications.IsChecked == true;
-            u.CompanyName = TxtCustomBrandName.Text?.Trim() ?? string.Empty;
-            u.CustomAppSubtitle = TxtCustomSubtitle.Text?.Trim() ?? string.Empty;
-            u.CustomLogoPath = TxtCustomLogoPath.Text?.Trim() ?? string.Empty;
-            u.CustomSupportLabel = TxtCustomSupportLabel.Text?.Trim() ?? string.Empty;
-            u.CustomSupportUrl = AppSettings.NormalizeSafeSupportUrl(TxtCustomSupportUrl.Text);
-            u.TrayClickAction = GetComboTag(CmbTrayClickAction, "StartCapture");
-            u.AlwaysShowTrayIcon = ChkAlwaysShowTray.IsChecked == true;
-            ChkAlwaysShowTraySecurity.IsChecked = u.AlwaysShowTrayIcon;
-            u.ShowMagnifierLoupe = ChkShowLoupe.IsChecked == true;
-            u.ShowCrosshairGuides = ChkShowCrosshair.IsChecked == true;
-            u.PlayCaptureSound = ChkPlaySound.IsChecked == true;
-            u.EnableAutoUpdate = ChkEnableAutoUpdate.IsChecked == true;
-            u.AutoUpdateMode = GetComboTag(CmbAutoUpdateMode, "AutoInstall");
-            u.UpdateChannel = GetComboTag(CmbUpdateChannel, "Stable");
-            if (int.TryParse(TxtUpdateInterval.Text, out int hours))
+            if (Free("CompanyName")) u.CompanyName = TxtCustomBrandName.Text?.Trim() ?? string.Empty;
+            if (Free("CustomAppSubtitle")) u.CustomAppSubtitle = TxtCustomSubtitle.Text?.Trim() ?? string.Empty;
+            if (Free("CustomLogoPath")) u.CustomLogoPath = TxtCustomLogoPath.Text?.Trim() ?? string.Empty;
+            if (Free("CustomSupportLabel")) u.CustomSupportLabel = TxtCustomSupportLabel.Text?.Trim() ?? string.Empty;
+            if (Free("CustomSupportUrl")) u.CustomSupportUrl = AppSettings.NormalizeSafeSupportUrl(TxtCustomSupportUrl.Text);
+            if (Free("TrayClickAction")) u.TrayClickAction = GetComboTag(CmbTrayClickAction, "StartCapture");
+            if (Free("AlwaysShowTrayIcon")) u.AlwaysShowTrayIcon = ChkAlwaysShowTray.IsChecked == true;
+            ChkAlwaysShowTraySecurity.IsChecked = ChkAlwaysShowTray.IsChecked;
+            if (Free("ShowMagnifierLoupe")) u.ShowMagnifierLoupe = ChkShowLoupe.IsChecked == true;
+            if (Free("ShowCrosshairGuides")) u.ShowCrosshairGuides = ChkShowCrosshair.IsChecked == true;
+            if (Free("PlayCaptureSound")) u.PlayCaptureSound = ChkPlaySound.IsChecked == true;
+            if (Free("EnableAutoUpdate")) u.EnableAutoUpdate = ChkEnableAutoUpdate.IsChecked == true;
+            if (Free("AutoUpdateMode")) u.AutoUpdateMode = GetComboTag(CmbAutoUpdateMode, "AutoInstall");
+            if (Free("UpdateCheckIntervalHours") && int.TryParse(TxtUpdateInterval.Text, out int hours))
                 u.UpdateCheckIntervalHours = AppSettings.ClampUpdateInterval(hours);
-            u.PreventUserExit = ChkPreventUserExit.IsChecked == true;
-            u.EnableWatchdogGuardian = ChkEnableWatchdog.IsChecked == true;
-            u.ProtectProcessDacl = ChkProtectDacl.IsChecked == true;
+            if (Free("PreventUserExit")) u.PreventUserExit = ChkPreventUserExit.IsChecked == true;
+            if (Free("EnableWatchdogGuardian")) u.EnableWatchdogGuardian = ChkEnableWatchdog.IsChecked == true;
+            if (Free("ProtectProcessDacl")) u.ProtectProcessDacl = ChkProtectDacl.IsChecked == true;
 
             ConfigStore.Save();
             SyncQuickWorkflowPills(ConfigStore.Effective.PostCaptureWorkflow);

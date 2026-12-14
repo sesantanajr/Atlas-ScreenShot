@@ -159,17 +159,41 @@ namespace Atlas.ScreenShot.Tests
         }
 
         [Fact]
-        public void PickHighestRelease_IgnoresDraftsAndRespectsChannel()
+        public void PickLatestStableRelease_IgnoresDraftsPrereleasesAndSuffixedTags()
         {
             const string json = @"[
               {""tag_name"":""v1.4.0-beta.1"",""prerelease"":true,""draft"":false},
+              {""tag_name"":""v1.3.2-rc.1"",""prerelease"":false,""draft"":false},
               {""tag_name"":""v1.3.1"",""prerelease"":false,""draft"":false},
               {""tag_name"":""v9.9.9"",""prerelease"":false,""draft"":true},
               {""tag_name"":""v1.3.0"",""prerelease"":false,""draft"":false}
             ]";
-            Assert.Equal("1.4.0-beta.1", UpdateRules.PickHighestRelease(json, true)?.Version);
-            Assert.Equal("1.3.1", UpdateRules.PickHighestRelease(json, false)?.Version);
-            Assert.Null(UpdateRules.PickHighestRelease("not json", true));
+            Assert.Equal("1.3.1", UpdateRules.PickLatestStableRelease(json));
+            Assert.Equal("1.2.6", UpdateRules.PickLatestStableRelease(@"{""tag_name"":""v1.2.6"",""prerelease"":false,""draft"":false}"));
+            Assert.Null(UpdateRules.PickLatestStableRelease(@"{""tag_name"":""v1.2.7"",""prerelease"":true,""draft"":false}"));
+            Assert.Null(UpdateRules.PickLatestStableRelease("not json"));
+        }
+
+        [Theory]
+        [InlineData("1.2.6", true)]
+        [InlineData("v1.2.6", true)]
+        [InlineData("1.3", true)]
+        [InlineData("1.3.0-beta.1", false)]
+        [InlineData("1.3.0+build.5", false)]
+        [InlineData("", false)]
+        public void IsStableVersion_AcceptsOnlyPlainVersions(string version, bool stable)
+        {
+            Assert.Equal(stable, UpdateRules.IsStableVersion(version));
+        }
+
+        [Theory]
+        [InlineData("Preview")]
+        [InlineData("Beta")]
+        [InlineData("Stable")]
+        [InlineData(null)]
+        public void UpdateChannel_LegacyValuesMigrateToStable(string saved)
+        {
+            Assert.Equal("Stable", AppSettings.NormalizeUpdateChannel(saved));
         }
 
         [Theory]

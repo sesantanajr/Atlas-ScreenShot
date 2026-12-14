@@ -256,12 +256,11 @@ namespace Atlas.ScreenShot.Core
             return "AutoInstall";
         }
 
-        public static string NormalizeUpdateChannel(string value)
-        {
-            if (string.Equals(value, "Preview", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(value, "Beta", StringComparison.OrdinalIgnoreCase)) return "Preview";
-            return "Stable";
-        }
+        /// <summary>
+        /// Only stable production releases exist since 1.2.6: a saved "Preview"/"Beta" value (or an old UpdateChannel
+        /// policy) is read for compatibility and migrated to "Stable".
+        /// </summary>
+        public static string NormalizeUpdateChannel(string value) => "Stable";
 
         public static string NormalizePostCaptureWorkflow(string value)
         {

@@ -66,10 +66,19 @@ namespace Atlas.ScreenShot.Core
             return true;
         }
 
+        /// <summary>A plain numeric version (1.2.6): no pre-release suffix, no build metadata.</summary>
+        public static bool IsStableVersion(string version)
+        {
+            return !string.IsNullOrWhiteSpace(version) &&
+                   Regex.IsMatch(version.Trim(), @"^v?\d+\.\d+(?:\.\d+)?(?:\.\d+)?$", RegexOptions.IgnoreCase) &&
+                   ParseSemVer(version) != null;
+        }
+
         public static string ExtractVersionFromReleaseUrl(string url)
         {
             if (string.IsNullOrWhiteSpace(url)) return null;
-            var m = Regex.Match(url, @"/releases/tag/v?(?<v>\d+\.\d+(?:\.\d+)?(?:\.\d+)?(?:-[0-9A-Za-z.\-]+)?)/?$", RegexOptions.IgnoreCase);
+            // Stable releases only: a tag with a pre-release suffix (v1.3.0-beta.1, v1.3.0-rc.1) is not an update.
+            var m = Regex.Match(url, @"/releases/tag/v?(?<v>\d+\.\d+(?:\.\d+)?(?:\.\d+)?)/?$", RegexOptions.IgnoreCase);
             return m.Success ? m.Groups["v"].Value : null;
         }
 
@@ -144,28 +153,30 @@ namespace Atlas.ScreenShot.Core
             return Uri.TryCreate(baseUrl, UriKind.Absolute, out var u) && IsGitHubHost(u.Host);
         }
 
-        /// <summary>Picks the highest non-draft release from a GitHub /releases JSON array (Preview channel).</summary>
-        public static (string Version, bool Prerelease)? PickHighestRelease(string releasesJsonArray, bool includePrerelease)
+        /// <summary>
+        /// Picks the highest stable release from GitHub release JSON (one object from /releases/latest, or an array):
+        /// drafts, pre-releases and tags with a pre-release suffix are ignored.
+        /// </summary>
+        public static string PickLatestStableRelease(string releasesJson)
         {
-            if (string.IsNullOrWhiteSpace(releasesJsonArray)) return null;
+            if (string.IsNullOrWhiteSpace(releasesJson)) return null;
             try
             {
-                using (var doc = System.Text.Json.JsonDocument.Parse(releasesJsonArray))
+                using (var doc = System.Text.Json.JsonDocument.Parse(releasesJson))
                 {
                     var root = doc.RootElement;
                     var items = root.ValueKind == System.Text.Json.JsonValueKind.Array ? root.EnumerateArray().ToArray() : new[] { root };
-                    (string Version, bool Prerelease)? best = null;
+                    string best = null;
                     foreach (var rel in items)
                     {
                         if (rel.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
                         if (rel.TryGetProperty("draft", out var d) && d.ValueKind == System.Text.Json.JsonValueKind.True) continue;
-                        bool pre = rel.TryGetProperty("prerelease", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.True;
-                        if (pre && !includePrerelease) continue;
+                        if (rel.TryGetProperty("prerelease", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.True) continue;
                         if (!rel.TryGetProperty("tag_name", out var t) || t.ValueKind != System.Text.Json.JsonValueKind.String) continue;
                         string ver = t.GetString()?.Trim().TrimStart('v', 'V');
-                        if (ParseSemVer(ver) == null) continue;
-                        if (best == null || (CompareSemVer(ver, best.Value.Version) ?? 0) > 0)
-                            best = (ver, pre);
+                        if (!IsStableVersion(ver)) continue;
+                        if (best == null || (CompareSemVer(ver, best) ?? 0) > 0)
+                            best = ver;
                     }
                     return best;
                 }

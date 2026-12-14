@@ -73,8 +73,10 @@ def check_admx() -> None:
         ERRORS.append(f"ADMX revision '{admx_rev}' violates Intune XSD versionType ([0-9]{{1,4}}\\.[0-9]{{1,5}})")
 
     policies = root.findall(".//p:policy", ns)
-    if len(policies) < 50:
-        ERRORS.append(f"Expected >= 50 ADMX policies in v1.2.3, found {len(policies)}")
+    if len(policies) < 49:
+        ERRORS.append(f"Expected >= 49 ADMX policies (UpdateChannel removed in v1.2.6), found {len(policies)}")
+    if any(pol.attrib.get("name") == "Pol_UpdateChannel" for pol in policies):
+        ERRORS.append("Pol_UpdateChannel is obsolete since v1.2.6 (stable releases only)")
 
     for pol in policies:
         key = pol.attrib.get("key", "")

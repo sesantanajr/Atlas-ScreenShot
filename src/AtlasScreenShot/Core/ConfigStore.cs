@@ -130,6 +130,8 @@ namespace Atlas.ScreenShot.Core
             if (TryGetString(values, "TrayClickAction", out string trayAct)) target.TrayClickAction = AppSettings.NormalizeTrayClickAction(trayAct);
             if (TryGetString(values, "PostCaptureWorkflow", out string workflow)) target.PostCaptureWorkflow = AppSettings.NormalizePostCaptureWorkflow(workflow);
             if (TryGetString(values, "CompanyName", out string company)) target.CompanyName = company;
+            if (TryGetString(values, "CustomAppSubtitle", out string subtitle)) target.CustomAppSubtitle = subtitle;
+            if (TryGetString(values, "CustomLogoPath", out string logo)) target.CustomLogoPath = ClipboardHelper.NormalizeSafeLocalImagePath(logo, requireExists: false);
             if (TryGetString(values, "CustomSupportLabel", out string supportLabel)) target.CustomSupportLabel = supportLabel;
             if (TryGetString(values, "CustomSupportUrl", out string supportUrl)) target.CustomSupportUrl = AppSettings.NormalizeSafeSupportUrl(supportUrl);
         }

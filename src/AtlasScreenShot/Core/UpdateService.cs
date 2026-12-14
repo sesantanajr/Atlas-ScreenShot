@@ -40,7 +40,7 @@ namespace Atlas.ScreenShot.Core
 
     /// <summary>
     /// GitHub Releases automatic & silent updater, fully governed by ADMX/ADML policies
-    /// (EnableAutoUpdate, AutoUpdateMode, UpdateCheckIntervalHours, UpdateChannel, CustomUpdateUrl).
+    /// (EnableAutoUpdate, AutoUpdateMode, UpdateCheckIntervalHours, CustomUpdateUrl); stable releases only.
     /// Verifies SHA-256 against SHA256SUMS.txt before applying either a silent MSI upgrade or atomic portable swap.
     /// </summary>
     public static class UpdateService
@@ -105,7 +105,7 @@ namespace Atlas.ScreenShot.Core
         public static bool TryResolveSafeUpdateEndpoint(string rawCustomUrl, out string repoSlug, out string repoBaseUrl) => UpdateRules.TryResolveSafeUpdateEndpoint(rawCustomUrl, out repoSlug, out repoBaseUrl);
         public static bool IsGitHubHost(string host) => UpdateRules.IsGitHubHost(host);
         private static bool IsGitHubBaseUrl(string baseUrl) => UpdateRules.IsGitHubBaseUrl(baseUrl);
-        public static (string Version, bool Prerelease)? PickHighestRelease(string json, bool includePrerelease) => UpdateRules.PickHighestRelease(json, includePrerelease);
+        public static string PickLatestStableRelease(string json) => UpdateRules.PickLatestStableRelease(json);
         public static (bool Success, string Message, bool Retryable) InterpretMsiExitCode(int exitCode, string logPath) => UpdateRules.InterpretMsiExitCode(exitCode, logPath, Loc.Get("Updates_UacCancelled"));
 
         public static string ComputeFileSha256(string filePath)
@@ -172,41 +172,38 @@ namespace Atlas.ScreenShot.Core
                 }
 
                 UpdateReleaseInfo found = null;
-                bool includePreview = string.Equals(eff.UpdateChannel, "Preview", StringComparison.OrdinalIgnoreCase);
 
+                // Only stable production releases are installed (there is no Preview channel since 1.2.6).
                 // Strategy 1: "/releases/latest" redirect (GitHub and GitHub-compatible mirrors; no API rate limit).
                 // Mirrors are discovered from THEIR OWN redirect, so version and download always come from one source.
-                if (!includePreview || repoSlug == null)
+                try
                 {
-                    try
+                    using (var req = new HttpRequestMessage(HttpMethod.Head, $"{repoUrl}/releases/latest"))
+                    using (var resp = await Client.SendAsync(req, ct))
                     {
-                        using (var req = new HttpRequestMessage(HttpMethod.Head, $"{repoUrl}/releases/latest"))
-                        using (var resp = await Client.SendAsync(req, ct))
-                        {
-                            string finalUri = resp.RequestMessage?.RequestUri?.ToString();
-                            string ver = ExtractVersionFromReleaseUrl(finalUri);
-                            if (!string.IsNullOrEmpty(ver))
-                                found = BuildReleaseInfo(repoUrl, ver, false, "github-redirect");
-                        }
+                        string finalUri = resp.RequestMessage?.RequestUri?.ToString();
+                        string ver = ExtractVersionFromReleaseUrl(finalUri);
+                        // The version comes from the redirect target, as before: a static mirror may answer the
+                        // tag URL itself with an error, so its status code is not required to be a success.
+                        if (!string.IsNullOrEmpty(ver))
+                            found = BuildReleaseInfo(repoUrl, ver, false, "github-redirect");
                     }
-                    catch { }
                 }
+                catch { }
 
-                // Strategy 2: GitHub REST API (Preview channel, or fallback for github.com only)
+                // Strategy 2: GitHub REST API "latest release" (fallback for github.com only)
                 if (found == null && repoSlug != null && IsGitHubBaseUrl(repoUrl))
                 {
-                    string apiUrl = includePreview
-                        ? $"https://api.github.com/repos/{repoSlug}/releases?per_page=20"
-                        : $"https://api.github.com/repos/{repoSlug}/releases/latest";
+                    string apiUrl = $"https://api.github.com/repos/{repoSlug}/releases/latest";
 
                     using (var resp = await Client.GetAsync(apiUrl, ct))
                     {
                         if (resp.IsSuccessStatusCode)
                         {
                             string json = await resp.Content.ReadAsStringAsync();
-                            var best = PickHighestRelease(json, includePreview);
-                            if (best.HasValue)
-                                found = BuildReleaseInfo(repoUrl, best.Value.Version, best.Value.Prerelease, "github-api");
+                            string latest = PickLatestStableRelease(json);
+                            if (latest != null)
+                                found = BuildReleaseInfo(repoUrl, latest, false, "github-api");
                         }
                         else
                         {
@@ -240,6 +237,8 @@ namespace Atlas.ScreenShot.Core
             CancellationToken ct = default)
         {
             if (release == null) return (false, "No release info.", false);
+            if (release.IsPrerelease || !UpdateRules.IsStableVersion(release.Version))
+                return (false, "Only stable production releases are installed.", false);
 
             bool useMsi = SelfInstallerService.IsMachineMsiInstalled();
             string downloadUrl = useMsi ? release.MsiUrl : release.PortableZipUrl;

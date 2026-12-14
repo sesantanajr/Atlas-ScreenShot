@@ -32,7 +32,7 @@ Open **Shortcuts** in the top navigation bar to remap all **12 global shortcuts*
 | Open Atlas ScreenShot Hub | `Ctrl+Shift+A` |
 
 > [!NOTE]
-> **Dedicated Hybrid Engine (`Win32 RegisterHotKey` + Dedicated STA `WH_KEYBOARD_LL`):** In `v1.2.5`, the low-level keyboard hook runs on its own **dedicated background STA message pump** (immune to UI thread pauses and Windows `LowLevelHooksTimeout` eviction), captures `PrintScreen` across UIPI over elevated Admin windows, intercepts modern laptop firmware where `Fn+Print` emits `Win+Shift+S` (`VK_LWIN + VK_SHIFT + 0x53`), broadcasts `WM_SETTINGCHANGE` to release Windows 11 Snipping Tool immediately, and live-reloads ADMX policies every 5 seconds.
+> **Dedicated Hybrid Engine (`Win32 RegisterHotKey` + Dedicated STA `WH_KEYBOARD_LL`):** In `v1.2.6`, the low-level keyboard hook runs on its own **dedicated background STA message pump** (immune to UI thread pauses and Windows `LowLevelHooksTimeout` eviction), captures `PrintScreen` across UIPI over elevated Admin windows, intercepts modern laptop firmware where `Fn+Print` emits `Win+Shift+S` (`VK_LWIN + VK_SHIFT + 0x53`), broadcasts `WM_SETTINGCHANGE` to release Windows 11 Snipping Tool immediately, and live-reloads ADMX policies every 5 seconds.
 
 ---
 
@@ -43,7 +43,7 @@ Open **Shortcuts** in the top navigation bar to remap all **12 global shortcuts*
 - **Default Capture Mode & Delay (`0s–30s`):** use 2s–10s delays to expand menus or tooltips before freezing the screen.
 - **Auto-Copy & Auto-Save:** automatically copy every completed capture to the clipboard and/or write it straight to disk.
 - **Smart Save Path:** expands Windows environment variables such as `%USERPROFILE%\Pictures\Atlas ScreenShot` or `%OneDriveCommercial%\Pictures\Screenshots`.
-- **Post-Capture Workflow (`v1.2.5`):** choose whether releasing the mouse opens annotations (*Annotate*), copies immediately (*Quick Copy*), saves & copies (*Quick Save*), or opens *Studio* (hold `Ctrl` on release for instant copy or `Alt` to force annotations).
+- **Post-Capture Workflow (`v1.2.6`):** choose whether releasing the mouse opens annotations (*Annotate*), copies immediately (*Quick Copy*), saves & copies (*Quick Save*), or opens *Studio* (hold `Ctrl` on release for instant copy or `Alt` to force annotations).
 - **Filename Tokens:** `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`, `{seq}` (default: `Atlas_{date}_{time}_{seq}`).
 - **Default Format & WebP/JPEG Quality (`50%–100%`):** export as `PNG`, `WebP`, `JPEG`, or `BMP` with a live `WebP/JPEG` compression slider (default `92%`, also enforceable via ADMX).
 - **Personalization Studio & Always-Visible System Tray:** organized into two clean sub-views (**Capture & Style** | **Identity, Tray & HUD**) to customize default stroke color, `S/M/L` thickness, Beauty Frame by default, blur/dim strength, HUD density, tray left-click behavior, and **Permanent System Tray Visibility (`AlwaysShowTrayIcon` / Windows 11 `IsPromoted = 1`)** so the tray icon never disappears into the overflow flyout (even if `explorer.exe` restarts).
@@ -75,7 +75,7 @@ flowchart TD
 ```
 
 > [!TIP]
-> **Strict HTTPS, Zero `%TEMP%` Scripts & Dual Atomic Swap (`v1.2.5`):** The updater enforces **strict HTTPS**, verifies **`SHA256SUMS.txt`** cryptographically, atomically swaps both `AtlasScreenShot.exe` and `AtlasGuardian.exe` without `%TEMP%` PowerShell scripts, and on standard user sessions with a `Program Files` MSI install never closes the running app without UAC confirmation.
+> **Strict HTTPS, Zero `%TEMP%` Scripts & Dual Atomic Swap (`v1.2.6`):** The updater enforces **strict HTTPS**, verifies **`SHA256SUMS.txt`** cryptographically, atomically swaps both `AtlasScreenShot.exe` and `AtlasGuardian.exe` without `%TEMP%` PowerShell scripts, and on standard user sessions with a `Program Files` MSI install never closes the running app without UAC confirmation.
 
 ---
 

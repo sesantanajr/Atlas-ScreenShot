@@ -421,5 +421,95 @@ namespace Atlas.ScreenShot.Tests
                 PolicyManager.LoadFromDictionaries(null, null);
             }
         }
+
+        [Fact]
+        public void SeedDefaults_StillEnforcesConfiguredShortcutsAndExitPolicy()
+        {
+            PolicyManager.LoadFromDictionaries(new Dictionary<string, object>
+            {
+                ["PolicyEnforcementMode"] = 1,
+                ["RegionHotkey"] = "Ctrl+Shift+R",
+                ["PreventUserExit"] = 1
+            }, null);
+            try
+            {
+                var effective = PolicyManager.ResolveEffective(new AppSettings { RegionHotkey = "F12" });
+                Assert.Equal("Ctrl+Shift+R", effective.RegionHotkey);
+                Assert.True(effective.PreventUserExit);
+                Assert.True(effective.CloseToTray);
+                Assert.True(effective.StartWithWindows);
+                Assert.True(PolicyManager.IsSettingLocked("RegionHotkey"));
+                Assert.True(PolicyManager.IsSettingLocked("PreventUserExit"));
+                Assert.True(PolicyManager.IsMachinePolicyActive("PreventUserExit"));
+            }
+            finally { PolicyManager.LoadFromDictionaries(null, null); }
+        }
+
+        [Fact]
+        public void SeedDefaults_OtherPoliciesOnlySeed()
+        {
+            PolicyManager.LoadFromDictionaries(new Dictionary<string, object>
+            {
+                ["PolicyEnforcementMode"] = 1,
+                ["AutoCopyToClipboard"] = 0,
+                ["StartWithWindows"] = 1,
+                ["QuickOcrHotkey"] = "Ctrl+Alt+O"
+            }, null);
+            try
+            {
+                var effective = PolicyManager.ResolveEffective(new AppSettings { AutoCopyToClipboard = true, StartWithWindows = false });
+                Assert.True(effective.AutoCopyToClipboard);
+                Assert.False(effective.StartWithWindows);
+                Assert.Equal("Ctrl+Alt+O", effective.QuickOcrHotkey);
+                Assert.False(PolicyManager.IsSettingLocked("AutoCopyToClipboard"));
+                Assert.False(PolicyManager.IsSettingLocked("StartWithWindows"));
+                Assert.True(PolicyManager.IsSettingLocked("QuickOcrHotkey"));
+
+                var entries = PolicyManager.GetActiveEntries();
+                Assert.Contains(entries, e => e.Key == "QuickOcrHotkey" && e.Enforced);
+                Assert.Contains(entries, e => e.Key == "AutoCopyToClipboard" && !e.Enforced);
+            }
+            finally { PolicyManager.LoadFromDictionaries(null, null); }
+        }
+
+        [Fact]
+        public void MachinePrimaryPreset_WinsOverUserCustomShortcut()
+        {
+            PolicyManager.LoadFromDictionaries(
+                new Dictionary<string, object> { ["PrimaryPrintHotkeyPreset"] = "PrintScreen" },
+                new Dictionary<string, object> { ["PrimaryPrintHotkey"] = "F12" });
+            try
+            {
+                var effective = PolicyManager.ResolveEffective(new AppSettings());
+                Assert.Equal("PrintScreen", effective.PrimaryPrintHotkey);
+                Assert.True(effective.ReplacePrintScreen);
+                Assert.True(PolicyManager.IsSettingLocked("PrimaryPrintHotkey"));
+                Assert.True(PolicyManager.IsSettingLocked("ReplacePrintScreen"));
+            }
+            finally { PolicyManager.LoadFromDictionaries(null, null); }
+        }
+
+        [Fact]
+        public void ObsoleteUpdateChannelPolicy_IsIgnored()
+        {
+            PolicyManager.LoadFromDictionaries(new Dictionary<string, object> { ["UpdateChannel"] = "Preview" }, null);
+            try
+            {
+                Assert.Equal("Stable", PolicyManager.ResolveEffective(new AppSettings { UpdateChannel = "Preview" }).UpdateChannel);
+                Assert.DoesNotContain(PolicyManager.GetActiveEntries(), e => e.Key == "UpdateChannel");
+            }
+            finally { PolicyManager.LoadFromDictionaries(null, null); }
+        }
+
+        [Fact]
+        public void EveryHotkeyAction_HasAPolicyKey()
+        {
+            foreach (HotkeyAction action in System.Enum.GetValues(typeof(HotkeyAction)))
+            {
+                string key = HotkeyManager.PolicyKeyOf(action);
+                Assert.False(string.IsNullOrEmpty(key), action.ToString());
+                Assert.True(PolicyManager.IsAlwaysEnforced(key), key);
+            }
+        }
     }
 }

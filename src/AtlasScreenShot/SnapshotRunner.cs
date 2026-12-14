@@ -91,7 +91,7 @@ namespace Atlas.ScreenShot
                 Width = 1280,
                 Height = 720,
                 CapturedAt = dt,
-                Preview = BuildMiniCardPreview("#1D3382", "#06B6D4", "Intune ADMX · 50 Políticas")
+                Preview = BuildMiniCardPreview("#1D3382", "#06B6D4", "Intune ADMX · 49 Políticas")
             });
             App.CurrentApp.RecentCaptures.Add(new CaptureHistoryItem
             {
@@ -283,7 +283,7 @@ namespace Atlas.ScreenShot
 
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(203, 213, 225)), 1), new Rect(24, 180, w - 48, 134), 8, 8);
                 DrawDemoText(dc, $"Destaques v{App.AppVersion}", 42, 194, 13.5, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
-                DrawDemoText(dc, "• AtlasGuardian.exe desacoplado (~150ms) + Bandeja Imune a Ícones Ocultos\n• Hub Minimalista 960×620 + 8 alças + Repetir Última Área (Ctrl+Shift+R)\n• OCR Direto da Tela (Ctrl+Shift+O) + Leitor QR offline sem popups bloqueantes\n• 50 Políticas ADMX/ADML: Perfis de Proteção, Modo Kiosk e DLP (Somente Clipboard)", 42, 220, 11.5, Color.FromRgb(51, 65, 85), FontWeights.Normal);
+                DrawDemoText(dc, "• AtlasGuardian.exe desacoplado (~150ms) + Bandeja Imune a Ícones Ocultos\n• Hub Minimalista 960×620 + 8 alças + Repetir Última Área (Ctrl+Shift+R)\n• OCR Direto da Tela (Ctrl+Shift+O) + Leitor QR offline sem popups bloqueantes\n• 49 Políticas ADMX/ADML: Perfis de Proteção, Modo Kiosk e DLP (Somente Clipboard)", 42, 220, 11.5, Color.FromRgb(51, 65, 85), FontWeights.Normal);
             }
             var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
             rtb.Render(dv);
@@ -433,15 +433,15 @@ namespace Atlas.ScreenShot
                 }
 
                 DrawDemoText(dc, $"Atlas ScreenShot {App.AppVersion} — Hub Minimalista, AtlasGuardian & Governança ADMX", 248, 110, 18, Color.FromRgb(15, 23, 42), FontWeights.Bold);
-                DrawDemoText(dc, "Motor Híbrido PrintScreen (Desktop, Notebook Fn+Print e UIPI), OCR Direto e 50 Políticas ADMX", 248, 138, 12.5, Color.FromRgb(100, 116, 139), FontWeights.Normal);
+                DrawDemoText(dc, "Motor Híbrido PrintScreen (Desktop, Notebook Fn+Print e UIPI), OCR Direto e 49 Políticas ADMX", 248, 138, 12.5, Color.FromRgb(100, 116, 139), FontWeights.Normal);
 
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(248, 178, 694, 88), 10, 10);
                 DrawDemoText(dc, $"Pacote: Atlas-ScreenShot-{App.AppVersion}-x64.msi  (Self-Contained .NET 8 · AtlasGuardian · SkiaSharp)", 268, 194, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
-                DrawDemoText(dc, "AtlasGuardian.exe desacoplado · Bandeja sempre visível · 50 Políticas ADMX + Modo DLP/Kiosk", 268, 224, 12, Color.FromRgb(71, 85, 105), FontWeights.Normal);
+                DrawDemoText(dc, "AtlasGuardian.exe desacoplado · Bandeja sempre visível · 49 Políticas ADMX + Modo DLP/Kiosk", 268, 224, 12, Color.FromRgb(71, 85, 105), FontWeights.Normal);
 
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(248, 286, 434, 194), 10, 10);
                 DrawDemoText(dc, "Recursos Integrados — Desktop, Notebook e Empresa", 268, 302, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);
-                DrawDemoText(dc, "• PrintScreen confiável sobre janelas Admin e notebooks Fn+Print\n• Anti-encerramento real (AtlasGuardian.exe + DACL + Tarefa OS)\n• OCR Direto da Tela (Ctrl+Shift+O) + 8 alças + Última Área (R)\n• Ícone permanente fora dos ícones ocultos (IsPromoted = 1)\n• 50 Políticas ADMX/ADML com Modo Kiosk e DLP Corporativo", 268, 332, 12.5, Color.FromRgb(51, 65, 85), FontWeights.Normal);
+                DrawDemoText(dc, "• PrintScreen confiável sobre janelas Admin e notebooks Fn+Print\n• Anti-encerramento real (AtlasGuardian.exe + DACL + Tarefa OS)\n• OCR Direto da Tela (Ctrl+Shift+O) + 8 alças + Última Área (R)\n• Ícone permanente fora dos ícones ocultos (IsPromoted = 1)\n• 49 Políticas ADMX/ADML com Modo Kiosk e DLP Corporativo", 268, 332, 12.5, Color.FromRgb(51, 65, 85), FontWeights.Normal);
 
                 dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(226, 232, 240)), 1), new Rect(698, 286, 244, 194), 10, 10);
                 DrawDemoText(dc, "Qualidade Visual", 720, 302, 14, Color.FromRgb(15, 23, 42), FontWeights.SemiBold);

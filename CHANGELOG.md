@@ -2,6 +2,27 @@
 
 All notable changes to **Atlas ScreenShot** will be documented in this file.
 
+## [1.2.6] - 2026-12-14
+### Changed — Enterprise policies (review candidate from PR #1, applied on top of 1.2.5)
+- **Stable releases only.** The release channel selector and the `UpdateChannel` policy were removed; saved `Preview`/`Beta` values migrate to `Stable`. An update check accepts only the stable *latest* release: the tag reached through the `/releases/latest` redirect must have no pre-release suffix, the API answer must be neither a draft nor a pre-release, and the installer refuses anything else. Corporate mirrors are still discovered through their own redirect.
+- **ADMX/ADML:** 49 policies, template revision `1.26`. In Intune, remove `UpdateChannel` from configuration profiles before replacing the imported ADMX.
+- **Shortcut and exit/Guardian protection policies are always enforced**, also in `SeedDefaults` mode; the other policies keep seed semantics. `AtlasGuardian.exe` follows the same rule.
+- **The device's primary shortcut wins.** An HKLM primary shortcut (preset or custom) replaces both user (HKCU) values; when it uses PrintScreen, PrintScreen replacement is locked on.
+- **Locked settings keep the user's own values.** Saving another setting no longer copies policy values over the user's preferences, and a locked shortcut cannot be recorded.
+
+### Fixed — Shortcuts
+- A shortcut registered with Windows fires once per key press; the keyboard hook also fired it on every auto-repeat while the keys were held.
+- When two actions share a key combination, the shortcut managed by policy wins over a local one and the conflict is shown in the shortcut engine status.
+- The PrintScreen status is "active" only when its binding is really registered with Windows or seen by the keyboard hook.
+- If the hidden shortcut window is lost, every shortcut is registered again within 5 seconds.
+
+### Fixed — Shared PCs
+- The app and `AtlasGuardian.exe` only consider the copy running in their own Windows session (fast user switching, Remote Desktop).
+
+### Other
+- `CustomAppSubtitle` and `CustomLogoPath` can be seeded from `HKLM\Software\AtlasScreenShot\Defaults`.
+- New [docs/ENTERPRISE-HARDENING.md](docs/ENTERPRISE-HARDENING.md) with the pilot acceptance checklist.
+
 ## [1.2.5] - 2026-12-13
 ### Fixed — Installer and updates
 - **Guardian scheduled task is registered again.** MSI formatting removed the braces of a PowerShell block that contained `[INSTALLFOLDER]`, so the command failed (its exit code was ignored) and `\AtlasScreenShot\AtlasScreenShot-Guardian` was never created. The command no longer puts properties inside braces and CI now fails if the task is missing.

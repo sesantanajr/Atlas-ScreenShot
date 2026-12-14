@@ -240,6 +240,7 @@ namespace Atlas.ScreenShot.Core
         private volatile bool _effectiveInterceptWinShiftS;
 
         private long _lastTriggerTick;
+        private int _bindingConflicts;
         private long _lastSettingBroadcastTick;
         private volatile bool _snapshotHandledOnKeyDown;
         private bool _powerEventsSubscribed;
@@ -343,9 +344,17 @@ namespace Atlas.ScreenShot.Core
         public void EnsureHealthy()
         {
             if (_disposed) return;
+            bool sinkLost = _hwndSource == null || _hwndSource.IsDisposed;
             EnsureMessageWindow();
             if (_hookId == IntPtr.Zero || _hookThread == null || !_hookThread.IsAlive)
                 EnsureDedicatedHookThread(forceRestart: true);
+
+            // The RegisterHotKey registrations belonged to the lost sink window: register every binding again.
+            if (sinkLost && _bindings.Count > 0 && _hwndSource != null && !_hwndSource.IsDisposed)
+            {
+                ReloadBindings();
+                return;
+            }
 
             // Re-attempt Win32 RegisterHotKey for any binding that Explorer/OneDrive hadn't released yet at startup
             if (_osClaimedBindings.Count < _bindings.Count)
@@ -482,6 +491,7 @@ namespace Atlas.ScreenShot.Core
             EnsureMessageWindow();
             UnregisterAllOsHotkeys();
             _bindings.Clear();
+            _bindingConflicts = 0;
 
             bool replacePrint = s.ReplacePrintScreen || s.ForcePrintScreenKey;
             _effectiveReplacePrintScreen = replacePrint;
@@ -617,8 +627,18 @@ namespace Atlas.ScreenShot.Core
         {
             LastOsRegisteredCount = _osClaimedBindings.Count;
             LastTotalBindingsCount = _bindings.Count;
-            LastPrimaryPrintActive = _bindings.ContainsValue(HotkeyAction.PrimaryPrint);
             bool hookActive = _hookId != IntPtr.Zero;
+            // Active only when a PrintScreen-capture binding can really fire: registered with Windows or seen by the hook.
+            bool primaryActive = false;
+            foreach (var kv in _bindings)
+            {
+                if (kv.Value == HotkeyAction.PrimaryPrint && (hookActive || _osClaimedBindings.Contains(kv.Key)))
+                {
+                    primaryActive = true;
+                    break;
+                }
+            }
+            LastPrimaryPrintActive = primaryActive;
             if (_osClaimedBindings.Count > 0 && hookActive)
                 LastEngineSummary = $"Win32 HotKey ({_osClaimedBindings.Count}/{_bindings.Count}) + Dedicated Hook";
             else if (_osClaimedBindings.Count > 0)
@@ -627,14 +647,46 @@ namespace Atlas.ScreenShot.Core
                 LastEngineSummary = "Dedicated LowLevelHook";
             else
                 LastEngineSummary = "Inactive";
+            if (_bindingConflicts > 0)
+                LastEngineSummary += $" | Conflicts: {_bindingConflicts}";
         }
 
         private void RegisterBinding(string shortcut, HotkeyAction action)
         {
             if (HotkeyBinding.TryParse(shortcut, out var binding) && binding.IsValid)
             {
-                if (!_bindings.ContainsKey(binding))
+                if (!_bindings.TryGetValue(binding, out var existing))
+                {
                     _bindings[binding] = action;
+                }
+                else if (existing != action)
+                {
+                    // Two actions share one key combination. The first one keeps it unless only the later one is
+                    // managed by policy: a managed shortcut always wins over a local one. Either way it is reported.
+                    _bindingConflicts++;
+                    if (PolicyManager.IsSettingLocked(PolicyKeyOf(action)) && !PolicyManager.IsSettingLocked(PolicyKeyOf(existing)))
+                        _bindings[binding] = action;
+                }
+            }
+        }
+
+        internal static string PolicyKeyOf(HotkeyAction action)
+        {
+            switch (action)
+            {
+                case HotkeyAction.PrimaryPrint: return "PrimaryPrintHotkey";
+                case HotkeyAction.RegionCapture: return "RegionHotkey";
+                case HotkeyAction.CircularCapture: return "CircularHotkey";
+                case HotkeyAction.FreeformCapture: return "FreeformHotkey";
+                case HotkeyAction.RepeatLastRegion: return "RepeatLastRegionHotkey";
+                case HotkeyAction.WindowCapture: return "WindowHotkey";
+                case HotkeyAction.MonitorCapture: return "MonitorHotkey";
+                case HotkeyAction.FullScreenCapture: return "FullScreenHotkey";
+                case HotkeyAction.DelayedCapture: return "DelayedCaptureHotkey";
+                case HotkeyAction.QuickOcrCapture: return "QuickOcrHotkey";
+                case HotkeyAction.ColorPicker: return "ColorPickerHotkey";
+                case HotkeyAction.OpenApp: return "OpenAppHotkey";
+                default: return string.Empty;
             }
         }
 
@@ -801,13 +853,17 @@ namespace Atlas.ScreenShot.Core
 
                         if (activeBindings.TryGetValue(candidate, out var action))
                         {
-                            if (vk == NativeMethods.VK_SNAPSHOT)
-                                _snapshotHandledOnKeyDown = true;
-
-                            TriggerAction(action);
-
+                            // A shortcut registered with Windows (other than PrintScreen and Win combinations) is
+                            // dispatched by WM_HOTKEY only; firing it here too also fired it on every auto-repeat
+                            // while the keys were held (RegisterHotKey uses MOD_NOREPEAT).
                             if (vk == NativeMethods.VK_SNAPSHOT || (mods & NativeMethods.MOD_WIN) != 0 || !osClaimed.Contains(candidate))
+                            {
+                                if (vk == NativeMethods.VK_SNAPSHOT)
+                                    _snapshotHandledOnKeyDown = true;
+
+                                TriggerAction(action);
                                 return (IntPtr)1;
+                            }
                         }
                         else if (vk == NativeMethods.VK_SNAPSHOT && _effectiveReplacePrintScreen && (_effectiveAllowPrintFallbacks || _effectiveForcePrintScreen))
                         {

@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema"
                            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                           revision="1.23"
+                           revision="1.26"
                            schemaVersion="1.0"
                            xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
-  <displayName>Atlas ScreenShot v1.2.3 (Jornada 365)</displayName>
-  <description>Administrative Templates (50 policies) for configuring, branding, and hardening Atlas ScreenShot v1.2.3 on Windows 10/11 via Group Policy and Microsoft Intune.</description>
+  <displayName>Atlas ScreenShot v1.2.6 (Jornada 365)</displayName>
+  <description>Administrative Templates (49 policies) for configuring, branding, and hardening Atlas ScreenShot v1.2.6 on Windows 10/11 via Group Policy and Microsoft Intune.</description>
   <resources>
     <stringTable>
       <string id="Cat_AtlasScreenShot">Atlas ScreenShot (Jornada 365)</string>
-      <string id="Cat_AtlasScreenShot_Explain">Live-reloading 50-policy enterprise governance suite for Atlas ScreenShot v1.2.3 (capture, Studio annotations, offline OCR/QR, DLP, Kiosk mode, permanent tray icon, and detached AtlasGuardian.exe resilience host), created by Sergio Sant'Ana Júnior (Jornada 365).</string>
+      <string id="Cat_AtlasScreenShot_Explain">Live-reloading 49-policy enterprise governance suite for Atlas ScreenShot v1.2.6 (capture, Studio annotations, offline OCR/QR, DLP, Kiosk mode, permanent tray icon, and detached AtlasGuardian.exe resilience host), created by Sergio Sant'Ana Júnior (Jornada 365).</string>
       <string id="Cat_CaptureHotkeys">Capture and Hotkeys</string>
       <string id="Cat_CaptureHotkeys_Explain">Configure keyboard shortcuts, PrintScreen replacement, default capture mode, and delay timer.</string>
       <string id="Cat_AppearanceLanguage">Appearance and Language</string>
@@ -26,7 +26,7 @@
       <string id="Cat_EnterpriseBranding_Explain">Customize organization name, custom corporate logo, IT Helpdesk link, file naming conventions, and minimal managed UI visibility.</string>
 
       <string id="Pol_PolicyEnforcementMode">Policy enforcement mode</string>
-      <string id="Pol_PolicyEnforcementMode_Explain">Choose whether configured policies are enforced (locking controls in the UI) or applied only as initial defaults (allowing users to personalize later).</string>
+      <string id="Pol_PolicyEnforcementMode_Explain">Choose whether configured policies are enforced (locking controls in the UI) or applied only as initial defaults (allowing users to personalize later). Shortcut policies and exit/Guardian protection policies are always enforced, even when the other policies are only initial defaults.</string>
       <string id="Opt_Enforced">Enforced (lock managed settings in UI)</string>
       <string id="Opt_SeedDefaults">Seed Defaults (allow user customization)</string>
       <string id="Opt_EnforcedLockedUi">Concise Enterprise Kiosk (enforce policies and hide settings tabs)</string>
@@ -138,10 +138,6 @@
       <string id="Pol_UpdateCheckIntervalHours">Update check interval (hours)</string>
       <string id="Pol_UpdateCheckIntervalHours_Explain">Specifies how frequently (1 to 720 hours) the application queries GitHub Releases.</string>
 
-      <string id="Pol_UpdateChannel">Update release channel</string>
-      <string id="Pol_UpdateChannel_Explain">Select between production Stable releases or Preview (beta) builds.</string>
-      <string id="UpdChan_Stable">Stable (production)</string>
-      <string id="UpdChan_Preview">Preview (beta)</string>
 
       <string id="Pol_CustomUpdateUrl">Custom GitHub repository or enterprise mirror URL</string>
       <string id="Pol_CustomUpdateUrl_Explain">Optional: point updates to a custom GitHub repository (owner/repo) or internal HTTPS mirror for staged Intune rings.</string>
@@ -307,9 +303,6 @@
       </presentation>
       <presentation id="Pres_UpdateCheckIntervalHours">
         <decimalTextBox refId="El_UpdateCheckIntervalHours" defaultValue="24" spinStep="1">Interval in hours (1–720):</decimalTextBox>
-      </presentation>
-      <presentation id="Pres_UpdateChannel">
-        <dropdownList refId="El_UpdateChannel" defaultItem="0">Channel:</dropdownList>
       </presentation>
       <presentation id="Pres_CustomUpdateUrl">
         <textBox refId="El_CustomUpdateUrl">

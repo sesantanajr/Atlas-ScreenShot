@@ -7,9 +7,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-en.svg" alt="Download Atlas ScreenShot 1.2.5 MSI" width="320"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-en.svg" alt="Download Atlas ScreenShot 1.2.6 MSI" width="320"></a>
   &nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-en.svg" alt="Download 50 ADMX/ADML Policies 1.2.5" width="312"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-admx-policies.zip"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-en.svg" alt="Download 49 ADMX/ADML Policies 1.2.6" width="312"></a>
 </p>
 
 <p align="center">
@@ -46,8 +46,8 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>5. <a href="Enterprise-Intune-and-ADMX-Policies">Enterprise Intune &amp; 50 ADMX Policies</a></h3>
-      Zero-touch Intune LOB MSI &amp; Win32 rollout, <b>50 live-reloading ADMX/ADML policies</b>, <code>Pol_ProtectionProfile</code> with detached <code>AtlasGuardian.exe</code> resilience, Kiosk Mode (<code>EnforcedLockedUi</code>), and DLP (<code>DisableSaveToDisk</code>).
+      <h3>5. <a href="Enterprise-Intune-and-ADMX-Policies">Enterprise Intune &amp; 49 ADMX Policies</a></h3>
+      Zero-touch Intune LOB MSI &amp; Win32 rollout, <b>49 live-reloading ADMX/ADML policies</b>, <code>Pol_ProtectionProfile</code> with detached <code>AtlasGuardian.exe</code> resilience, Kiosk Mode (<code>EnforcedLockedUi</code>), and DLP (<code>DisableSaveToDisk</code>).
     </td>
     <td width="50%" valign="top">
       <h3>6. <a href="Troubleshooting-and-FAQ">Troubleshooting &amp; FAQ</a></h3>

@@ -49,7 +49,7 @@ Pressing **`PrintScreen`** freezes your entire desktop at native 1:1 physical pi
 - **Dashed Alignment Hairlines:** horizontal and vertical alignment guides span the active monitor so you can line up UI borders before clicking.
 - **Hold `Shift` while dragging:** locks a **1:1 aspect ratio** (perfect square or perfect circle).
 - **Press `C` before locking:** copies the exact `#HEX` pixel color under the reticle.
-- **8 Interactive Post-Selection Handles & Pixel Nudging (`v1.2.5`):** after locking a selection, drag any of the **8 circular handles** to resize the crop (existing annotations stay aligned!), hold **`Alt + Drag`** to pan the crop box, or use **Arrow keys** (`1px`) / **`Ctrl + Arrows`** (`10px`) / **`Shift + Arrows`** (resize).
+- **8 Interactive Post-Selection Handles & Pixel Nudging (`v1.2.6`):** after locking a selection, drag any of the **8 circular handles** to resize the crop (existing annotations stay aligned!), hold **`Alt + Drag`** to pan the crop box, or use **Arrow keys** (`1px`) / **`Ctrl + Arrows`** (`10px`) / **`Shift + Arrows`** (resize).
 - **HUD Single-Key Accelerators:** press `1–6` to switch modes, `O` for Direct OCR, `R` for Last Area, `L` to toggle loupe, `G` to toggle crosshair guides, and `C` to copy `#HEX`.
 - **Hold `Ctrl` or `Alt` when releasing the mouse:** override your default Post-Capture Workflow on the fly — hold **`Ctrl`** for instant copy to clipboard, or **`Alt`** to force the inline annotation bar.
 - **Press `Ctrl+R` after locking:** immediately resets selection on the same frozen capture.

@@ -31,7 +31,8 @@ namespace Atlas.ScreenShot.Shared
 
         /// <summary>
         /// Applies the merged policy layer (HKCU then HKLM, HKLM wins; null = not configured) on top of the user's
-        /// baseline. Callers pass all-null policy values when policies are not enforced (SeedDefaults mode or none).
+        /// baseline. Protection policies are enforced in every mode; in SeedDefaults mode callers pass a null
+        /// StartWithWindows policy, which is only a seed there.
         /// </summary>
         public static ProtectionState Resolve(
             bool basePreventExit, bool baseWatchdog, bool baseDacl, bool baseAutoStart,

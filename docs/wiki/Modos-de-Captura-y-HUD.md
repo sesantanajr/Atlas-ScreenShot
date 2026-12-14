@@ -49,7 +49,7 @@ Al presionar **`PrintScreen`**, el escritorio se congela en resolución física 
 - **Guías de Alineación Discontinuas:** líneas horizontales y verticales cruzan el monitor activo para alinear bordes con precisión.
 - **Mantén `Shift`:** bloquea proporción **1:1** (cuadrado o círculo perfecto).
 - **Pulsa `C`:** copia al instante el `#HEX` bajo la retícula.
-- **8 Tiradores Interactivos Post-Selección (`v1.2.5`):** tras soltar el ratón, arrastra cualquiera de los **8 tiradores** para ajustar el recorte, mantén **`Alt + Arrastrar`** para mover el recuadro o usa las **Flechas** (`1px` / `Ctrl+Flechas` `10px`).
+- **8 Tiradores Interactivos Post-Selección (`v1.2.6`):** tras soltar el ratón, arrastra cualquiera de los **8 tiradores** para ajustar el recorte, mantén **`Alt + Arrastrar`** para mover el recuadro o usa las **Flechas** (`1px` / `Ctrl+Flechas` `10px`).
 - **Aceleradores en el HUD:** `1–6` cambian de modo, `O` activa OCR Directo, `R` repite la Última Área, `L` alterna la lupa, `G` alterna las guías y `C` copia `#HEX`.
 - **Mantén `Ctrl` o `Alt` al soltar el ratón:** sobrescribe tu Flujo Post-Captura al vuelo — **`Ctrl`** copia inmediatamente al portapapeles y **`Alt`** abre la barra de anotaciones.
 - **Pulsa `Ctrl+R`:** vuelve a seleccionar otra área sobre la misma captura congelada.

@@ -241,9 +241,12 @@ namespace Atlas.Guardian
         {
             try
             {
+                // Only this Windows session: on shared PCs (fast user switching, RDS) another user's copy is not ours.
+                int session;
+                using (var self = Process.GetCurrentProcess()) session = self.SessionId;
                 foreach (var p in Process.GetProcessesByName("AtlasScreenShot"))
                 {
-                    try { if (!p.HasExited) return p.Id; }
+                    try { if (!p.HasExited && p.SessionId == session) return p.Id; }
                     catch { }
                     finally { p.Dispose(); }
                 }
@@ -425,16 +428,14 @@ namespace Atlas.Guardian
                 catch { }
             }
 
-            // Policy layer (HKCU then HKLM, HKLM wins), skipped in SeedDefaults mode exactly like PolicyManager.IsEnforcing.
+            // Policy layer (HKCU then HKLM, HKLM wins), like PolicyManager: exit/Guardian protection policies are
+            // enforced in every mode; StartWithWindows is only a seed in SeedDefaults mode (1).
             int? polProfile = null;
             bool? polPrevent = null, polWatch = null, polDacl = null, polAuto = null;
             bool hklmProtectionHit = false;
-            int enfMode = ReadPolicyEnforcementMode();
-            if (enfMode != 1)
-            {
-                ReadPolicyLayer(Registry.CurrentUser, ref polProfile, ref polPrevent, ref polWatch, ref polDacl, ref polAuto, out _);
-                ReadPolicyLayer(Registry.LocalMachine, ref polProfile, ref polPrevent, ref polWatch, ref polDacl, ref polAuto, out hklmProtectionHit);
-            }
+            bool readAutoStart = ReadPolicyEnforcementMode() != 1;
+            ReadPolicyLayer(Registry.CurrentUser, readAutoStart, ref polProfile, ref polPrevent, ref polWatch, ref polDacl, ref polAuto, out _);
+            ReadPolicyLayer(Registry.LocalMachine, readAutoStart, ref polProfile, ref polPrevent, ref polWatch, ref polDacl, ref polAuto, out hklmProtectionHit);
 
             var state = ProtectionPolicyResolver.Resolve(preventExit, watchdog, dacl, autoStart, polProfile, polPrevent, polWatch, polDacl, polAuto);
             guardianRequired = state.GuardianRequired;
@@ -443,7 +444,7 @@ namespace Atlas.Guardian
             machineEnforced = hklmProtectionHit && (state.PreventExit || state.Watchdog);
         }
 
-        private static void ReadPolicyLayer(RegistryKey root, ref int? profile, ref bool? preventExit, ref bool? watchdog, ref bool? dacl, ref bool? autoStart, out bool protectionHit)
+        private static void ReadPolicyLayer(RegistryKey root, bool readAutoStart, ref int? profile, ref bool? preventExit, ref bool? watchdog, ref bool? dacl, ref bool? autoStart, out bool protectionHit)
         {
             protectionHit = false;
             try
@@ -455,7 +456,7 @@ namespace Atlas.Guardian
                     if (TryReadRegBool(key, "PreventUserExit", out bool p)) { preventExit = p; protectionHit = true; }
                     if (TryReadRegBool(key, "EnableWatchdogGuardian", out bool w)) { watchdog = w; protectionHit = true; }
                     if (TryReadRegBool(key, "ProtectProcessDacl", out bool d)) dacl = d;
-                    if (TryReadRegBool(key, "StartWithWindows", out bool a)) autoStart = a;
+                    if (readAutoStart && TryReadRegBool(key, "StartWithWindows", out bool a)) autoStart = a;
                 }
             }
             catch { }

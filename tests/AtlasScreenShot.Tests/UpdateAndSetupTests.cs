@@ -26,6 +26,15 @@ namespace Atlas.ScreenShot.Tests
             Assert.Null(UpdateService.ExtractVersionFromReleaseUrl("https://github.com/sesantanajr/Atlas-ScreenShot/releases"));
         }
 
+        [Theory]
+        [InlineData("https://github.com/org/repo/releases/tag/v1.2.3-beta")]
+        [InlineData("https://github.com/org/repo/releases/tag/v1.2.3-rc.1")]
+        [InlineData("https://github.com/org/repo/releases/tag/v1.2.3/extra")]
+        public void ReleaseRedirect_RejectsNonStableTags(string url)
+        {
+            Assert.True(string.IsNullOrEmpty(UpdateService.ExtractVersionFromReleaseUrl(url)));
+        }
+
         [Fact]
         public void Sha256Sums_FindsHashAndMatchesComputedFile()
         {
@@ -70,7 +79,7 @@ namespace Atlas.ScreenShot.Tests
             Assert.True(eff.EnableAutoUpdate);
             Assert.Equal("NotifyOnly", eff.AutoUpdateMode);
             Assert.Equal(12, eff.UpdateCheckIntervalHours);
-            Assert.Equal("Preview", eff.UpdateChannel);
+            Assert.Equal("Stable", eff.UpdateChannel); // obsolete policy: stable releases only
             Assert.Equal("https://mirror.corp.local/atlas-screenshot", eff.CustomUpdateUrl);
             Assert.True(eff.EnableWatermark);
             Assert.Equal("CONFIDENTIAL - {date}", eff.WatermarkTemplate);

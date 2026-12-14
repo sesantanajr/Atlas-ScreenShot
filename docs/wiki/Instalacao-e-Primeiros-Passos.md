@@ -6,7 +6,7 @@
 
 # 1. Instalação e Primeiros Passos
 
-O Atlas ScreenShot **`v1.2.5`** é distribuído como uma suíte **100% independente para Windows x64** — reunindo `.NET 8.0`, `AtlasGuardian.exe` (host de resiliência), `SkiaSharp`, `ZXing.Net` e OCR WinRT nativo em memória. Não exige downloads extras, não executa `powershell.exe` e dispensa qualquer conta na nuvem.
+O Atlas ScreenShot **`v1.2.6`** é distribuído como uma suíte **100% independente para Windows x64** — reunindo `.NET 8.0`, `AtlasGuardian.exe` (host de resiliência), `SkiaSharp`, `ZXing.Net` e OCR WinRT nativo em memória. Não exige downloads extras, não executa `powershell.exe` e dispensa qualquer conta na nuvem.
 
 ---
 
@@ -24,12 +24,12 @@ O Atlas ScreenShot **`v1.2.5`** é distribuído como uma suíte **100% independe
 ## Opção 1 — Instalador MSI Interativo (Recomendado)
 
 <p>
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-pt-BR.svg" alt="Baixar MSI 1.2.5" width="290"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-pt-BR.svg" alt="Baixar MSI 1.2.6" width="290"></a>
   &nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.5/Atlas-ScreenShot-1.2.5-admx-policies.zip"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-pt-BR.svg" alt="Baixar ADMX 1.2.5" width="284"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.6/Atlas-ScreenShot-1.2.6-admx-policies.zip"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-pt-BR.svg" alt="Baixar ADMX 1.2.6" width="284"></a>
 </p>
 
-1. Baixe **`Atlas-ScreenShot-1.2.5-x64.msi`** (~64 MB) em [GitHub Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest).
+1. Baixe **`Atlas-ScreenShot-1.2.6-x64.msi`** (~64 MB) em [GitHub Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest).
 2. Execute o `.msi` para abrir o assistente de configuração.
 3. Escolha os recursos opcionais:
    - **Atlas ScreenShot + Modelos ADMX** *(principal)*
@@ -40,13 +40,13 @@ O Atlas ScreenShot **`v1.2.5`** é distribuído como uma suíte **100% independe
 ![Assistente de Instalação](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/installer-wizard.png)
 
 > [!TIP]
-> **Atualizando de uma versão anterior (ex.: `1.2.4` → `1.2.5`)?** Execute o novo `.msi` diretamente (ou `msiexec /i Atlas-ScreenShot-1.2.5-x64.msi /passive`). Ele substitui a instalação atual de forma limpa preservando atalhos, tema e pasta de salvamento.
+> **Atualizando de uma versão anterior (ex.: `1.2.6` → `1.2.6`)?** Execute o novo `.msi` diretamente (ou `msiexec /i Atlas-ScreenShot-1.2.6-x64.msi /passive`). Ele substitui a instalação atual de forma limpa preservando atalhos, tema e pasta de salvamento.
 
 ---
 
 ## Opção 2 — Edição Portátil (Pacote Autossuficiente)
 
-1. Baixe **`Atlas-ScreenShot-1.2.5-portable-x64.zip`** em [GitHub Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest).
+1. Baixe **`Atlas-ScreenShot-1.2.6-portable-x64.zip`** em [GitHub Releases](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest).
 2. Extraia `AtlasScreenShot.exe` (e `AtlasGuardian.exe`) em qualquer diretório e execute diretamente — sem precisar de elevação UAC.
 3. Autoinstalação opcional por usuário em `%LOCALAPPDATA%\Programs\Atlas ScreenShot`:
    ```powershell

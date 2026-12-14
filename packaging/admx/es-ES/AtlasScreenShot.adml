@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema"
                            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                           revision="1.23"
+                           revision="1.26"
                            schemaVersion="1.0"
                            xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
-  <displayName>Atlas ScreenShot v1.2.3 (Jornada 365)</displayName>
-  <description>Plantillas administrativas ADMX/ADML (50 directivas) para configurar, personalizar y blindar Atlas ScreenShot v1.2.3 en Windows 10/11 mediante GPO y Microsoft Intune.</description>
+  <displayName>Atlas ScreenShot v1.2.6 (Jornada 365)</displayName>
+  <description>Plantillas administrativas ADMX/ADML (49 directivas) para configurar, personalizar y blindar Atlas ScreenShot v1.2.6 en Windows 10/11 mediante GPO y Microsoft Intune.</description>
   <resources>
     <stringTable>
       <string id="Cat_AtlasScreenShot">Atlas ScreenShot (Jornada 365)</string>
-      <string id="Cat_AtlasScreenShot_Explain">Conjunto de 50 directivas empresariales con recarga en vivo para Atlas ScreenShot v1.2.3 (captura, anotaciones Studio, OCR/QR offline, DLP, modo Kiosco, bandeja permanente y host anti-cierre AtlasGuardian.exe), creado por Sergio Sant'Ana Júnior (Jornada 365).</string>
+      <string id="Cat_AtlasScreenShot_Explain">Conjunto de 49 directivas empresariales con recarga en vivo para Atlas ScreenShot v1.2.6 (captura, anotaciones Studio, OCR/QR offline, DLP, modo Kiosco, bandeja permanente y host anti-cierre AtlasGuardian.exe), creado por Sergio Sant'Ana Júnior (Jornada 365).</string>
       <string id="Cat_CaptureHotkeys">Captura y Atajos</string>
       <string id="Cat_CaptureHotkeys_Explain">Configura atajos de teclado, reemplazo de PrintScreen, modo predeterminado y temporizador.</string>
       <string id="Cat_AppearanceLanguage">Apariencia e Idioma</string>
@@ -26,7 +26,7 @@
       <string id="Cat_EnterpriseBranding_Explain">Permite personalizar el nombre de la empresa, logotipo, enlace de Soporte TI, nombres de archivo y visibilidad de pestañas en equipos corporativos.</string>
 
       <string id="Pol_PolicyEnforcementMode">Modo de aplicación de directivas</string>
-      <string id="Pol_PolicyEnforcementMode_Explain">Elige si las directivas serán obligatorias (bloqueando cambios del usuario) o valores iniciales predeterminados (permitiendo personalización).</string>
+      <string id="Pol_PolicyEnforcementMode_Explain">Elige si las directivas serán obligatorias (bloqueando cambios del usuario) o valores iniciales predeterminados (permitiendo personalización). Las directivas de atajos y de protección de salida/Guardian son siempre obligatorias, incluso cuando las demás directivas son solo valores iniciales.</string>
       <string id="Opt_Enforced">Obligatorio (bloquear controles gestionados en la interfaz)</string>
       <string id="Opt_SeedDefaults">Valores iniciales (permitir edición posterior al usuario)</string>
       <string id="Opt_EnforcedLockedUi">Kiosco Corporativo Conciso (imponer directivas y ocultar pestañas de ajustes)</string>
@@ -138,10 +138,6 @@
       <string id="Pol_UpdateCheckIntervalHours">Intervalo de comprobación (horas)</string>
       <string id="Pol_UpdateCheckIntervalHours_Explain">Define cada cuántas horas (1 a 720) se consulta GitHub Releases.</string>
 
-      <string id="Pol_UpdateChannel">Canal de actualizaciones</string>
-      <string id="Pol_UpdateChannel_Explain">Elige entre versiones estables o vistas previas (beta).</string>
-      <string id="UpdChan_Stable">Estable (producción)</string>
-      <string id="UpdChan_Preview">Vista previa (beta)</string>
 
       <string id="Pol_CustomUpdateUrl">Repositorio o URL corporativa de actualización</string>
       <string id="Pol_CustomUpdateUrl_Explain">Opcional: especifica un repositorio GitHub personalizado (owner/repo) o una URL HTTPS interna.</string>
@@ -307,9 +303,6 @@
       </presentation>
       <presentation id="Pres_UpdateCheckIntervalHours">
         <decimalTextBox refId="El_UpdateCheckIntervalHours" defaultValue="24" spinStep="1">Intervalo en horas (1–720):</decimalTextBox>
-      </presentation>
-      <presentation id="Pres_UpdateChannel">
-        <dropdownList refId="El_UpdateChannel" defaultItem="0">Canal:</dropdownList>
       </presentation>
       <presentation id="Pres_CustomUpdateUrl">
         <textBox refId="El_CustomUpdateUrl">
