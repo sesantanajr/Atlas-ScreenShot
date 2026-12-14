@@ -21,6 +21,7 @@ All notable changes to **Atlas ScreenShot** will be documented in this file.
 - The "Default capture mode" setting showed the delay hint; each setting has its own hint now. The System page was titled "Automatic Updates". Shorter label for "Keep the tray icon always visible".
 - The update status no longer says "SHA-256 verified" before anything is downloaded.
 - An accent color written as `#RRGGBB` survives MSI upgrades.
+- Upgrading, repairing, changing or removing an installed version deleted the whole `HKLM\Software\AtlasScreenShot` key first: a setup step used PowerShell's `New-Item -Force`, which deletes an existing registry key with all its subkeys. Values that the new package does not write again, such as the updater status, are now kept.
 - Skia blur and shadow filters are released right after use.
 
 ### Other

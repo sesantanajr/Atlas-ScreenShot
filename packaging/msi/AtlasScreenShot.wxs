@@ -201,10 +201,12 @@
                   Execute="immediate"
                   Return="ignore" />
 
-    <!-- Elevated SYSTEM cleanup for protected/guardian instances & scheduled tasks during MSI upgrade or uninstall -->
+    <!-- Elevated SYSTEM cleanup for protected/guardian instances & scheduled tasks during MSI upgrade or uninstall.
+         Never New-Item -Force here: on an existing registry key PowerShell deletes the whole tree first, which erased
+         HKLM\Software\AtlasScreenShot (machine defaults, updater status) whenever an installed version was upgraded. -->
     <CustomAction Id="PrepareMaintenanceAndRemoveGuardian"
                   Directory="INSTALLFOLDER"
-                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;New-Item -Path HKLM:\Software\AtlasScreenShot -Force | Out-Null; Set-ItemProperty -Path HKLM:\Software\AtlasScreenShot -Name MaintenanceMode -Value 1 -Force; Unregister-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Guardian' -Confirm:$false -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-UserGuardian' -Confirm:$false -ErrorAction SilentlyContinue&quot;"
+                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;if (-not (Test-Path HKLM:\Software\AtlasScreenShot)) { New-Item -Path HKLM:\Software\AtlasScreenShot | Out-Null }; Set-ItemProperty -Path HKLM:\Software\AtlasScreenShot -Name MaintenanceMode -Value 1 -Force; Unregister-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Guardian' -Confirm:$false -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-UserGuardian' -Confirm:$false -ErrorAction SilentlyContinue&quot;"
                   Execute="deferred"
                   Impersonate="no"
                   Return="ignore" />

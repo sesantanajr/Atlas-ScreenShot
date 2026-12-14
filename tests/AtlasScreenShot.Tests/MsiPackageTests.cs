@@ -22,6 +22,30 @@ namespace Atlas.ScreenShot.Tests
         }
 
         [Fact]
+        public void NoCustomAction_RecreatesAnExistingRegistryKey()
+        {
+            // PowerShell's New-Item -Force deletes an existing registry key with all its subkeys before creating it
+            // again: run by the old package during an upgrade, it erased HKLM\Software\AtlasScreenShot.
+            XDocument doc = LoadWxs();
+            var commands = doc.Descendants(Wix + "CustomAction")
+                .Select(ca => (string)ca.Attribute("ExeCommand"))
+                .Where(cmd => !string.IsNullOrEmpty(cmd))
+                .ToList();
+
+            Assert.NotEmpty(commands);
+            foreach (string cmd in commands)
+            {
+                foreach (string statement in cmd.Split(';'))
+                {
+                    bool createsRegistryKey = statement.Contains("New-Item", StringComparison.OrdinalIgnoreCase)
+                        && statement.Contains("HKLM:", StringComparison.OrdinalIgnoreCase);
+                    Assert.False(createsRegistryKey && statement.Contains("-Force", StringComparison.OrdinalIgnoreCase),
+                        "New-Item -Force on a registry key: " + statement.Trim());
+                }
+            }
+        }
+
+        [Fact]
         public void EveryRememberedProperty_KeepsCommandLineValueOverRegistry()
         {
             var doc = LoadWxs();
