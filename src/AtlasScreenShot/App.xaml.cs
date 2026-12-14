@@ -22,7 +22,7 @@ namespace Atlas.ScreenShot
             get
             {
                 var ver = Assembly.GetExecutingAssembly().GetName().Version;
-                return ver != null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.2.3";
+                return ver != null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.2.4";
             }
         }
 

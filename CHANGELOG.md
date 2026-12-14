@@ -2,7 +2,7 @@
 
 All notable changes to **Atlas ScreenShot** will be documented in this file.
 
-## [Unreleased]
+## [1.2.4] - 2026-12-13
 ### Fixed — Stability
 - **Guardian spawn loop:** the app and `AtlasGuardian.exe` disagreed about when the Guardian is required, so with *ManagedTray* (UI or `ProtectionProfile=1`), `PreventUserExit=1` + `EnableWatchdogGuardian=0`, or *Maximum resilience* chosen in the UI of an MSI install, the app kept respawning a Guardian that exited at once (2–5 processes per second). Both executables now share one rule (`src/Shared/ProtectionPolicyResolver.cs`); the Guardian exits with code `3` when it is not needed and the app does not respawn it.
 - **Respawn limit:** app ↔ Guardian relaunches use a sliding-window limit with an increasing pause (up to 5 min), logged to `%LOCALAPPDATA%\AtlasScreenShot\Logs\resilience.log`.
