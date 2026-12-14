@@ -24,7 +24,7 @@
 
       <!-- ===================== Minimalist Unified Top Header & Segmented Navigation ===================== -->
       <Border Grid.Row="1" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="14,0,8,0">
-        <Grid>
+        <Grid x:Name="HeaderGrid">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
@@ -32,7 +32,7 @@
           </Grid.ColumnDefinitions>
 
           <!-- Brand & Optional Corporate Identity Badge -->
-          <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+          <StackPanel x:Name="HeaderBrand" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
             <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource BrandSoft}" BorderBrush="{DynamicResource Line2}" BorderThickness="1" Margin="0,0,9,0">
               <Image x:Name="ImgBrandLogo" Source="/Assets/app-256.png" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality"/>
             </Border>
@@ -51,7 +51,7 @@
           <Border x:Name="TopNavContainer" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
                   Background="{DynamicResource Subtle}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
                   CornerRadius="9" Padding="3" WindowChrome.IsHitTestVisibleInChrome="True">
-            <StackPanel Orientation="Horizontal">
+            <StackPanel x:Name="TopNavPills" Orientation="Horizontal">
               <RadioButton x:Name="NavCapture" GroupName="TopNav" Style="{StaticResource TopNavPill}" IsChecked="True" Checked="Nav_Checked" Tag="home">
                 <StackPanel Orientation="Horizontal">
                   <Path Data="{DynamicResource Geo_Camera}" Style="{StaticResource VectorIcon}" Width="13" Height="13" Margin="0,0,6,0"/>
@@ -86,7 +86,7 @@
           </Border>
 
           <!-- Right Quick Controls (Support, PrintScreen Status, Lang, Theme, Caption) -->
-          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+          <StackPanel x:Name="HeaderQuickControls" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
             <Button x:Name="BtnHeaderSupport" Visibility="Collapsed" Style="{StaticResource ChipActionButton}" Height="28" MinHeight="28" Padding="9,0" Margin="0,0,6,0" Click="SupportLink_Click">
               <StackPanel Orientation="Horizontal">
                 <Path Data="{DynamicResource Geo_Support}" Style="{StaticResource VectorIcon}" Width="12" Height="12" Stroke="{DynamicResource BrandText}" Margin="0,0,5,0"/>

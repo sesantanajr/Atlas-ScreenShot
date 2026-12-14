@@ -46,6 +46,11 @@ namespace Atlas.ScreenShot.Views
             SourceInitialized += (s, e) => ThemeManager.ApplyWindowFrame(this);
             StateChanged += (s, e) => ApplyMaximizedInset();
             DpiChanged += (s, e) => ApplyMaximizedInset();
+            // Any of these changes the room left for the navigation pills (window width, company badge, support button, language)
+            HeaderGrid.SizeChanged += (s, e) => UpdateTopNavDensity();
+            HeaderBrand.SizeChanged += (s, e) => UpdateTopNavDensity();
+            HeaderQuickControls.SizeChanged += (s, e) => UpdateTopNavDensity();
+            TopNavContainer.SizeChanged += (s, e) => UpdateTopNavDensity();
 
             BuildSwatches(AccentSwatches, AccentPresets, _accentSwatchDots, hex =>
             {
@@ -893,6 +898,46 @@ namespace Atlas.ScreenShot.Views
         /// A maximized WindowChrome window extends past the screen by its resize frame (8 px at 100%), which cut the
         /// edges of the content: keep the content inside the visible area while maximized.
         /// </summary>
+        private bool _updatingTopNav;
+
+        /// <summary>
+        /// The navigation pills sit between the brand (with the company badge) and the quick controls (with the support
+        /// button). When their labels do not fit there, the pills show only their icons, with the label as a tooltip,
+        /// instead of sliding under the controls next to them.
+        /// </summary>
+        private void UpdateTopNavDensity()
+        {
+            if (_updatingTopNav || HeaderGrid == null || TopNavContainer == null || TopNavPills == null) return;
+            double available = HeaderGrid.ColumnDefinitions[1].ActualWidth;
+            if (available <= 0) return;
+            _updatingTopNav = true;
+            try
+            {
+                SetTopNavCompact(false);
+                TopNavContainer.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                SetTopNavCompact(TopNavContainer.DesiredSize.Width + 16 > available);
+            }
+            finally
+            {
+                _updatingTopNav = false;
+            }
+        }
+
+        private void SetTopNavCompact(bool compact)
+        {
+            foreach (RadioButton pill in TopNavPills.Children.OfType<RadioButton>())
+            {
+                if (!(pill.Content is StackPanel content)) continue;
+                TextBlock label = content.Children.OfType<TextBlock>().FirstOrDefault();
+                System.Windows.Shapes.Path icon = content.Children.OfType<System.Windows.Shapes.Path>().FirstOrDefault();
+                if (label == null) continue;
+                label.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+                if (icon != null) icon.Margin = compact ? new Thickness(0) : new Thickness(0, 0, 6, 0);
+                if (compact) pill.SetBinding(ToolTipProperty, new System.Windows.Data.Binding(nameof(TextBlock.Text)) { Source = label });
+                else pill.ClearValue(ToolTipProperty);
+            }
+        }
+
         private void ApplyMaximizedInset()
         {
             if (WindowOuterBorder == null) return;

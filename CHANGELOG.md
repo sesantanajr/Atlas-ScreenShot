@@ -12,6 +12,7 @@ All notable changes to **Atlas ScreenShot** will be documented in this file.
 
 ### Fixed
 - **Opening the main window no longer resets settings.** While the window was being built, its sliders and the "0 s" delay button saved their starting values over your settings: JPEG/WebP quality 50, annotation thickness 1 px, dim 20 %, blur 4 and capture delay 0 s, each time the window was created. CI now checks that rendering the window leaves the settings unchanged.
+- With a company badge and a support button, or in a narrow window, the top navigation slid under the controls next to it and hid "System" and "About". When the labels do not fit, the tabs now show only their icons, with the name as a tooltip.
 - Settings: the "Image format" label is no longer cut off, and the quality, thickness, dim and blur values sit at the right end of their labels instead of running into them.
 - The key test in Settings → Shortcuts kept reading every key press, and kept all shortcuts paused, after the window was closed to the tray. It now stops when the window is hidden, and after 2 minutes.
 - Turning off "Replace Print Screen" gives the key back to the Windows Snipping Tool also when Windows had no saved value (the Windows 11 default). Before, the key stayed disabled.
