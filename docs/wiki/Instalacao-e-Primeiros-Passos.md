@@ -40,7 +40,7 @@ O Atlas ScreenShot **`v1.2.6`** é distribuído como uma suíte **100% independe
 ![Assistente de Instalação](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/installer-wizard.png)
 
 > [!TIP]
-> **Atualizando de uma versão anterior (ex.: `1.2.6` → `1.2.6`)?** Execute o novo `.msi` diretamente (ou `msiexec /i Atlas-ScreenShot-1.2.6-x64.msi /passive`). Ele substitui a instalação atual de forma limpa preservando atalhos, tema e pasta de salvamento.
+> **Atualizando de uma versão anterior (ex.: `1.2.5` → `1.2.6`)?** Execute o novo `.msi` diretamente (ou `msiexec /i Atlas-ScreenShot-1.2.6-x64.msi /passive`). Ele substitui a instalação atual de forma limpa preservando atalhos, tema e pasta de salvamento.
 
 ---
 

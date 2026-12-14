@@ -40,7 +40,7 @@ Atlas ScreenShot **`v1.2.6`** ships as a **100% self-contained Windows x64 appli
 ![Setup Wizard Completion](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/installer-wizard.png)
 
 > [!TIP]
-> **Upgrading from an older release (e.g., `1.2.6` → `1.2.6`)?** Run the new `.msi` directly (or `msiexec /i Atlas-ScreenShot-1.2.6-x64.msi /passive`). It upgrades cleanly in-place while keeping your hotkeys, theme, and save folder intact.
+> **Upgrading from an older release (e.g., `1.2.5` → `1.2.6`)?** Run the new `.msi` directly (or `msiexec /i Atlas-ScreenShot-1.2.6-x64.msi /passive`). It upgrades cleanly in-place while keeping your hotkeys, theme, and save folder intact.
 
 ---
 
