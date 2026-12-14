@@ -193,8 +193,32 @@ namespace Atlas.ScreenShot
             content.Measure(new Size(width, height));
             content.Arrange(new Rect(0, 0, width, height));
             content.UpdateLayout();
+            EnsureLayoutSettled(win.TopNavContainer, section);
             SaveVisualToPng(content, width, height, filePath);
             win.Close();
+        }
+
+        /// <summary>
+        /// UpdateLayout gives up on a layout that keeps changing (one handler undoing another) and leaves it half
+        /// done, which the capture would then show. Fails when a visible element under <paramref name="root"/> is
+        /// still waiting for measure or arrange. Collapsed elements keep their dirty flag by design and are skipped.
+        /// </summary>
+        private static void EnsureLayoutSettled(UIElement root, string section)
+        {
+            var pending = new Stack<DependencyObject>();
+            pending.Push(root);
+            while (pending.Count > 0)
+            {
+                DependencyObject node = pending.Pop();
+                if (node is UIElement element)
+                {
+                    if (element.Visibility == Visibility.Collapsed) continue;
+                    if (!element.IsMeasureValid || !element.IsArrangeValid)
+                        throw new InvalidOperationException($"The layout of the '{section}' capture did not settle ({element.GetType().Name} {(element as FrameworkElement)?.Name}).");
+                }
+                for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+                    pending.Push(VisualTreeHelper.GetChild(node, i));
+            }
         }
 
         private static void RenderSetupWizardDemo(string filePath)
