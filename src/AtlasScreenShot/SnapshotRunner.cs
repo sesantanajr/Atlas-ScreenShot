@@ -253,7 +253,7 @@ namespace Atlas.ScreenShot
                 padding: 36,
                 showHeader: true,
                 demoItems: demoItems,
-                ocrSample: $"Atlas ScreenShot v{App.AppVersion}\nAtlasGuardian.exe + Fn+Print (Win+Shift+S)\n50 Políticas ADMX/ADML · DLP & Bandeja Sempre Visível");
+                ocrSample: $"Atlas ScreenShot v{App.AppVersion}\nAtlasGuardian.exe + Fn+Print (Win+Shift+S)\n49 Políticas ADMX/ADML · DLP & Bandeja Sempre Visível");
 
             editor.Show();
             editor.UpdateLayout();
