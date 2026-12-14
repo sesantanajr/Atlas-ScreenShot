@@ -48,7 +48,7 @@ flowchart LR
 
 **Por qué es seguro dejarla abierta a todos los usuarios.** La tarea solo instala la última versión estable de la fuente de actualización configurada, después de comprobar el SHA-256. Lee su configuración únicamente de HKLM (directivas y valores predeterminados del MSI), nunca del usuario que la inició. Un usuario no puede lograr que instale otro archivo ni que use otra fuente.
 
-Una versión que no supera la verificación no se vuelve a descargar durante 24 horas. La aplicación lo intenta una vez por versión y de nuevo pasadas 12 horas si sigue en la versión anterior.
+Una versión que no supera la verificación no se vuelve a descargar durante 24 horas (los errores de red y de tiempo de espera no cuentan). La aplicación lo intenta una vez por versión y de nuevo pasadas 12 horas si sigue en la versión anterior.
 
 Si la tarea se eliminó o no puede iniciarse, la pestaña **Sistema** muestra **Actualizar ahora**, que pide UAC (como funcionaba en 1.2.6).
 

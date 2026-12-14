@@ -48,7 +48,7 @@ flowchart LR
 
 **Por que é seguro deixar a tarefa aberta a todos os usuários.** A tarefa só instala a versão estável mais recente da fonte de atualização configurada, depois da conferência do SHA-256. Ela lê as configurações somente do HKLM (políticas e padrões do MSI), nunca do usuário que a iniciou. Um usuário não consegue fazê-la instalar outro arquivo nem usar outra fonte.
 
-Uma versão que falha na verificação não é baixada de novo por 24 horas. O app tenta uma vez por versão e, se continuar na versão antiga, tenta de novo depois de 12 horas.
+Uma versão que falha na verificação não é baixada de novo por 24 horas (erros de rede e de tempo esgotado não contam). O app tenta uma vez por versão e, se continuar na versão antiga, tenta de novo depois de 12 horas.
 
 Se a tarefa foi removida ou não consegue iniciar, a aba **Sistema** mostra **Atualizar agora**, que pede o UAC (como a 1.2.6 funcionava).
 

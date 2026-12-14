@@ -48,7 +48,7 @@ flowchart LR
 
 **Why this is safe to leave open to every user.** The task only installs the latest stable release from the configured update source, after the SHA-256 check. It reads its settings only from HKLM (policies and the MSI defaults), never from the user who started it. A user cannot make it install another file or use another source.
 
-A version that fails verification is not downloaded again for 24 hours. The app tries once per version, and again after 12 hours if it is still on the old version.
+A version that fails verification is not downloaded again for 24 hours (network errors and timeouts do not count). The app tries once per version, and again after 12 hours if it is still on the old version.
 
 If the task was removed or cannot start, the **System** tab shows **Update now**, which asks for UAC (the way 1.2.6 worked).
 

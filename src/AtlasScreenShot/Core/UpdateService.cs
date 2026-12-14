@@ -147,6 +147,21 @@ namespace Atlas.ScreenShot.Core
         }
 
         /// <summary>
+        /// Network, I/O and timeout errors (also as inner exceptions) are worth another try later. A package that fails
+        /// verification is reported separately, as a failure that would repeat.
+        /// </summary>
+        internal static bool IsTransientFailure(Exception ex)
+        {
+            for (Exception e = ex; e != null; e = e.InnerException)
+            {
+                if (e is HttpRequestException || e is IOException || e is System.Net.Sockets.SocketException
+                    || e is TimeoutException || e is OperationCanceledException)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Automatic installs of one version are tried at most every 12 hours: a version that keeps failing (no network,
         /// a busy machine) is not retried on every check.
         /// </summary>
@@ -322,7 +337,8 @@ namespace Atlas.ScreenShot.Core
             }
             catch (Exception ex)
             {
-                return (false, ex.Message, false);
+                // A dropped connection or a timeout may work next time: only failures that would repeat block the version
+                return (false, ex.Message, IsTransientFailure(ex));
             }
             finally
             {
