@@ -51,7 +51,8 @@
     <Setter Property="CornerRadius" Value="13"/>
     <Setter Property="Padding" Value="18,15"/>
     <Setter Property="Margin" Value="0,0,0,12"/>
-    <Setter Property="Effect" Value="{DynamicResource CardShadow}"/>
+    <!-- No DropShadowEffect here: an effect renders the whole card, text included, through a bitmap without ClearType
+         (blurry text on every settings page). The 1 px hairline border carries the contour. -->
   </Style>
 
   <!-- Keycap-style KBD Shortcut Pill -->

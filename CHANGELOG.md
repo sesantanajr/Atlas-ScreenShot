@@ -2,6 +2,32 @@
 
 All notable changes to **Atlas ScreenShot** will be documented in this file.
 
+## [1.2.7] - 2026-12-14
+### Added — Silent updates and installs
+- **Updates install silently.** The MSI now registers an on-demand scheduled task, `\AtlasScreenShot\AtlasScreenShot-Updater`, that runs `AtlasScreenShot.exe --update --silent` as SYSTEM. In the default mode (automatic install), the app starts this task once none of its windows is open: there is no UAC prompt, no installer window and no notification. The setup closes the app and `AtlasGuardian.exe` reopens it in the tray. **Update now** on the System page uses the same task, and asks for administrator approval only when the task is missing.
+- Any signed-in user may start the task, but nobody can change what it runs: it decides everything from machine settings and the update source, and verifies the package (SHA-256) before installing. Downloads and logs stay in the SYSTEM profile (`C:\Windows\System32\config\systemprofile\AppData\Local\AtlasScreenShot`). The last result is recorded in `HKLM\Software\AtlasScreenShot\Updater` (`State`, `Version`, `Message`, `LastRunUtc`) and shown on the System page.
+- A version whose package fails verification is not tried again for 24 hours; an automatic install that did not happen is tried again at most every 12 hours.
+- **MSI options are remembered.** An upgrade or repair that does not pass a property keeps the value chosen at install time, read from `HKLM\Software\AtlasScreenShot\Defaults`; a value passed on the command line still wins. Until now every upgrade, including the automatic ones, reset them to the defaults (for example, `AUTOSTART=0` was turned back on).
+- **The update from 1.2.6 to 1.2.7 still uses the 1.2.6 updater**, which asks standard users for administrator approval. Organizations can deploy the 1.2.7 MSI with Intune (or run the remediation script, which updates silently as SYSTEM). Silent updates apply from 1.2.7 onwards.
+
+### Fixed
+- The key test in Settings → Shortcuts kept reading every key press, and kept all shortcuts paused, after the window was closed to the tray. It now stops when the window is hidden, and after 2 minutes.
+- Turning off "Replace Print Screen" gives the key back to the Windows Snipping Tool also when Windows had no saved value (the Windows 11 default). Before, the key stayed disabled.
+- An unreadable `settings.json` is kept as `settings.unreadable.json` before the defaults replace it. Settings are written to disk before they replace the previous file, so a power cut no longer leaves an empty file.
+- The capture history keeps a small preview and the full image compressed (PNG) in memory. 24 captures of a 4K screen used about 800 MB of RAM for as long as the app ran.
+- Window capture mode: the highlight no longer stays on screen when no window is under the cursor; the pixel just past a window's right or bottom edge belongs to the window next to it; switching to Window mode highlights the window under the cursor at once.
+- The maximized main window no longer cuts about 8 px of content at the screen edges.
+- Settings cards no longer use a drop shadow effect, which rendered all their text without ClearType.
+- The "Default capture mode" setting showed the delay hint; each setting has its own hint now. The System page was titled "Automatic Updates". Shorter label for "Keep the tray icon always visible".
+- The update status no longer says "SHA-256 verified" before anything is downloaded.
+- An accent color written as `#RRGGBB` survives MSI upgrades.
+- Skia blur and shadow filters are released right after use.
+
+### Other
+- CI tests the updater task as a standard (non-administrator) user, a silent end-to-end update by the SYSTEM task from a lower version to the published release, and the MSI options kept across an upgrade.
+- The Intune remediation script reports the updater's last result and the right log folder.
+- README and wiki rewritten.
+
 ## [1.2.6] - 2026-12-14
 ### Changed — Enterprise policies (review candidate from PR #1, applied on top of 1.2.5)
 - **Stable releases only.** The release channel selector and the `UpdateChannel` policy were removed; saved `Preview`/`Beta` values migrate to `Stable`. An update check accepts only the stable *latest* release: the tag reached through the `/releases/latest` redirect must have no pre-release suffix, the API answer must be neither a draft nor a pre-release, and the installer refuses anything else. Corporate mirrors are still discovered through their own redirect.

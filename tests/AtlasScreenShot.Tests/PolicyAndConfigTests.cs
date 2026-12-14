@@ -88,6 +88,7 @@ namespace Atlas.ScreenShot.Tests
         [InlineData("Slate", "#64748B")]
         [InlineData("ff00aa", "#FF00AA")]
         [InlineData("#123456", "#123456")]
+        [InlineData("##4f6bf6", "#4F6BF6")] // MSI property remembered from the registry: AppSearch doubles the '#'
         [InlineData("invalid", "#3B82F6")]
         public void AccentColorNormalization_HandlesPresetsAndHex(string raw, string expected)
         {

@@ -20,6 +20,8 @@ namespace Atlas.Guardian
         // HKLM value the MSI writes when an install/upgrade/repair finishes, and the per-user (HKCU) copy once handled.
         private const string SetupMarkerValue = "LastSetupUtcTicks";
         private const string SetupSeenValue = "LastSetupSeenUtcTicks";
+        // HKCU value the app writes right before it starts the SYSTEM updater task (MachineUpdater.RelaunchRequestValue).
+        private const string RelaunchRequestValue = "RelaunchAfterSetupUtcTicks";
 
         private const int SM_SHUTTINGDOWN = 0x2000;
         private const uint DACL_SECURITY_INFORMATION = 0x00000004;
@@ -128,10 +130,12 @@ namespace Atlas.Guardian
                     // The setup closes the app to replace it; right after it finishes, bring the app back once
                     // (the scheduled task runs this every minute) instead of leaving it closed until the next logon.
                     bool afterSetup = TryConsumeSetupMarker();
+                    // The user had the app open when it started the update: bring it back even if it does not start with Windows.
+                    bool relaunchRequested = afterSetup && TryConsumeRelaunchRequest();
 
                     EvaluatePolicyState(out bool guardianRequired, out bool hardenDacl, out bool machineEnforced, out bool startAtLogon);
 
-                    if ((isAtLogon || afterSetup) && startAtLogon && !guardianRequired && !IsShutdownAuthorized(machineEnforced))
+                    if ((isAtLogon || afterSetup) && (startAtLogon || relaunchRequested) && !guardianRequired && !IsShutdownAuthorized(machineEnforced))
                     {
                         if (!IsMutexActivelyOwnedByAnotherProcess(primaryMutexName))
                             StartDetachedProcess(targetExe, afterSetup ? "--background --after-update" : "--background");
@@ -343,6 +347,28 @@ namespace Atlas.Guardian
 
                 // A user who logs on much later is covered by the normal start at logon.
                 return DateTime.UtcNow.Ticks - setupTicks < TimeSpan.FromHours(12).Ticks;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Consumes the relaunch request the app left before starting the SYSTEM updater task; requests older than
+        /// 6 hours (an update that never happened) are dropped.
+        /// </summary>
+        private static bool TryConsumeRelaunchRequest()
+        {
+            try
+            {
+                using (var hkcu = Registry.CurrentUser.OpenSubKey(MaintenanceRegPath, writable: true))
+                {
+                    string raw = hkcu?.GetValue(RelaunchRequestValue)?.ToString();
+                    if (raw == null) return false;
+                    hkcu.DeleteValue(RelaunchRequestValue, throwOnMissingValue: false);
+                    return long.TryParse(raw.Trim(), out long ticks) && DateTime.UtcNow.Ticks - ticks < TimeSpan.FromHours(6).Ticks;
+                }
             }
             catch
             {

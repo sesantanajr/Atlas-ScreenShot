@@ -218,6 +218,13 @@ namespace Atlas.ScreenShot.Core
         [DllImport("user32.dll")]
         public static extern int GetSystemMetrics(int nIndex);
 
+        // Windows 10 1607+: metrics at a given DPI (per-monitor aware windows)
+        [DllImport("user32.dll")]
+        public static extern int GetSystemMetricsForDpi(int nIndex, uint dpi);
+        public const int SM_CXSIZEFRAME = 32;
+        public const int SM_CYSIZEFRAME = 33;
+        public const int SM_CXPADDEDBORDER = 92;
+
         [DllImport("user32.dll")]
         public static extern IntPtr GetDesktopWindow();
 

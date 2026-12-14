@@ -208,6 +208,7 @@ namespace Atlas.ScreenShot.Core
     {
         private const string KeyboardRegPath = @"Control Panel\Keyboard";
         private const string SnippingRegValue = "PrintScreenKeyForSnippingEnabled";
+        private const int SnippingValueAbsent = -1;
 
         public static string LastEngineSummary { get; private set; } = "Win32 HotKey + Hook";
         public static int LastOsRegisteredCount { get; private set; }
@@ -701,9 +702,11 @@ namespace Atlas.ScreenShot.Core
                     var currentVal = key.GetValue(SnippingRegValue);
                     if (replacePrintScreen)
                     {
-                        if (!ConfigStore.UserSettings.PreviousWindowsSnippingSetting.HasValue && currentVal is int curInt)
+                        if (!ConfigStore.UserSettings.PreviousWindowsSnippingSetting.HasValue)
                         {
-                            ConfigStore.UserSettings.PreviousWindowsSnippingSetting = curInt;
+                            // Absent value (the Windows 11 default, Print Screen opens the Snipping Tool) is kept as -1,
+                            // so turning the option off later gives the key back to Windows instead of leaving it disabled.
+                            ConfigStore.UserSettings.PreviousWindowsSnippingSetting = currentVal is int curInt ? curInt : SnippingValueAbsent;
                             ConfigStore.Save(raiseEvent: false);
                         }
                         if (!(currentVal is int v) || v != 0)
@@ -715,11 +718,22 @@ namespace Atlas.ScreenShot.Core
                     else if (ConfigStore.UserSettings.PreviousWindowsSnippingSetting.HasValue)
                     {
                         int restore = ConfigStore.UserSettings.PreviousWindowsSnippingSetting.Value;
-                        if (!(currentVal is int v) || v != restore)
+                        if (restore == SnippingValueAbsent)
+                        {
+                            if (currentVal != null)
+                            {
+                                key.DeleteValue(SnippingRegValue, throwOnMissingValue: false);
+                                changed = true;
+                            }
+                        }
+                        else if (!(currentVal is int v) || v != restore)
                         {
                             key.SetValue(SnippingRegValue, restore, RegistryValueKind.DWord);
                             changed = true;
                         }
+                        // Restored: a later takeover records whatever Windows has then
+                        ConfigStore.UserSettings.PreviousWindowsSnippingSetting = null;
+                        ConfigStore.Save(raiseEvent: false);
                     }
 
                     if (changed)

@@ -188,6 +188,45 @@ jobs:
             throw "Guardian scheduled task was not registered by the MSI"
           }
 
+          # Silent updates (1.2.7): on-demand SYSTEM task that a standard user may start
+          $upd = Get-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Updater' -ErrorAction SilentlyContinue
+          if (-not $upd) { throw 'Updater scheduled task was not registered by the MSI' }
+          if ($upd.Principal.UserId -notin @('SYSTEM', 'S-1-5-18', 'NT AUTHORITY\SYSTEM')) { throw "Updater task runs as '$($upd.Principal.UserId)', not SYSTEM" }
+          if ($upd.Actions[0].Arguments -ne '--update --silent') { throw "Unexpected updater task arguments: $($upd.Actions[0].Arguments)" }
+          $sched = New-Object -ComObject Schedule.Service; $sched.Connect()
+          Write-Host "Updater task DACL: $($sched.GetFolder('\AtlasScreenShot').GetTask('AtlasScreenShot-Updater').GetSecurityDescriptor(4))"
+
+          # Start it the way the app does, from a standard (non-administrator) account: a helper task runs schtasks /run
+          # as a new local user that only gets "Log on as a batch job" (Performance Log Users) to run unattended.
+          $ciUser = 'atlasci'; $ciPass = 'Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 10)
+          net user $ciUser $ciPass /add | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create the standard test user' }
+          $perfLogUsers = (New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-559')).Translate([System.Security.Principal.NTAccount]).Value.Split('\')[-1]
+          $admins = (New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-544')).Translate([System.Security.Principal.NTAccount]).Value.Split('\')[-1]
+          net localgroup "$perfLogUsers" $ciUser /add | Out-Null
+          if ((net localgroup "$admins") -contains $ciUser) { throw 'The test user must not be an administrator' }
+          $beforeRun = Get-Date
+          $runOut = Join-Path $env:PUBLIC 'atlas-ci-schtasks-run.txt'
+          $helper = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\cmd.exe" -Argument "/c `"$env:WINDIR\System32\schtasks.exe /run /tn \AtlasScreenShot\AtlasScreenShot-Updater > `"$runOut`" 2>&1`""
+          Register-ScheduledTask -TaskName 'AtlasCiStandardUserStart' -Action $helper -User "$env:COMPUTERNAME\$ciUser" -Password $ciPass -RunLevel Limited | Out-Null
+          Start-ScheduledTask -TaskName 'AtlasCiStandardUserStart'
+          $deadline = (Get-Date).AddMinutes(2)
+          do { Start-Sleep -Seconds 2; $hi = Get-ScheduledTaskInfo -TaskName 'AtlasCiStandardUserStart' } while ($hi.LastTaskResult -in @(267009, 267011) -and (Get-Date) -lt $deadline)
+          Write-Host "schtasks /run as a standard user returned $($hi.LastTaskResult): $((Get-Content $runOut -ErrorAction SilentlyContinue) -join ' ')"
+          Unregister-ScheduledTask -TaskName 'AtlasCiStandardUserStart' -Confirm:$false
+          net user $ciUser /delete | Out-Null
+          if ($hi.LastTaskResult -ne 0) { throw "A standard user could not start the updater task (result $($hi.LastTaskResult))" }
+
+          # The SYSTEM run checks GitHub; this build is newer than the published release, so it records "up-to-date"
+          $deadline = (Get-Date).AddMinutes(5); $done = $false
+          do {
+            Start-Sleep -Seconds 3
+            $st = Get-ItemProperty 'HKLM:\Software\AtlasScreenShot\Updater' -ErrorAction SilentlyContinue
+            $done = $st -and $st.LastRunUtc -and ([datetime]::Parse($st.LastRunUtc).ToUniversalTime() -ge $beforeRun.ToUniversalTime().AddSeconds(-5))
+          } while (-not $done -and (Get-Date) -lt $deadline)
+          Write-Host "Updater status: $($st.State) $($st.Version) - $($st.Message)"
+          if (-not $done -or $st.State -ne 'up-to-date') { throw 'The SYSTEM updater task did not record an up-to-date check' }
+
           # Test silent uninstall
           $uninstProc = Start-Process msiexec.exe -ArgumentList @('/x', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-uninstall.log') -Wait -PassThru
           if ($uninstProc.ExitCode -ne 0) {
@@ -195,6 +234,7 @@ jobs:
             throw "MSI silent uninstall failed with exit code $($uninstProc.ExitCode)"
           }
           if (Test-Path $installedExe) { throw "Executable still present after uninstall!" }
+          if (Get-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Updater' -ErrorAction SilentlyContinue) { throw 'Updater task left behind after uninstall' }
           Write-Host "Self-contained MSI silent install, Intune detection, health script, defaults & clean uninstall PASSED!"
 
       - name: In-app upgrade from the latest published release
@@ -211,7 +251,8 @@ jobs:
           $prevMsi = Join-Path $work "Atlas-ScreenShot-$prev-x64.msi"
           $newMsi = (Resolve-Path "dist/Atlas-ScreenShot-$env:VERSION-x64.msi").Path
 
-          $p = Start-Process msiexec.exe -ArgumentList @('/i', "`"$prevMsi`"", '/qn', '/norestart', '/l*v', 'msi-upgrade-prev.log') -Wait -PassThru
+          # Options chosen at install time; the upgrade below passes only THEME, which must win
+          $p = Start-Process msiexec.exe -ArgumentList @('/i', "`"$prevMsi`"", '/qn', '/norestart', '/l*v', 'msi-upgrade-prev.log', 'AUTOSTART=0', 'DEFAULTLANG=es-ES', 'THEME=Dark', 'JPEGQUALITY=80', 'COMPANYNAME="CI Corp"') -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Installing the published $prev failed with exit code $($p.ExitCode)" }
 
           # Stand-in for the updater: same process name, starts msiexec as its child and waits for it
@@ -222,7 +263,7 @@ jobs:
 
           $log = Join-Path (Get-Location) 'msi-upgrade.log'
           $t0 = Get-Date
-          $w = Start-Process (Join-Path $work 'waiter\AtlasScreenShot.exe') -ArgumentList "/i `"$newMsi`" /qn /norestart /l*v `"$log`"" -PassThru
+          $w = Start-Process (Join-Path $work 'waiter\AtlasScreenShot.exe') -ArgumentList "/i `"$newMsi`" /qn /norestart /l*v `"$log`" THEME=Light" -PassThru
           if (-not $w.WaitForExit(900000)) { throw 'The upgrade did not finish within 15 minutes' }
           Write-Host "Updater stand-in exited with $($w.ExitCode) (the setup may end it on purpose)"
 
@@ -245,10 +286,64 @@ jobs:
           if ("$($root.MaintenanceMode)" -eq '1') { throw 'Maintenance flag left set after the upgrade' }
           if (-not $root.LastSetupUtcTicks) { throw 'Setup marker (LastSetupUtcTicks) missing: the Guardian would not reopen the app' }
           if (-not (Get-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Guardian' -ErrorAction SilentlyContinue)) { throw 'Guardian scheduled task missing after the upgrade' }
+          if (-not (Get-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Updater' -ErrorAction SilentlyContinue)) { throw 'Updater scheduled task missing after the upgrade' }
+
+          # MSI options survive an upgrade that does not pass them (1.2.7); a value on the command line wins
+          $def = Get-ItemProperty 'HKLM:\Software\AtlasScreenShot\Defaults'
+          Write-Host "Defaults after the upgrade: AutoStart=$($def.AutoStart) DefaultLanguage=$($def.DefaultLanguage) ThemeMode=$($def.ThemeMode) JpegQuality=$($def.JpegQuality) CompanyName=$($def.CompanyName)"
+          if ($def.AutoStart -ne '0' -or $def.DefaultLanguage -ne 'es-ES' -or $def.JpegQuality -ne '80' -or $def.CompanyName -ne 'CI Corp' -or $def.ThemeMode -ne 'Light') { throw 'MSI options were not remembered by the upgrade' }
+          if ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).AtlasScreenShot) { throw 'AUTOSTART=0 was forgotten: the upgrade added the Run entry' }
 
           $u = Start-Process msiexec.exe -ArgumentList @('/x', "`"$newMsi`"", '/qn', '/norestart', '/l*v', 'msi-upgrade-uninstall.log') -Wait -PassThru
           if ($u.ExitCode -ne 0) { throw "Uninstall after the upgrade test failed with exit code $($u.ExitCode)" }
           Write-Host "In-app upgrade from $prev to $env:VERSION PASSED"
+
+      - name: Silent update by the SYSTEM updater task (end to end)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # This code built as a version below the published release: its SYSTEM task has to find that release on GitHub,
+          # verify it and install it with msiexec /qn, although the setup ends the updater process on the way.
+          $old = '1.2.0'
+          dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$old -p:ContinuousIntegrationBuild=true -o publish/old
+          dotnet publish src/AtlasGuardian/AtlasGuardian.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$old -p:ContinuousIntegrationBuild=true -o publish/old
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing the low-version build failed' }
+          $pubOld = (Resolve-Path 'publish/old').Path
+          $oldMsi = Join-Path $env:RUNNER_TEMP "Atlas-ScreenShot-$old-x64.msi"
+          wix build packaging/msi/AtlasScreenShot.wxs -ext WixToolset.UI.wixext -culture pt-BR -arch x64 -pdbtype none -b "PublishDir=$pubOld" -d Version=$old -o $oldMsi
+          if ($LASTEXITCODE -ne 0) { throw 'Building the low-version MSI failed' }
+
+          # AUTOSTART=0: nothing but the task may start the app during the test
+          $p = Start-Process msiexec.exe -ArgumentList @('/i', "`"$oldMsi`"", '/qn', '/norestart', '/l*v', 'msi-silent-old.log', 'AUTOSTART=0') -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installing the $old test build failed with exit code $($p.ExitCode)" }
+
+          $latest = (gh release view -R $env:GITHUB_REPOSITORY --json tagName --jq .tagName).TrimStart('v')
+          $t0 = Get-Date
+          Start-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Updater'
+
+          $deadline = (Get-Date).AddMinutes(15); $result = $null
+          while (-not $result -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 5
+            $result = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'MsiInstaller'; Id = 1033; StartTime = $t0 } -ErrorAction SilentlyContinue |
+              Where-Object { $_.Message -match [regex]::Escape("Product Version: $latest.") } | Select-Object -First 1
+          }
+          $st = Get-ItemProperty 'HKLM:\Software\AtlasScreenShot\Updater' -ErrorAction SilentlyContinue
+          $installed = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'Atlas ScreenShot')
+          Write-Host "Updater status: $($st.State) $($st.Version) - $($st.Message)"
+          Write-Host "MSI result: $(if ($result) { $result.Message -replace '\s+', ' ' } else { 'none' })"
+          Write-Host "Installed: $(($installed | ForEach-Object DisplayVersion) -join ', ')"
+          if (-not $result -or $result.Message -notmatch 'status: 0\.' -or $installed.Count -ne 1 -or $installed[0].DisplayVersion -ne $latest) {
+            $logDir = Join-Path $env:WINDIR 'System32\config\systemprofile\AppData\Local\AtlasScreenShot\Logs'
+            Get-ChildItem $logDir -Filter 'msi-update-*.log' -ErrorAction SilentlyContinue | ForEach-Object { Select-String -Path $_.FullName -Pattern 'Return value 3|Error |success or error status' | Select-Object -Last 20 | ForEach-Object Line }
+            throw "Silent update from $old to $latest by the SYSTEM task failed"
+          }
+          if ($st.State -notin @('installing', 'installed') -or $st.Version -ne $latest) { throw 'The updater did not record the installation it started' }
+
+          $u = Start-Process msiexec.exe -ArgumentList @('/x', $installed[0].PSChildName, '/qn', '/norestart') -Wait -PassThru
+          if ($u.ExitCode -ne 0) { throw "Uninstall after the silent update test failed with exit code $($u.ExitCode)" }
+          Unregister-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Updater' -Confirm:$false -ErrorAction SilentlyContinue
+          Write-Host "Silent update from $old to $latest by the SYSTEM task PASSED"
 
       - name: Package release bundles & SHA256SUMS
         shell: pwsh

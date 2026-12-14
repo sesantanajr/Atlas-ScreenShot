@@ -75,15 +75,17 @@ namespace Atlas.ScreenShot.Core
 
             using (var snapshot = SKImage.FromBitmap(target))
             using (var canvas = new SKCanvas(target))
+            using (var blur = SKImageFilter.CreateBlur(sigma, sigma, SKShaderTileMode.Clamp))
             using (var paint = new SKPaint
             {
                 IsAntialias = true,
-                ImageFilter = SKImageFilter.CreateBlur(sigma, sigma, SKShaderTileMode.Clamp)
+                ImageFilter = blur
             })
             {
                 canvas.Save();
                 var rect = new SKRect(clamped.Left, clamped.Top, clamped.Right, clamped.Bottom);
-                canvas.ClipRoundRect(new SKRoundRect(rect, 6f, 6f), SKClipOperation.Intersect, true);
+                using (var clip = new SKRoundRect(rect, 6f, 6f))
+                    canvas.ClipRoundRect(clip, SKClipOperation.Intersect, true);
                 canvas.DrawImage(snapshot, 0, 0, paint);
                 canvas.Restore();
             }
@@ -184,11 +186,12 @@ namespace Atlas.ScreenShot.Core
                 // 2. Realistic multi-layer drop shadow
                 if (pad >= 8)
                 {
+                    using (var shadow = SKImageFilter.CreateDropShadowOnly(0, 14, 24, 24, new SKColor(0, 0, 0, 135)))
                     using (var shadowPaint = new SKPaint
                     {
                         IsAntialias = true,
                         Color = new SKColor(8, 10, 18, 220),
-                        ImageFilter = SKImageFilter.CreateDropShadowOnly(0, 14, 24, 24, new SKColor(0, 0, 0, 135))
+                        ImageFilter = shadow
                     })
                     {
                         canvas.DrawRoundRect(cardRRect, shadowPaint);

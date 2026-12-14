@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Globalization;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -36,6 +37,8 @@ namespace Atlas.ScreenShot.Core
         public string CurrentVersion { get; set; } = string.Empty;
         public UpdateReleaseInfo LatestRelease { get; set; }
         public string ErrorMessage { get; set; }
+        /// <summary>Updates are turned off (EnableAutoUpdate or AutoUpdateMode "Disabled"): not an error.</summary>
+        public bool Disabled { get; set; }
     }
 
     /// <summary>
@@ -143,6 +146,18 @@ namespace Atlas.ScreenShot.Core
             };
         }
 
+        /// <summary>
+        /// Automatic installs of one version are tried at most every 12 hours: a version that keeps failing (no network,
+        /// a busy machine) is not retried on every check.
+        /// </summary>
+        internal static bool IsAutoUpdateAttemptDue(string lastVersion, string lastAttemptUtc, string version, DateTime nowUtc)
+        {
+            if (!string.Equals(lastVersion, version, StringComparison.OrdinalIgnoreCase))
+                return true;
+            return !DateTime.TryParse(lastAttemptUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime last) ||
+                   nowUtc - last.ToUniversalTime() > TimeSpan.FromHours(12);
+        }
+
         public static bool ShouldCheckNow()
         {
             var eff = ConfigStore.Effective;
@@ -160,6 +175,7 @@ namespace Atlas.ScreenShot.Core
             if (!eff.EnableAutoUpdate || eff.AutoUpdateMode == "Disabled")
             {
                 res.ErrorMessage = "Updates disabled by policy.";
+                res.Disabled = true;
                 return res;
             }
 
@@ -321,10 +337,10 @@ namespace Atlas.ScreenShot.Core
 
         private static string GetLogsRoot()
         {
-            var baseDir = IsCurrentProcessElevated()
-                ? Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)
-                : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string dir = Path.Combine(baseDir, "AtlasScreenShot", "Logs");
+            // Always the account's own profile. For SYSTEM (the machine updater task, Intune) that is
+            // C:\Windows\System32\config\systemprofile\AppData\Local, which only SYSTEM and administrators can write:
+            // in a shared folder such as ProgramData a standard user could prepare links where a SYSTEM process writes.
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AtlasScreenShot", "Logs");
             Directory.CreateDirectory(dir);
             return dir;
         }
@@ -395,6 +411,10 @@ namespace Atlas.ScreenShot.Core
 
             // Pause watchdog across processes before spawning directly verified msiexec.exe (no intermediate .cmd batch!)
             WatchdogService.BeginMaintenanceWindow(TimeSpan.FromMinutes(30));
+
+            // When the upgrade works, the setup ends this process before it can report anything: record it first.
+            if (isElevated)
+                MachineUpdater.WriteStatus("installing", version, "msiexec started; the setup closes Atlas ScreenShot and installs the new version.", logPath);
 
             try
             {

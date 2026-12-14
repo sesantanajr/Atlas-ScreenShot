@@ -52,6 +52,10 @@ if ($updated -or $upToDate) {
     exit 0
 }
 
-$logDir = Join-Path $env:ProgramData "AtlasScreenShot\Logs"
-Write-Output "Silent update did not complete (before=$before, after=$after, updater exit $($p.ExitCode)). msiexec logs: $logDir"
+# Since 1.2.7 an elevated or SYSTEM update logs in the account's own profile (not ProgramData, which users can write),
+# and records its last result under HKLM\Software\AtlasScreenShot\Updater.
+$logDir = Join-Path $env:WINDIR "System32\config\systemprofile\AppData\Local\AtlasScreenShot\Logs"
+$status = Get-ItemProperty -Path "HKLM:\Software\AtlasScreenShot\Updater" -ErrorAction SilentlyContinue
+$detail = if ($status) { " Last updater result: $($status.State) $($status.Version) - $($status.Message)" } else { "" }
+Write-Output "Silent update did not complete (before=$before, after=$after, updater exit $($p.ExitCode)). msiexec logs: $logDir.$detail"
 exit 1

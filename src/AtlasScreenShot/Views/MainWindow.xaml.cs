@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -39,11 +41,8 @@ namespace Atlas.ScreenShot.Views
         {
             InitializeComponent();
             SourceInitialized += (s, e) => ThemeManager.ApplyWindowFrame(this);
-            StateChanged += (s, e) =>
-            {
-                if (WindowOuterBorder != null)
-                    WindowOuterBorder.BorderThickness = WindowState == WindowState.Maximized ? new Thickness(0) : new Thickness(1);
-            };
+            StateChanged += (s, e) => ApplyMaximizedInset();
+            DpiChanged += (s, e) => ApplyMaximizedInset();
 
             BuildSwatches(AccentSwatches, AccentPresets, _accentSwatchDots, hex =>
             {
@@ -79,6 +78,12 @@ namespace Atlas.ScreenShot.Views
             {
                 HotkeyManager.IsDiagnosticListening = false;
                 HotkeyManager.DiagnosticKeyObserved -= OnDiagnosticKeyObserved;
+            };
+            // The key test reads every key press and pauses the shortcuts: it must not outlive the window being on screen
+            // (closing the window only hides it in the tray).
+            IsVisibleChanged += (s, e) =>
+            {
+                if (!IsVisible && HotkeyManager.IsDiagnosticListening) StopHotkeyDiagnostic();
             };
 
             RecentList.ItemsSource = App.CurrentApp?.RecentCaptures;
@@ -328,8 +333,15 @@ namespace Atlas.ScreenShot.Views
                 if (App.CurrentApp?.PendingUpdateRelease != null && _pendingRelease == null)
                 {
                     _pendingRelease = App.CurrentApp.PendingUpdateRelease;
-                    TxtUpdateStatus.Text = Loc.Format("Updates_StatusAvailable", _pendingRelease.Version);
+                    TxtUpdateStatus.Text = App.CurrentApp.AutoUpdateWaitingForIdle
+                        ? Loc.Format("Updates_StatusSilentWhenIdle", _pendingRelease.Version)
+                        : Loc.Format("Updates_StatusAvailable", _pendingRelease.Version);
                     BtnInstallUpdate.Visibility = Visibility.Visible;
+                }
+                else if (_pendingRelease == null)
+                {
+                    string machineStatus = DescribeMachineUpdaterStatus();
+                    if (!string.IsNullOrEmpty(machineStatus)) TxtUpdateStatus.Text = machineStatus;
                 }
 
                 ApplyEnterpriseBranding(eff);
@@ -801,6 +813,14 @@ namespace Atlas.ScreenShot.Views
             if (_pendingRelease == null) return;
             BtnInstallUpdate.IsEnabled = false;
             BtnCheckUpdates.IsEnabled = false;
+
+            // Per-machine (MSI) installs: the SYSTEM updater task installs silently, with no UAC prompt or installer
+            // window; the setup closes the app and AtlasGuardian reopens it in the tray. The UAC path stays the fallback.
+            if (SelfInstallerService.IsMachineMsiInstalled() && !UpdateService.IsCurrentProcessElevated() &&
+                App.CurrentApp?.SilentMachineUpdateUnavailable != true &&
+                await TrySilentMachineUpdateAsync(_pendingRelease.Version))
+                return;
+
             UpdateProgressTrack.Visibility = Visibility.Visible;
             var res = await UpdateService.DownloadAndApplyUpdateAsync(_pendingRelease, silent: true, (pct, msg) =>
             {
@@ -821,6 +841,78 @@ namespace Atlas.ScreenShot.Views
                 BtnInstallUpdate.IsEnabled = true;
                 BtnCheckUpdates.IsEnabled = true;
             }
+        }
+
+        /// <summary>
+        /// Starts the SYSTEM updater task and follows its result. False when the task could not be started (the caller
+        /// then asks for the UAC confirmation); otherwise the setup closes this app, or the buttons come back with the
+        /// reason when the task ends without installing.
+        /// </summary>
+        private async Task<bool> TrySilentMachineUpdateAsync(string version)
+        {
+            DateTime startedUtc = DateTime.UtcNow;
+            MachineUpdater.RequestRelaunchAfterSetup();
+            var (started, _) = await MachineUpdater.TryStartAsync();
+            if (!started) return false;
+
+            TxtUpdateStatus.Text = Loc.Format("Updates_StatusInstallingSilently", version);
+            for (int i = 0; i < 120; i++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5));
+                var status = MachineUpdater.ReadStatus();
+                if (status?.LastRunUtc == null || status.LastRunUtc.Value < startedUtc.AddSeconds(-5)) continue;
+                if (status.State == "failed" || status.State == "skipped" || status.State == "disabled" || status.State == "up-to-date")
+                {
+                    TxtUpdateStatus.Text = Loc.Format("Updates_StatusError", status.Message);
+                    break;
+                }
+            }
+            BtnInstallUpdate.IsEnabled = true;
+            BtnCheckUpdates.IsEnabled = true;
+            return true;
+        }
+
+        /// <summary>The SYSTEM updater's last result worth showing: this version installed by it, or a recent failure.</summary>
+        private static string DescribeMachineUpdaterStatus()
+        {
+            var status = MachineUpdater.ReadStatus();
+            if (status?.LastRunUtc == null || DateTime.UtcNow - status.LastRunUtc.Value > TimeSpan.FromDays(14)) return null;
+            string when = status.LastRunUtc.Value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+            if ((status.State == "installing" || status.State == "installed") &&
+                string.Equals(status.Version, App.AppVersion, StringComparison.OrdinalIgnoreCase))
+                return Loc.Format("Updates_MachineInstalled", status.Version, when);
+            if (status.State == "failed" || status.State == "skipped")
+                return Loc.Format("Updates_MachineFailed", when, status.Message);
+            return null;
+        }
+
+        /// <summary>
+        /// A maximized WindowChrome window extends past the screen by its resize frame (8 px at 100%), which cut the
+        /// edges of the content: keep the content inside the visible area while maximized.
+        /// </summary>
+        private void ApplyMaximizedInset()
+        {
+            if (WindowOuterBorder == null) return;
+            bool maximized = WindowState == WindowState.Maximized;
+            WindowOuterBorder.BorderThickness = maximized ? new Thickness(0) : new Thickness(1);
+            WindowOuterBorder.Margin = maximized ? GetMaximizedFrameInset() : new Thickness(0);
+        }
+
+        private Thickness GetMaximizedFrameInset()
+        {
+            try
+            {
+                var dpi = VisualTreeHelper.GetDpi(this);
+                uint dpiX = (uint)Math.Round(dpi.PixelsPerInchX);
+                uint dpiY = (uint)Math.Round(dpi.PixelsPerInchY);
+                double x = (NativeMethods.GetSystemMetricsForDpi(NativeMethods.SM_CXSIZEFRAME, dpiX) +
+                            NativeMethods.GetSystemMetricsForDpi(NativeMethods.SM_CXPADDEDBORDER, dpiX)) / dpi.DpiScaleX;
+                double y = (NativeMethods.GetSystemMetricsForDpi(NativeMethods.SM_CYSIZEFRAME, dpiY) +
+                            NativeMethods.GetSystemMetricsForDpi(NativeMethods.SM_CXPADDEDBORDER, dpiY)) / dpi.DpiScaleY;
+                if (x > 0 && y > 0 && x < 40 && y < 40) return new Thickness(x, y, x, y);
+            }
+            catch { }
+            return SystemParameters.WindowResizeBorderThickness;
         }
 
         private void OpenSetupWizard_Click(object sender, RoutedEventArgs e)
@@ -1036,21 +1128,39 @@ namespace Atlas.ScreenShot.Views
             ConfigStore.Save();
         }
 
+        private System.Windows.Threading.DispatcherTimer _hotkeyDiagnosticTimeout;
+
         private void ToggleHotkeyDiagnostic_Click(object sender, RoutedEventArgs e)
         {
-            HotkeyManager.IsDiagnosticListening = !HotkeyManager.IsDiagnosticListening;
             if (HotkeyManager.IsDiagnosticListening)
             {
-                BtnTestHotkey.Content = Loc.Get("Hotkeys_TestStop");
-                TxtTestHotkeyStatus.Text = Loc.Get("Hotkeys_TestListening");
-                TxtTestHotkeyStatus.Foreground = TryFindResource("BrandText") as Brush ?? Brushes.DodgerBlue;
+                StopHotkeyDiagnostic();
+                return;
             }
-            else
+
+            HotkeyManager.IsDiagnosticListening = true;
+            BtnTestHotkey.Content = Loc.Get("Hotkeys_TestStop");
+            TxtTestHotkeyStatus.Text = Loc.Get("Hotkeys_TestListening");
+            TxtTestHotkeyStatus.Foreground = TryFindResource("BrandText") as Brush ?? Brushes.DodgerBlue;
+
+            // Stops by itself after 2 minutes, so a forgotten test does not keep the shortcuts paused
+            if (_hotkeyDiagnosticTimeout == null)
             {
-                BtnTestHotkey.Content = Loc.Get("Hotkeys_TestButton");
-                TxtTestHotkeyStatus.Text = Loc.Get("Hotkeys_TestIdle");
-                TxtTestHotkeyStatus.Foreground = TryFindResource("Muted") as Brush ?? Brushes.Gray;
+                _hotkeyDiagnosticTimeout = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(2) };
+                _hotkeyDiagnosticTimeout.Tick += (s, args) => StopHotkeyDiagnostic();
             }
+            _hotkeyDiagnosticTimeout.Stop();
+            _hotkeyDiagnosticTimeout.Start();
+        }
+
+        private void StopHotkeyDiagnostic()
+        {
+            _hotkeyDiagnosticTimeout?.Stop();
+            HotkeyManager.IsDiagnosticListening = false;
+            if (BtnTestHotkey == null || TxtTestHotkeyStatus == null) return;
+            BtnTestHotkey.Content = Loc.Get("Hotkeys_TestButton");
+            TxtTestHotkeyStatus.Text = Loc.Get("Hotkeys_TestIdle");
+            TxtTestHotkeyStatus.Foreground = TryFindResource("Muted") as Brush ?? Brushes.Gray;
         }
 
         private void OnDiagnosticKeyObserved(string report)
@@ -1168,7 +1278,7 @@ namespace Atlas.ScreenShot.Views
                     string dragDir = Path.Combine(Path.GetTempPath(), "AtlasScreenShot-Drag");
                     Directory.CreateDirectory(dragDir);
                     filePath = Path.Combine(dragDir, $"Atlas_{item.Id.Substring(0, 8)}.png");
-                    ScreenCaptureService.SaveBitmap(item.Preview, filePath, "PNG");
+                    ScreenCaptureService.SaveBitmap(item.GetFullImage(), filePath, "PNG");
                     item.FilePath = filePath;
                 }
                 var data = new DataObject(DataFormats.FileDrop, new[] { filePath });
@@ -1180,14 +1290,14 @@ namespace Atlas.ScreenShot.Views
         private void RecentEdit_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button b && b.Tag is CaptureHistoryItem item && item.Preview != null)
-                new EditorWindow(item.Preview, AppSettings.ParseCaptureMode(item.Mode), ConfigStore.Effective.DefaultStepStartNumber).Show();
+                new EditorWindow(item.GetFullImage(), AppSettings.ParseCaptureMode(item.Mode), ConfigStore.Effective.DefaultStepStartNumber).Show();
         }
 
         private void RecentCopy_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button b && b.Tag is CaptureHistoryItem item && item.Preview != null)
             {
-                ScreenCaptureService.CopyToClipboard(item.Preview);
+                ScreenCaptureService.CopyToClipboard(item.GetFullImage());
                 ShowHubToast(Loc.Get("Editor_Copied"));
             }
         }
@@ -1200,7 +1310,7 @@ namespace Atlas.ScreenShot.Views
                 b.IsEnabled = false;
                 try
                 {
-                    string text = await OcrService.ExtractTextAsync(item.Preview);
+                    string text = await OcrService.ExtractTextAsync(item.GetFullImage());
                     if (!string.IsNullOrWhiteSpace(text))
                     {
                         ClipboardHelper.TrySetText(text);
@@ -1223,7 +1333,7 @@ namespace Atlas.ScreenShot.Views
         {
             if (ConfigStore.Effective.DisablePinToScreen) return;
             if (sender is Button b && b.Tag is CaptureHistoryItem item && item.Preview != null)
-                new PinWindow(item.Preview).Show();
+                new PinWindow(item.GetFullImage()).Show();
         }
 
         private void SupportLink_Click(object sender, RoutedEventArgs e)

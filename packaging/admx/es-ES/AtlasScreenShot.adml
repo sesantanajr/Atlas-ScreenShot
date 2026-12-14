@@ -4,12 +4,12 @@
                            revision="1.26"
                            schemaVersion="1.0"
                            xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
-  <displayName>Atlas ScreenShot v1.2.6 (Jornada 365)</displayName>
-  <description>Plantillas administrativas ADMX/ADML (49 directivas) para configurar, personalizar y blindar Atlas ScreenShot v1.2.6 en Windows 10/11 mediante GPO y Microsoft Intune.</description>
+  <displayName>Atlas ScreenShot v1.2.7 (Jornada 365)</displayName>
+  <description>Plantillas administrativas ADMX/ADML (49 directivas) para configurar, personalizar y blindar Atlas ScreenShot v1.2.7 en Windows 10/11 mediante GPO y Microsoft Intune.</description>
   <resources>
     <stringTable>
       <string id="Cat_AtlasScreenShot">Atlas ScreenShot (Jornada 365)</string>
-      <string id="Cat_AtlasScreenShot_Explain">Conjunto de 49 directivas empresariales con recarga en vivo para Atlas ScreenShot v1.2.6 (captura, anotaciones Studio, OCR/QR offline, DLP, modo Kiosco, bandeja permanente y host anti-cierre AtlasGuardian.exe), creado por Sergio Sant'Ana Júnior (Jornada 365).</string>
+      <string id="Cat_AtlasScreenShot_Explain">Conjunto de 49 directivas empresariales con recarga en vivo para Atlas ScreenShot v1.2.7 (captura, anotaciones Studio, OCR/QR offline, DLP, modo Kiosco, bandeja permanente y host anti-cierre AtlasGuardian.exe), creado por Sergio Sant'Ana Júnior (Jornada 365).</string>
       <string id="Cat_CaptureHotkeys">Captura y Atajos</string>
       <string id="Cat_CaptureHotkeys_Explain">Configura atajos de teclado, reemplazo de PrintScreen, modo predeterminado y temporizador.</string>
       <string id="Cat_AppearanceLanguage">Apariencia e Idioma</string>

@@ -400,6 +400,8 @@ namespace Atlas.ScreenShot.Views
             {
                 HideSelectionChrome();
                 UpdateDimVeil(Rect.Empty);
+                // Window mode: highlight the window under the cursor right away, not only after the mouse moves
+                if (_mode == CaptureMode.Window) HighlightWindowUnder(GetCurrentCursorLogicalPosition());
             }
         }
 
@@ -462,6 +464,7 @@ namespace Atlas.ScreenShot.Views
 
         private void HideSelectionChrome()
         {
+            _hoveredWindow = null; // the next mouse move highlights the window under the cursor again
             SelectionRectOutline.Visibility = Visibility.Collapsed;
             SelectionEllipseOutline.Visibility = Visibility.Collapsed;
             FreeformOutline.Visibility = Visibility.Collapsed;
@@ -762,15 +765,25 @@ namespace Atlas.ScreenShot.Views
             int physX = _screen.VirtualLeft + (int)Math.Round(logicalPos.X * _scaleX);
             int physY = _screen.VirtualTop + (int)Math.Round(logicalPos.Y * _scaleY);
 
+            // RECT right/bottom are exclusive: the pixel just past a window belongs to whatever is next to it
             var found = _windows.FirstOrDefault(w =>
-                physX >= w.Bounds.Left && physX <= w.Bounds.Right &&
-                physY >= w.Bounds.Top && physY <= w.Bounds.Bottom);
+                physX >= w.Bounds.Left && physX < w.Bounds.Right &&
+                physY >= w.Bounds.Top && physY < w.Bounds.Bottom);
+
+            // Same window as on the last mouse move: nothing to redraw
+            if (found != null && ReferenceEquals(found, _hoveredWindow)) return;
 
             _hoveredWindow = found;
             if (found != null)
             {
                 var r = WindowBoundsToLogical(found.Bounds);
                 ShowSelectionPreview(r, found.Title);
+            }
+            else
+            {
+                // No window under the cursor: drop the previous highlight instead of leaving it on screen
+                HideSelectionChrome();
+                UpdateDimVeil(Rect.Empty);
             }
         }
 

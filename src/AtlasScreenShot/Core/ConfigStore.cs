@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.Serialization.Json;
-using System.Text;
 using Microsoft.Win32;
 
 namespace Atlas.ScreenShot.Core
@@ -68,7 +67,10 @@ namespace Atlas.ScreenShot.Core
                     }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                PreserveUnreadableSettingsFile(ex);
+            }
 
             Normalize(loaded);
             UserSettings = loaded;
@@ -143,16 +145,45 @@ namespace Atlas.ScreenShot.Core
             {
                 Directory.CreateDirectory(DataDirectory);
                 string tmpPath = Path.Combine(DataDirectory, $"settings.{Guid.NewGuid():N}.tmp");
-                using (var ms = new MemoryStream())
+                try
                 {
-                    Serializer.WriteObject(ms, UserSettings);
-                    File.WriteAllText(tmpPath, Encoding.UTF8.GetString(ms.ToArray()), Encoding.UTF8);
+                    using (var ms = new MemoryStream())
+                    {
+                        Serializer.WriteObject(ms, UserSettings);
+                        using (var fs = new FileStream(tmpPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                        {
+                            ms.Position = 0;
+                            ms.CopyTo(fs);
+                            // On disk before the rename: a power cut must not leave an empty settings.json behind
+                            fs.Flush(flushToDisk: true);
+                        }
+                    }
+                    File.Move(tmpPath, SettingsFilePath, overwrite: true);
                 }
-                File.Move(tmpPath, SettingsFilePath, overwrite: true);
+                finally
+                {
+                    try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+                }
             }
             catch { }
 
             if (raiseEvent) SettingsChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// settings.json could not be read and the next save would replace it with the defaults: keep a copy
+        /// (settings.unreadable.json, next to it) so the user's choices can still be recovered.
+        /// </summary>
+        private static void PreserveUnreadableSettingsFile(Exception ex)
+        {
+            try
+            {
+                if (!File.Exists(SettingsFilePath)) return;
+                string copy = Path.Combine(DataDirectory, "settings.unreadable.json");
+                File.Copy(SettingsFilePath, copy, overwrite: true);
+                Atlas.ScreenShot.Shared.ResilienceLog.Write("settings", $"settings.json could not be read ({ex.GetType().Name}: {ex.Message}); kept a copy in {copy} and loaded the defaults.");
+            }
+            catch { }
         }
 
         public static void ResetToDefaults()

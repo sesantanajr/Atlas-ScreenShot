@@ -22,7 +22,7 @@ namespace Atlas.ScreenShot
             get
             {
                 var ver = Assembly.GetExecutingAssembly().GetName().Version;
-                return ver != null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.2.6";
+                return ver != null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.2.7";
             }
         }
 
@@ -35,6 +35,16 @@ namespace Atlas.ScreenShot
         private TrayService _trayService;
         private MainWindow _mainWindow;
         private DispatcherTimer _updateTimer;
+        private DispatcherTimer _autoUpdateTimer;
+        private bool _autoUpdateStarting;
+
+        /// <summary>
+        /// The SYSTEM updater task could not be started (removed by an administrator, or blocked): the Updates page then
+        /// offers "Update now" with the Windows confirmation (UAC) instead.
+        /// </summary>
+        public bool SilentMachineUpdateUnavailable { get; private set; }
+        /// <summary>True while an automatic update waits for every window of the app to be closed.</summary>
+        public bool AutoUpdateWaitingForIdle => _autoUpdateTimer?.IsEnabled == true;
         private DispatcherTimer _policyWatchTimer;
         private bool _captureInProgress;
 
@@ -213,21 +223,58 @@ namespace Atlas.ScreenShot
 
         private async void RunCliUpdateAsync(bool silent)
         {
+            // Run by the SYSTEM updater task (or by Intune): no window and no notification. When elevated, the result is
+            // recorded in HKLM, where the app's Updates page reads it.
+            bool record = UpdateService.IsCurrentProcessElevated();
             try
             {
                 var check = await UpdateService.CheckForUpdatesAsync();
+                if (check.Disabled)
+                {
+                    if (record) MachineUpdater.WriteStatus("disabled", AppVersion, check.ErrorMessage);
+                    Console.WriteLine(check.ErrorMessage);
+                    Shutdown(0);
+                    return;
+                }
+                if (!string.IsNullOrEmpty(check.ErrorMessage))
+                {
+                    if (record) MachineUpdater.WriteStatus("failed", AppVersion, check.ErrorMessage);
+                    Console.Error.WriteLine(check.ErrorMessage);
+                    Shutdown(1);
+                    return;
+                }
                 if (check.UpdateAvailable && check.LatestRelease != null)
                 {
+                    string target = check.LatestRelease.Version;
+                    if (record && MachineUpdater.IsVersionBlocked(target))
+                    {
+                        string blocked = $"v{target} failed verification recently; it is not downloaded again before 24 hours.";
+                        MachineUpdater.WriteStatus("skipped", target, blocked);
+                        Console.Error.WriteLine(blocked);
+                        Shutdown(1);
+                        return;
+                    }
+
                     var apply = await UpdateService.DownloadAndApplyUpdateAsync(check.LatestRelease, silent);
+                    // A working MSI upgrade ends this process (the setup closes AtlasScreenShot.exe): reaching this line
+                    // means it failed, or it finished before the previous version's cleanup ran.
+                    if (record)
+                    {
+                        if (!apply.Success && !apply.Retryable) MachineUpdater.BlockVersion(target);
+                        MachineUpdater.WriteStatus(apply.Success ? "installed" : "failed", target, apply.Message);
+                    }
                     Console.WriteLine(apply.Message);
                     Shutdown(apply.Success ? 0 : 1);
                     return;
                 }
+
+                if (record) MachineUpdater.WriteStatus("up-to-date", AppVersion, $"Up to date (v{AppVersion}).");
                 Console.WriteLine($"Up to date (v{AppVersion}).");
                 Shutdown(0);
             }
             catch (Exception ex)
             {
+                if (record) MachineUpdater.WriteStatus("failed", AppVersion, ex.Message);
                 Console.Error.WriteLine(ex.Message);
                 Shutdown(1);
             }
@@ -295,25 +342,86 @@ namespace Atlas.ScreenShot
 
             if (eff.AutoUpdateMode == "AutoInstall")
             {
-                // Avoid repeating auto-update attempts for the same version in a loop
-                if (string.Equals(ConfigStore.UserSettings.LastAttemptedAutoUpdateVersion, check.LatestRelease.Version, StringComparison.OrdinalIgnoreCase))
+                // One attempt per version, again after 12 hours if the app is still on the old version.
+                if (!IsAutoUpdateAttemptDue(check.LatestRelease.Version))
                     return;
 
-                // Non-elevated desktop sessions cannot run perMachine msiexec /qn without UAC:
-                // notify cleanly once so the user can trigger UAC with 1 click, never closing/reopening in a loop!
+                // Installed silently, with no UAC prompt, installer window or notification, as soon as no capture,
+                // editor or other window of the app is open (an update closes the app).
+                StartAutoUpdateWhenIdle();
+            }
+            else if (eff.AutoUpdateMode == "NotifyOnly")
+            {
+                _trayService?.ShowNotification("Atlas ScreenShot",
+                    Loc.Format("Updates_StatusAvailable", check.LatestRelease.Version));
+            }
+        }
+
+        private static bool IsAutoUpdateAttemptDue(string version)
+        {
+            var user = ConfigStore.UserSettings;
+            return UpdateService.IsAutoUpdateAttemptDue(user.LastAttemptedAutoUpdateVersion, user.LastAttemptedAutoUpdateUtc, version, DateTime.UtcNow);
+        }
+
+        private static void RecordAutoUpdateAttempt(string version)
+        {
+            ConfigStore.UserSettings.LastAttemptedAutoUpdateVersion = version;
+            ConfigStore.UserSettings.LastAttemptedAutoUpdateUtc = DateTime.UtcNow.ToString("O");
+            ConfigStore.Save(raiseEvent: false);
+        }
+
+        /// <summary>True when the app is in use: updating now would close a capture, the editor or another window.</summary>
+        public bool IsBusyForUpdate()
+        {
+            foreach (Window window in Windows)
+            {
+                if (window.IsVisible) return true;
+            }
+            return false;
+        }
+
+        private void StartAutoUpdateWhenIdle()
+        {
+            if (_autoUpdateTimer == null)
+            {
+                _autoUpdateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+                _autoUpdateTimer.Tick += async (s, e) => await TryStartAutoUpdateAsync();
+            }
+            _autoUpdateTimer.Start();
+            _ = TryStartAutoUpdateAsync();
+        }
+
+        private async Task TryStartAutoUpdateAsync()
+        {
+            var release = PendingUpdateRelease;
+            if (release == null)
+            {
+                _autoUpdateTimer?.Stop();
+                return;
+            }
+            if (_autoUpdateStarting || _captureInProgress || IsBusyForUpdate()) return;
+
+            _autoUpdateStarting = true;
+            _autoUpdateTimer?.Stop();
+            try
+            {
+                RecordAutoUpdateAttempt(release.Version);
+
+                // Per-machine (MSI) installs: the SYSTEM updater task installs without asking for administrator rights
                 if (SelfInstallerService.IsMachineMsiInstalled() && !UpdateService.IsCurrentProcessElevated())
                 {
-                    ConfigStore.UserSettings.LastAttemptedAutoUpdateVersion = check.LatestRelease.Version;
-                    ConfigStore.Save(raiseEvent: false);
-                    _trayService?.ShowNotification("Atlas ScreenShot",
-                        Loc.Format("Updates_StatusAvailable", check.LatestRelease.Version));
+                    MachineUpdater.RequestRelaunchAfterSetup();
+                    var (started, error) = await MachineUpdater.TryStartAsync();
+                    if (!started)
+                    {
+                        SilentMachineUpdateUnavailable = true;
+                        Atlas.ScreenShot.Shared.ResilienceLog.Write("update", $"Silent update to v{release.Version} could not start the updater task: {error}");
+                    }
                     return;
                 }
 
-                ConfigStore.UserSettings.LastAttemptedAutoUpdateVersion = check.LatestRelease.Version;
-                ConfigStore.Save(raiseEvent: false);
-
-                var apply = await UpdateService.DownloadAndApplyUpdateAsync(check.LatestRelease, silent: true);
+                // Portable and per-user copies (and an elevated session): this process applies the update itself
+                var apply = await UpdateService.DownloadAndApplyUpdateAsync(release, silent: true);
                 if (apply.Success)
                 {
                     ExitApplication(internalAuthorized: true);
@@ -326,10 +434,9 @@ namespace Atlas.ScreenShot
                     ConfigStore.Save(raiseEvent: false);
                 }
             }
-            else if (eff.AutoUpdateMode == "NotifyOnly")
+            finally
             {
-                _trayService?.ShowNotification("Atlas ScreenShot",
-                    Loc.Format("Updates_StatusAvailable", check.LatestRelease.Version));
+                _autoUpdateStarting = false;
             }
         }
 
@@ -520,15 +627,16 @@ namespace Atlas.ScreenShot
             int maxItems = eff.MaxHistoryItems;
             if (maxItems > 0)
             {
-                RecentCaptures.Insert(0, new CaptureHistoryItem
+                var historyItem = new CaptureHistoryItem
                 {
                     CapturedAt = DateTime.Now,
                     Mode = mode.ToString(),
                     Width = bitmap.PixelWidth,
                     Height = bitmap.PixelHeight,
-                    FilePath = savedPath,
-                    Preview = bitmap
-                });
+                    FilePath = savedPath
+                };
+                historyItem.SetFullImage(bitmap);
+                RecentCaptures.Insert(0, historyItem);
                 while (RecentCaptures.Count > maxItems)
                     RecentCaptures.RemoveAt(RecentCaptures.Count - 1);
             }

@@ -457,8 +457,8 @@
                     <Grid>
                       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="316"/></Grid.ColumnDefinitions>
                       <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                        <TextBlock Text="{l:T Settings_DefaultMode}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12.5"/>
-                        <TextBlock Text="{l:T Settings_DefaultDelayHint}" Foreground="{DynamicResource Muted}" FontSize="11.5"/>
+                        <TextBlock Text="{l:T Settings_DefaultMode}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12.5" TextWrapping="Wrap"/>
+                        <TextBlock Text="{l:T Settings_DefaultModeHint}" Foreground="{DynamicResource Muted}" FontSize="11.5" TextWrapping="Wrap"/>
                       </StackPanel>
                       <ComboBox x:Name="CmbDefaultMode" Grid.Column="1" SelectionChanged="ComboChanged_Handler">
                         <ComboBoxItem Content="{l:T Mode_Region}" Tag="Region"/>
@@ -490,7 +490,10 @@
                   <Border Style="{StaticResource SettingRow}">
                     <Grid>
                       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="316"/></Grid.ColumnDefinitions>
-                      <TextBlock Text="{l:T Settings_DefaultDelay}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center"/>
+                      <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="{l:T Settings_DefaultDelay}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12.5" TextWrapping="Wrap"/>
+                        <TextBlock Text="{l:T Settings_DefaultDelayHint}" Foreground="{DynamicResource Muted}" FontSize="11.5" TextWrapping="Wrap"/>
+                      </StackPanel>
                       <DockPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock x:Name="TxtDelayValue" DockPanel.Dock="Right" Width="36" TextAlignment="Right" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}" VerticalAlignment="Center"/>
                         <Slider x:Name="SldDefaultDelay" Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="DelaySlider_ValueChanged" VerticalAlignment="Center"/>

@@ -4,7 +4,7 @@
 #>
 [CmdletBinding()]
 param(
-    [version]$MinVersion = [version]"1.2.6"
+    [version]$MinVersion = [version]"1.2.7"
 )
 
 $exe = Join-Path $env:ProgramFiles "Atlas ScreenShot\AtlasScreenShot.exe"

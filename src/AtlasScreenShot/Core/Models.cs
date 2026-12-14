@@ -131,6 +131,7 @@ namespace Atlas.ScreenShot.Core
         public string CustomUpdateUrl { get; set; } = string.Empty;
         public string LastUpdateCheckUtc { get; set; } = string.Empty;
         public string LastAttemptedAutoUpdateVersion { get; set; } = string.Empty;
+        public string LastAttemptedAutoUpdateUtc { get; set; } = string.Empty;
 
         // v1.2.3: Corporate Persistence & Anti-Termination Policies
         public int ProtectionProfile { get; set; } = 0;
@@ -207,7 +208,8 @@ namespace Atlas.ScreenShot.Core
                 case "coral": case "orange": return "#F97316";
                 case "slate": return "#64748B";
             }
-            if (!v.StartsWith("#")) v = "#" + v;
+            // "##RRGGBB": an MSI property remembered from the registry comes back with its leading '#' doubled
+            v = "#" + v.TrimStart('#');
             if (v.Length == 7 && int.TryParse(v.Substring(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
                 return v.ToUpperInvariant();
             return "#3B82F6";
@@ -433,10 +435,120 @@ namespace Atlas.ScreenShot.Core
         public int Width { get; set; }
         public int Height { get; set; }
         public string FilePath { get; set; }
+
+        /// <summary>Small copy shown in the history list.</summary>
         public System.Windows.Media.Imaging.BitmapSource Preview { get; set; }
 
         public string DimensionsText => $"{Width} × {Height} px";
         public string TimestampText => CapturedAt.ToString("HH:mm:ss · dd/MM");
+
+        // The full image stays in memory as PNG (a 4K capture drops from ~33 MB to a few MB): 24 raw captures used to
+        // hold gigabytes for as long as the app ran in the tray.
+        private readonly object _imageSync = new object();
+        private System.Windows.Media.Imaging.BitmapSource _fullImage;
+        private byte[] _compressedImage;
+        private System.Windows.Media.PixelFormat _fullFormat;
+
+        internal const int PreviewMaxWidth = 560;
+        internal const int PreviewMaxHeight = 240;
+
+        /// <summary>Task that compresses the full image (completed when there is nothing to compress).</summary>
+        internal System.Threading.Tasks.Task CompressionTask { get; private set; } = System.Threading.Tasks.Task.CompletedTask;
+
+        /// <summary>Keeps <paramref name="bitmap"/> for edit, copy, pin, OCR and drag, and makes the list preview.</summary>
+        public void SetFullImage(System.Windows.Media.Imaging.BitmapSource bitmap)
+        {
+            if (bitmap == null) return;
+            if (!bitmap.IsFrozen && bitmap.CanFreeze) bitmap.Freeze();
+            lock (_imageSync)
+            {
+                _fullImage = bitmap;
+                _compressedImage = null;
+                _fullFormat = bitmap.Format;
+            }
+            Preview = CreatePreview(bitmap);
+            // Only a frozen bitmap may be read on another thread; otherwise the full image simply stays as it is
+            if (bitmap.IsFrozen)
+                CompressionTask = System.Threading.Tasks.Task.Run(() => Compress(bitmap));
+        }
+
+        /// <summary>The capture at full resolution: as captured until it is compressed, then decoded on demand.</summary>
+        public System.Windows.Media.Imaging.BitmapSource GetFullImage()
+        {
+            byte[] data;
+            System.Windows.Media.PixelFormat format;
+            lock (_imageSync)
+            {
+                if (_fullImage != null) return _fullImage;
+                data = _compressedImage;
+                format = _fullFormat;
+            }
+            if (data == null) return Preview;
+            try
+            {
+                using (var ms = new System.IO.MemoryStream(data, writable: false))
+                {
+                    var decoder = new System.Windows.Media.Imaging.PngBitmapDecoder(ms,
+                        System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,
+                        System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                    System.Windows.Media.Imaging.BitmapSource frame = decoder.Frames[0];
+                    if (frame.Format != format)
+                        frame = new System.Windows.Media.Imaging.FormatConvertedBitmap(frame, format, null, 0);
+                    // A WriteableBitmap holds its own pixels, in the format the capture had
+                    var copy = new System.Windows.Media.Imaging.WriteableBitmap(frame);
+                    copy.Freeze();
+                    return copy;
+                }
+            }
+            catch
+            {
+                return Preview;
+            }
+        }
+
+        private void Compress(System.Windows.Media.Imaging.BitmapSource bitmap)
+        {
+            try
+            {
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+                byte[] data;
+                using (var ms = new System.IO.MemoryStream())
+                {
+                    encoder.Save(ms);
+                    data = ms.ToArray();
+                }
+                lock (_imageSync)
+                {
+                    // Replaced meanwhile by SetFullImage: keep the newer image
+                    if (!ReferenceEquals(_fullImage, bitmap)) return;
+                    _compressedImage = data;
+                    _fullImage = null;
+                }
+            }
+            catch
+            {
+                // Out of memory or an encoder failure: the full image stays uncompressed, as before
+            }
+        }
+
+        private static System.Windows.Media.Imaging.BitmapSource CreatePreview(System.Windows.Media.Imaging.BitmapSource bitmap)
+        {
+            try
+            {
+                double scale = Math.Min(1.0, Math.Min((double)PreviewMaxWidth / Math.Max(1, bitmap.PixelWidth), (double)PreviewMaxHeight / Math.Max(1, bitmap.PixelHeight)));
+                if (scale >= 1.0) return bitmap;
+                var scaled = new System.Windows.Media.Imaging.TransformedBitmap(bitmap, new System.Windows.Media.ScaleTransform(scale, scale));
+                // Copy the pixels: the transformed view alone would keep the full-size source alive
+                var preview = new System.Windows.Media.Imaging.WriteableBitmap(scaled);
+                preview.Freeze();
+                return preview;
+            }
+            catch
+            {
+                return bitmap;
+            }
+        }
     }
 
     public class ActivePolicyEntry
