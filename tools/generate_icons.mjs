@@ -15,6 +15,7 @@ ellipsis expand external-link eye-off file-text focus folder-open frame globe gr
 image images info keyboard languages lasso layers lightbulb link list-ordered lock maximize-2 minus monitor moon mouse-pointer-2
 move palette panel-top pencil pencil-line pin pin-off pipette play plus power printer qr-code redo-2 refresh-cw repeat rocket rotate-ccw ruler save scan
 scan-text search settings-2 shield shield-check slash sliders-horizontal sparkles square square-dashed square-round-corner
+rectangle-ellipsis panel-right log-out bring-to-front send-to-back scan-qr-code
 stamp sun sun-moon timer trash-2 triangle-alert type undo-2 volume-2 wand-sparkles x zoom-in zoom-out
 `.trim().split(/\s+/);
 

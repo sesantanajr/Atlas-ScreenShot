@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use windows::Win32::Foundation::HWND;
 
-use crate::geom::Size;
+use crate::geom::{Rect, Size};
 use crate::node::{Chord, Id, Node, id};
 use crate::theme::Theme;
 
@@ -27,6 +27,8 @@ pub enum Event {
     /// Key not used by the focused control.
     Key { chord: Chord, repeat: bool },
     KeyUp(u16),
+    /// Typed text that no field used.
+    Text(String),
     /// The person asked to close the window. Without an answer from the view, it closes.
     Close,
     Active(bool),
@@ -45,6 +47,10 @@ pub trait View: 'static {
     fn theme(&self) -> Rc<Theme>;
     fn view(&mut self, info: &Info) -> Node<Self::Msg>;
     fn update(&mut self, msg: Self::Msg, host: &mut Host);
+    /// Where the text being typed appears, when the view edits text by itself. Input methods need it.
+    fn caret(&self) -> Option<Rect> {
+        None
+    }
     /// Returns true when the event was used.
     fn event(&mut self, _ev: Event, _host: &mut Host) -> bool {
         false

@@ -597,7 +597,9 @@ impl<V: View> Inner<V> {
             }
             Item::Char(s) => {
                 let out = st.ui.char(&s);
-                apply(st, out);
+                if !apply(st, out) && st.view.event(Event::Text(s), &mut host) {
+                    st.dirty = true;
+                }
             }
             Item::Invoke(id) => {
                 let out = st.ui.invoke(id);
@@ -1005,7 +1007,7 @@ impl<V: View> Proc for Inner<V> {
                 }
                 WM_IME_STARTCOMPOSITION => {
                     if let Ok(st) = self.state.try_borrow()
-                        && let Some(c) = st.ui.caret_rect()
+                        && let Some(c) = st.ui.caret_rect().or_else(|| st.view.caret())
                     {
                         let k = self.scale.get();
                         let imc = ImmGetContext(h);

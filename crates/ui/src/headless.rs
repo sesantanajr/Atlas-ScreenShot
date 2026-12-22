@@ -103,7 +103,11 @@ impl<V: View> Stage<V> {
                 Effect::SelectAll(id) => self.ui.select_all(id),
                 Effect::ScrollTop(id) => self.ui.scroll_to_top(id),
                 Effect::Reveal(id) => self.ui.reveal(id),
-                Effect::Scale(s) => self.resize(self.size, s),
+                Effect::Scale(s) => {
+                    // The window keeps its size in pixels.
+                    let k = self.scale / s;
+                    self.resize(Size { w: self.size.w * k, h: self.size.h * k }, s);
+                }
                 Effect::Timer(..) | Effect::KillTimer(_) | Effect::Run(_) => {}
             }
         }
@@ -162,7 +166,9 @@ impl<V: View> Stage<V> {
     pub fn type_text(&mut self, s: &str) {
         for c in s.chars() {
             let out = self.ui.char(&c.to_string());
-            self.apply(out);
+            if !self.apply(out) {
+                self.event(Event::Text(c.to_string()));
+            }
         }
         self.settle();
     }

@@ -603,6 +603,20 @@ impl Painter<'_> {
         self.transformed(m, f);
     }
 
+    /// [`Painter::filter_region`] for a rectangle in the current coordinates. The effect grows with the zoom, so that it
+    /// looks the same on screen and in the exported file.
+    pub fn filter(&mut self, r: Rect, filter: Filter, radius: f32) {
+        let mut m = Matrix3x2::default();
+        unsafe { self.c.dc.GetTransform(&mut m) };
+        let k = m.m11 * self.scale;
+        let q = rect((r.x * m.m11 + m.m31) * self.scale, (r.y * m.m22 + m.m32) * self.scale, r.w * k, r.h * k);
+        let f = match filter {
+            Filter::Blur(s) => Filter::Blur(s * k),
+            Filter::Pixelate(b) => Filter::Pixelate((b * k).round()),
+        };
+        self.filter_region(q, f, radius * k);
+    }
+
     /// Applies an effect to what is already drawn inside `region` (given in untransformed target pixels) and puts the
     /// result back in place. Used by blur and pixelate, which must also cover the annotations underneath.
     pub fn filter_region(&mut self, region: Rect, filter: Filter, mask_radius: f32) {

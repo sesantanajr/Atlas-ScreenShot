@@ -324,6 +324,109 @@ strings! {
     AboutPrivacy: "Privacidade", "Privacidad", "Privacy";
     AboutPrivacyText: "Tudo acontece no seu computador. O Atlas só usa a internet para procurar atualizações.", "Todo sucede en su equipo. Atlas solo usa internet para buscar actualizaciones.", "Everything happens on your computer. Atlas only goes online to look for updates.";
     OpenLink: "Abrir", "Abrir", "Open";
+
+    // Markup tools
+    ToolSelect: "Selecionar", "Seleccionar", "Select";
+    ToolArrow: "Seta", "Flecha", "Arrow";
+    ToolRect: "Retângulo", "Rectángulo", "Rectangle";
+    ToolEllipse: "Elipse", "Elipse", "Ellipse";
+    ToolLine: "Linha", "Línea", "Line";
+    ToolPen: "Caneta", "Lápiz", "Pen";
+    ToolMarker: "Marca-texto", "Resaltador", "Highlighter";
+    ToolTextTool: "Texto", "Texto", "Text";
+    ToolStep: "Passos numerados", "Pasos numerados", "Numbered steps";
+    ToolBlur: "Desfocar", "Desenfocar", "Blur";
+    ToolPixelate: "Pixelizar", "Pixelar", "Pixelate";
+    ToolRedact: "Tarja (esconder)", "Franja (ocultar)", "Redact";
+    ToolSpot: "Foco de luz", "Foco de luz", "Spotlight";
+    ToolRuler: "Régua", "Regla", "Ruler";
+    ColorName: "Cor {c}", "Color {c}", "Color {c}";
+    MoreColors: "Pegar cor da tela", "Tomar color de la pantalla", "Pick a color from the screen";
+    Thickness: "Espessura", "Grosor", "Thickness";
+    Thin: "Fina", "Fina", "Thin";
+    Medium: "Média", "Media", "Medium";
+    Thick: "Grossa", "Gruesa", "Thick";
+    Fill: "Preencher", "Rellenar", "Fill";
+    FillText: "Com fundo", "Con fondo", "With background";
+    StartAt: "Começar em", "Empezar en", "Start at";
+    Undo: "Desfazer", "Deshacer", "Undo";
+    Redo: "Refazer", "Rehacer", "Redo";
+    ClearMarkup: "Limpar anotações", "Borrar anotaciones", "Clear markup";
+
+    // Capture overlay
+    OverlayRegion: "Arraste para selecionar ou clique em uma janela", "Arrastre para seleccionar o haga clic en una ventana", "Drag to select, or click a window";
+    OverlayWindow: "Clique na janela que quer capturar", "Haga clic en la ventana que quiere capturar", "Click the window you want to capture";
+    OverlayMonitor: "Clique na tela que quer capturar", "Haga clic en la pantalla que quiere capturar", "Click the screen you want to capture";
+    OverlayFreeform: "Contorne o que quer capturar", "Contornee lo que quiere capturar", "Draw around what you want to capture";
+    OverlayCircular: "Arraste um círculo. Shift deixa perfeito", "Arrastre un círculo. Mayús lo hace perfecto", "Drag a circle. Shift makes it perfect";
+    OverlayText: "Arraste sobre o texto que quer copiar", "Arrastre sobre el texto que quiere copiar", "Drag over the text you want to copy";
+    EscCancels: "Esc cancela", "Esc cancela", "Esc cancels";
+    LastRegion: "Última área", "Última área", "Last area";
+    ColorCopied: "Cor {c} copiada", "Color {c} copiado", "Color {c} copied";
+    Reselect: "Selecionar outra área", "Seleccionar otra área", "Select another area";
+    Done: "Concluir", "Finalizar", "Done";
+    SaveFile: "Salvar", "Guardar", "Save";
+    OpenEditor: "Abrir no editor", "Abrir en el editor", "Open in the editor";
+    ReadText: "Copiar texto (OCR)", "Copiar texto (OCR)", "Copy text (OCR)";
+    ReadCode: "Ler QR Code ou código de barras", "Leer código QR o de barras", "Read QR code or barcode";
+    KeyC: "C copia a cor", "C copia el color", "C copies the color";
+
+    // Editor
+    EditorTitle: "Editor", "Editor", "Editor";
+    Crop: "Recortar", "Recortar", "Crop";
+    CropApply: "Aplicar recorte", "Aplicar recorte", "Apply crop";
+    CropHint: "Ajuste as bordas e pressione Enter", "Ajuste los bordes y presione Enter", "Adjust the edges and press Enter";
+    Frame: "Moldura", "Marco", "Frame";
+    FrameNone: "Sem moldura", "Sin marco", "No frame";
+    Margin: "Margem", "Margen", "Margin";
+    Corners: "Cantos", "Esquinas", "Corners";
+    FrameShadow: "Sombra", "Sombra", "Shadow";
+    WindowBar: "Barra de janela", "Barra de ventana", "Window bar";
+    Zoom: "Zoom", "Zoom", "Zoom";
+    ZoomFit: "Ajustar à janela", "Ajustar a la ventana", "Fit to window";
+    TextFound: "Texto encontrado", "Texto encontrado", "Text found";
+    CodeFound: "Código encontrado", "Código encontrado", "Code found";
+    CopyAll: "Copiar tudo", "Copiar todo", "Copy all";
+    OpenAddress: "Abrir endereço", "Abrir dirección", "Open address";
+    StyleTitle: "Estilo", "Estilo", "Style";
+    DiscardTitle: "Fechar sem salvar?", "¿Cerrar sin guardar?", "Close without saving?";
+    DiscardText: "As anotações desta imagem ainda não foram copiadas nem salvas.", "Las anotaciones de esta imagen aún no se copiaron ni guardaron.", "The markup on this picture has not been copied or saved yet.";
+    DiscardClose: "Fechar", "Cerrar", "Close";
+    CopyClose: "Copiar e fechar", "Copiar y cerrar", "Copy and close";
+
+    // Results
+    Copied: "Copiado", "Copiado", "Copied";
+    CaptureCopied: "Captura copiada", "Captura copiada", "Capture copied";
+    CaptureSaved: "Captura salva", "Captura guardada", "Capture saved";
+    CaptureReady: "Captura pronta", "Captura lista", "Capture ready";
+    SavedAs: "Salva em {path}", "Guardada en {path}", "Saved to {path}";
+    SaveFailed: "Não foi possível salvar: {why}", "No fue posible guardar: {why}", "Could not save: {why}";
+    CopyFailed: "A área de transferência está em uso por outro programa. Tente de novo.", "El portapapeles está en uso por otro programa. Inténtelo de nuevo.", "The clipboard is in use by another program. Try again.";
+    TextCopied: "Texto copiado", "Texto copiado", "Text copied";
+    TextNone: "Nenhum texto foi encontrado nesta imagem", "No se encontró texto en esta imagen", "No text was found in this picture";
+    TextUnavailable: "O reconhecimento de texto do Windows não está instalado para o seu idioma. Adicione o idioma nas Configurações do Windows.", "El reconocimiento de texto de Windows no está instalado para su idioma. Agregue el idioma en la Configuración de Windows.", "Windows text recognition is not installed for your language. Add the language in Windows Settings.";
+    CodeNone: "Nenhum código foi encontrado nesta imagem", "No se encontró ningún código en esta imagen", "No code was found in this picture";
+    CodeCopied: "Conteúdo do código copiado", "Contenido del código copiado", "Code content copied";
+    PasteNone: "Não há imagem na área de transferência", "No hay ninguna imagen en el portapapeles", "There is no picture on the clipboard";
+    ReportCopied: "Relatório copiado", "Informe copiado", "Report copied";
+    NoLastRegion: "Ainda não há uma área para repetir", "Todavía no hay un área para repetir", "There is no area to repeat yet";
+    CaptureFailed: "O Windows não permitiu capturar a tela agora", "Windows no permitió capturar la pantalla ahora", "Windows did not allow a screen capture right now";
+    OpenFile: "Mostrar na pasta", "Mostrar en la carpeta", "Show in folder";
+
+    // Pinned picture, color picker and countdown
+    PinTop: "Sempre no topo", "Siempre visible", "Always on top";
+    PinReset: "Tamanho original", "Tamaño original", "Original size";
+    PinClose: "Fechar", "Cerrar", "Close";
+    PickHint: "Clique copia #HEX  ·  Botão direito copia RGB  ·  Esc cancela", "Clic copia #HEX  ·  Botón derecho copia RGB  ·  Esc cancela", "Click copies #HEX  ·  Right click copies RGB  ·  Esc cancels";
+    CountdownTitle: "Capturando em", "Capturando en", "Capturing in";
+    CountdownSkip: "Capturar agora", "Capturar ahora", "Capture now";
+
+    // Tray menu
+    TrayDelayed: "Capturar com atraso", "Capturar con retardo", "Capture with a delay";
+    TrayUpdate: "Atualizar para a versão {v}", "Actualizar a la versión {v}", "Update to version {v}";
+    TrayExit: "Sair do Atlas", "Salir de Atlas", "Exit Atlas";
+    TrayProtected: "Mantido ativo pela sua organização", "Mantenido activo por su organización", "Kept running by your organization";
+    TrayTip: "Atlas ScreenShot — {key} para capturar", "Atlas ScreenShot — {key} para capturar", "Atlas ScreenShot — {key} to capture";
 }
 
 #[cfg(test)]
