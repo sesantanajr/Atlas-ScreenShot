@@ -1,0 +1,356 @@
+//! Interface texts. Each line has Portuguese, Spanish and English, so the compiler refuses a missing translation.
+
+use std::sync::atomic::{AtomicU8, Ordering};
+
+use atlas_core::settings::Language;
+
+macro_rules! strings {
+    ($($key:ident: $pt:literal, $es:literal, $en:literal;)+) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum T { $($key),+ }
+
+        static TABLE: [&[&str]; 3] = [&[$($pt),+], &[$($es),+], &[$($en),+]];
+
+        #[cfg(test)]
+        const NAMES: &[&str] = &[$(stringify!($key)),+];
+    };
+}
+
+static CURRENT: AtomicU8 = AtomicU8::new(0);
+
+/// Language of the interface: the chosen one or, in automatic mode, the one of Windows.
+pub fn resolve(l: Language) -> Language {
+    if l != Language::Auto {
+        return l;
+    }
+    let mut buf = [0u16; 85];
+    let n = unsafe { windows::Win32::Globalization::GetUserDefaultLocaleName(&mut buf) } as usize;
+    match Language::from_tag(&String::from_utf16_lossy(&buf[..n.saturating_sub(1)])) {
+        Language::Auto => Language::En,
+        l => l,
+    }
+}
+
+pub fn set_language(l: Language) {
+    let i = match resolve(l) {
+        Language::Es => 1,
+        Language::En => 2,
+        _ => 0,
+    };
+    CURRENT.store(i, Ordering::Relaxed);
+}
+
+pub fn language() -> Language {
+    [Language::Pt, Language::Es, Language::En][CURRENT.load(Ordering::Relaxed) as usize]
+}
+
+pub fn t(k: T) -> &'static str {
+    TABLE[CURRENT.load(Ordering::Relaxed) as usize][k as usize]
+}
+
+/// Text with `{name}` replaced.
+pub fn tf(k: T, args: &[(&str, &str)]) -> String {
+    let mut s = t(k).to_owned();
+    for (n, v) in args {
+        s = s.replace(&format!("{{{n}}}"), v);
+    }
+    s
+}
+
+strings! {
+    // Navigation and window
+    NavCapture: "Capturar", "Capturar", "Capture";
+    NavRecent: "Recentes", "Recientes", "Recent";
+    NavHotkeys: "Atalhos", "Atajos", "Shortcuts";
+    NavPreferences: "Preferências", "Preferencias", "Preferences";
+    NavUpdates: "Atualizações", "Actualizaciones", "Updates";
+    NavOrganization: "Organização", "Organización", "Organization";
+    NavAbout: "Sobre", "Acerca de", "About";
+    Minimize: "Minimizar", "Minimizar", "Minimize";
+    Maximize: "Maximizar", "Maximizar", "Maximize";
+    Restore: "Restaurar", "Restaurar", "Restore";
+    Close: "Fechar", "Cerrar", "Close";
+    ThemeToggle: "Alternar tema claro e escuro", "Alternar tema claro y oscuro", "Switch between light and dark";
+    UpdateReady: "Versão {v} disponível", "Versión {v} disponible", "Version {v} available";
+    UpdateInstalling: "Atualizando para a {v}…", "Actualizando a la {v}…", "Updating to {v}…";
+    Managed: "Gerenciado pela sua organização", "Administrado por su organización", "Managed by your organization";
+
+    // Capture page
+    HomeTitle: "O que vamos capturar?", "¿Qué vamos a capturar?", "What are we capturing?";
+    HomeSubtitle: "Escolha um modo ou use o atalho em qualquer lugar do Windows.", "Elija un modo o use el atajo en cualquier lugar de Windows.", "Pick a mode or use the shortcut anywhere in Windows.";
+    HeroTitle: "Capture, marque e compartilhe", "Capture, marque y comparta", "Capture, mark up and share";
+    HeroText: "Selecione a área, anote com setas, passos e texto, e cole onde quiser.", "Seleccione el área, anote con flechas, pasos y texto, y pegue donde quiera.", "Select an area, add arrows, steps and text, then paste it anywhere.";
+    NewCapture: "Nova captura", "Nueva captura", "New capture";
+    RepeatLast: "Repetir última área", "Repetir última área", "Repeat last area";
+    ModeRegion: "Área", "Área", "Area";
+    ModeWindow: "Janela", "Ventana", "Window";
+    ModeMonitor: "Tela", "Pantalla", "Screen";
+    ModeFull: "Todas as telas", "Todas las pantallas", "All screens";
+    ModeFreeform: "Forma livre", "Forma libre", "Freeform";
+    ModeCircular: "Círculo", "Círculo", "Circle";
+    ModeRegionText: "Arraste um retângulo", "Arrastre un rectángulo", "Drag a rectangle";
+    ModeWindowText: "Clique em uma janela", "Haga clic en una ventana", "Click a window";
+    ModeMonitorText: "O monitor do cursor", "El monitor del cursor", "The monitor under the pointer";
+    ModeFullText: "Todos os monitores", "Todos los monitores", "Every monitor at once";
+    ModeFreeformText: "Contorne com o mouse", "Contornee con el ratón", "Draw around anything";
+    ModeCircularText: "Recorte redondo", "Recorte redondo", "Round cutout";
+    ToolText: "Copiar texto da tela", "Copiar texto de la pantalla", "Copy text from the screen";
+    ToolTextShort: "Texto da tela", "Texto de la pantalla", "Text from screen";
+    ToolColor: "Conta-gotas de cor", "Cuentagotas de color", "Color picker";
+    ToolPaste: "Editar imagem copiada", "Editar imagen copiada", "Edit copied image";
+    AfterCapture: "Depois de capturar", "Después de capturar", "After capturing";
+    AfterAnnotate: "Anotar", "Anotar", "Annotate";
+    AfterCopy: "Copiar", "Copiar", "Copy";
+    AfterSave: "Salvar", "Guardar", "Save";
+    AfterEditor: "Editor", "Editor", "Editor";
+    Delay: "Atraso", "Retardo", "Delay";
+    DelayNone: "Sem", "Sin", "None";
+    Seconds: "{n} s", "{n} s", "{n} s";
+    IncludeCursor: "Incluir o ponteiro", "Incluir el puntero", "Include the pointer";
+    RecentTitle: "Capturas recentes", "Capturas recientes", "Recent captures";
+    SeeAll: "Ver todas", "Ver todas", "See all";
+    RecentEmptyTitle: "Suas capturas aparecem aqui", "Sus capturas aparecen aquí", "Your captures show up here";
+    RecentEmptyText: "Pressione {key} para fazer a primeira.", "Presione {key} para hacer la primera.", "Press {key} to take the first one.";
+
+    // Recent page
+    RecentSubtitle: "Capturas desta sessão. Ficam só na memória e somem quando o Atlas é encerrado.", "Capturas de esta sesión. Quedan solo en la memoria y desaparecen al salir de Atlas.", "Captures from this session. They live in memory only and are gone when Atlas exits.";
+    OpenFolder: "Abrir pasta", "Abrir carpeta", "Open folder";
+    ClearAll: "Limpar", "Limpiar", "Clear";
+    Edit: "Editar", "Editar", "Edit";
+    Copy: "Copiar", "Copiar", "Copy";
+    CopyText: "Copiar texto (OCR)", "Copiar texto (OCR)", "Copy text (OCR)";
+    Pin: "Fixar na tela", "Fijar en la pantalla", "Pin to screen";
+    SaveAs: "Salvar como…", "Guardar como…", "Save as…";
+    Remove: "Remover da lista", "Quitar de la lista", "Remove from list";
+    DragHint: "Arraste uma miniatura para o Teams, e-mail ou uma pasta.", "Arrastre una miniatura a Teams, al correo o a una carpeta.", "Drag a thumbnail into Teams, an e-mail or a folder.";
+
+    // Shortcuts page
+    HotkeysSubtitle: "Clique em um campo e pressione a nova combinação. Backspace deixa sem atalho.", "Haga clic en un campo y presione la nueva combinación. Retroceso lo deja sin atajo.", "Click a field and press the new combination. Backspace removes the shortcut.";
+    PressKeys: "Pressione as teclas…", "Presione las teclas…", "Press the keys…";
+    GroupPrint: "Tecla Print Screen", "Tecla Imprimir pantalla", "Print Screen key";
+    PrintReplace: "Capturar com a tecla Print Screen", "Capturar con la tecla Imprimir pantalla", "Capture with the Print Screen key";
+    PrintReplaceText: "Abre o Atlas no lugar da Ferramenta de Captura do Windows.", "Abre Atlas en lugar de la Herramienta Recortes de Windows.", "Opens Atlas instead of the Windows Snipping Tool.";
+    PrintFallback: "Compatibilidade com notebooks", "Compatibilidad con portátiles", "Laptop compatibility";
+    PrintFallbackText: "Reconhece Fn + Print e teclados que só avisam ao soltar a tecla.", "Reconoce Fn + Impr y teclados que solo avisan al soltar la tecla.", "Understands Fn + Print and keyboards that only report the key when released.";
+    PrintForce: "Print Screen sempre captura", "Imprimir pantalla siempre captura", "Print Screen always captures";
+    PrintForceText: "Mesmo quando o atalho principal é outra combinação.", "Aunque el atajo principal sea otra combinación.", "Even when the main shortcut is a different combination.";
+    PrintWinShiftS: "Capturar também com Win + Shift + S", "Capturar también con Win + Mayús + S", "Also capture with Win + Shift + S";
+    PrintWinShiftSText: "Para notebooks em que Fn + Print envia essa combinação.", "Para portátiles en los que Fn + Impr envía esa combinación.", "For laptops where Fn + Print sends that combination.";
+    GroupCapture: "Captura", "Captura", "Capture";
+    GroupTools: "Ferramentas", "Herramientas", "Tools";
+    HkPrimary: "Atalho principal", "Atajo principal", "Main shortcut";
+    HkPrimaryText: "Abre a captura no modo padrão.", "Abre la captura en el modo predeterminado.", "Opens the capture in the default mode.";
+    HkRegion: "Capturar uma área", "Capturar un área", "Capture an area";
+    HkWindow: "Capturar uma janela", "Capturar una ventana", "Capture a window";
+    HkMonitor: "Capturar uma tela", "Capturar una pantalla", "Capture one screen";
+    HkFull: "Capturar todas as telas", "Capturar todas las pantallas", "Capture all screens";
+    HkFreeform: "Capturar em forma livre", "Capturar en forma libre", "Capture a freeform area";
+    HkCircular: "Capturar em círculo", "Capturar en círculo", "Capture a circle";
+    HkRepeat: "Repetir a última área", "Repetir la última área", "Repeat the last area";
+    HkDelayed: "Capturar com atraso", "Capturar con retardo", "Capture with a delay";
+    HkOcr: "Copiar texto da tela", "Copiar texto de la pantalla", "Copy text from the screen";
+    HkColor: "Conta-gotas de cor", "Cuentagotas de color", "Color picker";
+    HkOpen: "Abrir esta janela", "Abrir esta ventana", "Open this window";
+    HkDuplicate: "Atalho repetido: só uma das ações vai funcionar.", "Atajo repetido: solo una de las acciones funcionará.", "Duplicate shortcut: only one of the actions will work.";
+    HkUnsafe: "Use Ctrl, Alt ou Win junto com letras e números.", "Use Ctrl, Alt o Win junto con letras y números.", "Use Ctrl, Alt or Win together with letters and digits.";
+    HkTaken: "Outro programa já usa este atalho.", "Otro programa ya usa este atajo.", "Another program already uses this shortcut.";
+    KeyboardProfile: "Perfil do teclado", "Perfil del teclado", "Keyboard profile";
+    KeyboardProfileText: "Aplica um conjunto pronto de atalhos.", "Aplica un conjunto listo de atajos.", "Applies a ready-made set of shortcuts.";
+    ProfileDesktop: "Teclado completo", "Teclado completo", "Full keyboard";
+    ProfileFn: "Notebook com Fn + Print", "Portátil con Fn + Impr", "Laptop with Fn + Print";
+    ProfileNoPrint: "Notebook sem Print", "Portátil sin Impr", "Laptop without Print";
+    KeyTest: "Teste sua tecla", "Pruebe su tecla", "Test your key";
+    KeyTestText: "Veja o que o Windows recebe quando você pressiona Print ou Fn + Print.", "Vea lo que recibe Windows cuando presiona Impr o Fn + Impr.", "See what Windows receives when you press Print or Fn + Print.";
+    KeyTestStart: "Testar", "Probar", "Test";
+    KeyTestStop: "Parar", "Detener", "Stop";
+    KeyTestWaiting: "Pressione a tecla agora…", "Presione la tecla ahora…", "Press the key now…";
+    KeyTestSeen: "Recebido: {key}", "Recibido: {key}", "Received: {key}";
+    RestoreHotkeys: "Restaurar atalhos padrão", "Restaurar atajos predeterminados", "Restore default shortcuts";
+
+    // Preferences
+    PrefSubtitle: "Tudo é aplicado na hora.", "Todo se aplica al instante.", "Changes apply right away.";
+    TabCapture: "Captura", "Captura", "Capture";
+    TabFiles: "Arquivos", "Archivos", "Files";
+    TabMarkup: "Anotações", "Anotaciones", "Markup";
+    TabLook: "Aparência", "Apariencia", "Appearance";
+    TabSystem: "Sistema", "Sistema", "System";
+    DefaultMode: "Modo padrão", "Modo predeterminado", "Default mode";
+    DefaultModeText: "Usado pelo atalho principal e pelo ícone da bandeja.", "Usado por el atajo principal y por el icono de la bandeja.", "Used by the main shortcut and by the tray icon.";
+    AfterText: "Segure Ctrl ao soltar o mouse para copiar direto, ou Alt para anotar.", "Mantenga Ctrl al soltar el ratón para copiar directo, o Alt para anotar.", "Hold Ctrl when releasing the mouse to copy right away, or Alt to annotate.";
+    AfterAnnotateLong: "Mostrar as ferramentas de anotação", "Mostrar las herramientas de anotación", "Show the markup tools";
+    AfterCopyLong: "Copiar e terminar", "Copiar y terminar", "Copy and finish";
+    AfterSaveLong: "Salvar, copiar e terminar", "Guardar, copiar y terminar", "Save, copy and finish";
+    AfterEditorLong: "Abrir no editor", "Abrir en el editor", "Open in the editor";
+    DelayText: "Tempo para abrir um menu ou uma dica antes da captura.", "Tiempo para abrir un menú o una sugerencia antes de la captura.", "Time to open a menu or a tooltip before the capture.";
+    DelayedDefault: "Contagem do atalho com atraso", "Cuenta del atajo con retardo", "Countdown of the delayed shortcut";
+    IncludeCursorText: "Desenha o ponteiro do mouse na imagem.", "Dibuja el puntero del ratón en la imagen.", "Draws the mouse pointer in the picture.";
+    ShowLoupe: "Lupa de precisão", "Lupa de precisión", "Precision loupe";
+    ShowLoupeText: "Amplia os pixels e mostra a cor sob o cursor.", "Amplía los píxeles y muestra el color bajo el cursor.", "Magnifies the pixels and shows the color under the pointer.";
+    ShowGuides: "Linhas guia", "Líneas guía", "Guide lines";
+    ShowGuidesText: "Cruz que atravessa a tela durante a seleção.", "Cruz que atraviesa la pantalla durante la selección.", "Crosshair across the screen while selecting.";
+    PlaySound: "Som ao capturar", "Sonido al capturar", "Capture sound";
+    PlaySoundText: "Um clique discreto quando a captura termina.", "Un clic discreto cuando termina la captura.", "A discreet click when the capture is done.";
+    ShowCard: "Miniatura depois da captura", "Miniatura después de la captura", "Thumbnail after the capture";
+    ShowCardText: "Cartão no canto da tela para editar, arrastar, fixar ou abrir a pasta.", "Tarjeta en la esquina para editar, arrastrar, fijar o abrir la carpeta.", "Card in the corner to edit, drag, pin or open the folder.";
+    AutoCopy: "Copiar automaticamente", "Copiar automáticamente", "Copy automatically";
+    AutoCopyText: "Toda captura concluída vai para a área de transferência.", "Cada captura terminada va al portapapeles.", "Every finished capture goes to the clipboard.";
+    AutoSave: "Salvar automaticamente", "Guardar automáticamente", "Save automatically";
+    AutoSaveText: "Guarda uma cópia de cada captura na pasta abaixo.", "Guarda una copia de cada captura en la carpeta de abajo.", "Keeps a copy of every capture in the folder below.";
+    Folder: "Pasta", "Carpeta", "Folder";
+    FolderText: "Aceita variáveis do Windows, como %OneDrive%.", "Acepta variables de Windows, como %OneDrive%.", "Accepts Windows variables such as %OneDrive%.";
+    Choose: "Escolher…", "Elegir…", "Choose…";
+    FileName: "Nome do arquivo", "Nombre del archivo", "File name";
+    FileNameText: "Exemplo: {name}", "Ejemplo: {name}", "Example: {name}";
+    Format: "Formato", "Formato", "Format";
+    FormatText: "PNG mantém a transparência; JPEG e WebP geram arquivos menores.", "PNG mantiene la transparencia; JPEG y WebP generan archivos más pequeños.", "PNG keeps transparency; JPEG and WebP make smaller files.";
+    Quality: "Qualidade", "Calidad", "Quality";
+    QualityText: "Vale para JPEG e WebP.", "Se aplica a JPEG y WebP.", "Applies to JPEG and WebP.";
+    StrokeColor: "Cor inicial", "Color inicial", "Starting color";
+    StrokeColorText: "Setas, formas, texto e passos começam com ela.", "Flechas, formas, texto y pasos comienzan con él.", "Arrows, shapes, text and steps start with it.";
+    StrokeWidth: "Espessura inicial", "Grosor inicial", "Starting thickness";
+    StepStart: "Primeiro número dos passos", "Primer número de los pasos", "First step number";
+    StepStartText: "Útil para continuar um tutorial de outra captura.", "Útil para continuar un tutorial de otra captura.", "Handy to continue a tutorial from another capture.";
+    BlurStrength: "Força do desfoque", "Intensidad del desenfoque", "Blur strength";
+    BlurStrengthText: "Para esconder dados sigilosos, prefira a tarja: o desfoque pode ser revertido.", "Para ocultar datos sensibles, prefiera la franja: el desenfoque puede revertirse.", "To hide sensitive data prefer the redaction bar: blur can be reversed.";
+    DimStrength: "Escurecimento do foco", "Oscurecimiento del foco", "Spotlight dimming";
+    FrameDefault: "Moldura de apresentação", "Marco de presentación", "Presentation frame";
+    FrameDefaultText: "Aplica fundo, margem e sombra a cada nova captura no editor.", "Aplica fondo, margen y sombra a cada nueva captura en el editor.", "Adds a background, margin and shadow to each new capture in the editor.";
+    FrameBackdrop: "Fundo da moldura", "Fondo del marco", "Frame background";
+    Watermark: "Marca d'água", "Marca de agua", "Watermark";
+    WatermarkText: "Carimba um texto no canto de cada captura.", "Estampa un texto en la esquina de cada captura.", "Stamps a text in the corner of every capture.";
+    WatermarkTemplate: "Texto da marca d'água", "Texto de la marca de agua", "Watermark text";
+    LanguageLabel: "Idioma", "Idioma", "Language";
+    LanguageAuto: "Igual ao Windows", "Igual que Windows", "Same as Windows";
+    Theme: "Tema", "Tema", "Theme";
+    ThemeSystem: "Windows", "Windows", "Windows";
+    ThemeLight: "Claro", "Claro", "Light";
+    ThemeDark: "Escuro", "Oscuro", "Dark";
+    Accent: "Cor de destaque", "Color de énfasis", "Accent color";
+    AccentCustom: "Outra cor (#RRGGBB)", "Otro color (#RRGGBB)", "Another color (#RRGGBB)";
+    GroupIdentity: "Identidade", "Identidad", "Identity";
+    BrandName: "Seu nome ou empresa", "Su nombre o empresa", "Your name or company";
+    BrandNameText: "Aparece no topo e pode ser usado no nome dos arquivos e na marca d'água.", "Aparece arriba y puede usarse en el nombre de los archivos y en la marca de agua.", "Shown at the top; can be used in file names and in the watermark.";
+    BrandSubtitle: "Linha abaixo do nome", "Línea debajo del nombre", "Line below the name";
+    BrandLogo: "Logotipo", "Logotipo", "Logo";
+    BrandLogoText: "PNG, JPEG ou ICO guardado neste computador.", "PNG, JPEG o ICO guardado en este equipo.", "PNG, JPEG or ICO stored on this computer.";
+    SupportLabel: "Botão de ajuda", "Botón de ayuda", "Help button";
+    SupportLabelText: "Texto e link mostrados no menu lateral.", "Texto y enlace mostrados en el menú lateral.", "Text and link shown in the side menu.";
+    StartWithWindows: "Abrir com o Windows", "Abrir con Windows", "Start with Windows";
+    StartWithWindowsText: "Os atalhos funcionam assim que você entra.", "Los atajos funcionan en cuanto inicia sesión.", "Shortcuts work as soon as you sign in.";
+    StartHidden: "Abrir só na bandeja", "Abrir solo en la bandeja", "Start in the tray only";
+    StartHiddenText: "Sem mostrar esta janela ao iniciar.", "Sin mostrar esta ventana al iniciar.", "Without showing this window.";
+    CloseToTray: "Continuar ativo ao fechar a janela", "Seguir activo al cerrar la ventana", "Keep running when this window closes";
+    CloseToTrayText: "O Atlas fica na bandeja e os atalhos continuam funcionando.", "Atlas queda en la bandeja y los atajos siguen funcionando.", "Atlas stays in the tray and the shortcuts keep working.";
+    TrayVisible: "Ícone sempre visível", "Icono siempre visible", "Icon always visible";
+    TrayVisibleText: "Mantém o Atlas fora do menu de ícones ocultos.", "Mantiene Atlas fuera del menú de iconos ocultos.", "Keeps Atlas out of the hidden icons menu.";
+    TrayClick: "Clique no ícone da bandeja", "Clic en el icono de la bandeja", "Click on the tray icon";
+    TrayCapture: "Fazer uma captura", "Hacer una captura", "Take a capture";
+    TrayOpen: "Abrir esta janela", "Abrir esta ventana", "Open this window";
+    TrayOcr: "Copiar texto da tela", "Copiar texto de la pantalla", "Copy text from the screen";
+    TrayRepeat: "Repetir a última área", "Repetir la última área", "Repeat the last area";
+    ResetAll: "Restaurar tudo", "Restaurar todo", "Restore everything";
+    ResetAllText: "Volta todas as preferências e atalhos ao padrão.", "Vuelve todas las preferencias y atajos a los valores predeterminados.", "Puts every preference and shortcut back to its default.";
+    ResetConfirm: "Restaurar todas as preferências?", "¿Restaurar todas las preferencias?", "Restore all preferences?";
+    ResetConfirmText: "Atalhos, aparência e opções de captura voltam ao padrão. As imagens salvas não são alteradas.", "Los atajos, la apariencia y las opciones de captura vuelven a los valores predeterminados. Las imágenes guardadas no cambian.", "Shortcuts, appearance and capture options go back to their defaults. Saved pictures are not touched.";
+    Cancel: "Cancelar", "Cancelar", "Cancel";
+    RestoreAction: "Restaurar", "Restaurar", "Restore";
+
+    // Updates
+    UpdatesSubtitle: "O Atlas se atualiza sozinho, sem janelas nem perguntas.", "Atlas se actualiza solo, sin ventanas ni preguntas.", "Atlas updates itself, with no windows and no questions.";
+    UpToDate: "Você está na versão mais recente", "Tiene la versión más reciente", "You have the latest version";
+    UpdateChecking: "Procurando uma versão nova…", "Buscando una versión nueva…", "Looking for a new version…";
+    UpdateFound: "A versão {v} está pronta para instalar", "La versión {v} está lista para instalar", "Version {v} is ready to install";
+    UpdateFoundAuto: "Será instalada quando você não estiver usando o Atlas.", "Se instalará cuando no esté usando Atlas.", "It will be installed when you are not using Atlas.";
+    UpdateDownloading: "Baixando a versão {v}", "Descargando la versión {v}", "Downloading version {v}";
+    UpdateApplying: "Instalando a versão {v}", "Instalando la versión {v}", "Installing version {v}";
+    UpdateApplyingText: "O Atlas fecha e volta sozinho para a bandeja em instantes.", "Atlas se cierra y vuelve solo a la bandeja en unos instantes.", "Atlas closes and comes back to the tray by itself in a moment.";
+    UpdateFailed: "Não foi possível atualizar", "No fue posible actualizar", "The update did not work";
+    UpdateCheckFailed: "Não foi possível verificar agora", "No fue posible verificar ahora", "Could not check right now";
+    UpdateOff: "As atualizações estão desligadas", "Las actualizaciones están desactivadas", "Updates are turned off";
+    UpdateIdle: "Atualizações automáticas ligadas", "Actualizaciones automáticas activadas", "Automatic updates are on";
+    UpdateManaged: "Atualizações gerenciadas pela sua organização", "Actualizaciones administradas por su organización", "Updates managed by your organization";
+    UpdateManagedText: "O departamento de TI decide quando este programa muda de versão.", "El departamento de TI decide cuándo este programa cambia de versión.", "Your IT department decides when this program changes version.";
+    InstalledVersion: "Versão instalada: {v}", "Versión instalada: {v}", "Installed version: {v}";
+    LastChecked: "Última verificação: {when}", "Última verificación: {when}", "Last checked: {when}";
+    CheckNow: "Verificar agora", "Verificar ahora", "Check now";
+    InstallNow: "Atualizar agora", "Actualizar ahora", "Update now";
+    TryAgain: "Tentar de novo", "Intentar de nuevo", "Try again";
+    WhatsNew: "Ver novidades", "Ver novedades", "What's new";
+    UpdateMode: "Quando houver uma versão nova", "Cuando haya una versión nueva", "When there is a new version";
+    UpdateModeAuto: "Instalar em silêncio", "Instalar en silencio", "Install silently";
+    UpdateModeNotify: "Só avisar", "Solo avisar", "Only tell me";
+    UpdateModeManual: "Só quando eu verificar", "Solo cuando yo verifique", "Only when I check";
+    UpdateModeOff: "Nunca procurar", "Nunca buscar", "Never look";
+    UpdateEvery: "Procurar a cada", "Buscar cada", "Look every";
+    Hours: "{n} horas", "{n} horas", "{n} hours";
+    Days: "{n} dias", "{n} días", "{n} days";
+    OneDay: "1 dia", "1 día", "1 day";
+    SafeTitle: "Verificada antes de instalar", "Verificada antes de instalar", "Checked before it is installed";
+    SafeText: "Cada pacote é baixado por HTTPS e só é instalado se a soma SHA-256 publicada conferir.", "Cada paquete se descarga por HTTPS y solo se instala si coincide la suma SHA-256 publicada.", "Every package comes over HTTPS and is only installed when the published SHA-256 sum matches.";
+    QuietTitle: "Espera você terminar", "Espera a que termine", "Waits until you are done";
+    QuietText: "Nada é instalado com uma captura, um editor ou uma imagem fixada abertos.", "Nada se instala con una captura, un editor o una imagen fijada abiertos.", "Nothing is installed while a capture, an editor or a pinned picture is open.";
+    Updated: "Atlas atualizado para a versão {v}", "Atlas actualizado a la versión {v}", "Atlas was updated to version {v}";
+
+    // Organization
+    OrgSubtitle: "Políticas aplicadas pela TI, proteção do aplicativo e diagnóstico.", "Políticas aplicadas por TI, protección de la aplicación y diagnóstico.", "Policies set by IT, application protection and diagnostics.";
+    Policies: "Políticas em vigor", "Políticas en vigor", "Policies in effect";
+    PoliciesNone: "Nenhuma política neste computador. Todas as opções estão livres.", "Ninguna política en este equipo. Todas las opciones están libres.", "No policies on this computer. Every option is free to change.";
+    PolicySeed: "Só valor inicial", "Solo valor inicial", "Starting value only";
+    PolicyMachine: "Computador", "Equipo", "Computer";
+    PolicyUser: "Usuário", "Usuario", "User";
+    Protection: "Proteção", "Protección", "Protection";
+    ProtectionText: "Mantém o Atlas ativo em computadores gerenciados.", "Mantiene Atlas activo en equipos administrados.", "Keeps Atlas running on managed computers.";
+    PreventExit: "Sem opção de sair", "Sin opción de salir", "No way to exit";
+    PreventExitText: "Remove Sair do menu da bandeja.", "Quita Salir del menú de la bandeja.", "Removes Exit from the tray menu.";
+    Watchdog: "Reabrir se for encerrado", "Reabrir si se cierra", "Reopen if it is ended";
+    WatchdogText: "Um segundo processo traz o Atlas de volta.", "Un segundo proceso trae Atlas de vuelta.", "A second process brings Atlas back.";
+    Dacl: "Dificultar o encerramento", "Dificultar el cierre", "Harder to end";
+    DaclText: "Bloqueia o fim da tarefa para usuários sem privilégio de administrador.", "Bloquea finalizar la tarea a usuarios sin privilegios de administrador.", "Blocks ending the task for people without administrator rights.";
+    Diagnostics: "Diagnóstico", "Diagnóstico", "Diagnostics";
+    DiagnosticsText: "Copia um relatório sem dados pessoais para enviar ao suporte.", "Copia un informe sin datos personales para enviar al soporte.", "Copies a report without personal data to send to support.";
+    CopyReport: "Copiar relatório", "Copiar informe", "Copy report";
+    InstallHere: "Instalar neste computador", "Instalar en este equipo", "Install on this computer";
+    InstallHereText: "Cria uma cópia fixa só para você, sem pedir administrador.", "Crea una copia fija solo para usted, sin pedir administrador.", "Makes a permanent copy just for you, without asking for an administrator.";
+    Install: "Instalar", "Instalar", "Install";
+
+    // About
+    AboutTagline: "Captura de tela com anotações, texto e código QR, feita para Windows 10 e 11.", "Captura de pantalla con anotaciones, texto y código QR, hecha para Windows 10 y 11.", "Screen capture with markup, text and QR codes, made for Windows 10 and 11.";
+    AboutVersion: "Versão {v} · 64 bits · Licença MIT", "Versión {v} · 64 bits · Licencia MIT", "Version {v} · 64-bit · MIT license";
+    AboutCreator: "Criado por", "Creado por", "Created by";
+    AboutBio: "Especialista em Microsoft 365, Intune, segurança e automação Windows. Fundador da Jornada 365.", "Especialista en Microsoft 365, Intune, seguridad y automatización de Windows. Fundador de Jornada 365.", "Microsoft 365, Intune, security and Windows automation specialist. Founder of Jornada 365.";
+    AboutCommunity: "Conhecimento prático e ferramentas gratuitas para Microsoft 365, Intune e Windows corporativo.", "Conocimiento práctico y herramientas gratuitas para Microsoft 365, Intune y Windows corporativo.", "Hands-on knowledge and free tools for Microsoft 365, Intune and Windows at work.";
+    AboutSource: "Código-fonte", "Código fuente", "Source code";
+    AboutSourceText: "Aberto, com licença MIT. Sugestões e correções são bem-vindas.", "Abierto, con licencia MIT. Sugerencias y correcciones son bienvenidas.", "Open, under the MIT license. Suggestions and fixes are welcome.";
+    AboutPrivacy: "Privacidade", "Privacidad", "Privacy";
+    AboutPrivacyText: "Tudo acontece no seu computador. O Atlas só usa a internet para procurar atualizações.", "Todo sucede en su equipo. Atlas solo usa internet para buscar actualizaciones.", "Everything happens on your computer. Atlas only goes online to look for updates.";
+    OpenLink: "Abrir", "Abrir", "Open";
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn placeholders(s: &str) -> Vec<&str> {
+        let mut v: Vec<&str> = s.split('{').skip(1).filter_map(|p| p.split('}').next()).collect();
+        v.sort_unstable();
+        v
+    }
+
+    #[test]
+    fn translations_have_the_same_placeholders() {
+        for (i, name) in NAMES.iter().enumerate() {
+            let p = placeholders(TABLE[0][i]);
+            assert_eq!(p, placeholders(TABLE[1][i]), "{name} (es)");
+            assert_eq!(p, placeholders(TABLE[2][i]), "{name} (en)");
+            for l in TABLE {
+                assert!(!l[i].trim().is_empty(), "{name} is empty");
+                assert_eq!(l[i], l[i].trim(), "{name} has extra spaces");
+            }
+        }
+    }
+
+    #[test]
+    fn replaces_placeholders() {
+        assert_eq!(tf(T::Seconds, &[("n", "3")]), "3 s");
+    }
+}

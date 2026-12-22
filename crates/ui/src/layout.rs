@@ -82,6 +82,7 @@ pub fn layout<M>(n: &Node<M>, lim: Limits, text: &mut TextEngine) -> Laid {
             let widest = options.iter().map(|(l, _)| text.block(l, &st, f32::INFINITY).size.w).fold(0.0, f32::max);
             Size { w: (widest + 46.0).min(inner.max_w), h: 34.0 }
         }
+        Kind::Space => Size::default(),
         Kind::Box | Kind::Segments { .. } => {
             let (kids, size, content_h) = container(n, inner, text);
             out.kids = kids;
@@ -198,6 +199,11 @@ fn flex<M>(n: &Node<M>, lim: Limits, horizontal: bool, text: &mut TextEngine) ->
         if slot.is_none() {
             let Len::Fill(w) = main_len(k) else { unreachable!() };
             let share = free * w / weights.max(0.0001);
+            if matches!(k.kind, Kind::Space) {
+                let size = if horizontal { Size { w: share, h: 0.0 } } else { Size { w: 0.0, h: share } };
+                *slot = Some(Laid { size, ..Laid::default() });
+                continue;
+            }
             let clo = if tight_cross && cross_of(k) == Cross::Stretch { cross_max } else { 0.0 };
             *slot = Some(layout(k, limits(share, share, clo, cross_max), text));
         }
@@ -206,6 +212,9 @@ fn flex<M>(n: &Node<M>, lim: Limits, horizontal: bool, text: &mut TextEngine) ->
 
     let cross = kids.iter().map(&cross_size_of).fold(cross_min, f32::max).min(cross_max);
     for (l, k) in kids.iter_mut().zip(&n.kids) {
+        if matches!(k.kind, Kind::Space) {
+            continue;
+        }
         if cross_of(k) == Cross::Stretch && !matches!(cross_len(k), Len::Px(_)) && cross_size_of(l) < cross - 0.01 {
             let m = main_of(l);
             // Wrapped text may get shorter when it becomes wider, so the main size is recomputed for columns.

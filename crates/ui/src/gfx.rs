@@ -20,7 +20,7 @@ use crate::icons::IconCache;
 use crate::text::TextEngine;
 
 /// 32-bit premultiplied BGRA pixels, top-down, without padding between rows.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct Pixels {
     pub w: u32,
     pub h: u32,

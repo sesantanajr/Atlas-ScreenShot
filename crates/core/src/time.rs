@@ -2,7 +2,7 @@
 
 use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows::Win32::System::SystemInformation::{GetLocalTime, GetSystemTime};
-use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToFileTime};
+use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct Date {
@@ -70,6 +70,15 @@ impl Date {
         let mut s = SYSTEMTIME::default();
         unsafe { FileTimeToSystemTime(&f, &mut s).ok()? };
         Some(s.into())
+    }
+
+    /// Same instant in the time zone of the computer.
+    pub fn to_local(self) -> Date {
+        let mut s = SYSTEMTIME::default();
+        match unsafe { SystemTimeToTzSpecificLocalTime(None, &self.system(), &mut s) } {
+            Ok(()) => s.into(),
+            Err(_) => self,
+        }
     }
 
     pub fn iso(self) -> String {

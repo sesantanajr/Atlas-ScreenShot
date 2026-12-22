@@ -17,6 +17,8 @@ version = "2.0.0"
 dependencies = [
  "atlas-core",
  "atlas-ui",
+ "windows",
+ "windows-numerics",
 ]
 
 [[package]]

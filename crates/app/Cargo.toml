@@ -1,8 +1,12 @@
 [package]
 name = "atlas-screenshot"
+description = "Screen capture with markup, OCR and QR codes for Windows"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+
+[lib]
+name = "atlas_app"
 
 [[bin]]
 name = "AtlasScreenShot"
@@ -11,3 +15,5 @@ path = "src/main.rs"
 [dependencies]
 atlas-core = { path = "../core" }
 atlas-ui = { path = "../ui" }
+windows.workspace = true
+windows-numerics.workspace = true

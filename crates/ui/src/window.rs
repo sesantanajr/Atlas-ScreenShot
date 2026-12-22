@@ -1141,3 +1141,15 @@ impl Clipboard for SystemClipboard {
         }
     }
 }
+
+pub fn minimize(h: HWND) {
+    unsafe {
+        let _ = ShowWindow(h, SW_MINIMIZE);
+    }
+}
+
+pub fn toggle_maximize(h: HWND) {
+    unsafe {
+        let _ = ShowWindow(h, if IsZoomed(h).as_bool() { SW_RESTORE } else { SW_MAXIMIZE });
+    }
+}

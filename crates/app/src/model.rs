@@ -1,0 +1,185 @@
+//! State shared by the windows. Everything here lives on the interface thread.
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use atlas_core::policy::Policies;
+use atlas_core::settings::{Action, Mode, Settings, ThemeMode};
+use atlas_core::state::State;
+use atlas_core::time::Date;
+use atlas_ui::{Color, Image, Theme};
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Request from a window to the application.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Cmd {
+    /// The preferences in the model changed: save and apply them.
+    Apply,
+    Capture(Mode),
+    CaptureDefault,
+    CaptureDelayed,
+    RepeatLast,
+    ScreenText,
+    PickColor,
+    PasteToEditor,
+    Shot(u64, ShotCmd),
+    ClearShots,
+    OpenFolder,
+    ChooseFolder,
+    ChooseLogo,
+    Link(String),
+    CheckUpdates,
+    InstallUpdate,
+    TestKeys(bool),
+    CopyReport,
+    InstallHere,
+    ResetAll,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShotCmd {
+    Edit,
+    Copy,
+    Text,
+    Pin,
+    Save,
+    Remove,
+    Drag,
+    ShowInFolder,
+}
+
+/// Finished capture kept for the session.
+#[derive(Clone)]
+pub struct Shot {
+    pub id: u64,
+    pub thumb: Image,
+    pub size: (u32, u32),
+    pub at: Date,
+    pub mode: Mode,
+    pub path: Option<PathBuf>,
+    /// Full picture, compressed: a 4K capture takes about 33 MB when it is not.
+    pub png: Arc<Vec<u8>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum UpdateStatus {
+    #[default]
+    Idle,
+    Checking,
+    UpToDate,
+    Available(String),
+    Downloading(String, f32),
+    Installing(String),
+    CheckFailed(String),
+    InstallFailed(String, String),
+}
+
+/// How this copy of the program got here, which decides how it is updated.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Installed {
+    /// MSI in Program Files.
+    Machine,
+    /// Installed for one person.
+    User,
+    #[default]
+    Portable,
+}
+
+#[derive(Default)]
+pub struct Model {
+    /// Choices of the person, as saved.
+    pub user: Settings,
+    pub policies: Policies,
+    /// Choices with the policies on top. This is what the application obeys.
+    pub now: Settings,
+    pub state: State,
+    pub shots: Vec<Shot>,
+    pub update: UpdateStatus,
+    pub installed: Installed,
+    pub system_dark: bool,
+    pub contrast: Option<Rc<Theme>>,
+    /// Shortcuts that another program had already registered.
+    pub taken: Vec<Action>,
+    /// Last key seen by the key tester, while it is running.
+    pub key_test: Option<Option<String>>,
+    pub logo: Option<Image>,
+    pub queue: Vec<Cmd>,
+    /// Wakes the application after a command is queued. Absent in tests.
+    pub wake: Option<Box<dyn Fn()>>,
+}
+
+#[derive(Clone)]
+pub struct Shared(pub Rc<RefCell<Model>>);
+
+impl Shared {
+    pub fn new(m: Model) -> Shared {
+        let s = Shared(Rc::new(RefCell::new(m)));
+        s.resolve();
+        s
+    }
+
+    pub fn get(&self) -> std::cell::Ref<'_, Model> {
+        self.0.borrow()
+    }
+
+    pub fn edit(&self) -> std::cell::RefMut<'_, Model> {
+        self.0.borrow_mut()
+    }
+
+    pub fn send(&self, c: Cmd) {
+        let mut m = self.0.borrow_mut();
+        m.queue.push(c);
+        if let Some(w) = &m.wake {
+            w();
+        }
+    }
+
+    /// Recomputes the settings in force.
+    pub fn resolve(&self) {
+        let mut m = self.0.borrow_mut();
+        m.user.normalize();
+        m.now = m.policies.resolve(&m.user);
+        crate::strings::set_language(m.now.language);
+    }
+
+    /// Changes one preference of the person, unless a policy decides it.
+    pub fn set(&self, name: &str, f: impl FnOnce(&mut Settings)) {
+        {
+            let mut m = self.0.borrow_mut();
+            if m.policies.locks(name) {
+                return;
+            }
+            f(&mut m.user);
+        }
+        self.resolve();
+        self.send(Cmd::Apply);
+    }
+
+    pub fn theme(&self) -> Rc<Theme> {
+        self.get().theme()
+    }
+}
+
+impl Model {
+    pub fn dark(&self) -> bool {
+        match self.now.theme_mode {
+            ThemeMode::Dark => true,
+            ThemeMode::Light => false,
+            ThemeMode::System => self.system_dark,
+        }
+    }
+
+    pub fn accent(&self) -> Color {
+        Color::parse_hex(&self.now.accent_color).unwrap_or(Color::rgb(0x4F6BF6))
+    }
+
+    pub fn theme(&self) -> Rc<Theme> {
+        match &self.contrast {
+            Some(t) => t.clone(),
+            None => Rc::new(Theme::new(self.dark(), self.accent())),
+        }
+    }
+}

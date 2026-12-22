@@ -1051,7 +1051,7 @@ fn paint_node<M: Clone + 'static>(
         || s.lift != 0.0
         || s.scroll
         || s.block
-        || !matches!(n.kind, Kind::Box | Kind::Text { .. } | Kind::Icon { .. } | Kind::Picture { .. } | Kind::Segments { .. });
+        || !matches!(n.kind, Kind::Box | Kind::Space | Kind::Text { .. } | Kind::Icon { .. } | Kind::Picture { .. } | Kind::Segments { .. });
     let hot = wants_hit && !disabled && cx.st.hovered(nid);
     let pressed = hot && cx.st.press.is_some_and(|(i, ..)| i == nid);
     let hover = if wants_hit { cx.st.anim(nid, HOVER, hot as u8 as f32) } else { 0.0 };
@@ -1102,7 +1102,7 @@ fn paint_node<M: Clone + 'static>(
     }
     describe(cx, n, nid, r.intersect(inh.clip), disabled);
 
-    let mut inner = |cx: &mut Cx<'_, M>, p: &mut Painter<'_>| {
+    let inner = |cx: &mut Cx<'_, M>, p: &mut Painter<'_>| {
         if let Some(sh) = s.shadow {
             let mut sh = sh;
             sh.blur *= 1.0 + hover * 0.35 * (s.lift != 0.0) as u8 as f32;
@@ -1248,7 +1248,7 @@ fn paint_kind<M: Clone + 'static>(
 ) {
     let inner = r.inset(n.style.pad);
     match &n.kind {
-        Kind::Box => {}
+        Kind::Box | Kind::Space => {}
         Kind::Text { color, hover, .. } => {
             if let Some(b) = &l.block {
                 let c = hover.map_or(*color, |h| color.mix(h, group));

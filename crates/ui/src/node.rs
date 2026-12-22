@@ -236,6 +236,8 @@ pub enum Role {
 
 pub enum Kind<M> {
     Box,
+    /// Takes the space left along the direction of the container and nothing across it.
+    Space,
     Text { text: String, style: TextStyle, color: Color, hover: Option<Color> },
     Icon { icon: Icon, size: f32, color: Color, hover: Option<Color>, weight: f32 },
     Picture { image: Image, cover: bool, radius: f32 },
@@ -661,7 +663,7 @@ pub fn stack<M>() -> Node<M> {
 
 /// Flexible empty space.
 pub fn spacer<M>() -> Node<M> {
-    col().fill()
+    Node::new(Kind::Space).fill()
 }
 
 pub fn text<M>(s: impl Into<String>, size: f32, color: Color) -> Node<M> {
