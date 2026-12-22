@@ -1,0 +1,5 @@
+# Public keys that may sign the SHA256SUMS.txt of a release (ECDSA P-256, 128 hexadecimal digits: X followed by Y).
+#
+# While this list is empty, updates are checked only by SHA-256, as in 1.x. As soon as it has a key, a release without a
+# valid signature is refused. Two keys may be listed at the same time to replace one of them.
+# How to create a key: docs/PUBLICACAO.md

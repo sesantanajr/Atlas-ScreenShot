@@ -1,0 +1,189 @@
+//! Runs a view without a window: software rendering, simulated input. Used by the automated tests and to produce the
+//! screenshots of the documentation, so they are always in sync with the real interface.
+
+use std::rc::Rc;
+
+use windows::Win32::Foundation::HWND;
+
+use crate::geom::*;
+use crate::gfx::{Gfx, Pixels};
+use crate::node::*;
+use crate::painter::Canvas;
+use crate::ui::{Accessible, MemoryClipboard, Output, Ui};
+use crate::view::{Effect, Event, Host, Info, View};
+
+pub struct Stage<V: View> {
+    pub view: V,
+    pub ui: Ui<V::Msg>,
+    pub clip: MemoryClipboard,
+    pub closed: bool,
+    canvas: Canvas,
+    size: Size,
+    scale: f32,
+    now: f64,
+    dirty: bool,
+}
+
+impl<V: View> Stage<V> {
+    pub fn new(gfx: &Rc<Gfx>, view: V, size: Size, scale: f32) -> Stage<V> {
+        let ui = Ui::new(gfx, view.theme());
+        let canvas = Canvas::new(gfx).expect("canvas");
+        let mut s =
+            Stage { view, ui, clip: MemoryClipboard::default(), closed: false, canvas, size, scale, now: 1.0, dirty: true };
+        s.event(Event::Shown);
+        s
+    }
+
+    fn info(&self) -> Info {
+        Info { size: self.size, scale: self.scale, mica: false, maximized: false, active: true }
+    }
+
+    pub fn resize(&mut self, size: Size, scale: f32) {
+        self.size = size;
+        self.scale = scale;
+        self.dirty = true;
+    }
+
+    /// Draws one frame after `dt` seconds.
+    pub fn frame(&mut self, dt: f64) -> Pixels {
+        self.now += dt;
+        if self.dirty {
+            self.dirty = false;
+            self.ui.theme = self.view.theme();
+            let root = self.view.view(&self.info());
+            self.ui.set_root(root);
+        }
+        let (w, h) = ((self.size.w * self.scale).round() as u32, (self.size.h * self.scale).round() as u32);
+        let (ui, size, now) = (&mut self.ui, self.size, self.now);
+        self.canvas.render(w, h, self.scale, Color::TRANSPARENT, |p| ui.paint(p, size, now)).expect("render")
+    }
+
+    /// Lets every animation finish and returns the final picture.
+    pub fn settle(&mut self) -> Pixels {
+        let mut px = self.frame(0.016);
+        for _ in 0..240 {
+            if !self.ui.animating() && !self.dirty {
+                break;
+            }
+            px = self.frame(0.033);
+        }
+        px
+    }
+
+    fn apply(&mut self, out: Output<V::Msg>) -> bool {
+        for m in out.msgs {
+            self.send(m);
+        }
+        out.handled
+    }
+
+    pub fn send(&mut self, m: V::Msg) {
+        let mut host = Host::new(HWND::default(), self.size, self.scale);
+        self.view.update(m, &mut host);
+        self.dirty = true;
+        self.effects(host);
+    }
+
+    pub fn event(&mut self, ev: Event) -> bool {
+        let mut host = Host::new(HWND::default(), self.size, self.scale);
+        let used = self.view.event(ev, &mut host);
+        self.dirty = true;
+        self.effects(host);
+        used
+    }
+
+    fn effects(&mut self, host: Host) {
+        for fx in host.fx {
+            match fx {
+                Effect::Close => self.closed = true,
+                Effect::Focus(id) => {
+                    self.settle();
+                    self.ui.set_focus(id, false);
+                }
+                Effect::SelectAll(id) => self.ui.select_all(id),
+                Effect::ScrollTop(id) => self.ui.scroll_to_top(id),
+                Effect::Reveal(id) => self.ui.reveal(id),
+                Effect::Scale(s) => self.resize(self.size, s),
+                Effect::Timer(..) | Effect::KillTimer(_) | Effect::Run(_) => {}
+            }
+        }
+    }
+
+    pub fn pointer(&mut self, kind: PointerKind, pos: Point, mods: Mods) -> bool {
+        let out = self.ui.pointer(kind, pos, mods);
+        self.apply(out)
+    }
+
+    pub fn hover(&mut self, pos: Point) {
+        self.pointer(PointerKind::Move, pos, Mods::NONE);
+        self.settle();
+    }
+
+    pub fn click(&mut self, pos: Point) {
+        self.settle();
+        self.pointer(PointerKind::Move, pos, Mods::NONE);
+        self.pointer(PointerKind::Down(Button::Left), pos, Mods::NONE);
+        self.pointer(PointerKind::Up(Button::Left), pos, Mods::NONE);
+        self.settle();
+    }
+
+    pub fn drag(&mut self, a: Point, b: Point, mods: Mods) {
+        self.settle();
+        self.pointer(PointerKind::Move, a, mods);
+        self.pointer(PointerKind::Down(Button::Left), a, mods);
+        for i in 1..=8 {
+            let t = i as f32 / 8.0;
+            self.pointer(PointerKind::Move, pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t), mods);
+            self.frame(0.016);
+        }
+        self.pointer(PointerKind::Up(Button::Left), b, mods);
+        self.settle();
+    }
+
+    pub fn wheel(&mut self, pos: Point, d: f32, mods: Mods) {
+        self.settle();
+        self.pointer(PointerKind::Move, pos, mods);
+        self.pointer(PointerKind::Wheel(d), pos, mods);
+        self.settle();
+    }
+
+    /// Key press as Windows would deliver it: first to the focused control, then to the view.
+    pub fn key(&mut self, vk: u16, mods: Mods) -> bool {
+        self.settle();
+        let chord = Chord { vk, mods };
+        let mut clip = std::mem::take(&mut self.clip);
+        let out = self.ui.key(chord, &mut clip);
+        self.clip = clip;
+        let used = self.apply(out) || self.event(Event::Key { chord, repeat: false });
+        self.settle();
+        used
+    }
+
+    pub fn type_text(&mut self, s: &str) {
+        for c in s.chars() {
+            let out = self.ui.char(&c.to_string());
+            self.apply(out);
+        }
+        self.settle();
+    }
+
+    pub fn find(&mut self, label: &str) -> Option<Accessible> {
+        self.settle();
+        self.ui.find(label).cloned()
+    }
+
+    /// Clicks the element with this accessible name, scrolling to it when needed.
+    pub fn press(&mut self, label: &str) {
+        self.settle();
+        let a = self.ui.accessible().iter().rev().find(|a| a.label == label && a.role != Role::Label).cloned();
+        let a = a.unwrap_or_else(|| panic!("no element named \"{label}\" on screen; have: {:?}", self.labels()));
+        self.ui.reveal(a.id);
+        self.settle();
+        let a = self.ui.accessible().iter().rev().find(|x| x.id == a.id).cloned().unwrap();
+        self.click(a.rect.center());
+    }
+
+    pub fn labels(&self) -> Vec<String> {
+        self.ui.accessible().iter().filter(|a| a.role != Role::Label).map(|a| a.label.clone()).collect()
+    }
+}

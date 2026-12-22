@@ -1,0 +1,10 @@
+[package]
+name = "atlas-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Small Direct2D interface toolkit used by Atlas ScreenShot"
+
+[dependencies]
+windows.workspace = true
+windows-numerics.workspace = true

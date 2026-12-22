@@ -12,3 +12,6 @@ TestResults/
 __pycache__/
 *.pyc
 docs/assets/capa-base-raw.*
+
+# Rust
+/target/

@@ -1,0 +1,1143 @@
+//! Real windows.
+
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Instant;
+
+use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Direct2D::Common::*;
+use windows::Win32::Graphics::Direct2D::*;
+use windows::Win32::Graphics::DirectComposition::*;
+use windows::Win32::Graphics::Dwm::*;
+use windows::Win32::Graphics::Dxgi::*;
+use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
+use windows::Win32::UI::Controls::WM_MOUSELEAVE;
+use windows::Win32::UI::HiDpi::*;
+use windows::Win32::UI::Input::Ime::*;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{HSTRING, Interface, PCWSTR, Result, w};
+
+use crate::geom::*;
+use crate::gfx::{Driver, Gfx, bitmap_props, composition_swap_chain, window_swap_chain};
+use crate::node::*;
+use crate::painter::Canvas;
+use crate::ui::{Clipboard, Output, Ui};
+use crate::view::{Effect, Event, Host, Info, View};
+
+thread_local! {
+    static GFX: RefCell<Option<Rc<Gfx>>> = const { RefCell::new(None) };
+    static ICONS: Cell<(HICON, HICON)> = const { Cell::new((HICON(std::ptr::null_mut()), HICON(std::ptr::null_mut()))) };
+}
+
+/// Graphics device of the interface thread, created on demand and again after a device loss.
+pub fn gfx() -> Result<Rc<Gfx>> {
+    GFX.with_borrow_mut(|g| {
+        if let Some(g) = g
+            && !g.is_lost()
+        {
+            return Ok(g.clone());
+        }
+        let new = Gfx::new(Driver::Auto)?;
+        *g = Some(new.clone());
+        Ok(new)
+    })
+}
+
+/// Releases the graphics device when nobody is using it, so an idle application stays small.
+pub fn release_gfx() {
+    GFX.with_borrow_mut(|g| {
+        if let Some(x) = g
+            && Rc::strong_count(x) == 1
+        {
+            x.trim();
+            *g = None;
+        }
+    });
+}
+
+/// Icons (big, small) given to new windows.
+pub fn set_window_icons(big: HICON, small: HICON) {
+    ICONS.set((big, small));
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Frame {
+    /// Title bar drawn by the view, resizable, with snap layouts and Mica when available.
+    Standard,
+    /// Like `Standard`, with a fixed size.
+    Dialog,
+    /// Transparent, always on top, without taskbar button.
+    Popup { activate: bool },
+    /// Opaque window that covers exactly this area of the desktop, in physical pixels.
+    Screen(RECT),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum At {
+    /// Center of the work area of the monitor where the pointer is.
+    Center,
+    /// Center of another window.
+    Over(HWND),
+    /// Top-left corner, in physical pixels.
+    Px(i32, i32),
+}
+
+pub struct Options {
+    pub title: String,
+    pub class: PCWSTR,
+    pub frame: Frame,
+    pub size: Size,
+    pub min_size: Size,
+    pub at: At,
+    pub owner: HWND,
+    pub maximized: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options {
+            title: String::new(),
+            class: w!("AtlasScreenShot.Window"),
+            frame: Frame::Standard,
+            size: size(800.0, 600.0),
+            min_size: size(320.0, 200.0),
+            at: At::Center,
+            owner: HWND::default(),
+            maximized: false,
+        }
+    }
+}
+
+enum Item<M> {
+    Event(Event),
+    Msg(M),
+    Pointer(PointerKind, Point, Mods),
+    Key(Chord, bool),
+    Char(String),
+    Invoke(Id),
+}
+
+struct Surface {
+    canvas: Canvas,
+    swap: IDXGISwapChain1,
+    target: Option<ID2D1Bitmap1>,
+    size: (u32, u32),
+    _composition: Option<(IDCompositionDevice, IDCompositionTarget, IDCompositionVisual)>,
+}
+
+struct State<V: View> {
+    view: V,
+    ui: Ui<V::Msg>,
+    surface: Option<Surface>,
+    dirty: bool,
+    dark: Option<bool>,
+}
+
+struct Inner<V: View> {
+    hwnd: Cell<HWND>,
+    frame: Frame,
+    min_size: Size,
+    scale: Cell<f32>,
+    fixed_scale: Cell<bool>,
+    mica: Cell<bool>,
+    active: Cell<bool>,
+    queue: RefCell<VecDeque<Item<V::Msg>>>,
+    busy: Cell<bool>,
+    state: RefCell<State<V>>,
+    tracking: Cell<bool>,
+    nc_down: Cell<bool>,
+    shown: Cell<bool>,
+    closing: Cell<bool>,
+    surrogate: Cell<u16>,
+    start: Instant,
+    on_closed: RefCell<Option<Box<dyn FnOnce()>>>,
+}
+
+trait Proc {
+    fn message(self: Rc<Self>, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT>;
+}
+
+/// Handle to an open window. Dropping it does not close the window.
+pub struct Window<V: View>(Rc<Inner<V>>);
+
+impl<V: View> Clone for Window<V> {
+    fn clone(&self) -> Self {
+        Window(self.0.clone())
+    }
+}
+
+fn modifiers() -> Mods {
+    let down = |k: VIRTUAL_KEY| unsafe { GetKeyState(k.0 as i32) } < 0;
+    Mods { ctrl: down(VK_CONTROL), shift: down(VK_SHIFT), alt: down(VK_MENU), win: down(VK_LWIN) || down(VK_RWIN) }
+}
+
+fn lo(l: isize) -> i32 {
+    (l & 0xFFFF) as i16 as i32
+}
+
+fn hi(l: isize) -> i32 {
+    ((l >> 16) & 0xFFFF) as i16 as i32
+}
+
+/// Windows 11 22H2 or later: `DWMWA_SYSTEMBACKDROP_TYPE` exists.
+fn supports_backdrop() -> bool {
+    use windows::Win32::System::Registry::*;
+    let mut buf = [0u16; 16];
+    let mut len = (buf.len() * 2) as u32;
+    let r = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            w!("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"),
+            w!("CurrentBuildNumber"),
+            RRF_RT_REG_SZ,
+            None,
+            Some(buf.as_mut_ptr() as _),
+            Some(&mut len),
+        )
+    };
+    r.is_ok() && String::from_utf16_lossy(&buf).trim_end_matches('\0').parse::<u32>().is_ok_and(|b| b >= 22621)
+}
+
+pub fn high_contrast() -> bool {
+    let mut hc = HIGHCONTRASTW { cbSize: size_of::<HIGHCONTRASTW>() as u32, ..Default::default() };
+    unsafe {
+        SystemParametersInfoW(SPI_GETHIGHCONTRAST, hc.cbSize, Some(&mut hc as *mut _ as _), Default::default()).is_ok()
+            && (hc.dwFlags.0 & HCF_HIGHCONTRASTON.0) != 0
+    }
+}
+
+pub fn animations_enabled() -> bool {
+    let mut on = windows::core::BOOL(1);
+    unsafe {
+        let _ = SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut on as *mut _ as _), Default::default());
+    }
+    on.as_bool()
+}
+
+/// Colors of the active Windows contrast theme.
+pub fn contrast_theme() -> crate::Theme {
+    let c = |i| {
+        let v = unsafe { GetSysColor(i) };
+        Color::rgb((v & 0xFF) << 16 | (v & 0xFF00) | (v >> 16) & 0xFF)
+    };
+    crate::Theme::contrast(
+        c(COLOR_WINDOW),
+        c(COLOR_WINDOWTEXT),
+        c(COLOR_3DFACE),
+        c(COLOR_HIGHLIGHT),
+        c(COLOR_HIGHLIGHTTEXT),
+        c(COLOR_HOTLIGHT),
+    )
+}
+
+pub fn scale_at(p: POINT) -> f32 {
+    unsafe {
+        let m = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
+        let (mut x, mut y) = (96, 96);
+        let _ = GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &mut x, &mut y);
+        x as f32 / 96.0
+    }
+}
+
+pub fn work_area_at(p: POINT) -> RECT {
+    unsafe {
+        let m = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
+        let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let _ = GetMonitorInfoW(m, &mut mi);
+        mi.rcWork
+    }
+}
+
+pub fn cursor_pos() -> POINT {
+    let mut p = POINT::default();
+    unsafe {
+        let _ = GetCursorPos(&mut p);
+    }
+    p
+}
+
+impl<V: View> Window<V> {
+    pub fn open(opt: Options, view: V) -> Result<Window<V>> {
+        unsafe {
+            let hinst: HINSTANCE = GetModuleHandleW(None)?.into();
+            let (big, small) = ICONS.get();
+            let wc = WNDCLASSEXW {
+                cbSize: size_of::<WNDCLASSEXW>() as u32,
+                style: CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW,
+                lpfnWndProc: Some(wndproc),
+                hInstance: hinst,
+                hIcon: big,
+                hIconSm: small,
+                lpszClassName: opt.class,
+                ..Default::default()
+            };
+            // Fails when the class already exists, which is fine.
+            RegisterClassExW(&wc);
+
+            let cursor = cursor_pos();
+            let (style, ex) = match opt.frame {
+                Frame::Standard => (WS_OVERLAPPEDWINDOW, WS_EX_NOREDIRECTIONBITMAP | WS_EX_ACCEPTFILES),
+                Frame::Dialog => {
+                    (WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, WS_EX_NOREDIRECTIONBITMAP | WS_EX_DLGMODALFRAME)
+                }
+                Frame::Popup { activate } => (
+                    WS_POPUP,
+                    WS_EX_NOREDIRECTIONBITMAP
+                        | WS_EX_TOPMOST
+                        | WS_EX_TOOLWINDOW
+                        | if activate { WINDOW_EX_STYLE(0) } else { WS_EX_NOACTIVATE },
+                ),
+                Frame::Screen(_) => (WS_POPUP, WS_EX_TOPMOST | WS_EX_TOOLWINDOW),
+            };
+            let anchor = match opt.at {
+                At::Px(x, y) => POINT { x, y },
+                At::Over(h) => {
+                    let mut r = RECT::default();
+                    let _ = GetWindowRect(h, &mut r);
+                    POINT { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }
+                }
+                At::Center => cursor,
+            };
+            let scale = scale_at(anchor);
+            let (x, y, w, h) = match opt.frame {
+                Frame::Screen(r) => (r.left, r.top, r.right - r.left, r.bottom - r.top),
+                _ => {
+                    let (w, h) = ((opt.size.w * scale).round() as i32, (opt.size.h * scale).round() as i32);
+                    let wa = work_area_at(anchor);
+                    match opt.at {
+                        At::Px(x, y) => (x, y, w, h),
+                        _ => {
+                            let (w, h) = (w.min(wa.right - wa.left), h.min(wa.bottom - wa.top));
+                            let c = if matches!(opt.at, At::Over(_)) {
+                                anchor
+                            } else {
+                                POINT { x: (wa.left + wa.right) / 2, y: (wa.top + wa.bottom) / 2 }
+                            };
+                            let x = (c.x - w / 2).clamp(wa.left, (wa.right - w).max(wa.left));
+                            let y = (c.y - h / 2).clamp(wa.top, (wa.bottom - h).max(wa.top));
+                            (x, y, w, h)
+                        }
+                    }
+                }
+            };
+
+            let g = gfx()?;
+            let mut ui = Ui::new(&g, view.theme());
+            ui.set_reduced_motion(!animations_enabled());
+            let inner = Rc::new(Inner {
+                hwnd: Cell::new(HWND::default()),
+                frame: opt.frame,
+                min_size: opt.min_size,
+                scale: Cell::new(scale),
+                fixed_scale: Cell::new(false),
+                mica: Cell::new(false),
+                active: Cell::new(true),
+                queue: RefCell::new(VecDeque::new()),
+                busy: Cell::new(false),
+                state: RefCell::new(State { view, ui, surface: None, dirty: true, dark: None }),
+                tracking: Cell::new(false),
+                nc_down: Cell::new(false),
+                shown: Cell::new(false),
+                closing: Cell::new(false),
+                surrogate: Cell::new(0),
+                start: Instant::now(),
+                on_closed: RefCell::new(None),
+            });
+            let proc: Rc<dyn Proc> = inner.clone();
+            let user = Box::into_raw(Box::new(proc));
+            let hwnd = CreateWindowExW(
+                ex,
+                opt.class,
+                &HSTRING::from(&opt.title),
+                style,
+                x,
+                y,
+                w,
+                h,
+                (!opt.owner.is_invalid()).then_some(opt.owner),
+                None,
+                Some(hinst),
+                Some(user as _),
+            );
+            let hwnd = match hwnd {
+                Ok(h) => h,
+                Err(e) => {
+                    drop(Box::from_raw(user));
+                    return Err(e);
+                }
+            };
+            if matches!(opt.frame, Frame::Standard | Frame::Dialog) {
+                // Applies the WM_NCCALCSIZE below, which removes the system title bar.
+                let flags = SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;
+                let mut r = RECT::default();
+                let _ = GetWindowRect(hwnd, &mut r);
+                let mut c = RECT::default();
+                let _ = GetClientRect(hwnd, &mut c);
+                let _ = SetWindowPos(hwnd, None, 0, 0, w, h, flags);
+                if supports_backdrop() && !high_contrast() {
+                    let kind = DWMSBT_MAINWINDOW;
+                    let ok = DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &kind as *const _ as _, 4).is_ok();
+                    inner.mica.set(ok);
+                }
+            }
+            let win = Window(inner);
+            win.0.render();
+            if win.0.state.borrow().surface.is_none() {
+                let _ = DestroyWindow(hwnd);
+                return Err(windows::core::Error::from_hresult(DXGI_ERROR_DEVICE_REMOVED));
+            }
+            let cmd = match opt.frame {
+                Frame::Popup { activate: false } => SW_SHOWNOACTIVATE,
+                _ if opt.maximized => SW_SHOWMAXIMIZED,
+                _ => SW_SHOW,
+            };
+            let _ = ShowWindow(hwnd, cmd);
+            win.0.shown.set(true);
+            if !matches!(opt.frame, Frame::Popup { activate: false }) {
+                force_foreground(hwnd);
+            }
+            win.0.push(Item::Event(Event::Shown));
+            Ok(win)
+        }
+    }
+
+    pub fn hwnd(&self) -> HWND {
+        self.0.hwnd.get()
+    }
+
+    pub fn is_open(&self) -> bool {
+        !self.0.hwnd.get().is_invalid()
+    }
+
+    /// Delivers a message to the view, now or as soon as it finishes what it is doing.
+    pub fn send(&self, m: V::Msg) {
+        self.0.push(Item::Msg(m));
+    }
+
+    /// Reads from the view. Returns nothing when the view is in the middle of an update.
+    pub fn peek<R>(&self, f: impl FnOnce(&V) -> R) -> Option<R> {
+        self.0.state.try_borrow().ok().map(|s| f(&s.view))
+    }
+
+    /// Runs `f` after the window is gone.
+    pub fn on_closed(&self, f: impl FnOnce() + 'static) {
+        *self.0.on_closed.borrow_mut() = Some(Box::new(f));
+    }
+
+    pub fn close(&self) {
+        self.0.closing.set(true);
+        self.0.finish();
+    }
+
+    /// Restores and activates the window.
+    pub fn bring_to_front(&self) {
+        let h = self.hwnd();
+        unsafe {
+            if IsIconic(h).as_bool() {
+                let _ = ShowWindow(h, SW_RESTORE);
+            } else {
+                let _ = ShowWindow(h, SW_SHOW);
+            }
+        }
+        force_foreground(h);
+    }
+}
+
+/// Windows only lets the foreground process change the foreground window. An application started by a shortcut key or by
+/// the tray has the right to do it, but it can be lost when the work took long; sending an Alt key gives it back.
+pub fn force_foreground(h: HWND) {
+    unsafe {
+        if SetForegroundWindow(h).as_bool() && GetForegroundWindow() == h {
+            return;
+        }
+        let key = |flags| INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_MENU, dwFlags: flags, ..Default::default() } },
+        };
+        SendInput(&[key(Default::default()), key(KEYEVENTF_KEYUP)], size_of::<INPUT>() as i32);
+        let _ = SetForegroundWindow(h);
+        let _ = SetFocus(Some(h));
+    }
+}
+
+extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    unsafe {
+        if msg == WM_NCCREATE {
+            let cs = &*(lp.0 as *const CREATESTRUCTW);
+            SetWindowLongPtrW(h, GWLP_USERDATA, cs.lpCreateParams as isize);
+            let p = &*(cs.lpCreateParams as *const Rc<dyn Proc>);
+            // The handle is needed by the messages that follow, before CreateWindowEx returns.
+            p.clone().message(WM_NCCREATE, WPARAM(h.0 as usize), lp);
+            return DefWindowProcW(h, msg, wp, lp);
+        }
+        let p = GetWindowLongPtrW(h, GWLP_USERDATA) as *mut Rc<dyn Proc>;
+        if p.is_null() {
+            return DefWindowProcW(h, msg, wp, lp);
+        }
+        let host = (*p).clone();
+        let r = host.message(msg, wp, lp);
+        if msg == WM_NCDESTROY {
+            SetWindowLongPtrW(h, GWLP_USERDATA, 0);
+            drop(Box::from_raw(p));
+            return DefWindowProcW(h, msg, wp, lp);
+        }
+        r.unwrap_or_else(|| DefWindowProcW(h, msg, wp, lp))
+    }
+}
+
+const WAKE: usize = 0xA71A;
+
+impl<V: View> Inner<V> {
+    fn now(&self) -> f64 {
+        self.start.elapsed().as_secs_f64() + 1.0
+    }
+
+    fn info(&self) -> Info {
+        let h = self.hwnd.get();
+        Info {
+            size: self.size(),
+            scale: self.scale.get(),
+            mica: self.mica.get(),
+            maximized: unsafe { IsZoomed(h).as_bool() },
+            active: self.active.get(),
+        }
+    }
+
+    fn client(&self) -> (u32, u32) {
+        let mut r = RECT::default();
+        unsafe {
+            let _ = GetClientRect(self.hwnd.get(), &mut r);
+        }
+        ((r.right - r.left).max(1) as u32, (r.bottom - r.top).max(1) as u32)
+    }
+
+    fn size(&self) -> Size {
+        let (w, h) = self.client();
+        let k = self.scale.get();
+        Size { w: w as f32 / k, h: h as f32 / k }
+    }
+
+    fn redraw(&self) {
+        unsafe {
+            let _ = InvalidateRect(Some(self.hwnd.get()), None, false);
+        }
+    }
+
+    fn dip(&self, x: i32, y: i32) -> Point {
+        let k = self.scale.get();
+        pt(x as f32 / k, y as f32 / k)
+    }
+
+    /// Queues an item and handles everything pending, unless something is being handled right now.
+    fn push(self: &Rc<Self>, item: Item<V::Msg>) {
+        self.queue.borrow_mut().push_back(item);
+        self.drain();
+    }
+
+    fn drain(self: &Rc<Self>) {
+        if self.busy.get() {
+            return;
+        }
+        loop {
+            let Some(item) = self.queue.borrow_mut().pop_front() else { break };
+            self.busy.set(true);
+            let fx = self.handle(item);
+            self.busy.set(false);
+            for f in fx {
+                self.effect(f);
+            }
+            if self.hwnd.get().is_invalid() {
+                return;
+            }
+        }
+        self.finish();
+    }
+
+    fn finish(self: &Rc<Self>) {
+        if self.closing.get() && !self.busy.get() && !self.hwnd.get().is_invalid() {
+            unsafe {
+                let _ = DestroyWindow(self.hwnd.get());
+            }
+        }
+    }
+
+    fn handle(&self, item: Item<V::Msg>) -> Vec<Effect> {
+        let mut st = self.state.borrow_mut();
+        let st = &mut *st;
+        let mut host = Host::new(self.hwnd.get(), self.size(), self.scale.get());
+        let mut apply = |st: &mut State<V>, out: Output<V::Msg>| {
+            if !out.msgs.is_empty() {
+                st.dirty = true;
+            }
+            for m in out.msgs {
+                st.view.update(m, &mut host);
+            }
+            out.handled
+        };
+        match item {
+            Item::Msg(m) => {
+                st.dirty = true;
+                st.view.update(m, &mut host);
+            }
+            Item::Pointer(kind, pos, mods) => {
+                let out = st.ui.pointer(kind, pos, mods);
+                apply(st, out);
+            }
+            Item::Key(chord, repeat) => {
+                let out = st.ui.key(chord, &mut SystemClipboard(self.hwnd.get()));
+                if !apply(st, out) && st.view.event(Event::Key { chord, repeat }, &mut host) {
+                    st.dirty = true;
+                }
+            }
+            Item::Char(s) => {
+                let out = st.ui.char(&s);
+                apply(st, out);
+            }
+            Item::Invoke(id) => {
+                let out = st.ui.invoke(id);
+                apply(st, out);
+            }
+            Item::Event(ev) => {
+                let close = ev == Event::Close;
+                if matches!(ev, Event::SystemLook) {
+                    st.ui.set_reduced_motion(!animations_enabled());
+                }
+                let used = st.view.event(ev, &mut host);
+                st.dirty = true;
+                if close && !used {
+                    host.close();
+                }
+            }
+        }
+        self.redraw();
+        host.fx
+    }
+
+    fn effect(self: &Rc<Self>, f: Effect) {
+        let h = self.hwnd.get();
+        match f {
+            Effect::Close => self.closing.set(true),
+            Effect::Timer(t, ms) => unsafe {
+                SetTimer(Some(h), t as usize, ms, None);
+            },
+            Effect::KillTimer(t) => unsafe {
+                let _ = KillTimer(Some(h), t as usize);
+            },
+            Effect::Focus(id) => {
+                self.render();
+                self.state.borrow_mut().ui.set_focus(id, false);
+                self.redraw();
+            }
+            Effect::SelectAll(id) => self.state.borrow_mut().ui.select_all(id),
+            Effect::ScrollTop(id) => self.state.borrow_mut().ui.scroll_to_top(id),
+            Effect::Reveal(id) => {
+                self.render();
+                self.state.borrow_mut().ui.reveal(id);
+                self.redraw();
+            }
+            Effect::Scale(s) => {
+                self.fixed_scale.set(true);
+                if self.scale.replace(s) != s {
+                    self.state.borrow_mut().dirty = true;
+                    self.redraw();
+                }
+            }
+            Effect::Run(f) => f(h),
+        }
+    }
+
+    // ---- Drawing -------------------------------------------------------------------------------------------------
+
+    fn render(&self) {
+        let h = self.hwnd.get();
+        if h.is_invalid() || unsafe { IsIconic(h).as_bool() } {
+            return;
+        }
+        let Ok(mut st) = self.state.try_borrow_mut() else {
+            self.redraw();
+            return;
+        };
+        let st = &mut *st;
+        if st.surface.as_ref().is_some_and(|s| s.canvas.gfx.is_lost()) {
+            st.surface = None;
+        }
+        let (w, hh) = self.client();
+        if st.surface.is_none() {
+            match gfx().and_then(|g| {
+                st.ui.gfx = g.clone();
+                self.create_surface(&g, w, hh)
+            }) {
+                Ok(s) => st.surface = Some(s),
+                Err(_) => return,
+            }
+            st.dirty = true;
+        }
+        if st.dirty {
+            st.dirty = false;
+            st.ui.theme = st.view.theme();
+            self.apply_theme(st);
+            let root = st.view.view(&self.info());
+            st.ui.set_root(root);
+        }
+        let s = st.surface.as_mut().unwrap();
+        let ok = s.prepare(w, hh).and_then(|t| {
+            let (ui, sz, now, scale) = (&mut st.ui, self.size(), self.now(), self.scale.get());
+            let clear = if matches!(self.frame, Frame::Screen(_)) { Color::BLACK } else { Color::TRANSPARENT };
+            s.canvas.draw(&t, scale, clear, |p| ui.paint(p, sz, now))?;
+            unsafe { s.swap.Present(1, DXGI_PRESENT(0)).ok() }
+        });
+        if ok.is_err() {
+            if let Some(s) = &st.surface {
+                s.canvas.gfx.mark_lost();
+            }
+            st.surface = None;
+            self.redraw();
+            return;
+        }
+        if st.ui.animating() {
+            self.redraw();
+        } else if let Some(s) = st.ui.wake() {
+            unsafe {
+                SetTimer(Some(h), WAKE, (s * 1000.0).ceil().max(10.0) as u32, None);
+            }
+        }
+    }
+
+    fn create_surface(&self, g: &Rc<Gfx>, w: u32, h: u32) -> Result<Surface> {
+        let hwnd = self.hwnd.get();
+        let canvas = Canvas::new(g)?;
+        if matches!(self.frame, Frame::Screen(_)) {
+            let swap = window_swap_chain(g, hwnd, w, h)?;
+            return Ok(Surface { canvas, swap, target: None, size: (w, h), _composition: None });
+        }
+        let swap = composition_swap_chain(g, w, h, false)?;
+        unsafe {
+            let dxgi: IDXGIDevice = g.d3d.cast()?;
+            let dev: IDCompositionDevice = DCompositionCreateDevice(&dxgi)?;
+            let target = dev.CreateTargetForHwnd(hwnd, true)?;
+            let visual = dev.CreateVisual()?;
+            visual.SetContent(&swap)?;
+            target.SetRoot(&visual)?;
+            dev.Commit()?;
+            Ok(Surface { canvas, swap, target: None, size: (w, h), _composition: Some((dev, target, visual)) })
+        }
+    }
+
+    fn apply_theme(&self, st: &mut State<V>) {
+        let dark = st.ui.theme.dark;
+        if st.dark != Some(dark) {
+            st.dark = Some(dark);
+            let v = windows::core::BOOL(dark as i32);
+            unsafe {
+                let _ = DwmSetWindowAttribute(self.hwnd.get(), DWMWA_USE_IMMERSIVE_DARK_MODE, &v as *const _ as _, 4);
+            }
+        }
+    }
+
+    // ---- Messages ------------------------------------------------------------------------------------------------
+
+    fn hit_test(&self, lp: LPARAM) -> Option<LRESULT> {
+        let h = self.hwnd.get();
+        let r = |v: u32| Some(LRESULT(v as isize));
+        if matches!(self.frame, Frame::Popup { .. } | Frame::Screen(_)) {
+            return None;
+        }
+        unsafe {
+            let hit = DefWindowProcW(h, WM_NCHITTEST, WPARAM(0), lp);
+            if hit.0 as u32 != HTCLIENT {
+                return Some(hit);
+            }
+            let mut p = POINT { x: lo(lp.0), y: hi(lp.0) };
+            let _ = ScreenToClient(h, &mut p);
+            let q = self.dip(p.x, p.y);
+            if self.frame == Frame::Standard && !IsZoomed(h).as_bool() && q.y < 5.0 {
+                let w = self.size().w;
+                return r(if q.x < 10.0 {
+                    HTTOPLEFT
+                } else if q.x > w - 10.0 {
+                    HTTOPRIGHT
+                } else {
+                    HTTOP
+                });
+            }
+            let Ok(st) = self.state.try_borrow() else { return r(HTCLIENT) };
+            if st.ui.rect_of(id("window-maximize")).is_some_and(|b| b.contains(q)) {
+                return r(HTMAXBUTTON);
+            }
+            r(if st.ui.is_caption(q) { HTCAPTION } else { HTCLIENT })
+        }
+    }
+
+    fn pointer_message(self: &Rc<Self>, kind: PointerKind, lp: LPARAM, screen: bool) {
+        let mut p = POINT { x: lo(lp.0), y: hi(lp.0) };
+        if screen {
+            unsafe {
+                let _ = ScreenToClient(self.hwnd.get(), &mut p);
+            }
+        }
+        self.push(Item::Pointer(kind, self.dip(p.x, p.y), modifiers()));
+    }
+
+    fn set_cursor(&self) {
+        let Ok(st) = self.state.try_borrow() else { return };
+        let c = match st.ui.cursor() {
+            Cursor::Arrow => IDC_ARROW,
+            Cursor::Hand => IDC_HAND,
+            Cursor::Text => IDC_IBEAM,
+            Cursor::Cross => IDC_CROSS,
+            Cursor::Move => IDC_SIZEALL,
+            Cursor::SizeWE => IDC_SIZEWE,
+            Cursor::SizeNS => IDC_SIZENS,
+            Cursor::SizeNWSE => IDC_SIZENWSE,
+            Cursor::SizeNESW => IDC_SIZENESW,
+            Cursor::No => IDC_NO,
+            Cursor::Hidden => {
+                unsafe { SetCursor(None) };
+                return;
+            }
+        };
+        unsafe {
+            SetCursor(LoadCursorW(None, c).ok());
+        }
+    }
+
+    fn track_leave(&self, flags: TRACKMOUSEEVENT_FLAGS) {
+        if !self.tracking.replace(true) {
+            let mut t = TRACKMOUSEEVENT {
+                cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                dwFlags: TME_LEAVE | flags,
+                hwndTrack: self.hwnd.get(),
+                dwHoverTime: 0,
+            };
+            unsafe {
+                let _ = TrackMouseEvent(&mut t);
+            }
+        }
+    }
+}
+
+impl Surface {
+    /// Back buffer as a drawing target, resized to the window.
+    fn prepare(&mut self, w: u32, h: u32) -> Result<ID2D1Bitmap1> {
+        unsafe {
+            if self.size != (w, h) {
+                self.target = None;
+                self.canvas.dc.SetTarget(None);
+                self.swap.ResizeBuffers(0, w, h, Default::default(), DXGI_SWAP_CHAIN_FLAG(0))?;
+                self.size = (w, h);
+            }
+            if self.target.is_none() {
+                let back: IDXGISurface = self.swap.GetBuffer(0)?;
+                let alpha =
+                    if self._composition.is_some() { D2D1_ALPHA_MODE_PREMULTIPLIED } else { D2D1_ALPHA_MODE_IGNORE };
+                let props = bitmap_props(D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, alpha);
+                self.target = Some(self.canvas.dc.CreateBitmapFromDxgiSurface(&back, Some(&props))?);
+            }
+            Ok(self.target.clone().unwrap())
+        }
+    }
+}
+
+impl<V: View> Proc for Inner<V> {
+    fn message(self: Rc<Self>, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
+        let h = self.hwnd.get();
+        let done = Some(LRESULT(0));
+        unsafe {
+            match msg {
+                WM_NCCREATE => {
+                    self.hwnd.set(HWND(wp.0 as _));
+                    None
+                }
+                WM_NCCALCSIZE if wp.0 != 0 && matches!(self.frame, Frame::Standard | Frame::Dialog) => {
+                    let p = &mut *(lp.0 as *mut NCCALCSIZE_PARAMS);
+                    let top = p.rgrc[0].top;
+                    DefWindowProcW(h, msg, wp, lp);
+                    p.rgrc[0].top = top;
+                    if IsZoomed(h).as_bool() {
+                        let dpi = GetDpiForWindow(h);
+                        p.rgrc[0].top +=
+                            GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+                    }
+                    done
+                }
+                WM_NCHITTEST => self.hit_test(lp),
+                WM_GETMINMAXINFO => {
+                    let k = scale_at(POINT::default()).max(self.scale.get());
+                    let m = &mut *(lp.0 as *mut MINMAXINFO);
+                    if self.frame == Frame::Standard {
+                        m.ptMinTrackSize =
+                            POINT { x: (self.min_size.w * k) as i32, y: (self.min_size.h * k) as i32 };
+                    }
+                    None
+                }
+                WM_ERASEBKGND => Some(LRESULT(1)),
+                WM_PAINT => {
+                    let _ = ValidateRect(Some(h), None);
+                    self.render();
+                    done
+                }
+                WM_SIZE => {
+                    if wp.0 as u32 != SIZE_MINIMIZED {
+                        if let Ok(mut st) = self.state.try_borrow_mut() {
+                            st.dirty = true;
+                        }
+                        if self.shown.get() {
+                            self.render();
+                            self.push(Item::Event(Event::Resized));
+                        }
+                    }
+                    done
+                }
+                WM_DPICHANGED => {
+                    if !self.fixed_scale.get() && !matches!(self.frame, Frame::Screen(_)) {
+                        self.scale.set((wp.0 & 0xFFFF) as f32 / 96.0);
+                        let r = &*(lp.0 as *const RECT);
+                        let flags = SWP_NOZORDER | SWP_NOACTIVATE;
+                        let _ = SetWindowPos(h, None, r.left, r.top, r.right - r.left, r.bottom - r.top, flags);
+                        self.state.borrow_mut().dirty = true;
+                        self.redraw();
+                    }
+                    done
+                }
+                WM_SETCURSOR if (lp.0 & 0xFFFF) as u32 == HTCLIENT || (lp.0 & 0xFFFF) as u32 == HTMAXBUTTON => {
+                    self.set_cursor();
+                    Some(LRESULT(1))
+                }
+                WM_MOUSEMOVE => {
+                    self.track_leave(Default::default());
+                    self.pointer_message(PointerKind::Move, lp, false);
+                    self.set_cursor();
+                    done
+                }
+                WM_NCMOUSEMOVE if wp.0 as u32 == HTMAXBUTTON => {
+                    self.track_leave(TME_NONCLIENT);
+                    self.pointer_message(PointerKind::Move, lp, true);
+                    done
+                }
+                WM_MOUSELEAVE | WM_NCMOUSELEAVE => {
+                    self.tracking.set(false);
+                    self.nc_down.set(false);
+                    self.push(Item::Pointer(PointerKind::Leave, pt(-1.0, -1.0), Mods::NONE));
+                    None
+                }
+                WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK if wp.0 as u32 == HTMAXBUTTON => {
+                    self.nc_down.set(true);
+                    self.pointer_message(PointerKind::Down(Button::Left), lp, true);
+                    done
+                }
+                WM_NCLBUTTONUP if wp.0 as u32 == HTMAXBUTTON => {
+                    if self.nc_down.replace(false) {
+                        self.pointer_message(PointerKind::Up(Button::Left), lp, true);
+                    }
+                    done
+                }
+                WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_LBUTTONDBLCLK => {
+                    SetCapture(h);
+                    let kind = match msg {
+                        WM_LBUTTONDOWN => PointerKind::Down(Button::Left),
+                        WM_RBUTTONDOWN => PointerKind::Down(Button::Right),
+                        WM_MBUTTONDOWN => PointerKind::Down(Button::Middle),
+                        _ => PointerKind::Double,
+                    };
+                    self.pointer_message(kind, lp, false);
+                    done
+                }
+                WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP => {
+                    let kind = PointerKind::Up(match msg {
+                        WM_LBUTTONUP => Button::Left,
+                        WM_RBUTTONUP => Button::Right,
+                        _ => Button::Middle,
+                    });
+                    self.pointer_message(kind, lp, false);
+                    if !self.hwnd.get().is_invalid() && wp.0 & 0x13 == 0 {
+                        let _ = ReleaseCapture();
+                    }
+                    done
+                }
+                WM_CAPTURECHANGED => {
+                    if HWND(lp.0 as _) != h && GetKeyState(VK_LBUTTON.0 as i32) < 0 {
+                        self.push(Item::Event(Event::CaptureLost));
+                    }
+                    done
+                }
+                WM_MOUSEWHEEL => {
+                    self.pointer_message(PointerKind::Wheel(hi(wp.0 as isize) as f32 / 120.0), lp, true);
+                    done
+                }
+                WM_KEYDOWN | WM_SYSKEYDOWN => {
+                    let vk = wp.0 as u16;
+                    let modifier_only = [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN].iter().any(|k| k.0 == vk);
+                    // Alt+F4 and Alt+Space keep their system meaning.
+                    if msg == WM_SYSKEYDOWN && (vk == VK_F4.0 || vk == VK_SPACE.0) {
+                        return None;
+                    }
+                    if modifier_only || vk == VK_PROCESSKEY.0 {
+                        return None;
+                    }
+                    self.push(Item::Key(Chord { vk, mods: modifiers() }, lp.0 & (1 << 30) != 0));
+                    if msg == WM_SYSKEYDOWN { None } else { done }
+                }
+                WM_KEYUP | WM_SYSKEYUP => {
+                    self.push(Item::Event(Event::KeyUp(wp.0 as u16)));
+                    None
+                }
+                WM_CHAR => {
+                    let u = wp.0 as u16;
+                    let units: Vec<u16> = match u {
+                        0xD800..=0xDBFF => {
+                            self.surrogate.set(u);
+                            return done;
+                        }
+                        0xDC00..=0xDFFF => vec![self.surrogate.replace(0), u],
+                        _ => vec![u],
+                    };
+                    let s = String::from_utf16_lossy(&units);
+                    if s.chars().all(|c| !c.is_control()) {
+                        self.push(Item::Char(s));
+                    }
+                    done
+                }
+                WM_IME_STARTCOMPOSITION => {
+                    if let Ok(st) = self.state.try_borrow()
+                        && let Some(c) = st.ui.caret_rect()
+                    {
+                        let k = self.scale.get();
+                        let imc = ImmGetContext(h);
+                        let form = COMPOSITIONFORM {
+                            dwStyle: CFS_POINT,
+                            ptCurrentPos: POINT { x: (c.x * k) as i32, y: (c.y * k) as i32 },
+                            ..Default::default()
+                        };
+                        let _ = ImmSetCompositionWindow(imc, &form);
+                        let _ = ImmReleaseContext(h, imc);
+                    }
+                    None
+                }
+                WM_ACTIVATE => {
+                    let on = (wp.0 & 0xFFFF) as u32 != WA_INACTIVE;
+                    self.active.set(on);
+                    if self.shown.get() {
+                        self.push(Item::Event(Event::Active(on)));
+                    }
+                    None
+                }
+                WM_MOUSEACTIVATE if self.frame == (Frame::Popup { activate: false }) => {
+                    Some(LRESULT(MA_NOACTIVATE as isize))
+                }
+                WM_TIMER => {
+                    if wp.0 == WAKE {
+                        let _ = KillTimer(Some(h), WAKE);
+                        self.redraw();
+                    } else {
+                        self.push(Item::Event(Event::Timer(wp.0 as u32)));
+                    }
+                    done
+                }
+                WM_SETTINGCHANGE | WM_THEMECHANGED | WM_SYSCOLORCHANGE | WM_DWMCOLORIZATIONCOLORCHANGED => {
+                    self.push(Item::Event(Event::SystemLook));
+                    None
+                }
+                WM_DISPLAYCHANGE => {
+                    self.redraw();
+                    None
+                }
+                WM_DROPFILES => {
+                    let drop = HDROP(wp.0 as _);
+                    let n = DragQueryFileW(drop, u32::MAX, None);
+                    let mut files = Vec::new();
+                    for i in 0..n {
+                        let mut buf = vec![0u16; DragQueryFileW(drop, i, None) as usize + 1];
+                        let len = DragQueryFileW(drop, i, Some(&mut buf)) as usize;
+                        files.push(PathBuf::from(String::from_utf16_lossy(&buf[..len])));
+                    }
+                    DragFinish(drop);
+                    self.push(Item::Event(Event::Files(files)));
+                    done
+                }
+                WM_CLOSE => {
+                    self.push(Item::Event(Event::Close));
+                    done
+                }
+                WM_NCDESTROY => {
+                    self.hwnd.set(HWND::default());
+                    self.queue.borrow_mut().clear();
+                    if let Ok(mut st) = self.state.try_borrow_mut() {
+                        st.surface = None;
+                    }
+                    if let Some(f) = self.on_closed.borrow_mut().take() {
+                        f();
+                    }
+                    done
+                }
+                _ => None,
+            }
+        }
+    }
+}
+
+impl<V: View> Window<V> {
+    /// Runs the default action of an element, as requested by an assistive technology.
+    pub fn invoke(&self, id: Id) {
+        self.0.push(Item::Invoke(id));
+    }
+}
+
+/// Windows clipboard, text only.
+pub struct SystemClipboard(pub HWND);
+
+impl Clipboard for SystemClipboard {
+    fn get(&mut self) -> Option<String> {
+        use windows::Win32::System::DataExchange::*;
+        use windows::Win32::System::Memory::*;
+        use windows::Win32::System::Ole::CF_UNICODETEXT;
+        unsafe {
+            OpenClipboard(Some(self.0)).ok()?;
+            let r = (|| {
+                let h = GetClipboardData(CF_UNICODETEXT.0 as u32).ok()?;
+                let g = HGLOBAL(h.0);
+                let p = GlobalLock(g) as *const u16;
+                if p.is_null() {
+                    return None;
+                }
+                let max = GlobalSize(g) / 2;
+                let units = std::slice::from_raw_parts(p, max);
+                let len = units.iter().position(|c| *c == 0).unwrap_or(max);
+                let s = String::from_utf16_lossy(&units[..len]);
+                let _ = GlobalUnlock(g);
+                Some(s)
+            })();
+            let _ = CloseClipboard();
+            r
+        }
+    }
+
+    fn set(&mut self, text: &str) {
+        use windows::Win32::System::DataExchange::*;
+        use windows::Win32::System::Memory::*;
+        use windows::Win32::System::Ole::CF_UNICODETEXT;
+        let units: Vec<u16> = text.encode_utf16().chain(Some(0)).collect();
+        unsafe {
+            if OpenClipboard(Some(self.0)).is_err() {
+                return;
+            }
+            let _ = EmptyClipboard();
+            if let Ok(g) = GlobalAlloc(GMEM_MOVEABLE, units.len() * 2) {
+                let p = GlobalLock(g) as *mut u16;
+                if !p.is_null() {
+                    std::ptr::copy_nonoverlapping(units.as_ptr(), p, units.len());
+                    let _ = GlobalUnlock(g);
+                    if SetClipboardData(CF_UNICODETEXT.0 as u32, Some(HANDLE(g.0))).is_err() {
+                        let _ = GlobalFree(Some(g));
+                    }
+                }
+            }
+            let _ = CloseClipboard();
+        }
+    }
+}

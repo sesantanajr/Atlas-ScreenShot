@@ -1,0 +1,13 @@
+[package]
+name = "atlas-screenshot"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "AtlasScreenShot"
+path = "src/main.rs"
+
+[dependencies]
+atlas-core = { path = "../core" }
+atlas-ui = { path = "../ui" }
