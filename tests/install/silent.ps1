@@ -28,6 +28,9 @@ try {
     Assert-Settled $Version
     Assert-Reopened $program $Version
 
+    # A company that made the list again on its own server: the PowerShell of Windows writes it in UTF-16.
+    $list = Join-Path (Resolve-Path $Next).Path "SHA256SUMS.txt"
+    [System.IO.File]::WriteAllText($list, [System.IO.File]::ReadAllText($list), [System.Text.Encoding]::Unicode)
     Start-Releases $Next $NextVersion
     $since = Get-Date
     $program = Open-Program

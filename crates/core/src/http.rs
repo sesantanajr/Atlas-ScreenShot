@@ -190,6 +190,20 @@ impl Response {
     }
 }
 
+/// A text from the address of the updates. The PowerShell of Windows writes files in UTF-16, or in UTF-8 with a byte
+/// order mark, and 1.x accepted both.
+fn text(bytes: &[u8]) -> String {
+    let utf16 = |bytes: &[u8], order: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = bytes.as_chunks().0.iter().copied().map(order).collect();
+        String::from_utf16_lossy(&units)
+    };
+    match bytes {
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        [0xEF, 0xBB, 0xBF, rest @ ..] | rest => String::from_utf8_lossy(rest).into_owned(),
+    }
+}
+
 impl Fetch for WinHttp {
     fn final_url(&self, url: &str) -> Result<String, NetError> {
         let r = self.send(w!("HEAD"), url)?;
@@ -217,7 +231,7 @@ impl Fetch for WinHttp {
                 return Err(NetError::Other("answer too large".into()));
             }
         }
-        Ok(String::from_utf8_lossy(&out).into_owned())
+        Ok(text(&out))
     }
 
     fn download(
@@ -247,5 +261,27 @@ impl Fetch for WinHttp {
             return Err(NetError::Other(format!("incomplete download ({done} of {} bytes)", total.unwrap())));
         }
         f.sync_all().map_err(io)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::update::expected_hash;
+
+    /// A company that makes SHA256SUMS.txt again on its own server, with the PowerShell of Windows.
+    #[test]
+    fn reads_the_encodings_of_windows_powershell() {
+        let list = format!("{}  Atlas-ScreenShot-9.0.0-x64.msi\r\n", "ab".repeat(32));
+        let utf16 = |order: fn(u16) -> [u8; 2]| "\u{feff}".encode_utf16().chain(list.encode_utf16()).flat_map(order);
+        for (name, bytes) in [
+            ("UTF-8", list.clone().into_bytes()),
+            ("UTF-8 with a byte order mark", format!("\u{feff}{list}").into_bytes()),
+            ("UTF-16", utf16(u16::to_le_bytes).collect()),
+            ("UTF-16, big end first", utf16(u16::to_be_bytes).collect()),
+        ] {
+            assert_eq!(expected_hash(&text(&bytes), "Atlas-ScreenShot-9.0.0-x64.msi"), Some(vec![0xAB; 32]), "{name}");
+        }
+        assert_eq!((text(b""), text(b"\xFF\xFE"), text(b"\xFF\xFEa")), (String::new(), String::new(), String::new()));
     }
 }

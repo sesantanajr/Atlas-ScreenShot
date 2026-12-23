@@ -84,7 +84,7 @@ When an installation fails, the previous version keeps working and Atlas waits 1
 Set `CustomUpdateUrl` (computer) to an HTTPS address, for example `https://updates.contoso.com/atlas`. The server has to:
 
 - answer `HEAD` and `GET` of `<address>/releases/latest` with a redirect to `<address>/releases/tag/v<version>`;
-- serve, under `<address>/releases/download/v<version>/`, the files of the release with their original names: `Atlas-ScreenShot-<version>-x64.msi`, `Atlas-ScreenShot-<version>-portable-x64.zip`, `SHA256SUMS.txt` and, when it exists, `SHA256SUMS.txt.sig`.
+- serve, under `<address>/releases/download/v<version>/`, the files of the release with their original names: `Atlas-ScreenShot-<version>-x64.msi`, `Atlas-ScreenShot-<version>-portable-x64.zip`, `SHA256SUMS.txt` and, when it exists, `SHA256SUMS.txt.sig`. If you make `SHA256SUMS.txt` again, any encoding that PowerShell writes works.
 
 A small example is in [`tests/install/server.mjs`](../tests/install/server.mjs). The computers need to trust the certificate of the server.
 
