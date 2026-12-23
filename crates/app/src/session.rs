@@ -1,7 +1,7 @@
 //! Captures of the session. They normally live only in memory; they touch the disk while an update replaces the
 //! program, and are erased as soon as the new version reads them.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use atlas_core::settings::Mode;
@@ -40,13 +40,16 @@ fn folder() -> PathBuf {
 }
 
 pub fn put(list: &[Kept]) {
-    clear();
+    put_in(&folder(), list);
+}
+
+fn put_in(dir: &Path, list: &[Kept]) {
+    clear_in(dir);
     if list.is_empty() {
         return;
     }
-    let dir = folder();
     let write = || -> std::io::Result<()> {
-        std::fs::create_dir_all(&dir)?;
+        std::fs::create_dir_all(dir)?;
         let mut shots = Vec::new();
         for (i, k) in list.iter().enumerate() {
             let file = format!("{i:03}.png");
@@ -65,13 +68,16 @@ pub fn put(list: &[Kept]) {
     };
     if let Err(e) = write() {
         log::write("session", &format!("the captures of the session were not kept: {e}"));
-        clear();
+        clear_in(dir);
     }
 }
 
 /// Reads what the previous version left and erases it.
 pub fn take() -> Vec<Kept> {
-    let dir = folder();
+    take_from(&folder())
+}
+
+fn take_from(dir: &Path) -> Vec<Kept> {
     let index = std::fs::read(dir.join("index.json")).ok().and_then(|b| serde_json::from_slice::<Index>(&b).ok());
     let mut list = Vec::new();
     if let Some(i) = index
@@ -91,13 +97,54 @@ pub fn take() -> Vec<Kept> {
             });
         }
     }
-    clear();
+    clear_in(dir);
     list
 }
 
 pub fn clear() {
-    let dir = folder();
+    clear_in(&folder());
+}
+
+fn clear_in(dir: &Path) {
     if dir.exists() {
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn kept(n: u8, path: Option<&str>) -> Kept {
+        Kept {
+            png: Arc::new(vec![n; 9]),
+            mode: Mode::Circular,
+            at: time::local_now(),
+            unit: 1.25,
+            path: path.map(PathBuf::from),
+        }
+    }
+
+    #[test]
+    fn captures_cross_an_update_once() {
+        let dir = std::env::temp_dir().join(format!("atlas-sessao-{}", std::process::id()));
+        put_in(&dir, &[kept(1, None), kept(2, Some("C:\\x\\y.png"))]);
+        let list = take_from(&dir);
+        assert_eq!(list.iter().map(|k| k.png[0]).collect::<Vec<_>>(), [1, 2], "in the same order");
+        assert_eq!((list[1].mode, list[1].unit), (Mode::Circular, 1.25));
+        assert_eq!(list[1].path.as_deref(), Some(Path::new("C:\\x\\y.png")));
+        assert!(!dir.exists(), "nothing stays on the disk");
+        assert!(take_from(&dir).is_empty());
+
+        // An old folder, or one with names that this module does not write, is erased without being read.
+        put_in(&dir, &[kept(3, None)]);
+        let index = dir.join("index.json");
+        let text = std::fs::read_to_string(&index).unwrap();
+        std::fs::write(&index, text.replace("000.png", "../000.png")).unwrap();
+        assert!(take_from(&dir).is_empty());
+        put_in(&dir, &[kept(4, None)]);
+        let old = Index { at: time::now_ticks() - LIFE - 1, shots: Vec::new() };
+        std::fs::write(&index, serde_json::to_vec(&old).unwrap()).unwrap();
+        assert!(take_from(&dir).is_empty() && !dir.exists());
     }
 }

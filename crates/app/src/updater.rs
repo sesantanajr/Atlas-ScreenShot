@@ -710,3 +710,66 @@ fn restart_running_copy() {
     }
     guard::end_maintenance();
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn follows_the_task_of_the_system() {
+        let asked = 1_000 * time::TICKS_PER_SECOND;
+        let s = |state: &str, percent, ran| Status {
+            state: state.into(),
+            version: "2.1.0".into(),
+            message: "why".into(),
+            ran,
+            percent,
+        };
+        let now = asked + 1;
+        assert_eq!(read_status(&s("checking", 0, now), asked), Some(Step::Progress(0.0)));
+        assert_eq!(read_status(&s("downloading", 40, now), asked), Some(Step::Progress(0.4)));
+        assert_eq!(read_status(&s("downloading", 900, now), asked), Some(Step::Progress(1.0)));
+        assert_eq!(read_status(&s("installing", 0, now), asked), Some(Step::Installing));
+        let failed = |retry| Some(Step::Failed { why: "why".into(), retry, needs_admin: false });
+        assert_eq!(read_status(&s("failed", 0, now), asked), failed(true));
+        for state in ["skipped", "disabled", "up-to-date"] {
+            assert_eq!(read_status(&s(state, 0, now), asked), failed(false), "{state}");
+        }
+        // The answer to somebody else, before this request.
+        assert_eq!(read_status(&s("failed", 0, asked - 5 * time::TICKS_PER_SECOND), asked), None);
+        assert_eq!(read_status(&s("something new", 0, now), asked), None);
+    }
+
+    #[test]
+    fn a_package_that_failed_rests_for_a_day() {
+        let until = (100 * time::TICKS_PER_SECOND).to_string();
+        assert!(blocked("2.1.0", &until, "2.1.0", 99 * time::TICKS_PER_SECOND));
+        assert!(!blocked("2.1.0", &until, "2.1.0", 101 * time::TICKS_PER_SECOND));
+        assert!(!blocked("2.1.0", &until, "2.1.1", 99 * time::TICKS_PER_SECOND), "another version is not blocked");
+        assert!(!blocked("", "", "2.1.0", 0));
+        assert!(!blocked("2.1.0", "tomorrow", "2.1.0", 0));
+    }
+
+    #[test]
+    fn the_command_of_the_installer_is_silent_only_as_the_system() {
+        let (msi, log) = (Path::new("C:\\a b\\x.msi"), Path::new("C:\\l\\x.log"));
+        assert_eq!(msi_args(msi, true, log), r#"/i "C:\a b\x.msi" /qn /norestart /l*v "C:\l\x.log""#);
+        assert!(msi_args(msi, false, log).contains(" /passive "));
+    }
+
+    #[test]
+    fn recognizes_the_file_that_one_leaves_beside() {
+        let dir = std::env::temp_dir().join(format!("atlas-um-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("AtlasScreenShot.exe");
+        std::fs::write(&exe, b"2").unwrap();
+        assert!(!left_by_one(&exe));
+        std::fs::write(dir.join("AtlasScreenShot.exe.old"), b"1").unwrap();
+        std::fs::write(dir.join("AtlasGuardian.exe.7.old"), b"1").unwrap();
+        std::fs::write(dir.join("other.old"), b"1").unwrap();
+        assert!(left_by_one(&exe));
+        clean_leftovers(&exe);
+        assert!(!left_by_one(&exe) && exe.exists() && dir.join("other.old").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

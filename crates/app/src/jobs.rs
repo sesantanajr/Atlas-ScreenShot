@@ -264,3 +264,64 @@ pub fn update(mail: &Mailbox, work: impl FnOnce(&dyn Fn(updater::Step)) -> updat
         || Done::Update(updater::Step::Failed { why: "internal error".into(), retry: true, needs_admin: false }),
     );
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn order(s: &Settings, sequence: u32) -> Order {
+        let mut px = Pixels::new(900, 300);
+        for (i, p) in px.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            *p = [(i % 251) as u8, 40, 200, 255];
+        }
+        Order {
+            id: 1,
+            mode: Mode::Region,
+            unit: 1.0,
+            source: Source::Pixels(Image::new(px)),
+            copy: None,
+            save: Some(Place::Auto),
+            settings: s.clone(),
+            sequence,
+            keep: true,
+            reply: Reply::Card,
+        }
+    }
+
+    #[test]
+    fn saves_with_the_name_and_the_number_of_the_preferences() {
+        use atlas_core::settings::ImageFormat;
+        gfx::init_com();
+        let dir = std::env::temp_dir().join(format!("atlas-salvar-{}", std::process::id()));
+        let mut s = Settings {
+            save_folder: dir.to_string_lossy().into_owned(),
+            file_name_pattern: "{seq}-tela".into(),
+            ..Default::default()
+        };
+        let starts: [(ImageFormat, &[u8]); 3] =
+            [(ImageFormat::Png, b"\x89PNG"), (ImageFormat::Jpeg, b"\xff\xd8"), (ImageFormat::Webp, b"RIFF")];
+        let mut sequence = 0;
+        for (format, start) in starts {
+            s.image_format = format;
+            let p = finish(order(&s, sequence));
+            let path = p.saved.unwrap().unwrap();
+            assert_eq!(path.extension().unwrap().to_str(), Some(format.extension()));
+            assert!(std::fs::read(&path).unwrap().starts_with(start), "{}", path.display());
+            assert!(p.sequence > sequence, "each capture has its number");
+            // Not every Windows opens WebP by itself.
+            if format != ImageFormat::Webp {
+                assert_eq!(gfx::decode_image(&std::fs::read(&path).unwrap()).unwrap().w, 900);
+            }
+            sequence = p.sequence;
+            let small = p.thumb.unwrap();
+            assert_eq!((small.w, small.h), (560, 187));
+        }
+        // The folder cannot be written: the person learns why and the capture is not lost.
+        s.save_folder = dir.join("000001-tela.png").join("dentro").to_string_lossy().into_owned();
+        std::fs::write(dir.join("000001-tela.png"), b"a file, not a folder").unwrap();
+        let p = finish(order(&s, sequence));
+        assert!(!p.saved.unwrap().unwrap_err().is_empty());
+        assert!(p.png.len() > 100 && p.failed.is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
