@@ -1089,14 +1089,19 @@ impl App {
             .map(|s| s.lines().rev().take(60).map(str::to_owned).collect())
             .unwrap_or_default();
         let log: Vec<String> = lines.into_iter().rev().collect();
-        format!(
-            "Atlas ScreenShot {VERSION} ({})\r\nAtalhos: {}\r\nAberto há {} min\r\n\r\n{}\r\n\r\n{}",
+        let text = format!(
+            "Atlas ScreenShot {VERSION} ({})\r\nshortcuts: {}\r\nopen for: {} min\r\n\r\n{}\r\n\r\n{}",
             install::label(self.shared.get().installed),
             keys.summary(),
             self.started.elapsed().as_secs() / 60,
             cli::status().replace('\n', "\r\n"),
             log.join("\r\n"),
-        )
+        );
+        // The message of an error may bring a folder, and with it the name of the person.
+        match std::env::var("USERPROFILE") {
+            Ok(home) if home.len() > 3 => text.replace(&home, "%USERPROFILE%"),
+            _ => text,
+        }
     }
 
     fn install_here(self: &Rc<Self>) {

@@ -292,7 +292,7 @@ strings! {
     SafeText: "Cada pacote é baixado por HTTPS e só é instalado se a soma SHA-256 publicada conferir.", "Cada paquete se descarga por HTTPS y solo se instala si coincide la suma SHA-256 publicada.", "Every package comes over HTTPS and is only installed when the published SHA-256 sum matches.";
     QuietTitle: "Espera você terminar", "Espera a que termine", "Waits until you are done";
     QuietText: "Nada é instalado com uma captura, um editor ou uma imagem fixada abertos.", "Nada se instala con una captura, un editor o una imagen fijada abiertos.", "Nothing is installed while a capture, an editor or a pinned picture is open.";
-    FromOne: "Este é o Atlas 2. Suas preferências e seus atalhos vieram junto.", "Este es Atlas 2. Tus preferencias y tus atajos siguen aquí.", "This is Atlas 2. Your preferences and shortcuts came along.";
+    FromOne: "Este é o Atlas 2. Suas preferências e seus atalhos vieram junto.", "Este es Atlas 2. Sus preferencias y sus atajos siguen aquí.", "This is Atlas 2. Your preferences and shortcuts came along.";
     Updated: "Atlas atualizado para a versão {v}", "Atlas actualizado a la versión {v}", "Atlas was updated to version {v}";
 
     // Organization

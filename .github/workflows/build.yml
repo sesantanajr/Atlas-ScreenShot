@@ -79,11 +79,7 @@ jobs:
           wix extension add --global WixToolset.UI.wixext/5.0.2
 
       - name: Compile
-        run: |
-          cargo build --release --locked --package atlas-screenshot --bin AtlasScreenShot
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          New-Item -ItemType Directory program | Out-Null
-          Copy-Item target/release/AtlasScreenShot.exe program/
+        run: ./packaging/compile.ps1
 
       - name: Sign the program (when there is a certificate)
         if: env.SIGNING_ACCOUNT != '' && github.event_name != 'pull_request'
