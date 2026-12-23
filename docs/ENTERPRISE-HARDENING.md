@@ -39,6 +39,17 @@ In MSI installations this is done by the task `\AtlasScreenShot\AtlasScreenShot-
 
 The program runs with the rights of the person, never as an administrator.
 
+## What runs as the system
+
+Only the update task and the steps of the installer have more rights than the person. Anybody signed in may start the task and ask Windows for a repair, so neither accepts anything from whoever starts it.
+
+- **Folder.** Always `C:\Program Files\Atlas ScreenShot`, where only administrators write. The command line of the installer cannot change it.
+- **Options.** The installer writes them when a version is installed or replaced. A repair fixes the files and leaves the options alone.
+- **Downloads.** They go to a folder that only the system and the administrators can open. Each file is checked and stays locked until Windows Installer has read it.
+- **Environment.** The variable that takes the data to another folder (`ATLAS_SCREENSHOT_DATA`) is ignored.
+- **Libraries.** They are loaded only from `C:\Windows\System32`. This is also true for a portable copy that is opened in the folder of downloads.
+- **Names.** The copies of the program find each other through objects with known names. Each one checks who created the object, so another person cannot stop the updates by creating it first.
+
 ## Shortcuts that Windows does not hand over
 
 No program without administrator rights receives keys while the active window runs as an administrator, on the lock screen, or on the permission screen (UAC). Some laptops handle `Fn` keys in the firmware, and Windows never sees them. Test each model with **Shortcuts › Test your key**.

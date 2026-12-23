@@ -41,8 +41,8 @@ WIC, WinHTTP, CNG e Windows.Media.Ocr). Não há runtime para embutir nem para c
 
 **Ganhos**
 
-- Um executável de 3,4 MB sem dependências. O MSI caiu de 62,2 MB para 2,3 MB e o ZIP portátil, de 139,2 MB para 1,7 MB.
-- Memória privada parada na bandeja: de 395 MB para 2,4 MB, no mesmo computador. Sem pausa de coletor de lixo.
+- Um executável de 3,5 MB sem dependências. O MSI caiu de 62,2 MB para 2,3 MB e o ZIP portátil, de 139,2 MB para 1,7 MB.
+- Memória privada parada na bandeja: de 395 MB para 2,5 MB, no mesmo computador. Sem pausa de coletor de lixo.
 - Renderização por GPU com recuo automático para software (WARP) em RDP/VDI.
 - Segurança de memória garantida pelo compilador fora dos blocos `unsafe`, que ficam concentrados nas chamadas ao Windows.
 

@@ -45,7 +45,8 @@ O mesmo `AtlasScreenShot.exe` faz tudo; a linha de comando decide o papel. O `At
 | Passos do instalador | `--setup-prepare`, `--setup-finish`, `--setup-rollback`, `--setup-remove` | Chamados pelo MSI, sem PowerShell |
 
 As cópias conversam por objetos com nome do Windows (mutex, eventos e um *named pipe*). Os nomes são os da 1.x, para as
-duas gerações se entenderem durante a troca. Todos têm permissão só para a pessoa, os administradores e o sistema.
+duas gerações se entenderem durante a troca. Todos têm permissão só para a pessoa, os administradores e o sistema. Como
+os nomes são conhecidos, cada cópia também confere quem criou o objeto antes de confiar nele.
 
 ## Threads
 
@@ -81,10 +82,10 @@ Medido em um notebook com Windows 11 e uma tela de 1920 × 1080:
 
 | Situação | 1.2.6 | 2.0.0 |
 |---|---|---|
-| Parado na bandeja, memória privada | 395 MB | 2,4 MB |
-| Parado na bandeja, memória em uso (*working set*) | 182 MB | 15,7 MB |
+| Parado na bandeja, memória privada | 395 MB | 2,5 MB |
+| Parado na bandeja, memória em uso (*working set*) | 182 MB | 15,8 MB |
 | Durante a seleção, memória privada | — | 94 MB |
-| Depois de capturar e fechar tudo, memória privada | — | 25 MB |
+| Depois de capturar e fechar tudo, memória privada | — | 26 MB |
 
 Para repetir as medições da 2.0: `cargo test --workspace --release --test real -- --nocapture`.
 
@@ -131,7 +132,9 @@ sequenceDiagram
 - **MSI:** a tarefa lê só o que um administrador pode escrever (HKLM). Quem a chama não escolhe o quê nem de onde.
 - **Portátil e por usuário:** baixa o ZIP, confere, executa a versão nova uma vez para ver se ela responde, troca o
   arquivo e espera um sinal de vida. Sem o sinal, a versão anterior volta.
-- **Versão com problema:** fica 24 horas sem nova tentativa. Falha de rede não conta.
+- **Instalação que falha:** nova tentativa em 12 horas, ou em 24 se o arquivo não era o da versão. Falha de rede não conta.
+- **Versão que não abre:** na quarta vez seguida que o programa quebra ao abrir, ele procura uma versão mais nova antes
+  de qualquer outra coisa (`updater::rescue`).
 
 O contrato com as versões 1.x está em [MIGRACAO-1X-PARA-2X.md](MIGRACAO-1X-PARA-2X.md) e a publicação em
 [PUBLICACAO.md](PUBLICACAO.md).

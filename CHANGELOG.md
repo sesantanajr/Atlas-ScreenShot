@@ -9,7 +9,7 @@ Atlas ScreenShot was rewritten from scratch as a native Windows program, in Rust
 | --- | --- | --- |
 | Installer (MSI) | 62.2 MB | 2.3 MB |
 | Portable ZIP | 139.2 MB | 1.7 MB |
-| Private memory while idle in the tray (1.2.6 on the same PC) | 395 MB | 2.4 MB |
+| Private memory while idle in the tray (1.2.6 on the same PC) | 395 MB | 2.5 MB |
 | Installed files | 478 (1.2.6) | 8 |
 | Embedded runtime | .NET 8, out of support since November 10, 2026 | none |
 
@@ -27,6 +27,13 @@ Atlas ScreenShot was rewritten from scratch as a native Windows program, in Rust
 - Crop in the editor. The presentation frame has adjustable margin, corners and shadow, and an optional window bar.
 - The Updates page shows the download, the result and, when something fails, the reason.
 - Updates can require a signature made with the project's own key, besides SHA-256 (see `docs/PUBLICACAO.md`).
+- A version that breaks before it can be used looks for a newer one by itself, at the fourth start in a row that fails.
+
+### Security
+- Libraries are loaded only from the folder of Windows. A file with the name of one of them, left beside a portable copy, is ignored.
+- Repairing the MSI cannot change the folder or the options of the computer. Anybody signed in may ask for a repair, and it runs as the system.
+- What the system downloads goes to a folder that nobody else can open.
+- Atlas checks who created the names that its copies use to talk to each other: another person on the computer cannot hold its updates or pass for it.
 
 ### Fixed
 - **Updates.** Up to 1.2.6, one unanswered permission prompt made the updater give up on that version forever. A failed MSI update could leave the computer without the app: the old version is now restored by Windows Installer. A clock that had been wrong could stop the update checks.
@@ -55,6 +62,8 @@ Atlas ScreenShot was rewritten from scratch as a native Windows program, in Rust
 ### Known limits
 - HDR screens are captured with standard colors and may look washed out.
 - Undoing a crop cannot be redone.
+- The pages of the installer are only in Portuguese, as in 1.x. The silent installation has no pages.
+- Uninstalling the MSI gives the Print Screen key back to whoever is signed in. Other people on the computer turn it on again in the settings of Windows.
 
 ## [1.2.7] - 2026-12-14
 ### Added — Silent updates and installs

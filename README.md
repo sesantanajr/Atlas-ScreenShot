@@ -30,7 +30,7 @@
 - **Reads text and codes.** Copy the text of anything on the screen and read QR codes and barcodes, without the internet.
 - **Makes it presentable.** The editor crops the picture and puts it on a background with a margin, rounded corners and a shadow.
 - **Takes it where you want.** Clipboard, file, drag into Teams or an e-mail, or pin it above the other windows.
-- **Stays out of the way.** Idle in the tray it uses about 2 MB of private memory. No account, no telemetry, no cloud.
+- **Stays out of the way.** Idle in the tray it uses less than 3 MB of private memory. No account, no telemetry, no cloud.
 - **Speaks your language.** English, Portuguese and Spanish, light and dark, contrast themes and screen readers.
 
 <p align="center">

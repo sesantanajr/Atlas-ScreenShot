@@ -15,7 +15,7 @@ The files are on the [page of each release](https://github.com/sesantanajr/Atlas
 /qn /norestart DEFAULTLANG=en-US THEME=Dark COMPANYNAME="Contoso" SUPPORTLABEL="IT support" SUPPORTURL="https://support.contoso.com"
 ```
 
-All options, with defaults and values, are in the [wiki](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Updates-and-Silent-Install#installer-options). They are starting values: to enforce something, use a policy. Set **Ignore app version** to **Yes**, because the program updates itself and Intune would otherwise report a different version as a failure.
+All options, with defaults and values, are in the [wiki](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Updates-and-Silent-Install#installer-options). They are starting values: to enforce something, use a policy. They are written when a version is installed or replaced, and a repair does not change them. Set **Ignore app version** to **Yes**, because the program updates itself and Intune would otherwise report a different version as a failure.
 
 ## Win32 app
 
@@ -77,7 +77,7 @@ Every value is described in the [policy reference](GROUP-POLICY-ADMX.md). A base
 
 The result of the last update is in `HKLM\Software\AtlasScreenShot\Updater`: `State` (`up-to-date`, `installing`, `installed`, `failed`, `skipped` or `disabled`), `Version`, `Message`, `LogPath` and `LastRunUtc`.
 
-A version that fails to install is not tried again for 24 hours. The previous version keeps working.
+When an installation fails, the previous version keeps working and Atlas waits 12 hours to try again. It waits 24 hours when the files were not the ones of the release.
 
 ### Your own update server
 

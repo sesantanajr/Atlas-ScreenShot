@@ -89,10 +89,11 @@ O primeiro confere o instalador por dentro. O segundo faz os atualizadores origi
 
 ## Se uma versão sair com defeito
 
-- **Publique outra**, com número maior. Quem já tem a defeituosa recebe a correção sozinho, desde que o programa abra.
+- **Publique outra**, com número maior. Quem já tem a defeituosa recebe a correção sozinho. Se ela quebra ao abrir, a
+  correção chega na quarta vez seguida que alguém tenta abrir o programa.
 - **Para interromper a distribuição** enquanto corrige, apague a página da versão no GitHub ou marque-a como
   *pre-release*: a anterior volta a ser a mais recente e ninguém novo recebe a defeituosa. Nada volta atrás sozinho em
   quem já instalou.
 - Na cópia portátil, uma versão que não abre é desfeita sozinha: a anterior volta. No MSI, o Windows desfaz a instalação
-  que falha, mas não a que termina bem com um programa que não abre: nesse caso, só outro MSI resolve. É por isso que a
-  esteira instala e abre cada versão antes de publicar.
+  que falha, mas não a que termina bem com um programa que não abre. Se o arquivo nem chega a executar, só outro MSI
+  resolve. É por isso que a esteira instala e abre cada versão antes de publicar.

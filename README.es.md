@@ -30,7 +30,7 @@
 - **Lee textos y códigos.** Copia el texto de cualquier cosa en la pantalla y lee códigos QR y de barras, sin internet.
 - **Queda presentable.** El editor recorta la captura y la coloca sobre un fondo, con margen, esquinas redondeadas y sombra.
 - **Va a donde quieras.** Portapapeles, archivo, arrastrar a Teams o al correo, o fijarla sobre las demás ventanas.
-- **No estorba.** En reposo en la bandeja ocupa unos 2 MB de memoria privada. Sin cuenta, sin telemetría, sin nube.
+- **No estorba.** En reposo en la bandeja ocupa menos de 3 MB de memoria privada. Sin cuenta, sin telemetría, sin nube.
 - **Habla tu idioma.** Español, inglés y portugués, tema claro y oscuro, contraste alto y lector de pantalla.
 
 <p align="center">

@@ -30,7 +30,7 @@
 - **Lê textos e códigos.** Copie o texto de qualquer coisa na tela e leia QR Codes e códigos de barras, sem internet.
 - **Apresenta bem.** O editor recorta e coloca a captura sobre um fundo, com margem, cantos arredondados e sombra.
 - **Leva para onde você quiser.** Área de transferência, arquivo, arrastar para o Teams ou o e-mail, ou fixar sobre as outras janelas.
-- **Fica fora do caminho.** Parado na bandeja, ocupa cerca de 2 MB de memória privada. Sem conta, sem telemetria, sem nuvem.
+- **Fica fora do caminho.** Parado na bandeja, ocupa menos de 3 MB de memória privada. Sem conta, sem telemetria, sem nuvem.
 - **Fala a sua língua.** Português, inglês e espanhol, tema claro e escuro, contraste alto e leitor de tela.
 
 <p align="center">
