@@ -61,6 +61,12 @@ impl<V: View> Stage<V> {
 
     /// Draws one frame after `dt` seconds.
     pub fn frame(&mut self, dt: f64) -> Pixels {
+        self.draw(dt, true)
+    }
+
+    /// With `picture`, everything that is on the screen. Without it, only its first pixel: the same layout and the same
+    /// animations, in a fraction of the time.
+    fn draw(&mut self, dt: f64, picture: bool) -> Pixels {
         self.now += dt;
         if self.dirty {
             self.dirty = false;
@@ -68,7 +74,8 @@ impl<V: View> Stage<V> {
             let root = self.view.view(&self.info());
             self.ui.set_root(root);
         }
-        let (w, h) = ((self.size.w * self.scale).round() as u32, (self.size.h * self.scale).round() as u32);
+        let side = |v: f32| if picture { (v * self.scale).round() as u32 } else { 1 };
+        let (w, h) = (side(self.size.w), side(self.size.h));
         let (ui, size, now, clear) = (&mut self.ui, self.size, self.now, self.clear);
         let draw = |p: &mut crate::painter::Painter<'_>| ui.paint(p, size, now);
         if self.opaque {
@@ -79,16 +86,21 @@ impl<V: View> Stage<V> {
         .expect("render")
     }
 
-    /// Lets every animation finish and returns the final picture.
-    pub fn settle(&mut self) -> Pixels {
-        let mut px = self.frame(0.016);
+    /// Lets every animation finish.
+    fn rest(&mut self) {
+        self.draw(0.016, false);
         for _ in 0..240 {
             if !self.ui.animating() && !self.dirty {
                 break;
             }
-            px = self.frame(0.033);
+            self.draw(0.033, false);
         }
-        px
+    }
+
+    /// Lets every animation finish and returns the final picture.
+    pub fn settle(&mut self) -> Pixels {
+        self.rest();
+        self.frame(0.0)
     }
 
     fn apply(&mut self, out: Output<V::Msg>) -> bool {
@@ -118,7 +130,7 @@ impl<V: View> Stage<V> {
             match fx {
                 Effect::Close => self.closed = true,
                 Effect::Focus(id) => {
-                    self.settle();
+                    self.rest();
                     self.ui.set_focus(id, false);
                 }
                 Effect::SelectAll(id) => self.ui.select_all(id),
@@ -141,19 +153,19 @@ impl<V: View> Stage<V> {
 
     pub fn hover(&mut self, pos: Point) {
         self.pointer(PointerKind::Move, pos, Mods::NONE);
-        self.settle();
+        self.rest();
     }
 
     pub fn click(&mut self, pos: Point) {
-        self.settle();
+        self.rest();
         self.pointer(PointerKind::Move, pos, Mods::NONE);
         self.pointer(PointerKind::Down(Button::Left), pos, Mods::NONE);
         self.pointer(PointerKind::Up(Button::Left), pos, Mods::NONE);
-        self.settle();
+        self.rest();
     }
 
     pub fn drag(&mut self, a: Point, b: Point, mods: Mods) {
-        self.settle();
+        self.rest();
         self.pointer(PointerKind::Move, a, mods);
         self.pointer(PointerKind::Down(Button::Left), a, mods);
         for i in 1..=8 {
@@ -162,25 +174,25 @@ impl<V: View> Stage<V> {
             self.frame(0.016);
         }
         self.pointer(PointerKind::Up(Button::Left), b, mods);
-        self.settle();
+        self.rest();
     }
 
     pub fn wheel(&mut self, pos: Point, d: f32, mods: Mods) {
-        self.settle();
+        self.rest();
         self.pointer(PointerKind::Move, pos, mods);
         self.pointer(PointerKind::Wheel(d), pos, mods);
-        self.settle();
+        self.rest();
     }
 
     /// Key press as Windows would deliver it: first to the focused control, then to the view.
     pub fn key(&mut self, vk: u16, mods: Mods) -> bool {
-        self.settle();
+        self.rest();
         let chord = Chord { vk, mods };
         let mut clip = std::mem::take(&mut self.clip);
         let out = self.ui.key(chord, &mut clip);
         self.clip = clip;
         let used = self.apply(out) || self.event(Event::Key { chord, repeat: false });
-        self.settle();
+        self.rest();
         used
     }
 
@@ -191,21 +203,21 @@ impl<V: View> Stage<V> {
                 self.event(Event::Text(c.to_string()));
             }
         }
-        self.settle();
+        self.rest();
     }
 
     pub fn find(&mut self, label: &str) -> Option<Accessible> {
-        self.settle();
+        self.rest();
         self.ui.find(label).cloned()
     }
 
     /// Clicks the element with this accessible name, scrolling to it when needed.
     pub fn press(&mut self, label: &str) {
-        self.settle();
+        self.rest();
         let a = self.ui.accessible().iter().rev().find(|a| a.label == label && a.role != Role::Label).cloned();
         let a = a.unwrap_or_else(|| panic!("no element named \"{label}\" on screen; have: {:?}", self.labels()));
         self.ui.reveal(a.id);
-        self.settle();
+        self.rest();
         let a = self.ui.accessible().iter().rev().find(|x| x.id == a.id).cloned().unwrap();
         self.click(a.rect.center());
     }
