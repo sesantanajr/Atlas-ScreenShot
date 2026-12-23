@@ -131,7 +131,8 @@ function Stop-Releases {
 # Starts the updater the way the program does for somebody without administrator rights.
 function Start-UpdaterAsStandardUser {
     $user = "atlasci"
-    $password = "Aa1!" + [guid]::NewGuid().ToString("N").Substring(0, 12)
+    # With more than 14 characters, net user stops to ask whether that is really what one wants.
+    $password = "Aa1!" + [guid]::NewGuid().ToString("N").Substring(0, 10)
     $name = { param($sid) (New-Object System.Security.Principal.SecurityIdentifier($sid)).Translate([System.Security.Principal.NTAccount]).Value.Split("\")[-1] }
     net user $user $password /add | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "the test user could not be created" }
