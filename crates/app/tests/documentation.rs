@@ -139,8 +139,8 @@ fn editor(g: &Rc<Gfx>, language: Language) -> Pixels {
         let (red, blue) = (Color::rgb(0xEF4444), Color::rgb(0x3B82F6));
         let item = |id, shape, color, width| Item { id, shape, color, width, filled: false };
         s.view.markup.borrow_mut().load(vec![
-            item(1, Shape::Rect(rect(240.0, 146.0, 272.0, 126.0)), red, 5.0),
-            item(2, Shape::Redact(rect(540.0, 188.0, 130.0, 42.0)), Color::rgb(0x111318), 4.0),
+            item(1, Shape::Pixelate(rect(536.0, 191.0, 126.0, 42.0)), red, 14.0),
+            item(2, Shape::Rect(rect(240.0, 146.0, 272.0, 126.0)), red, 5.0),
             item(3, Shape::Arrow(pt(800.0, 356.0), pt(966.0, 384.0)), red, 6.0),
             item(4, Shape::Step(pt(512.0, 146.0), 1), blue, 5.0),
             item(5, Shape::Step(pt(776.0, 352.0), 2), blue, 5.0),
