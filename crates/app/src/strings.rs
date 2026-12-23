@@ -238,7 +238,7 @@ strings! {
     StartWithWindows: "Abrir com o Windows", "Abrir con Windows", "Start with Windows";
     StartWithWindowsText: "Os atalhos funcionam assim que você entra.", "Los atajos funcionan en cuanto inicia sesión.", "Shortcuts work as soon as you sign in.";
     StartHidden: "Abrir só na bandeja", "Abrir solo en la bandeja", "Start in the tray only";
-    StartHiddenText: "Sem mostrar esta janela ao iniciar.", "Sin mostrar esta ventana al iniciar.", "Without showing this window.";
+    StartHiddenText: "Quando o Windows inicia, esta janela não aparece.", "Cuando Windows se inicia, esta ventana no aparece.", "This window does not open when Windows starts.";
     CloseToTray: "Continuar ativo ao fechar a janela", "Seguir activo al cerrar la ventana", "Keep running when this window closes";
     CloseToTrayText: "O Atlas fica na bandeja e os atalhos continuam funcionando.", "Atlas queda en la bandeja y los atajos siguen funcionando.", "Atlas stays in the tray and the shortcuts keep working.";
     TrayVisible: "Ícone sempre visível", "Icono siempre visible", "Icon always visible";

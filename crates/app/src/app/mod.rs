@@ -21,7 +21,6 @@ use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
 use windows::Win32::System::RemoteDesktop::{
     NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification, WTSUnRegisterSessionNotification,
 };
-use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, w};
@@ -149,11 +148,11 @@ pub fn run(start: Start) -> i32 {
     let Some(mut primary) = Primary::acquire(patience) else { return talk_to_the_other(&start, &now) };
 
     unsafe {
-        // The manifest already says so; this is for copies without one, such as the tests.
-        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let _ = OleInitialize(None);
     }
     watch_for_crashes();
+    // A test must not type into the programs of whoever is using the computer.
+    window::set_input_allowed(!sandbox());
     let hwnd = match host_window() {
         Ok(h) => h,
         Err(e) => {
@@ -352,7 +351,8 @@ impl App {
                 area: None,
                 from_hub: false,
             }),
-            None if start.background || (s.start_minimized_in_tray && !first_run && !start.after_update) => {}
+            // The start with Windows only opens the window for whoever prefers it.
+            None if start.background && !(start.at_logon && !s.start_minimized_in_tray) => {}
             None => {
                 self.open_hub(None);
                 if first_run && !s.primary_print_hotkey.is_empty() {

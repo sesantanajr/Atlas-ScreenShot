@@ -151,6 +151,11 @@ impl Desktop {
     /// Takes a picture of everything on the screen. `max` is the largest side the graphics device can show: when the
     /// monitors together are bigger than that, only the one with the pointer is captured.
     pub fn grab(with_pointer: bool, max: i32) -> Result<Desktop> {
+        if crate::instance::sandbox()
+            && let Some(p) = std::env::var_os("ATLAS_TEST_SCREEN")
+        {
+            return Desktop::from_file(p.as_ref());
+        }
         let mut list = raw_monitors();
         let cursor = window::cursor_pos();
         let mut all = union(&list);
@@ -179,6 +184,19 @@ impl Desktop {
                 .filter(|t| t.area.w >= 8.0 && t.area.h >= 8.0)
                 .collect(),
             pointer: pt((cursor.x - all.left) as f32, (cursor.y - all.top) as f32),
+        })
+    }
+
+    /// A picture in the place of the screen, for tests: Windows does not let a program copy a desktop nobody sees.
+    fn from_file(path: &std::path::Path) -> Result<Desktop> {
+        let px = gfx::decode_image_file(path)?;
+        let area = rect(0.0, 0.0, px.w as f32, px.h as f32);
+        Ok(Desktop {
+            image: Image::new(px),
+            origin: (0, 0),
+            monitors: vec![Monitor { area, scale: 1.0, primary: true }],
+            windows: vec![Target { title: "Test".into(), area: rect(40.0, 30.0, area.w / 2.0, area.h / 2.0) }],
+            pointer: pt(10.0, 10.0),
         })
     }
 

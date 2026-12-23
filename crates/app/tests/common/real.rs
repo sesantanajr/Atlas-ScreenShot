@@ -1,0 +1,189 @@
+//! Runs the real program on a desktop of its own, which nobody sees, with its data in a temporary folder.
+#![allow(dead_code)]
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use windows::Win32::Foundation::*;
+use windows::Win32::System::StationsAndDesktops::*;
+use windows::Win32::System::Threading::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{BOOL, HSTRING, PCWSTR, PWSTR};
+
+pub const EXE: &str = env!("CARGO_BIN_EXE_AtlasScreenShot");
+
+/// Desktop, folder and names of one test. Everything goes away with it.
+pub struct Lab {
+    desktop: HDESK,
+    name: String,
+    pub folder: PathBuf,
+}
+
+/// The environment is shared by the tests of a file, and so are the names of the program: one at a time.
+static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+pub fn alone() -> std::sync::MutexGuard<'static, ()> {
+    ONE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl Lab {
+    pub fn new(tag: &str) -> Lab {
+        let name = format!("AtlasTest-{tag}-{}", std::process::id());
+        let folder = std::env::temp_dir().join(&name);
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let desktop = unsafe {
+            CreateDesktopW(&HSTRING::from(&name), PCWSTR::null(), None, Default::default(), GENERIC_ALL.0, None).unwrap()
+        };
+        // Read by the programs this one starts, and by the modules of the program used here.
+        unsafe {
+            std::env::set_var("ATLAS_SANDBOX", "1");
+            std::env::set_var("ATLAS_SCREENSHOT_DATA", &folder);
+            std::env::set_var("ATLAS_TEST_SCREEN", folder.join("screen.bmp"));
+        }
+        std::fs::write(folder.join("screen.bmp"), bitmap(1920, 1080)).unwrap();
+        Lab { desktop, name, folder }
+    }
+
+    pub fn start(&self, exe: &Path, args: &str) -> Running {
+        let mut line: Vec<u16> = format!("\"{}\" {args}", exe.display()).encode_utf16().chain(Some(0)).collect();
+        let mut desk: Vec<u16> = format!("WinSta0\\{}", self.name).encode_utf16().chain(Some(0)).collect();
+        let si = STARTUPINFOW { cb: size_of::<STARTUPINFOW>() as u32, lpDesktop: PWSTR(desk.as_mut_ptr()), ..Default::default() };
+        let mut pi = PROCESS_INFORMATION::default();
+        unsafe {
+            CreateProcessW(None, Some(PWSTR(line.as_mut_ptr())), None, None, false, Default::default(), None, None, &si, &mut pi).unwrap();
+            let _ = CloseHandle(pi.hThread);
+        }
+        Running { id: pi.dwProcessId, handle: pi.hProcess }
+    }
+
+    /// Visible windows of the program on this desktop: class and handle.
+    pub fn windows(&self) -> Vec<(String, HWND)> {
+        unsafe extern "system" fn each(h: HWND, out: LPARAM) -> BOOL {
+            let mut b = [0u16; 128];
+            let n = unsafe { GetClassNameW(h, &mut b) } as usize;
+            let class = String::from_utf16_lossy(&b[..n]);
+            if class.starts_with("AtlasScreenShot.") && unsafe { IsWindowVisible(h) }.as_bool() {
+                unsafe { &mut *(out.0 as *mut Vec<(String, HWND)>) }.push((class, h));
+            }
+            true.into()
+        }
+        let mut v: Vec<(String, HWND)> = Vec::new();
+        unsafe {
+            let _ = EnumDesktopWindows(Some(self.desktop), Some(each), LPARAM(&mut v as *mut _ as isize));
+        }
+        v
+    }
+
+    pub fn window(&self, class: &str) -> Option<HWND> {
+        self.windows().into_iter().find(|w| w.0 == format!("AtlasScreenShot.{class}")).map(|w| w.1)
+    }
+
+    pub fn wait_window(&self, class: &str) -> HWND {
+        wait(&format!("window {class}"), || self.window(class))
+    }
+
+    pub fn wait_no_window(&self, class: &str) {
+        wait(&format!("window {class} to close"), || self.window(class).is_none().then_some(()))
+    }
+}
+
+/// Colorful picture that stands for the screen.
+fn bitmap(w: u32, h: u32) -> Vec<u8> {
+    let mut b = b"BM".to_vec();
+    for v in [54 + w * h * 4, 0, 54, 40, w, h, 1 | 32 << 16, 0, 0, 0, 0, 0, 0] {
+        b.extend(v.to_le_bytes());
+    }
+    for y in 0..h {
+        for x in 0..w {
+            b.extend([(x / 8) as u8, (y / 5) as u8, ((x ^ y) & 0xFF) as u8, 255]);
+        }
+    }
+    b
+}
+
+impl Drop for Lab {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = CloseDesktop(self.desktop);
+        }
+        if !std::thread::panicking() {
+            let _ = std::fs::remove_dir_all(&self.folder);
+        }
+    }
+}
+
+pub struct Running {
+    pub id: u32,
+    handle: HANDLE,
+}
+
+impl Running {
+    /// Exit code, if it ends within the limit.
+    pub fn ends(&self, limit: Duration) -> Option<u32> {
+        unsafe {
+            if WaitForSingleObject(self.handle, limit.as_millis() as u32) != WAIT_OBJECT_0 {
+                return None;
+            }
+            let mut code = 0;
+            GetExitCodeProcess(self.handle, &mut code).ok()?;
+            Some(code)
+        }
+    }
+
+    pub fn is_running(&self) -> bool {
+        self.ends(Duration::ZERO).is_none()
+    }
+
+    /// (private memory, memory in use), in MB.
+    pub fn memory(&self) -> (f64, f64) {
+        use windows::Win32::System::ProcessStatus::*;
+        let mut m = PROCESS_MEMORY_COUNTERS_EX { cb: size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32, ..Default::default() };
+        unsafe {
+            let _ = K32GetProcessMemoryInfo(self.handle, &mut m as *mut _ as _, m.cb);
+        }
+        (m.PrivateUsage as f64 / 1048576.0, m.WorkingSetSize as f64 / 1048576.0)
+    }
+
+    pub fn end(&self) {
+        unsafe {
+            let _ = TerminateProcess(self.handle, 9);
+        }
+        self.ends(Duration::from_secs(5));
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        if self.is_running() {
+            self.end();
+        }
+        unsafe {
+            let _ = CloseHandle(self.handle);
+        }
+    }
+}
+
+pub fn wait<R>(what: &str, mut f: impl FnMut() -> Option<R>) -> R {
+    let end = Instant::now() + Duration::from_secs(12);
+    loop {
+        if let Some(r) = f() {
+            return r;
+        }
+        assert!(Instant::now() < end, "waited too long for: {what}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+pub fn key(h: HWND, vk: u16) {
+    unsafe {
+        PostMessageW(Some(h), WM_KEYDOWN, WPARAM(vk as usize), LPARAM(1)).unwrap();
+        PostMessageW(Some(h), WM_KEYUP, WPARAM(vk as usize), LPARAM(1 | 3 << 30)).unwrap();
+    }
+}
+
+pub fn mouse(h: HWND, msg: u32, x: i32, y: i32, buttons: usize) {
+    unsafe {
+        PostMessageW(Some(h), msg, WPARAM(buttons), LPARAM((y << 16 | (x & 0xFFFF)) as isize)).unwrap();
+    }
+}

@@ -34,7 +34,13 @@ thread_local! {
     static GFX: RefCell<Option<Rc<Gfx>>> = const { RefCell::new(None) };
     static ICONS: Cell<(HICON, HICON)> = const { Cell::new((HICON(std::ptr::null_mut()), HICON(std::ptr::null_mut()))) };
     static RECORDING: Cell<bool> = const { Cell::new(false) };
+    static INPUT_ALLOWED: Cell<bool> = const { Cell::new(true) };
     static ON_RECORDING: RefCell<Option<Rc<dyn Fn(bool)>>> = const { RefCell::new(None) };
+}
+
+/// Without it, a window never sends keys to Windows, not even to come to the front.
+pub fn set_input_allowed(on: bool) {
+    INPUT_ALLOWED.set(on);
 }
 
 /// Tells when a window starts and stops recording a shortcut, so the global ones can step aside.
@@ -498,7 +504,7 @@ impl<V: View> Window<V> {
 /// the tray has the right to do it, but it can be lost when the work took long; sending an Alt key gives it back.
 pub fn force_foreground(h: HWND) {
     unsafe {
-        if SetForegroundWindow(h).as_bool() && GetForegroundWindow() == h {
+        if SetForegroundWindow(h).as_bool() && GetForegroundWindow() == h || !INPUT_ALLOWED.get() {
             return;
         }
         let key = |flags| INPUT {
