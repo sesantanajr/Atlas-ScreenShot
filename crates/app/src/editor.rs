@@ -99,11 +99,11 @@ pub struct Editor {
 
 impl Editor {
     pub fn new(shared: Shared, id: u64, doc: Document, framed: bool) -> Editor {
-        let (now, last_tool) = {
+        let (now, last) = {
             let m = shared.get();
-            (m.now.clone(), m.state.last_tool.clone())
+            (m.now.clone(), m.state.clone())
         };
-        let mut mk = Markup::from_settings(&now, &last_tool, doc.unit);
+        let mut mk = Markup::from_settings(&now, &last, doc.unit);
         mk.load(doc.items.clone());
         let base = Finish::from(&now, true).frame.unwrap();
         let on = framed || now.beauty_frame_by_default || now.default_studio_backdrop != Backdrop::None;
@@ -293,7 +293,7 @@ impl Editor {
         self.markup.borrow_mut().finish_text();
         match self.finished() {
             Ok(px) => {
-                self.shared.edit().state.last_tool = format!("{:?}", self.markup.borrow().tool);
+                self.shared.remember(&mut self.markup.borrow_mut());
                 self.shared.ask(Ask::Edited { window: self.id, act, px, path });
                 self.kept = self.stamp();
                 true
@@ -343,8 +343,13 @@ impl Editor {
         if self.is_dirty() {
             self.asking = true;
         } else {
-            host.close();
+            self.close(host);
         }
+    }
+
+    fn close(&mut self, host: &mut Host) {
+        self.shared.remember(&mut self.markup.borrow_mut());
+        host.close();
     }
 
     // ---- Input ---------------------------------------------------------------------------------------------------
@@ -923,7 +928,7 @@ impl View for Editor {
             Msg::Leave(copy) => {
                 self.asking = false;
                 if !copy || self.export(Act::Copy, None, host) {
-                    host.close();
+                    self.close(host);
                 }
             }
             Msg::Stay => self.asking = false,

@@ -112,10 +112,21 @@ pub fn palette_width() -> f32 {
     n * TOOL + 2.0 * SEP + (n + 1.0) * GAP
 }
 
-/// True when the current tool or object has something to adjust.
+/// True when there is something to adjust or to say about the current tool or object.
 pub fn has_style(m: &Markup) -> bool {
     let x = m.context();
-    x.has_color() || x.has_width() || x.has_fill()
+    x.has_color() || x.has_width() || x.has_fill() || hint(m).is_some()
+}
+
+/// How to use a tool that has to be dragged over something, until there is an example of it.
+fn hint(m: &Markup) -> Option<&'static str> {
+    let x = m.context();
+    let how = match x {
+        Tool::Redact | Tool::Blur | Tool::Pixelate => T::DragToHide,
+        Tool::Spot => T::DragToHighlight,
+        _ => return None,
+    };
+    (!m.items.iter().any(|i| i.shape.tool() == x)).then(|| t(how))
 }
 
 /// Options of the current tool, or of the selected object.
@@ -161,6 +172,9 @@ pub fn style<M: Message>(th: &Theme, m: &Markup, wrap: impl Fn(Edit) -> M + Clon
                 .child(text(n.to_string(), 13.5, th.text).weight(650).align(Align::Center).w(26.0))
                 .child(tool(th, Icon::Plus, "+1", false, wrap(Edit::FirstStep(n + 1))).size(26.0, 28.0)),
         );
+    }
+    if let Some(s) = hint(m) {
+        groups.push(group().pad_xy(6.0, 0.0).child(text(s, 12.5, th.text2).one_line()));
     }
     let mut r = row().gap(4.0).h(TOOL);
     for (i, g) in groups.into_iter().enumerate() {
@@ -277,7 +291,7 @@ pub fn style_panel<M: Message>(th: &Theme, m: &Markup, wrap: impl Fn(Edit) -> M 
                 .child(tool(th, Icon::Plus, "+1", false, wrap(Edit::FirstStep(n + 1))).size(28.0, 28.0)),
         );
     }
-    c
+    c.child_opt(hint(m).map(|s| text(s, 12.5, th.text3)))
 }
 
 fn first_step(m: &Markup) -> u32 {

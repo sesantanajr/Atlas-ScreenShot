@@ -42,6 +42,9 @@ impl Lab {
         };
         // Read by the programs this one starts, and by the modules of the program used here.
         unsafe {
+            use windows::Win32::UI::HiDpi::*;
+            // Pixels, not the coordinates that Windows invents for old programs.
+            SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             std::env::set_var("ATLAS_SANDBOX", "1");
             std::env::set_var("ATLAS_SCREENSHOT_DATA", &folder);
             std::env::set_var("ATLAS_TEST_SCREEN", folder.join("screen.bmp"));
@@ -265,6 +268,48 @@ pub fn keep(name: &str, px: &atlas_ui::Pixels) {
         atlas_ui::gfx::init_com();
         std::fs::write(PathBuf::from(d).join(format!("{name}.png")), atlas_ui::gfx::encode_png(px).unwrap()).unwrap();
     }
+}
+
+/// Everything that a screen reader would find in a window.
+pub fn words(lab: &Lab, window: HWND) -> String {
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Accessibility::*;
+    let h = window.0 as isize;
+    lab.there(|| unsafe {
+        let uia: IUIAutomation = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).unwrap();
+        let cache = uia.CreateCacheRequest().unwrap();
+        cache.AddProperty(UIA_NamePropertyId).unwrap();
+        let root = uia.ElementFromHandle(HWND(h as _)).unwrap();
+        let all = root.FindAllBuildCache(TreeScope_Descendants, &uia.CreateTrueCondition().unwrap(), &cache).unwrap();
+        let name = |i| String::from_utf16_lossy(&all.GetElement(i).unwrap().CachedName().unwrap());
+        (0..all.Length().unwrap()).map(name).collect::<Vec<_>>().join("\n")
+    })
+}
+
+/// Presses a button by its name, as a screen reader does.
+pub fn press(lab: &Lab, window: HWND, name: &str) {
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Accessibility::*;
+    let h = window.0 as isize;
+    lab.there(|| unsafe {
+        let uia: IUIAutomation2 = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).unwrap();
+        // A hidden window cannot come to the front, and each action would wait two seconds for it.
+        uia.SetAutoSetFocus(false).unwrap();
+        let root = uia.ElementFromHandle(HWND(h as _)).unwrap();
+        let named = uia.CreatePropertyCondition(UIA_NamePropertyId, &name.into()).unwrap();
+        let button = wait(name, || root.FindFirst(TreeScope_Descendants, &named).ok());
+        let invoke: IUIAutomationInvokePattern = button.GetCurrentPatternAs(UIA_InvokePatternId).unwrap();
+        invoke.Invoke().unwrap();
+    });
+}
+
+pub fn drag(h: HWND, from: (i32, i32), to: (i32, i32)) {
+    mouse(h, WM_MOUSEMOVE, from.0, from.1, 0);
+    mouse(h, WM_LBUTTONDOWN, from.0, from.1, 1);
+    for i in 1..=4 {
+        mouse(h, WM_MOUSEMOVE, from.0 + (to.0 - from.0) * i / 4, from.1 + (to.1 - from.1) * i / 4, 1);
+    }
+    mouse(h, WM_LBUTTONUP, to.0, to.1, 0);
 }
 
 pub fn key(h: HWND, vk: u16) {

@@ -8,6 +8,7 @@ use atlas_app::markup::{Shape, Tool};
 use atlas_app::model::*;
 use atlas_app::overlay::{Found, Msg, Overlay, Purpose};
 use atlas_app::render::{Cut, Finish, flatten_with};
+use atlas_app::tools::Edit;
 use atlas_core::settings::*;
 use atlas_ui::headless::Stage;
 use atlas_ui::*;
@@ -148,6 +149,124 @@ fn the_strength_of_an_effect_is_changed_where_it_is_used() {
     assert!(b.s.settle() != thin);
 }
 
+/// As on paper: the highlighter is yellow and the bar that hides is black, whatever the color of the arrows. A bigger text
+/// does not make the lines thicker, and a text with a background does not fill the boxes.
+#[test]
+fn each_kind_of_mark_has_its_own_look() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.ui.set_reduced_motion(true);
+    b.s.drag(px(300.0, 100.0), px(779.0, 339.0), Mods::NONE);
+    // Draws with the tool and tells how it looks.
+    let look = |b: &mut Bench, tool: Tool| {
+        use_tool(&mut b.s, tool, px(350.0, 140.0), px(710.0, 290.0), |v| v.markup.clone());
+        let i = b.s.view.markup.borrow().items.last().unwrap().clone();
+        assert_eq!(i.shape.tool(), tool);
+        b.s.key(b'Z' as u16, Mods::CTRL);
+        (i.color.to_hex(), i.width, i.filled)
+    };
+    let change = |b: &mut Bench, tool: Tool, e: Edit| {
+        b.s.send(Msg::Edit(Edit::Tool(tool)));
+        b.s.send(Msg::Edit(e));
+    };
+    let (red, yellow, black) = ("#EF4444".to_owned(), "#FACC15".to_owned(), "#111318".to_owned());
+    for tool in [Tool::Arrow, Tool::Rect, Tool::Pen, Tool::Text, Tool::Step, Tool::Ruler] {
+        assert_eq!(look(&mut b, tool), (red.clone(), 3.0, false), "{tool:?}");
+    }
+    assert_eq!(look(&mut b, Tool::Marker), (yellow.clone(), 3.0, false));
+    assert_eq!(look(&mut b, Tool::Redact).0, black);
+
+    let (blue, green) = (Color::rgb(0x3B82F6), Color::rgb(0x22C55E));
+    change(&mut b, Tool::Arrow, Edit::Color(blue));
+    change(&mut b, Tool::Text, Edit::Width(9.0));
+    change(&mut b, Tool::Text, Edit::Fill(true));
+    assert_eq!(look(&mut b, Tool::Rect), (blue.to_hex(), 3.0, false), "one color for what is drawn with a pen");
+    assert_eq!(look(&mut b, Tool::Text), (blue.to_hex(), 9.0, true));
+    assert_eq!(look(&mut b, Tool::Marker).0, yellow);
+    assert_eq!(look(&mut b, Tool::Redact).0, black);
+    change(&mut b, Tool::Marker, Edit::Color(green));
+    change(&mut b, Tool::Marker, Edit::Width(6.0));
+    assert_eq!(look(&mut b, Tool::Marker), (green.to_hex(), 6.0, false));
+    assert_eq!(look(&mut b, Tool::Arrow), (blue.to_hex(), 3.0, false));
+}
+
+/// Nobody chooses the same color again in every capture. What belongs to the preferences changes there too.
+#[test]
+fn the_next_capture_starts_with_the_last_look() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.drag(px(300.0, 100.0), px(779.0, 339.0), Mods::NONE);
+    let (blue, green) = (Color::rgb(0x3B82F6), Color::rgb(0x22C55E));
+    let changes = [
+        (Tool::Arrow, vec![Edit::Color(blue), Edit::Width(6.0)]),
+        (Tool::Marker, vec![Edit::Color(green), Edit::Width(4.0)]),
+        (Tool::Text, vec![Edit::Width(8.0), Edit::Fill(true)]),
+        (Tool::Step, vec![Edit::Width(5.0), Edit::FirstStep(7)]),
+        (Tool::Pixelate, vec![Edit::Width(20.0)]),
+    ];
+    for (tool, edits) in changes {
+        b.s.send(Msg::Edit(Edit::Tool(tool)));
+        edits.into_iter().for_each(|e| b.s.send(Msg::Edit(e)));
+    }
+    // Even when the capture is given up.
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    assert!(b.s.closed && b.taken().is_none());
+
+    let next = layer(&g, &b.shared, Purpose::Capture, Mode::Region);
+    let (last, now) = (b.s.view.markup.borrow().style, next.view.markup.borrow().style);
+    assert_eq!(now, last);
+    assert_eq!((now.color(Tool::Rect).to_hex(), now.size(Tool::Rect)), (blue.to_hex(), 6.0));
+    assert_eq!(next.view.markup.borrow().tool, Tool::Pixelate);
+    assert_eq!(next.view.markup.borrow().first_step, 1, "each capture counts from the beginning");
+    let m = b.shared.get();
+    assert_eq!((m.user.stroke_color.as_str(), m.user.stroke_thickness, m.user.blur_strength), ("#3B82F6", 6.0, 20));
+    assert!(m.queue.contains(&Cmd::Apply), "it is saved");
+}
+
+/// The color of the company is the one of every capture, whatever somebody tried in one of them.
+#[test]
+fn a_look_that_the_company_decided_is_not_remembered() {
+    let g = software();
+    let policy = [("DefaultStrokeColor", atlas_core::reg::Value::Str("#22C55E".into()))];
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |m| {
+        m.policies = atlas_core::policy::Policies::new(policy.into_iter().collect(), Default::default());
+    });
+    b.s.drag(px(300.0, 100.0), px(779.0, 339.0), Mods::NONE);
+    b.s.send(Msg::Edit(Edit::Tool(Tool::Arrow)));
+    b.s.send(Msg::Edit(Edit::Color(Color::rgb(0x3B82F6))));
+    b.s.send(Msg::Edit(Edit::Width(6.0)));
+    b.s.key(vk::RETURN, Mods::NONE);
+    let next = layer(&g, &b.shared, Purpose::Capture, Mode::Region);
+    let now = next.view.markup.borrow().style;
+    assert_eq!((now.color(Tool::Arrow).to_hex(), now.size(Tool::Arrow)), ("#22C55E".to_owned(), 6.0));
+    assert_eq!(b.shared.get().user.stroke_color, "#EF4444");
+}
+
+/// A button with a mosaic does not say that one has to drag. Whoever already did it does not need the hint.
+#[test]
+fn what_hides_or_highlights_says_how_until_it_is_used() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.ui.set_reduced_motion(true);
+    b.s.drag(px(300.0, 100.0), px(779.0, 339.0), Mods::NONE);
+    let hide = "Arraste sobre o que quer esconder";
+    let highlight = "Arraste sobre o que quer destacar";
+    for (tool, hint) in
+        [(Tool::Pixelate, hide), (Tool::Blur, hide), (Tool::Redact, hide), (Tool::Spot, highlight), (Tool::Arrow, "")]
+    {
+        let shown = |b: &mut Bench| [hide, highlight].into_iter().filter(|t| b.s.find(t).is_some()).collect::<String>();
+        b.s.key(tool.info().2 as u16, Mods::NONE);
+        assert_eq!(shown(&mut b), hint, "{tool:?}");
+        keep(&format!("captura-dica-{tool:?}"), &b.s.settle());
+        assert_eq!(b.s.ui.misfits(), [""; 0], "{tool:?}");
+        b.s.drag(px(350.0, 140.0), px(710.0, 290.0), Mods::NONE);
+        assert_eq!(shown(&mut b), "", "{tool:?} was used");
+        b.s.key(vk::ESCAPE, Mods::NONE);
+        assert_eq!(shown(&mut b), "", "{tool:?} was used, and what it drew is not selected anymore");
+        b.s.key(b'Z' as u16, Mods::CTRL);
+    }
+}
+
 /// Whether two screens are different around a pixel.
 fn differ(a: &Pixels, b: &Pixels, x: u32, y: u32) -> bool {
     (x - 12..x + 12).any(|x| (y - 12..y + 12).any(|y| a.get(x, y) != b.get(x, y)))
@@ -240,6 +359,43 @@ fn escape_and_right_click_give_up() {
     b.s.pointer(PointerKind::Move, px(300.0, 500.0), Mods::NONE);
     b.s.key(vk::ESCAPE, Mods::NONE);
     assert!(!b.s.closed && b.s.view.sel.is_none());
+}
+
+/// One key does not throw away what somebody took minutes to draw. The editor asks too.
+#[test]
+fn what_was_drawn_is_not_lost_with_one_key() {
+    let g = software();
+    let warning = "Mais uma vez para descartar as anotações";
+    let drawn = || {
+        let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+        b.s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);
+        b.s.key(Tool::Rect.info().2 as u16, Mods::NONE);
+        b.s.drag(px(350.0, 260.0), px(500.0, 360.0), Mods::NONE);
+        b.s.key(vk::ESCAPE, Mods::NONE);
+        assert!(b.s.view.markup.borrow().selected.is_none(), "the first one leaves the object, as always");
+        b
+    };
+    let mut b = drawn();
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    assert!(!b.s.closed && b.s.find(warning).is_some());
+    keep("captura-aviso", &b.s.settle());
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    assert!(b.s.closed && b.taken().is_none());
+
+    // Who changed their mind goes on, and is warned again the next time.
+    let mut b = drawn();
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    b.s.event(Event::Timer(1));
+    assert!(b.s.find(warning).is_none());
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    assert!(!b.s.closed && b.s.find(warning).is_some());
+
+    // The button that closes is beside the one that saves.
+    let mut b = drawn();
+    b.s.press("Cancelar  (Esc)");
+    assert!(!b.s.closed && b.s.find(warning).is_some());
+    b.s.press("Cancelar  (Esc)");
+    assert!(b.s.closed && b.taken().is_none());
 }
 
 #[test]

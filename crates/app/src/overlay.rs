@@ -87,7 +87,7 @@ pub struct Overlay {
     loupe: bool,
     zoom: usize,
     guides: bool,
-    note: Option<String>,
+    note: Option<(String, bool)>,
     reading: bool,
     found: Option<Found>,
     /// Number of this window: the answer to a question of the last capture may come late.
@@ -108,13 +108,13 @@ const CLICK: f32 = 5.0;
 
 impl Overlay {
     pub fn new(shared: Shared, id: u64, desk: Rc<Desktop>, purpose: Purpose, mode: Mode) -> Overlay {
-        let (theme, now, last_tool) = {
+        let (theme, now, last) = {
             let m = shared.get();
             let theme = m.contrast.clone().unwrap_or_else(|| Rc::new(Theme::new(true, m.accent())));
-            (theme, m.now.clone(), m.state.last_tool.clone())
+            (theme, m.now.clone(), m.state.clone())
         };
         let monitor = desk.monitor_at(desk.pointer);
-        let mk = Markup::from_settings(&now, &last_tool, desk.monitor(monitor).scale);
+        let mk = Markup::from_settings(&now, &last, desk.monitor(monitor).scale);
         let at = desk.pointer;
         let mut o = Overlay {
             shared,
@@ -232,14 +232,11 @@ impl Overlay {
         self.markup.borrow_mut().finish_text();
         let (Some(doc), Some(r)) = (self.document(), self.sel) else { return };
         self.finished = true;
-        {
-            let mut m = self.shared.edit();
-            if self.cut == Cut::Rect && self.mode != Mode::FullScreen {
-                let (x, y) = self.desk.origin;
-                m.state.last_region = Some([r.x as i32 + x, r.y as i32 + y, r.w as i32, r.h as i32]);
-            }
-            m.state.last_tool = format!("{:?}", self.markup.borrow().tool);
+        if self.cut == Cut::Rect && self.mode != Mode::FullScreen {
+            let (x, y) = self.desk.origin;
+            self.shared.edit().state.last_region = Some([r.x as i32 + x, r.y as i32 + y, r.w as i32, r.h as i32]);
         }
+        self.shared.remember(&mut self.markup.borrow_mut());
         let path = self.path.borrow_mut().take();
         self.shared.ask(Ask::Captured(Some(Box::new(Taken { doc, mode: self.mode, act, path, framed: self.framed }))));
         host.close();
@@ -247,6 +244,7 @@ impl Overlay {
 
     fn cancel(&mut self, host: &mut Host) {
         if !std::mem::replace(&mut self.finished, true) {
+            self.shared.remember(&mut self.markup.borrow_mut());
             self.shared.ask(Ask::Captured(None));
         }
         host.close();
@@ -286,9 +284,20 @@ impl Overlay {
         m.selected = None;
     }
 
-    fn say(&mut self, s: String, host: &mut Host) {
-        self.note = Some(s);
-        host.timer(NOTE, 2200);
+    fn say(&mut self, s: String, ok: bool, host: &mut Host) {
+        self.note = Some((s, ok));
+        host.timer(NOTE, 3200);
+    }
+
+    /// Gives the capture up. What was drawn is not lost at the first time: while the warning is there, the second one is on
+    /// purpose.
+    fn give_up(&mut self, host: &mut Host) {
+        let warned = matches!(self.note, Some((_, false)));
+        if warned || !self.locked || self.markup.borrow().items.is_empty() {
+            self.cancel(host);
+        } else {
+            self.say(t(T::EscAgain).into(), false, host);
+        }
     }
 
     fn set_mode(&mut self, m: Mode, host: &mut Host) {
@@ -308,7 +317,7 @@ impl Overlay {
         host.run(move |h| {
             output::copy_text(h, &copy);
         });
-        self.say(tf(T::ColorCopied, &[("c", &s)]), host);
+        self.say(tf(T::ColorCopied, &[("c", &s)]), true, host);
     }
 
     fn use_last_region(&mut self, host: &mut Host) -> bool {
@@ -552,7 +561,7 @@ impl Overlay {
                 self.free.clear();
                 return true;
             }
-            self.cancel(host);
+            self.give_up(host);
             return true;
         }
         if self.locked {
@@ -1123,22 +1132,9 @@ impl View for Overlay {
         if let Some(f) = &self.found {
             root = root.child(self.found_panel(f));
         }
-        if let Some(n) = &self.note {
+        if let Some((s, ok)) = &self.note {
             let m = self.screen();
-            let toast = hud(
-                &self.theme,
-                row()
-                    .h(38.0)
-                    .pad_xy(16.0, 0.0)
-                    .gap(9.0)
-                    .child(icon(Icon::CircleCheck, 16.0, self.theme.success))
-                    .child(text(n.clone(), 13.0, self.theme.text).weight(600).one_line()),
-                19.0,
-            )
-            .key("note")
-            .enter(8.0)
-            .place(0.5, 1.0);
-            root = root.child(toast.in_area(rect(m.x, m.y, m.w, m.h - 72.0)));
+            root = root.child(toast(&self.theme, s, *ok).place(0.5, 1.0).in_area(rect(m.x, m.y, m.w, m.h - 72.0)));
         }
         root
     }
@@ -1162,7 +1158,7 @@ impl View for Overlay {
             Msg::Save => self.save(false, host),
             Msg::Read(codes) => self.read(codes),
             Msg::Reselect => self.reselect(),
-            Msg::Cancel => self.cancel(host),
+            Msg::Cancel => self.give_up(host),
             Msg::Found(f) => {
                 self.reading = false;
                 if let Ok(s) = &f.text {

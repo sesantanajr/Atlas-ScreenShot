@@ -12,7 +12,9 @@ use atlas_core::time::Date;
 use atlas_ui::{Color, Image, Pixels, Theme};
 
 use crate::hub::Page;
+use crate::markup::{Markup, Tool};
 use crate::render::Document;
+use crate::style::Style;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -211,6 +213,37 @@ impl Shared {
             f(&mut m.user);
         }
         self.resolve();
+        self.send(Cmd::Apply);
+    }
+
+    /// The next capture starts with the tool and the style of this one. What is a preference changes there, unless a policy
+    /// decides it.
+    pub fn remember(&self, m: &mut Markup) {
+        let (tool, was) = (format!("{:?}", m.tool), std::mem::replace(&mut m.shared, m.style));
+        let others = {
+            let x = self.get();
+            Style::new(&x.now, &x.state.marks)
+        };
+        let now = m.style.changed(was, others);
+        if now == others && self.get().state.last_tool == tool {
+            return;
+        }
+        let (color, line, effect) =
+            (|s: Style| s.color(Tool::Pen), |s: Style| s.size(Tool::Pen), |s: Style| s.size(Tool::Blur));
+        if color(now) != color(others) {
+            self.set("DefaultStrokeColor", |s| s.stroke_color = color(now).to_hex());
+        }
+        if line(now) != line(others) {
+            self.set("DefaultStrokeThickness", |s| s.stroke_thickness = line(now).into());
+        }
+        if effect(now) != effect(others) {
+            self.set("BlurStrength", |s| s.blur_strength = effect(now) as i32);
+        }
+        {
+            let mut x = self.edit();
+            x.state.last_tool = tool;
+            x.state.marks = now.marks();
+        }
         self.send(Cmd::Apply);
     }
 

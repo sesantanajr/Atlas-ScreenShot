@@ -13,14 +13,28 @@ pub struct State {
     /// Position of the main window, in pixels.
     pub window: Option<[i32; 4]>,
     pub maximized: bool,
-    /// The welcome page was shown.
+    /// The main window was opened once, and said how to begin.
     pub welcomed: bool,
     /// Version that ran last, to tell the person what changed after an update.
     pub version: String,
     pub last_tool: String,
+    pub marks: Marks,
     pub tray_promoted: bool,
     /// Version that was installed, did not open and was undone. It is not installed by itself again.
     pub broken_version: String,
+}
+
+/// How the marks of the last capture looked, for what is not a preference. What is missing starts like the preferences.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Marks {
+    pub marker_color: String,
+    pub bar_color: String,
+    pub marker_size: Option<f32>,
+    pub text_size: Option<f32>,
+    pub number_size: Option<f32>,
+    pub filled: bool,
+    pub text_filled: bool,
 }
 
 fn path() -> std::path::PathBuf {

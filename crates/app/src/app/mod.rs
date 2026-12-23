@@ -215,8 +215,8 @@ pub fn run(start: Start) -> i32 {
 
     let installed = install::kind();
     // Settings without this file were written by a version that did not have it.
-    if remembered.version.is_empty() && !first_run {
-        remembered.version = ONE.into();
+    if remembered.version.is_empty() {
+        remembered.version = if first_run { VERSION } else { ONE }.into();
     }
     let model = Model {
         user,
@@ -460,13 +460,7 @@ impl App {
             }),
             // The start with Windows only opens the window for whoever prefers it.
             None if start.background && !(start.at_logon && !s.start_minimized_in_tray) => {}
-            None => {
-                self.open_hub(None);
-                if first_run && !s.primary_print_hotkey.is_empty() {
-                    let key = hub::spoken(&s.primary_print_hotkey);
-                    self.tell_hub(tf(T::FirstRun, &[("key", &key)]), true);
-                }
-            }
+            None => self.open_hub(None),
         }
     }
 
@@ -1069,11 +1063,20 @@ impl App {
             self.hub_hidden.set(false);
             return w.bring_to_front();
         }
+        // The setup opens the program beside the clock, so the first window may come much later than the first start.
         let (place, maximized, news) = {
             let mut m = self.shared.edit();
             m.system_dark = system_dark();
             let old = std::mem::replace(&mut m.state.version, VERSION.into());
-            (m.state.window, m.state.maximized, (!old.is_empty() && old != VERSION).then_some(old))
+            let known = std::mem::replace(&mut m.state.welcomed, true);
+            let key = hub::spoken(&m.now.primary_print_hotkey);
+            let news = match old.as_str() {
+                ONE => Some(t(T::FromOne).into()),
+                VERSION if known || key.is_empty() => None,
+                VERSION => Some(tf(T::FirstRun, &[("key", &key)])),
+                _ => Some(tf(T::Updated, &[("v", VERSION)])),
+            };
+            (m.state.window, m.state.maximized, news)
         };
         let mut view = Hub::new(self.shared.clone());
         view.page = page.unwrap_or_default();
@@ -1100,8 +1103,7 @@ impl App {
                 w.on_closed(self.sweeper());
                 self.hub.replace(Some(w));
                 self.save_soon();
-                if let Some(old) = news {
-                    let s = if old == ONE { t(T::FromOne).into() } else { tf(T::Updated, &[("v", VERSION)]) };
+                if let Some(s) = news {
                     self.tell_hub(s, true);
                 }
             }

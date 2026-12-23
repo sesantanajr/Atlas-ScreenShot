@@ -5,13 +5,15 @@ mod common;
 
 use atlas_app::card::{self, Card, Content};
 use atlas_app::countdown::{self, Countdown};
-use atlas_app::editor::Editor;
+use atlas_app::editor::{self, Editor};
 use atlas_app::flyout::Flyout;
 use atlas_app::hub::{self, Hub, Page, Tab};
+use atlas_app::markup::Tool;
 use atlas_app::model::*;
 use atlas_app::overlay::{self, Overlay, Purpose};
 use atlas_app::pin::Pin;
 use atlas_app::render::Cut;
+use atlas_app::tools::Edit;
 use atlas_core::settings::*;
 use atlas_ui::headless::Stage;
 use atlas_ui::*;
@@ -98,11 +100,21 @@ fn nothing_is_cut_in_any_language() {
         s.drag(pt(200.0, 150.0), pt(900.0, 520.0), Mods::default());
         keep(&format!("idioma-{tag}-sobreposicao"), &s.settle());
         check(l, "overlay".into(), s.ui.misfits());
+        for tool in Tool::ALL {
+            s.send(overlay::Msg::Edit(Edit::Tool(tool)));
+            keep(&format!("idioma-{tag}-sobreposicao-{tool:?}"), &s.settle());
+            check(l, format!("overlay {tool:?}"), s.ui.misfits());
+        }
 
         let doc = overlay::cut_out(&d, rect(330.0, 370.0, 826.0, 430.0), &Cut::Rect);
         let mut s = Stage::new(&g, Editor::new(shared.clone(), 1, doc.clone(), false), size(1100.0, 720.0), 1.0);
         keep(&format!("idioma-{tag}-editor"), &s.settle());
         check(l, "editor".into(), s.ui.misfits());
+        for tool in Tool::ALL {
+            s.send(editor::Msg::Edit(Edit::Tool(tool)));
+            s.settle();
+            check(l, format!("editor {tool:?}"), s.ui.misfits());
+        }
 
         let v = Pin::new(shared.clone(), doc.image, 1.25, size(1536.0, 820.0));
         let z = v.window_size();

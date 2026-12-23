@@ -25,6 +25,7 @@ pub mod render;
 pub mod screen;
 pub mod session;
 pub mod strings;
+pub mod style;
 pub mod tasks;
 pub mod tools;
 pub mod tray;

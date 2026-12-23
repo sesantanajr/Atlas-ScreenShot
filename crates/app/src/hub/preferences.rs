@@ -5,6 +5,7 @@ use atlas_core::settings::*;
 
 use super::capture::MODES;
 use super::*;
+use crate::markup::Tool;
 
 pub const ACCENTS: [&str; 9] =
     ["#4F6BF6", "#06B6D4", "#10B981", "#8B5CF6", "#F43F5E", "#D99B26", "#F97316", "#6366F1", "#64748B"];
@@ -230,6 +231,12 @@ fn files(cx: &Cx) -> Vec<Node<Msg>> {
     ]
 }
 
+/// The capture changes this size too, so the limits are the ones that it has there.
+fn in_capture(tool: Tool, now: f32) -> (f32, f32, f32, f32) {
+    let (min, max, step) = tool.sizes().unwrap();
+    (now, min, max, step)
+}
+
 fn markup(cx: &Cx) -> Vec<Node<Msg>> {
     let (th, s) = (cx.t, cx.s());
     let colors = row().gap(2.0).children(STROKES.iter().map(|c| {
@@ -285,10 +292,10 @@ fn markup(cx: &Cx) -> Vec<Node<Msg>> {
             "",
             vec![
                 cx.row("DefaultStrokeColor", Icon::Pencil, T::StrokeColor, t(T::StrokeColorText), colors),
-                cx.row("DefaultStrokeThickness", Icon::Slash, T::StrokeWidth, "", {
+                cx.row("DefaultStrokeThickness", Icon::Slash, T::StrokeWidth, t(T::StrokeWidthText), {
                     let w = s.stroke_thickness;
                     let label = if w.fract() == 0.0 { format!("{w:.0} px") } else { format!("{w:.1} px") };
-                    number(cx, "DefaultStrokeThickness", (w as f32, 1.0, 12.0, 0.5), label, |s, v| {
+                    number(cx, "DefaultStrokeThickness", in_capture(Tool::Line, w as f32), label, |s, v| {
                         s.stroke_thickness = v as f64
                     })
                 }),
@@ -311,7 +318,7 @@ fn markup(cx: &Cx) -> Vec<Node<Msg>> {
                     number(
                         cx,
                         "BlurStrength",
-                        (s.blur_strength as f32, 4.0, 28.0, 1.0),
+                        in_capture(Tool::Blur, s.blur_strength as f32),
                         s.blur_strength.to_string(),
                         |s, v| s.blur_strength = v as i32,
                     )

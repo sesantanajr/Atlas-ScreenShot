@@ -20,7 +20,10 @@ struct Bench {
 }
 
 fn bench(g: &Rc<Gfx>, cut: Cut, f: impl FnOnce(&mut Model)) -> Bench {
-    let shared = model(f);
+    bench_with(g, model(f), cut)
+}
+
+fn bench_with(g: &Rc<Gfx>, shared: Shared, cut: Cut) -> Bench {
     let doc: Document = overlay::cut_out(&desktop(g, false), rect(330.0, 370.0, 826.0, 430.0), &cut);
     let mut s = Stage::new(g, Editor::new(shared.clone(), 7, doc, false), size(1240.0, 800.0), 1.0);
     s.settle();
@@ -166,6 +169,18 @@ fn every_tool_shows_on_the_screen_what_goes_to_the_file() {
 }
 
 #[test]
+fn what_hides_says_how_until_it_is_used() {
+    let g = software();
+    let mut b = bench(&g, Cut::Rect, |_| ());
+    let hint = "Arraste sobre o que quer esconder";
+    b.s.key(Tool::Pixelate.info().2 as u16, Mods::NONE);
+    assert!(b.s.find(hint).is_some());
+    keep("studio-dica", &b.s.settle());
+    b.drag((200.0, 150.0), (400.0, 250.0));
+    assert!(b.s.find(hint).is_none());
+}
+
+#[test]
 fn a_crop_keeps_the_style_in_hand() {
     let g = software();
     let mut b = bench(&g, Cut::Rect, |_| ());
@@ -176,6 +191,31 @@ fn a_crop_keeps_the_style_in_hand() {
     b.s.key(vk::RETURN, Mods::NONE);
     let m = b.s.view.markup.borrow();
     assert_eq!((m.tool, m.current_width()), (Tool::Pixelate, 25.0));
+}
+
+/// An editor may stay open for hours, and the preferences may change meanwhile in another window.
+#[test]
+fn only_the_look_that_changed_here_is_remembered() {
+    let g = software();
+    let mut b = bench(&g, Cut::Rect, |_| ());
+    let (blue, green) = (Color::rgb(0x3B82F6), Color::rgb(0x22C55E));
+    b.s.send(Msg::Edit(Edit::Tool(Tool::Marker)));
+    b.s.send(Msg::Edit(Edit::Color(green)));
+    b.shared.set("DefaultStrokeColor", |s| s.stroke_color = blue.to_hex());
+    b.s.key(b'C' as u16, Mods::CTRL);
+    assert!(!b.s.closed, "what was copied is already remembered");
+    let next = |b: &Bench| {
+        let e = bench_with(&g, b.shared.clone(), Cut::Rect);
+        let m = e.s.view.markup.borrow();
+        (m.tool, m.style.color(Tool::Marker).to_hex(), m.style.color(Tool::Arrow).to_hex(), m.style.size(Tool::Text))
+    };
+    assert_eq!(next(&b), (Tool::Marker, green.to_hex(), blue.to_hex(), 3.0));
+
+    b.s.send(Msg::Edit(Edit::Tool(Tool::Text)));
+    b.s.send(Msg::Edit(Edit::Width(9.0)));
+    b.s.event(Event::Close);
+    assert!(b.s.closed);
+    assert_eq!(next(&b), (Tool::Text, green.to_hex(), blue.to_hex(), 9.0));
 }
 
 #[test]

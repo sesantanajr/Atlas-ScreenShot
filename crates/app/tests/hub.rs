@@ -3,7 +3,8 @@
 
 mod common;
 
-use atlas_app::hub::{self, Hub};
+use atlas_app::hub::{self, Hub, Page, Tab};
+use atlas_app::markup::Tool;
 use atlas_core::policy::Policies;
 use atlas_core::reg::Value;
 use atlas_core::settings::*;
@@ -18,6 +19,23 @@ fn language(s: &mut Stage<Hub>) -> Accessible {
     let found = all.next().cloned().unwrap_or_else(|| panic!("no selector of the language in {:?}", s.labels()));
     assert!(all.next().is_none());
     found
+}
+
+/// The capture changes these two preferences, so both places have the same limits.
+#[test]
+fn a_size_used_in_a_capture_fits_in_the_preferences() {
+    let g = software();
+    let limits = [Tool::Arrow, Tool::Pixelate].map(|t| t.sizes().unwrap());
+    let shared = model(|m| (m.user.stroke_thickness, m.user.blur_strength) = (limits[0].1.into(), limits[1].1 as i32));
+    let mut s = Stage::new(&g, Hub::new(shared), hub::MIN_SIZE, 1.0);
+    s.view.page = Page::Preferences;
+    s.view.tab = Tab::Markup;
+    s.event(Event::Resized);
+    s.settle();
+    let shown: Vec<_> = s.ui.accessible().iter().filter_map(|a| a.range).collect();
+    for (min, max, _) in limits {
+        assert!(shown.contains(&(max, min, max)), "{max} from {min} to {max} in {shown:?}");
+    }
 }
 
 #[test]

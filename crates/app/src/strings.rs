@@ -216,13 +216,14 @@ strings! {
     FormatText: "PNG abre em qualquer lugar. WebP também não perde qualidade e ocupa menos. JPEG é o menor, com perda.", "PNG se abre en cualquier lugar. WebP tampoco pierde calidad y ocupa menos. JPEG es el más pequeño, con pérdida.", "PNG opens anywhere. WebP is also lossless and smaller. JPEG is the smallest, with some loss.";
     Quality: "Qualidade", "Calidad", "Quality";
     QualityText: "Vale para o formato JPEG.", "Se aplica al formato JPEG.", "Applies to the JPEG format.";
-    StrokeColor: "Cor inicial", "Color inicial", "Starting color";
-    StrokeColorText: "Setas, formas, texto e passos começam com ela.", "Flechas, formas, texto y pasos comienzan con él.", "Arrows, shapes, text and steps start with it.";
-    StrokeWidth: "Espessura inicial", "Grosor inicial", "Starting thickness";
+    StrokeColor: "Cor das anotações", "Color de las anotaciones", "Annotation color";
+    StrokeColorText: "Setas, formas, textos e números. A última cor que você usar fica guardada aqui.", "Flechas, formas, textos y números. El último color que use queda guardado aquí.", "Arrows, shapes, texts and numbers. The last color you use is kept here.";
+    StrokeWidth: "Espessura das linhas", "Grosor de las líneas", "Line thickness";
+    StrokeWidthText: "Setas, formas e caneta. A última que você usar também fica guardada.", "Flechas, formas y lápiz. El último que use también queda guardado.", "Arrows, shapes and pen. The last one you use is also kept.";
     StepStart: "Primeiro número dos passos", "Primer número de los pasos", "First step number";
     StepStartText: "Útil para continuar um tutorial de outra captura.", "Útil para continuar un tutorial de otra captura.", "Handy to continue a tutorial from another capture.";
-    BlurStrength: "Força do desfoque", "Intensidad del desenfoque", "Blur strength";
-    BlurStrengthText: "Para esconder dados sigilosos, prefira a tarja: o desfoque pode ser revertido.", "Para ocultar datos sensibles, prefiera la franja: el desenfoque puede revertirse.", "To hide sensitive data prefer the redaction bar: blur can be reversed.";
+    BlurStrength: "Intensidade dos efeitos", "Intensidad de los efectos", "Effect strength";
+    BlurStrengthText: "Desfocar e pixelar. Para dados sigilosos prefira a tarja, que não pode ser revertida.", "Desenfocar y pixelar. Para datos sensibles prefiera la franja, que no se puede revertir.", "Blur and pixelate. For sensitive data prefer the redaction bar, which cannot be reversed.";
     DimStrength: "Escurecimento do foco", "Oscurecimiento del foco", "Spotlight dimming";
     FrameDefault: "Moldura de apresentação", "Marco de presentación", "Presentation frame";
     FrameDefaultText: "Aplica fundo, margem e sombra a cada nova captura no editor.", "Aplica fondo, margen y sombra a cada nueva captura en el editor.", "Adds a background, margin and shadow to each new capture in the editor.";
@@ -360,6 +361,8 @@ strings! {
     MoreColors: "Pegar cor da tela", "Tomar color de la pantalla", "Pick a color from the screen";
     Thickness: "Espessura", "Grosor", "Thickness";
     Strength: "Intensidade", "Intensidad", "Strength";
+    DragToHide: "Arraste sobre o que quer esconder", "Arrastre sobre lo que quiere ocultar", "Drag over what you want to hide";
+    DragToHighlight: "Arraste sobre o que quer destacar", "Arrastre sobre lo que quiere destacar", "Drag over what you want to highlight";
     Thin: "Fina", "Fina", "Thin";
     Medium: "Média", "Media", "Medium";
     Thick: "Grossa", "Gruesa", "Thick";
@@ -417,6 +420,7 @@ strings! {
     DiscardText: "As anotações desta imagem ainda não foram copiadas nem salvas.", "Las anotaciones de esta imagen aún no se copiaron ni guardaron.", "The markup on this picture has not been copied or saved yet.";
     DiscardClose: "Fechar", "Cerrar", "Close";
     CopyClose: "Copiar e fechar", "Copiar y cerrar", "Copy and close";
+    EscAgain: "Mais uma vez para descartar as anotações", "Una vez más para descartar las anotaciones", "Once more to discard the markup";
 
     // Results
     Copied: "Copiado", "Copiado", "Copied";

@@ -9,10 +9,12 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
 use atlas_core::settings::Settings;
+use atlas_core::state::State;
 use atlas_ui::edit::{Move, TextEdit};
 use atlas_ui::*;
 
 use crate::strings::T;
+use crate::style::Style;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Tool {
@@ -300,11 +302,9 @@ pub struct Markup {
     undo: Vec<Vec<Item>>,
     redo: Vec<Vec<Item>>,
     pub tool: Tool,
-    pub color: Color,
-    pub width: f32,
-    /// The size of the effects is not the one of the lines.
-    pub strength: f32,
-    pub filled: bool,
+    pub style: Style,
+    /// The style that the others already know: only what changed since then is remembered.
+    pub shared: Style,
     pub first_step: u32,
     pub look: Look,
     pub selected: Option<u32>,
@@ -327,10 +327,8 @@ impl Markup {
             undo: Vec::new(),
             redo: Vec::new(),
             tool: Tool::Select,
-            color: Color::rgb(0xEF4444),
-            width: 3.0,
-            strength: 14.0,
-            filled: false,
+            style: Style::default(),
+            shared: Style::default(),
             first_step: 1,
             look,
             selected: None,
@@ -343,16 +341,15 @@ impl Markup {
         }
     }
 
-    /// Starts with the style of the preferences and the tool used last time.
-    pub fn from_settings(s: &Settings, last_tool: &str, unit: f32) -> Markup {
-        let new = Markup::new(Look::of(s, unit));
+    /// Starts with the tool and the style that were used last time.
+    pub fn from_settings(s: &Settings, last: &State, unit: f32) -> Markup {
+        let style = Style::new(s, &last.marks);
         Markup {
-            tool: Tool::from_name(last_tool).unwrap_or(Tool::Select),
-            color: Color::parse_hex(&s.stroke_color).unwrap_or(new.color),
-            width: s.stroke_thickness as f32,
-            strength: s.blur_strength as f32,
+            tool: Tool::from_name(&last.last_tool).unwrap_or(Tool::Select),
+            style,
+            shared: style,
             first_step: s.default_step_start_number.max(1) as u32,
-            ..new
+            ..Markup::new(Look::of(s, unit))
         }
     }
 
@@ -360,10 +357,8 @@ impl Markup {
     pub fn continued(&self, items: Vec<Item>) -> Markup {
         let mut m = Markup {
             tool: self.tool,
-            color: self.color,
-            width: self.width,
-            strength: self.strength,
-            filled: self.filled,
+            style: self.style,
+            shared: self.shared,
             first_step: self.first_step,
             ..Markup::new(self.look)
         };
@@ -468,21 +463,19 @@ impl Markup {
     // ---- Style ---------------------------------------------------------------------------------------------------
 
     pub fn current_color(&self) -> Color {
-        self.selected_item().filter(|i| i.shape.tool().has_color()).map_or(self.color, |i| i.color)
+        let next = self.style.color(self.context());
+        self.selected_item().filter(|i| i.shape.tool().has_color()).map_or(next, |i| i.color)
     }
 
     /// Thickness or strength, whatever the current tool has.
     pub fn current_width(&self) -> f32 {
-        let next = self.next_width(self.context());
+        let next = self.style.size(self.context());
         self.selected_item().filter(|i| i.shape.tool().has_width()).map_or(next, |i| i.width)
     }
 
-    fn next_width(&self, t: Tool) -> f32 {
-        if t.is_effect() { self.strength } else { self.width }
-    }
-
     pub fn current_fill(&self) -> bool {
-        self.selected_item().filter(|i| i.shape.tool().has_fill()).map_or(self.filled, |i| i.filled)
+        let next = self.style.fill(self.context());
+        self.selected_item().filter(|i| i.shape.tool().has_fill()).map_or(next, |i| i.filled)
     }
 
     fn restyle(&mut self, kind: u8, f: impl Fn(&mut Item)) {
@@ -500,7 +493,7 @@ impl Markup {
     }
 
     pub fn set_color(&mut self, c: Color) {
-        self.color = c;
+        *self.style.color_mut(self.context()) = c;
         self.restyle(0, |i| {
             if i.shape.tool().has_color() {
                 i.color = c;
@@ -518,11 +511,7 @@ impl Markup {
     }
 
     pub fn set_width(&mut self, w: f32) {
-        if self.context().is_effect() {
-            self.strength = w;
-        } else {
-            self.width = w;
-        }
+        *self.style.size_mut(self.context()) = w;
         self.restyle(1, |i| {
             if i.shape.tool().has_width() {
                 i.width = w;
@@ -531,7 +520,7 @@ impl Markup {
     }
 
     pub fn set_fill(&mut self, f: bool) {
-        self.filled = f;
+        *self.style.fill_mut(self.context()) = f;
         self.restyle(2, |i| {
             if i.shape.tool().has_fill() {
                 i.filled = f;
@@ -793,15 +782,19 @@ impl Markup {
             Tool::Spot => Shape::Spot(empty),
             Tool::Step => Shape::Step(p, self.next_step()),
             Tool::Text => {
-                let half = (11.0 + 2.6 * self.width) * self.look.unit * 0.66;
+                let half = (11.0 + 2.6 * self.style.size(Tool::Text)) * self.look.unit * 0.66;
                 Shape::Text(p.offset(0.0, -half), String::new())
             }
         };
         let before = self.items.clone();
         let id = self.take_id();
         let orig = shape.clone();
-        let width = self.next_width(self.tool);
-        self.items.push(Item { id, shape, color: self.color, width, filled: self.filled });
+        let (color, width) = (self.style.color(self.tool), self.style.size(self.tool));
+        let item = Item { id, shape, color, width, filled: self.style.fill(self.tool) };
+        // A spotlight darkens the picture, and not what was drawn over it.
+        let under = |i: &Item| i.shape.tool().is_effect() || i.shape.tool() == Tool::Spot;
+        let first_drawn = self.items.iter().position(|i| !under(i)).filter(|_| self.tool == Tool::Spot);
+        self.items.insert(first_drawn.unwrap_or(self.items.len()), item);
         self.selected = Some(id);
         match self.tool {
             Tool::Text => {
@@ -1315,8 +1308,8 @@ impl Markup {
 
     /// The next number, seen through, where a click would put it.
     pub fn paint_next(&self, p: &mut Painter<'_>, at: Point) {
-        let u = self.look.unit;
-        p.group(0.55, |p| paint_step(p, at, self.next_step(), step_radius(self.width) * u, self.color, 1.0, u));
+        let (u, c, w) = (self.look.unit, self.style.color(Tool::Step), self.style.size(Tool::Step));
+        p.group(0.55, |p| paint_step(p, at, self.next_step(), step_radius(w) * u, c, 1.0, u));
     }
 
     /// Outline and handles of the selected object. `d` is the size of a DIP in pixels of the picture.
@@ -1644,10 +1637,32 @@ mod tests {
         assert_eq!(m.items.len(), 1);
     }
 
+    /// Whoever points at something with an arrow and then lights the place still wants to see the arrow.
+    #[test]
+    fn a_spotlight_goes_under_what_is_already_drawn() {
+        let mut m = new(Tool::Blur);
+        for (i, tool) in [Tool::Blur, Tool::Arrow, Tool::Spot, Tool::Text, Tool::Spot].into_iter().enumerate() {
+            let x = i as f32 * 200.0;
+            m.choose(tool);
+            if tool == Tool::Text {
+                click(&mut m, x, 50.0);
+                m.typed("here");
+                m.finish_text();
+            } else {
+                drag(&mut m, (x, 10.0), (x + 100.0, 90.0), Mods::NONE);
+                assert_eq!(m.selected_item().unwrap().shape.tool(), tool);
+            }
+        }
+        let order = |m: &Markup| m.items.iter().map(|i| i.shape.tool()).collect::<Vec<_>>();
+        assert_eq!(order(&m), [Tool::Blur, Tool::Spot, Tool::Spot, Tool::Arrow, Tool::Text]);
+        m.undo();
+        assert_eq!(order(&m), [Tool::Blur, Tool::Spot, Tool::Arrow, Tool::Text]);
+    }
+
     #[test]
     fn an_effect_has_its_own_strength() {
         let mut m = new(Tool::Pixelate);
-        m.strength = 12.0;
+        m.set_width(12.0);
         drag(&mut m, (10.0, 10.0), (110.0, 90.0), Mods::NONE);
         assert_eq!((m.current_width(), m.items[0].width), (12.0, 12.0));
         m.set_width(20.0);
@@ -1663,18 +1678,19 @@ mod tests {
     #[test]
     fn the_wheel_stays_inside_the_limits_of_the_tool() {
         let mut m = new(Tool::Line);
+        let sizes = |m: &Markup| (m.style.size(Tool::Line), m.style.size(Tool::Pixelate));
         m.grow(-9.0);
-        assert_eq!(m.width, 1.0);
+        assert_eq!(sizes(&m), (1.0, 14.0));
         m.grow(40.0);
-        assert_eq!(m.width, 18.0);
+        assert_eq!(sizes(&m), (18.0, 14.0));
         m.choose(Tool::Pixelate);
         m.grow(-40.0);
-        assert_eq!((m.strength, m.width), (4.0, 18.0));
+        assert_eq!(sizes(&m), (18.0, 4.0));
         m.grow(40.0);
-        assert_eq!(m.strength, 28.0);
+        assert_eq!(sizes(&m), (18.0, 28.0));
         m.choose(Tool::Redact);
         m.grow(-1.0);
-        assert_eq!((m.strength, m.width), (28.0, 18.0), "nothing to change in a bar");
+        assert_eq!(sizes(&m), (18.0, 28.0), "nothing to change in a bar");
     }
 
     #[test]

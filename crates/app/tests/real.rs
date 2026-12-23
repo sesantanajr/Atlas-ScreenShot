@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use atlas_app::instance;
 use real::*;
+use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -67,6 +68,73 @@ fn opens_captures_and_closes() {
     assert!(!instance::Primary::is_running());
     let saved = std::fs::read_to_string(lab.folder.join("state.json")).unwrap();
     assert!(saved.contains(&format!("\"version\": \"{}\"", env!("CARGO_PKG_VERSION"))), "{saved}");
+}
+
+/// The whole way, as a person does it: chooses each tool, drags over the picture, sees the mark at once and gets a file
+/// with everything that was on the screen.
+#[test]
+fn every_tool_marks_the_screen_and_the_file() {
+    use atlas_app::markup::Tool;
+    use atlas_ui::Pixels;
+    let _only = alone();
+    let lab = Lab::new("ferramentas");
+    let out = lab.folder.join("capturas");
+    let choices = serde_json::json!({
+        "Language": "pt-BR", "EnableAutoUpdate": false, "AutoUpdateMode": "Off", "PostCaptureWorkflow": "Annotate",
+        "AutoCopyToClipboard": false, "AutoSaveCaptures": true, "SaveFolder": out,
+    });
+    std::fs::write(lab.folder.join("settings.json"), choices.to_string()).unwrap();
+    let app = lab.start(&exe(), "--capture region");
+    let overlay = lab.wait_window("Overlay");
+    std::thread::sleep(Duration::from_millis(300));
+    // One place for each tool, in the selection that goes from (100, 100) to (1300, 900).
+    let (left, top, w, h) = (100, 100, 1200, 800);
+    drag(overlay, (left, top), (left + w - 1, top + h - 1));
+    let place = |i: usize| (left + 40 + (i as i32 % 4) * 290, top + 40 + (i as i32 / 4) * 190);
+    let part = |px: &Pixels, (x, y): (i32, i32)| px.crop(x - 10, y - 10, 260, 150).data;
+    let changed = |a: &[u8], b: &[u8]| a.chunks(4).zip(b.chunks(4)).filter(|(p, q)| p != q).count();
+    std::thread::sleep(Duration::from_millis(500));
+    let tools: Vec<Tool> = Tool::ALL.into_iter().filter(|t| *t != Tool::Select).collect();
+    for (i, tool) in tools.iter().enumerate() {
+        let at = place(i);
+        // The buttons beside the previous mark go away.
+        key(overlay, tool.info().2 as u16);
+        std::thread::sleep(Duration::from_millis(100));
+        let before = part(&picture(overlay), at);
+        let end = if matches!(tool, Tool::Step | Tool::Text) { at } else { (at.0 + 220, at.1 + 110) };
+        drag(overlay, at, end);
+        if *tool == Tool::Text {
+            for c in "Atlas".encode_utf16() {
+                unsafe { PostMessageW(Some(overlay), WM_CHAR, WPARAM(c as usize), LPARAM(1)).unwrap() };
+            }
+            // Until then, the letters belong to the text.
+            key(overlay, 0x1B);
+        }
+        wait(&format!("the mark of {tool:?}"), || (changed(&before, &part(&picture(overlay), at)) > 200).then_some(()));
+    }
+    // Nothing selected, nothing under the pointer: what is left is what goes to the file.
+    key(overlay, Tool::Select.info().2 as u16);
+    mouse(overlay, WM_MOUSEMOVE, 1500, 60, 0);
+    std::thread::sleep(Duration::from_millis(700));
+    let screen = picture(overlay);
+    keep("real-ferramentas", &screen);
+    press(&lab, overlay, "Fixar na tela  (Ctrl+P)");
+    lab.wait_no_window("Overlay");
+    let file = wait("the file", || {
+        let f = std::fs::read_dir(&out).ok()?.next()?.ok()?.path();
+        atlas_ui::gfx::init_com();
+        atlas_ui::gfx::decode_image_file(&f).ok()
+    });
+    keep("real-ferramentas-arquivo", &file);
+    assert_eq!((file.w, file.h), (w as u32, h as u32));
+    for (i, tool) in tools.iter().enumerate() {
+        let (x, y) = place(i);
+        let (a, b) = (part(&screen, (x, y)), part(&file, (x - left, y - top)));
+        let far = a.chunks(4).zip(b.chunks(4)).filter(|(p, q)| (0..3).any(|c| p[c].abs_diff(q[c]) > 40)).count();
+        assert!(far < 60, "{tool:?}: {far} pixels of the file are not like the screen");
+    }
+    assert_eq!(lab.start(&exe(), "--quit").ends(SOON), Some(0));
+    assert_eq!(app.ends(SOON), Some(0));
 }
 
 /// A portable copy is often opened in the folder of downloads, where a web page can leave a file with the name of a
@@ -213,11 +281,6 @@ fn looks_right_on_the_desktop() {
     use windows::Win32::Foundation::*;
     let _only = alone();
     atlas_ui::gfx::init_com();
-    unsafe {
-        use windows::Win32::UI::HiDpi::*;
-        // Pixels, not the coordinates that Windows invents for old programs.
-        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    }
     for (theme, name) in [("Light", "real-claro"), ("Dark", "real-escuro")] {
         let lab = Lab::new(name);
         let s = format!(r#"{{"ThemeMode":"{theme}","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}}"#);
@@ -290,8 +353,6 @@ fn copies_the_screen() {
     }
 }
 
-/// The setup calls it with the language that was chosen there. Whether the program is open or not, only the language
-/// changes.
 /// What `settings.json` has in this key.
 fn saved(lab: &Lab, key: &str) -> Option<serde_json::Value> {
     let text = std::fs::read_to_string(lab.folder.join("settings.json")).ok()?;
@@ -395,6 +456,7 @@ fn a_choice_made_while_a_copy_opens_is_not_lost() {
     }
 }
 
+/// The setup calls it with what was chosen there. Whether the program is open or not, only that changes.
 #[test]
 fn the_command_line_changes_what_the_setup_asks() {
     let _only = alone();
@@ -437,6 +499,40 @@ fn the_command_line_changes_what_the_setup_asks() {
     assert_eq!(saved("Language"), Some("es-ES".into()));
     let state = std::fs::read_to_string(lab.folder.join("state.json")).unwrap();
     assert!(state.contains(atlas_app::model::VERSION), "{state}");
+}
+
+/// The setup opens the program beside the clock. The window comes with the last page of the setup, or days later.
+#[test]
+fn the_first_window_says_how_to_begin() {
+    use atlas_app::strings::{T, t};
+    let _only = alone();
+    let lab = Lab::new("primeira");
+    let said = |text: &str, s: T| text.contains(t(s).split('{').next().unwrap());
+    let ready = || wait("the program to be ready", || instance::Primary::is_running().then_some(()));
+
+    let first = lab.start(&exe(), "--background");
+    ready();
+    assert_eq!(lab.start(&exe(), "--quit").ends(SOON), Some(0));
+    assert_eq!(first.ends(SOON), Some(0));
+
+    let second = lab.start(&exe(), "--background");
+    ready();
+    assert_eq!(lab.start(&exe(), "").ends(SOON), Some(0));
+    let text = wait("the tip", || {
+        let text = words(&lab, lab.window("Window")?);
+        said(&text, T::FirstRun).then_some(text)
+    });
+    assert!(!said(&text, T::FromOne), "nobody had a version 1 here: {text}");
+    assert_eq!(lab.start(&exe(), "--quit").ends(SOON), Some(0));
+    assert_eq!(second.ends(SOON), Some(0));
+
+    let third = lab.start(&exe(), "");
+    let hub = lab.wait_window("Window");
+    std::thread::sleep(Duration::from_millis(500));
+    let text = words(&lab, hub);
+    assert!(text.lines().count() > 10 && !said(&text, T::FirstRun), "once is enough: {text}");
+    assert_eq!(lab.start(&exe(), "--quit").ends(SOON), Some(0));
+    assert_eq!(third.ends(SOON), Some(0));
 }
 
 #[test]
