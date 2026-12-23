@@ -69,6 +69,11 @@ function Wait-Setup([datetime]$since, [int]$minutes = 12) {
             Select-Object -First 1
     } while (-not $done -and (Get-Date) -lt $end)
     if (-not $done) { throw "No installation ended in $minutes minutes. Updater: $((Get-Updater) | Out-String)" }
+    # While Windows Installer works, the person is without the program. 1040 = it began.
+    $began = Get-WinEvent -FilterHashtable @{ LogName = "Application"; ProviderName = "MsiInstaller"; Id = 1040; StartTime = $since } |
+        Sort-Object TimeCreated | Select-Object -First 1
+    $seconds = [int]($done.TimeCreated - $began.TimeCreated).TotalSeconds
+    Assert ($seconds -le 60) "Windows Installer did not need more than a minute ($seconds s)"
     # The last steps of the program that started it.
     Start-Sleep -Seconds 5
     $done.Message -replace "\s+", " "
@@ -224,6 +229,10 @@ function Assert-Settled([string]$version) {
 function Remove-Everything {
     & "$Repository\packaging\intune\Uninstall-AtlasScreenShot.ps1" -LogPath (Join-Path $Logs "uninstall.log")
     Assert ($LASTEXITCODE -eq 0) "it can be removed"
+    Assert-Removed
+}
+
+function Assert-Removed {
     Assert (-not (Get-Installed) -and -not (Test-Path $Exe)) "nothing is installed"
     Assert (-not (Get-Process AtlasScreenShot -ErrorAction SilentlyContinue)) "nothing stayed open"
     Assert (-not (Get-ScheduledTask -TaskPath $Tasks -ErrorAction SilentlyContinue)) "no task stayed behind"

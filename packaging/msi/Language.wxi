@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- First page: one click on a language chooses it and goes on. There is one page for each language, because $(First) has
+     to be the first button, the one that already has the focus and that Enter presses. -->
+<Include xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Dialog Id="Language$(First)Dlg" Width="400" Height="280" Title="$(Title)">
+    <Control Id="$(First)" Type="PushButton" X="156" Y="120" Width="228" Height="24" Text="[$(First)_Name]">
+      <Publish Property="Lang" Value="$(First)" Order="1" />
+      <Publish Property="DEFAULTLANG" Value="[$(First)_Tag]" Order="2" />
+      <Publish Property="LanguageChosen" Value="1" Order="3" />
+      <Publish Event="NewDialog" Value="OptionsDlg" Order="4" />
+    </Control>
+    <Control Id="$(Second)" Type="PushButton" X="156" Y="150" Width="228" Height="24" Text="[$(Second)_Name]">
+      <Publish Property="Lang" Value="$(Second)" Order="1" />
+      <Publish Property="DEFAULTLANG" Value="[$(Second)_Tag]" Order="2" />
+      <Publish Property="LanguageChosen" Value="1" Order="3" />
+      <Publish Event="NewDialog" Value="OptionsDlg" Order="4" />
+    </Control>
+    <Control Id="$(Third)" Type="PushButton" X="156" Y="180" Width="228" Height="24" Text="[$(Third)_Name]">
+      <Publish Property="Lang" Value="$(Third)" Order="1" />
+      <Publish Property="DEFAULTLANG" Value="[$(Third)_Tag]" Order="2" />
+      <Publish Property="LanguageChosen" Value="1" Order="3" />
+      <Publish Event="NewDialog" Value="OptionsDlg" Order="4" />
+    </Control>
+    <Control Id="Cancel" Type="PushButton" X="318" Y="250" Width="66" Height="18" Cancel="yes" Text="[[Lang]_Cancel]">
+      <Publish Event="EndDialog" Value="Exit" />
+    </Control>
+    <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />
+    <Control Id="Title" Type="Text" X="156" Y="32" Width="228" Height="24" NoPrefix="yes" Text="{\Title}[[Lang]_LanguageTitle]" />
+    <Control Id="Text" Type="Text" X="156" Y="64" Width="228" Height="40" NoPrefix="yes" Text="[[Lang]_LanguageText]" />
+  </Dialog>
+  <?undef First?><?undef Second?><?undef Third?>
+</Include>

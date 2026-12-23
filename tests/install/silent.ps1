@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-    The new version updates itself in silence, open beside the clock and without anybody asking, and survives a package
-    that breaks halfway. Where nobody is signed in, somebody without administrator rights starts the updater.
+    A version 2.x updates itself in silence, open beside the clock and without anybody asking, and survives a package that
+    breaks halfway. Where nobody is signed in, somebody without administrator rights starts the updater.
 #>
 param(
     [Parameter(Mandatory)][string]$Release,
     [Parameter(Mandatory)][string]$Version,
-    # Folders with the next version: one that works and one that breaks at the end.
+    # Folders with the version that comes after it: one that works and one that breaks at the end.
     [Parameter(Mandatory)][string]$Next,
     [Parameter(Mandatory)][string]$Broken,
     [Parameter(Mandatory)][string]$NextVersion

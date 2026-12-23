@@ -10,11 +10,12 @@
 <?ifndef Version?>
   <?define Version = "2.0.0"?>
 <?endif?>
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
-     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Atlas ScreenShot"
            Manufacturer="Jornada 365"
            Version="$(Version)"
+           Language="1046"
+           Codepage="1252"
            UpgradeCode="8A365F40-7C91-4E2B-9A15-365A71A50001"
            Scope="perMachine"
            InstallerVersion="500"
@@ -25,7 +26,7 @@
     <!-- The previous version is removed inside the same transaction: if anything fails, Windows puts it back. -->
     <MajorUpgrade Schedule="afterInstallInitialize"
                   AllowSameVersionUpgrades="yes"
-                  DowngradeErrorMessage="Uma versão mais recente do Atlas ScreenShot já está instalada." />
+                  DowngradeErrorMessage="[[Lang]_Newer]" />
 
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
@@ -34,9 +35,6 @@
     <Property Id="ARPHELPLINK" Value="https://github.com/sesantanajr/Atlas-ScreenShot" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/sesantanajr/Atlas-ScreenShot" />
     <SetProperty Id="ARPINSTALLLOCATION" Value="[AtlasFolder]" After="CostFinalize" />
-
-    <!-- The program closes itself when it is asked to, so Windows does not have to look for it nor ask anybody. -->
-    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
 
     <!-- Options for msiexec and Intune. The names and the defaults are the ones of 1.x. They are written when a version
          is installed, not when it is repaired: see MachineDefaults. -->
@@ -68,13 +66,7 @@
     <!-- 0 leaves out the task that opens the program when somebody signs in and brings it back where a policy asks. -->
     <?define Name = GUARDIANTASK?><?define Registry = GuardianTask?><?define Default = 1?><?include Option.wxi?>
 
-    <!-- Pages of the wizard. With /qn or /passive they do not appear. -->
-    <WixVariable Id="WixUIBannerBmp" Value="packaging\msi\banner.bmp" />
-    <WixVariable Id="WixUIDialogBmp" Value="packaging\msi\dialog.bmp" />
-    <WixVariable Id="WixUILicenseRtf" Value="packaging\msi\License.rtf" />
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Abrir o Atlas ScreenShot agora" />
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
-    <ui:WixUI Id="WixUI_FeatureTree" />
+    <UIRef Id="Wizard" />
 
     <!-- Asks the version that is there, whatever it is, to close before Windows looks at the files in use. -->
     <CustomAction Id="AskToClose" Directory="AtlasFolder" Execute="immediate" Return="ignore"
@@ -108,13 +100,6 @@
         <Custom Action="FailAtTheEnd" Before="SetupFinish" Condition="NOT (REMOVE~=&quot;ALL&quot;)" />
       </InstallExecuteSequence>
     <?endif?>
-
-    <CustomAction Id="LaunchApplication" FileRef="AtlasScreenShotExe" ExeCommand="" Impersonate="yes" Return="asyncNoWait" />
-
-    <UI>
-      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication" Order="1"
-               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT (REMOVE~=&quot;ALL&quot;)" />
-    </UI>
 
     <!-- RemoveExistingProducts comes first, right after InstallInitialize: the rules of Windows Installer do not allow
          anything that writes to the script before it. -->

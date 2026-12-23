@@ -14,10 +14,6 @@ Windows 10 or 11, 64-bit, with:
   dotnet tool install --global wix --version 5.0.2
   ```
 
-  ```powershell
-  wix extension add --global WixToolset.UI.wixext/5.0.2
-  ```
-
 ## Everyday commands
 
 | To | Run |
@@ -29,6 +25,7 @@ Windows 10 or 11, 64-bit, with:
 | Check the links of the documentation | `node tools/check_docs.mjs` |
 | Make every file of a release, in `dist` | `pwsh packaging/build.ps1` |
 | Check the installer without installing it | `pwsh packaging/msi/check.ps1 -Msi dist/Atlas-ScreenShot-2.0.0-x64.msi -Version 2.0.0` |
+| Draw the pages of the installer | `pwsh packaging/msi/preview.ps1 -Msi dist/Atlas-ScreenShot-2.0.0-x64.msi -Out pages` |
 | Check that the 1.x versions accept the files | `pwsh tests/legacy/run.ps1 -Release dist` |
 
 To try the program without touching your own Atlas, set two variables first. It then ignores the installed copy, uses another data folder and does not register shortcuts or change Windows settings:
@@ -48,7 +45,7 @@ $env:ATLAS_SANDBOX = "1"; $env:ATLAS_SCREENSHOT_DATA = "$env:TEMP\atlas-dev"
 - Never rename what the 1.x versions depend on: the list is in [docs/MIGRACAO-1X-PARA-2X.md](docs/MIGRACAO-1X-PARA-2X.md#o-contrato).
 - `settings.json` belongs to 1.x and 2.x. Add options with a default; do not rename or remove any. What the program remembers by itself goes to `state.json`.
 - A policy never changes its name, its values or its meaning. New ones need the ADMX, the three ADML files and a line in [docs/GROUP-POLICY-ADMX.md](docs/GROUP-POLICY-ADMX.md). A test compares the first two with the code, and `check_docs.mjs` the third.
-- Every text goes in `crates/app/src/strings.rs` in the three languages. The compiler does not accept a missing one.
+- Every text goes in `crates/app/src/strings.rs` in the three languages. The compiler does not accept a missing one. The ones of the installer are in `packaging/msi/Texts.wxi`, and `check.ps1` finds what is missing or does not fit.
 - Nothing goes online except the search for updates, and nothing personal goes to the log.
 
 ## Send your change

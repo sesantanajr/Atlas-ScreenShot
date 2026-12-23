@@ -8,7 +8,7 @@ use atlas_ui::*;
 
 const HELP: &str = "\
 cargo xtask icon                    draws crates/app/assets/app.ico from the logo in the code
-cargo xtask wizard                  draws the pictures of the installer in packaging/msi
+cargo xtask wizard                  draws the picture of the installer, packaging/msi/art.jpg
 cargo xtask notices                 writes THIRD-PARTY-NOTICES.md: the licences of what is inside the program
 cargo xtask notices --check         fails when that file is out of date
 cargo xtask renumber <exe> <out> <version>
@@ -125,51 +125,57 @@ fn bitmap(px: &Pixels) -> Vec<u8> {
     b
 }
 
-/// Pictures of the pages of the installer, in the sizes that Windows Installer expects. Its texts are black, so the
-/// places where they go are white.
+/// Picture on the left of every page of the installer. Windows Installer stretches it to the scale of the screen, and
+/// shrinking looks better than enlarging: it is three times the size that it has at 100 %.
 fn wizard() -> Done {
+    const W: f32 = 136.0;
+    const H: f32 = 280.0;
+    const TIMES: f32 = 4.0;
     gfx::init_com();
     let g = Gfx::new(Driver::Software).map_err(|e| e.to_string())?;
-    let draw = |w: u32, h: u32, f: &mut dyn FnMut(&mut Painter)| {
-        Canvas::new(&g).and_then(|mut c| c.render(w, h, 1.0, Color::WHITE, |p| f(p))).map_err(|e| e.to_string())
-    };
-    let night =
-        Fill::Linear(pt(0.0, 0.0), pt(0.6, 1.0), vec![(0.0, Color::rgb(0x0E1015)), (1.0, Color::rgb(0x1C2350))]);
-    let text = |p: &mut Painter, s: &str, size: f32, weight: u16, y: f32, c: Color| {
-        let style = TextStyle { align: Align::Center, face: Face::Display, ..TextStyle::new(size, weight) };
-        p.text(s, &style, rect(0.0, y, 164.0, size * 1.6), c);
-    };
-    let page = draw(493, 312, &mut |p| {
-        p.fill_rect(rect(0.0, 0.0, 164.0, 312.0), night.clone());
-        let glow = vec![(0.0, Color::rgba(0x4F6BF6, 0.55)), (1.0, Color::rgba(0x4F6BF6, 0.0))];
-        p.fill_rect(rect(0.0, 0.0, 164.0, 312.0), Fill::Radial(pt(0.5, 0.3), 0.75, glow));
-        atlas_app::brand::paint(p, rect(46.0, 58.0, 72.0, 72.0));
-        text(p, "Atlas ScreenShot", 15.0, 600, 150.0, Color::WHITE);
-        text(p, "Captura e anotação de tela", 10.5, 400, 176.0, Color::rgba(0xFFFFFF, 0.72));
-        text(p, "Jornada 365", 10.5, 400, 280.0, Color::rgba(0xFFFFFF, 0.5));
-    })?;
-    let top = draw(493, 58, &mut |p| {
-        atlas_app::brand::paint(p, rect(441.0, 11.0, 36.0, 36.0));
-        p.fill_rect(rect(0.0, 57.0, 493.0, 1.0), Color::rgb(0xE3E6EE));
-    })?;
-    let folder = root().join("packaging/msi");
-    for (name, px) in [("dialog.bmp", &page), ("banner.bmp", &top)] {
-        write(&folder.join(name), &bmp24(px))?;
-    }
-    Ok(format!("{}: dialog.bmp and banner.bmp", folder.display()))
+    let px = Canvas::new(&g)
+        .and_then(|mut c| {
+            c.render((W * TIMES) as u32, (H * TIMES) as u32, TIMES, Color::WHITE, |p| art(p, rect(0.0, 0.0, W, H)))
+        })
+        .map_err(|e| e.to_string())?;
+    let path = root().join("packaging/msi/art.jpg");
+    let bytes = gfx::encode_jpeg(&px, 92).map_err(|e| e.to_string())?;
+    write(&path, &bytes)?;
+    Ok(format!("{} ({} bytes)", path.display(), bytes.len()))
 }
 
-/// Bitmap file without transparency, the only kind that every version of Windows Installer shows.
-fn bmp24(px: &Pixels) -> Vec<u8> {
-    let (rows, stride) = gfx::flatten_bgr24(px);
-    let mut b = b"BM".to_vec();
-    for v in [54 + rows.len() as u32, 0, 54, 40, px.w, px.h, 1 | 24 << 16, 0, rows.len() as u32, 0, 0, 0, 0] {
-        b.extend(v.to_le_bytes());
+/// The logo inside a selection, as when an area of the screen is being captured.
+fn art(p: &mut Painter, all: Rect) {
+    let white = |a: f32| Color::rgba(0xFFFFFF, a);
+    let stops = vec![(0.0, Color::rgb(0x0E1015)), (0.55, Color::rgb(0x1A2050)), (1.0, Color::rgb(0x2B2A6E))];
+    p.fill_rect(all, Fill::Linear(pt(0.0, 0.0), pt(0.7, 1.0), stops));
+    let glow = vec![(0.0, Color::rgba(0x4F6BF6, 0.5)), (1.0, Color::rgba(0x4F6BF6, 0.0))];
+    p.fill_rect(all, Fill::Radial(pt(0.5, 0.36), 0.8, glow));
+
+    let area = rect(26.0, 58.0, 84.0, 84.0);
+    for y in [area.y, area.bottom()] {
+        p.fill_rect(rect(0.0, y - 0.25, all.w, 0.5), white(0.08));
     }
-    for row in rows.chunks_exact(stride).rev() {
-        b.extend(row);
+    for x in [area.x, area.right()] {
+        p.fill_rect(rect(x - 0.25, 0.0, 0.5, all.h), white(0.08));
     }
-    b
+    p.fill_rect(area, white(0.04));
+    p.stroke_round(area, 0.0, 0.75, white(0.55));
+    for x in [area.x, area.x + area.w / 2.0, area.right()] {
+        for y in [area.y, area.y + area.h / 2.0, area.bottom()] {
+            if (x, y) != (area.x + area.w / 2.0, area.y + area.h / 2.0) {
+                p.fill_ellipse(rect(x - 1.75, y - 1.75, 3.5, 3.5), Color::WHITE);
+            }
+        }
+    }
+    atlas_app::brand::paint(p, rect(42.0, 74.0, 52.0, 52.0));
+
+    let mut line = |s: &str, size: f32, weight: u16, y: f32, c: Color| {
+        let style = TextStyle { align: Align::Center, face: Face::Display, ..TextStyle::new(size, weight) };
+        p.text(s, &style, rect(0.0, y, all.w, size * 1.6), c);
+    };
+    line("Atlas ScreenShot", 12.0, 600, 158.0, Color::WHITE);
+    line("Jornada 365", 8.0, 400, 254.0, white(0.55));
 }
 
 // ---- Tests of the update --------------------------------------------------------------------------------------------

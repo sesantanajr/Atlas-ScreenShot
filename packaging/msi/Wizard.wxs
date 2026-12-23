@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pages of the setup. With /qn or /passive they do not appear.
+
+     They are our own, and not the ones of WiX, for three reasons: the language is chosen with one click, before anything
+     else; every option is on one page; and nobody is asked to confirm what has not changed anything yet.
+
+     Every text comes from Texts.wxi: [[Lang]_Name] is the one of the language, and [[Lang]_[Mode]Name] also depends on
+     what is being done. -->
+<?define Title = "Atlas ScreenShot [ProductVersion]"?>
+<?define License = "https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/LICENSE"?>
+<?define Issues = "https://github.com/sesantanajr/Atlas-ScreenShot/issues"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <?include Texts.wxi?>
+
+    <!-- ================================================ What the pages know ============================================ -->
+
+    <!-- Language of the pages: the one that was chosen in the command line or in the previous installation, or else the
+         one of Windows. -->
+    <Property Id="Lang" Value="Pt" />
+    <?foreach Id in 1046;2070?>
+      <Property Id="Windows$(Id)" Value="Pt" />
+    <?endforeach?>
+    <?foreach Id in 1034;2058;3082;4106;5130;6154;7178;8202;9226;10250;11274;12298;13322;14346;15370;16394;17418;18442;19466;20490;21514;22538;23562?>
+      <Property Id="Windows$(Id)" Value="Es" />
+    <?endforeach?>
+    <SetProperty Id="Lang" Action="SpeakAsWindows" Value="[Windows[UserLanguageID]]" After="AtlasUseRemembered_DEFAULTLANG" Sequence="ui" />
+    <SetProperty Id="Lang" Action="SpeakEnglish" Value="En" After="SpeakAsWindows" Sequence="ui" Condition="NOT Lang" />
+    <?foreach Choice in Pt;Es;En?>
+      <SetProperty Id="Lang" Action="SpeakChosen$(Choice)" Value="$(Choice)" After="SpeakEnglish" Sequence="ui"
+                   Condition="DEFAULTLANG ~&lt;&lt; &quot;$(Choice)&quot;" />
+    <?endforeach?>
+
+    <!-- What is being done. The buttons of the page of the installed program change it. -->
+    <Property Id="Mode" Value="Installing" />
+    <SetProperty Id="Mode" Action="ModeUpdating" Value="Updating" After="MigrateFeatureStates" Sequence="ui" Condition="WIX_UPGRADE_DETECTED" />
+    <SetProperty Id="Mode" Action="ModeRepairing" Value="Repairing" After="ModeUpdating" Sequence="ui" Condition="Installed" />
+    <SetProperty Id="Mode" Action="ModeRemoving" Value="Removing" After="ModeRepairing" Sequence="ui" Condition="REMOVE ~= &quot;ALL&quot;" />
+
+    <!-- The two check boxes: as in the previous version, or as in the command line. -->
+    <SetProperty Id="StartOption" Value="1" After="ModeRemoving" Sequence="ui" Condition="AUTOSTART = 1 AND &amp;AutoStartFeature = 3" />
+    <SetProperty Id="StartBefore" Value="[StartOption]" After="SetStartOption" Sequence="ui" />
+    <SetProperty Id="DesktopOption" Value="1" After="SetStartBefore" Sequence="ui" Condition="&amp;DesktopShortcutFeature = 3" />
+    <Property Id="OpenNow" Value="1" />
+
+    <!-- ============================================== After the installation =========================================== -->
+
+    <!-- For the person who is here. Everybody else gets the same as a default, from the registry. The start with Windows
+         of somebody who already had a preference only changes if the box did. -->
+    <CustomAction Id="ChooseLanguage" FileRef="AtlasScreenShotExe" ExeCommand="--language [DEFAULTLANG]" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="ChooseStart" FileRef="AtlasScreenShotExe" ExeCommand="--start-with-windows [AUTOSTART]" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="LaunchApplication" FileRef="AtlasScreenShotExe" ExeCommand="" Impersonate="yes" Return="asyncNoWait" />
+
+    <InstallUISequence>
+      <Show Dialog="LanguagePtDlg" After="SetDesktopOption" Condition="NOT Installed AND NOT LanguageChosen AND Lang = &quot;Pt&quot;" />
+      <Show Dialog="LanguageEsDlg" After="LanguagePtDlg" Condition="NOT Installed AND NOT LanguageChosen AND Lang = &quot;Es&quot;" />
+      <Show Dialog="LanguageEnDlg" After="LanguageEsDlg" Condition="NOT Installed AND NOT LanguageChosen AND Lang = &quot;En&quot;" />
+      <Show Dialog="InstalledDlg" After="LanguageEnDlg" Condition="Installed AND NOT RESUME AND NOT Preselected" />
+      <Show Dialog="ConfirmDlg" After="InstalledDlg" Condition="Installed AND (RESUME OR Preselected)" />
+      <Show Dialog="ProgressDlg" After="ConfirmDlg" />
+      <Custom Action="ChooseLanguage" After="ExecuteAction" Condition="LanguageChosen" />
+      <Custom Action="ChooseStart" After="ChooseLanguage" Condition="LanguageChosen AND (NOT WIX_UPGRADE_DETECTED OR StartOption &lt;&gt; StartBefore)" />
+      <Show Dialog="DoneDlg" OnExit="success" />
+      <!-- Whoever leaves before anything was done does not need to be told that nothing was done. -->
+      <Show Dialog="CanceledDlg" OnExit="cancel" Condition="Working" />
+      <Show Dialog="FailedDlg" OnExit="error" />
+    </InstallUISequence>
+
+    <!-- For "msiexec /a", which only copies the files. -->
+    <AdminUISequence>
+      <Show Dialog="ProgressDlg" Before="ExecuteAction" />
+      <Show Dialog="DoneDlg" OnExit="success" />
+      <Show Dialog="CanceledDlg" OnExit="cancel" />
+      <Show Dialog="FailedDlg" OnExit="error" />
+    </AdminUISequence>
+
+    <UI Id="Wizard">
+      <TextStyle Id="Body" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="Title" FaceName="Segoe UI Semibold" Size="16" />
+      <Property Id="DefaultUIFont" Value="Body" />
+      <Property Id="ErrorDialog" Value="ErrorDlg" />
+      <Binary Id="WizardArt" SourceFile="packaging\msi\art.jpg" />
+
+      <!-- ================================================= Before anything =============================================== -->
+
+      <?define First = Pt?><?define Second = Es?><?define Third = En?><?include Language.wxi?>
+      <?define First = Es?><?define Second = Pt?><?define Third = En?><?include Language.wxi?>
+      <?define First = En?><?define Second = Pt?><?define Third = Es?><?include Language.wxi?>
+
+      <Dialog Id="OptionsDlg" Width="400" Height="280" Title="$(Title)">
+        <Control Id="Go" Type="PushButton" X="232" Y="250" Width="80" Height="18" Default="yes" ElevationShield="yes" Text="[[Lang]_[Mode]Button]">
+          <Publish Property="AUTOSTART" Value="1" Order="1" Condition="StartOption" />
+          <Publish Property="AUTOSTART" Value="0" Order="2" Condition="NOT StartOption" />
+          <Publish Event="AddLocal" Value="AutoStartFeature" Order="3" Condition="StartOption" />
+          <Publish Event="AddLocal" Value="DesktopShortcutFeature" Order="4" Condition="DesktopOption" />
+          <Publish Event="Remove" Value="DesktopShortcutFeature" Order="5" Condition="NOT DesktopOption" />
+          <Publish Property="Working" Value="1" Order="6" />
+          <Publish Event="SpawnWaitDialog" Value="WaitDlg" Order="7" Condition="CostingComplete = 1" />
+          <Publish Event="EndDialog" Value="Return" Order="8" />
+        </Control>
+        <Control Id="Start" Type="CheckBox" X="156" Y="118" Width="228" Height="17" Property="StartOption" CheckBoxValue="1" Text="[[Lang]_Start]" />
+        <Control Id="Desktop" Type="CheckBox" X="156" Y="140" Width="228" Height="17" Property="DesktopOption" CheckBoxValue="1" Text="[[Lang]_Desktop]" />
+        <Control Id="License" Type="Hyperlink" X="156" Y="172" Width="228" Height="17" Text="[[Lang]_License]" />
+        <Control Id="Cancel" Type="PushButton" X="318" Y="250" Width="66" Height="18" Cancel="yes" Text="[[Lang]_Cancel]">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Back" Type="PushButton" X="156" Y="250" Width="60" Height="18" Text="[[Lang]_Back]">
+          <Publish Event="NewDialog" Value="LanguagePtDlg" Condition="Lang = &quot;Pt&quot;" />
+          <Publish Event="NewDialog" Value="LanguageEsDlg" Condition="Lang = &quot;Es&quot;" />
+          <Publish Event="NewDialog" Value="LanguageEnDlg" Condition="Lang = &quot;En&quot;" />
+        </Control>
+        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />
+        <Control Id="Title" Type="Text" X="156" Y="32" Width="228" Height="24" NoPrefix="yes" Text="{\Title}[[Lang]_[Mode]Title]" />
+        <Control Id="Text" Type="Text" X="156" Y="64" Width="228" Height="40" NoPrefix="yes" Text="[[Lang]_[Mode]Text]" />
+      </Dialog>
+
+      <!-- The program is already installed: what the button Modify of Windows opens. -->
+      <Dialog Id="InstalledDlg" Width="400" Height="280" Title="$(Title)">
+        <Control Id="Repair" Type="PushButton" X="156" Y="120" Width="228" Height="24" Text="[[Lang]_RepairingTitle]">
+          <Publish Event="ReinstallMode" Value="ecmus" Order="1" />
+          <Publish Event="Reinstall" Value="ALL" Order="2" />
+          <Publish Property="Working" Value="1" Order="3" />
+          <Publish Event="EndDialog" Value="Return" Order="4" />
+        </Control>
+        <Control Id="Remove" Type="PushButton" X="156" Y="150" Width="228" Height="24" ElevationShield="yes" Text="[[Lang]_RemovingTitle]">
+          <Publish Property="Mode" Value="Removing" Order="1" />
+          <Publish Event="NewDialog" Value="ConfirmDlg" Order="2" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="318" Y="250" Width="66" Height="18" Cancel="yes" Text="[[Lang]_Close]">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />
+        <Control Id="Title" Type="Text" X="156" Y="32" Width="228" Height="24" NoPrefix="yes" Text="{\Title}[[Lang]_InstalledTitle]" />
+        <Control Id="Text" Type="Text" X="156" Y="64" Width="228" Height="40" NoPrefix="yes" Text="[[Lang]_InstalledText]" />
+      </Dialog>
+
+      <!-- Before removing it, and for what was already decided in the command line. -->
+      <Dialog Id="ConfirmDlg" Width="400" Height="280" Title="$(Title)">
+        <Control Id="Go" Type="PushButton" X="232" Y="250" Width="80" Height="18" Default="yes" ElevationShield="yes" Text="[[Lang]_[Mode]Button]">
+          <Publish Event="Remove" Value="ALL" Order="1" Condition="Mode = &quot;Removing&quot;" />
+          <Publish Property="Working" Value="1" Order="2" />
+          <Publish Event="EndDialog" Value="Return" Order="3" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="318" Y="250" Width="66" Height="18" Cancel="yes" Text="[[Lang]_Cancel]">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />
+        <Control Id="Title" Type="Text" X="156" Y="32" Width="228" Height="24" NoPrefix="yes" Text="{\Title}[[Lang]_[Mode]Title]" />
+        <Control Id="Text" Type="Text" X="156" Y="64" Width="228" Height="40" NoPrefix="yes" Text="[[Lang]_[Mode]Text]" />
+      </Dialog>
+
+      <!-- ================================================== While it works =============================================== -->
+
+      <Dialog Id="ProgressDlg" Width="400" Height="280" Title="$(Title)" Modeless="yes">
+        <Control Id="Cancel" Type="PushButton" X="318" Y="250" Width="66" Height="18" Default="yes" Cancel="yes" Text="[[Lang]_Cancel]">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+        <Control Id="Bar" Type="ProgressBar" X="156" Y="120" Width="228" Height="6" ProgressBlocks="yes" Text="[[Lang]_[Mode]]">
+          <Subscribe Event="SetProgress" Attribute="Progress" />
+        </Control>
+        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />
+        <Control Id="Title" Type="Text" X="156" Y="32" Width="228" Height="24" NoPrefix="yes" Text="{\Title}[[Lang]_[Mode]]" />
+        <Control Id="Text" Type="Text" X="156" Y="64" Width="228" Height="40" NoPrefix="yes" Text="[[Lang]_Wait]" />
+      </Dialog>
+
+      <Dialog Id="CancelDlg" Width="260" Height="86" Title="$(Title)">
+        <Control Id="No" Type="PushButton" X="188" Y="58" Width="60" Height="18" Default="yes" Cancel="yes" Text="[[Lang]_No]">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="Yes" Type="PushButton" X="122" Y="58" Width="60" Height="18" Text="[[Lang]_Yes]">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Text" Type="Text" X="14" Y="16" Width="232" Height="32" NoPrefix="yes" Text="[[Lang]_CancelNow]" />
+      </Dialog>
+
+      <Dialog Id="WaitDlg" Width="260" Height="86" Title="$(Title)" KeepModeless="yes">
+        <Control Id="Cancel" Type="PushButton" X="188" Y="58" Width="60" Height="18" Default="yes" Cancel="yes" Text="[[Lang]_Cancel]">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Text" Type="Text" X="14" Y="16" Width="232" Height="32" NoPrefix="yes" Text="[[Lang]_Costing]" />
+      </Dialog>
+
+      <!-- Windows chooses the buttons and puts them in their places. Their names are part of Windows Installer. -->
+      <Dialog Id="ErrorDlg" Width="300" Height="112" Title="$(Title)" ErrorDialog="yes">
+        <Control Id="ErrorText" Type="Text" X="14" Y="16" Width="272" Height="58" NoPrefix="yes" TabSkip="no" Text="[[Lang]_FailedText]" />
+        <Control Id="Y" Type="PushButton" X="110" Y="84" Width="80" Height="18" TabSkip="yes" Text="[[Lang]_Yes]">
+          <Publish Event="EndDialog" Value="ErrorYes" />
+        </Control>
+        <Control Id="N" Type="PushButton" X="110" Y="84" Width="80" Height="18" TabSkip="yes" Text="[[Lang]_No]">
+          <Publish Event="EndDialog" Value="ErrorNo" />
+        </Control>
+        <Control Id="O" Type="PushButton" X="110" Y="84" Width="80" Height="18" TabSkip="yes" Text="[[Lang]_Ok]">
+          <Publish Event="EndDialog" Value="ErrorOk" />
+        </Control>
+        <Control Id="R" Type="PushButton" X="110" Y="84" Width="80" Height="18" TabSkip="yes" Text="[[Lang]_Retry]">
+          <Publish Event="EndDialog" Value="ErrorRetry" />
+        </Control>
+        <Control Id="I" Type="PushButton" X="110" Y="84" Width="80" Height="18" TabSkip="yes" Text="[[Lang]_Ignore]">
+          <Publish Event="EndDialog" Value="ErrorIgnore" />
+        </Control>
+        <Control Id="C" Type="PushButton" X="110" Y="84" Width="80" Height="18" TabSkip="yes" Text="[[Lang]_Cancel]">
+          <Publish Event="EndDialog" Value="ErrorCancel" />
+        </Control>
+        <Control Id="A" Type="PushButton" X="110" Y="84" Width="80" Height="18" TabSkip="yes" Text="[[Lang]_Cancel]">
+          <Publish Event="EndDialog" Value="ErrorAbort" />
+        </Control>
+      </Dialog>
+
+      <!-- Atlas closes itself before Windows looks for files in use, so only another program can bring these two. The names
+           are part of Windows Installer; the second one is for computers without the Restart Manager. -->
+      <Dialog Id="MsiRMFilesInUse" Width="400" Height="280" Title="$(Title)" KeepModeless="yes">
+        <Control Id="Continue" Type="PushButton" X="232" Y="250" Width="80" Height="18" Default="yes" Text="[[Lang]_Continue]">
+          <Publish Event="EndDialog" Value="Return" Order="1" />
+          <Publish Event="RMShutdownAndRestart" Value="0" Order="2" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="318" Y="250" Width="66" Height="18" Cancel="yes" Text="[[Lang]_Cancel]">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />
+        <Control Id="Title" Type="Text" X="156" Y="32" Width="228" Height="24" NoPrefix="yes" Text="{\Title}[[Lang]_InUseTitle]" />
+        <Control Id="Text" Type="Text" X="156" Y="64" Width="228" Height="52" NoPrefix="yes" Text="[[Lang]_InUseText]" />
+        <Control Id="List" Type="ListBox" X="156" Y="122" Width="228" Height="112" Property="FileInUseProcess" Sunken="yes" TabSkip="yes" />
+      </Dialog>
+
+      <Dialog Id="FilesInUse" Width="400" Height="280" Title="$(Title)" KeepModeless="yes">
+        <Control Id="Retry" Type="PushButton" X="156" Y="250" Width="84" Height="18" Default="yes" Text="[[Lang]_Retry]">
+          <Publish Event="EndDialog" Value="Retry" />
+        </Control>
+        <Control Id="Ignore" Type="PushButton" X="246" Y="250" Width="66" Height="18" Text="[[Lang]_Ignore]">
+          <Publish Event="EndDialog" Value="Ignore" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="318" Y="250" Width="66" Height="18" Cancel="yes" Text="[[Lang]_Cancel]">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />
+        <Control Id="Title" Type="Text" X="156" Y="32" Width="228" Height="24" NoPrefix="yes" Text="{\Title}[[Lang]_InUseTitle]" />
+        <Control Id="Text" Type="Text" X="156" Y="64" Width="228" Height="40" NoPrefix="yes" Text="[[Lang]_InUseClose]" />
+        <Control Id="List" Type="ListBox" X="156" Y="112" Width="228" Height="122" Property="FileInUseProcess" Sunken="yes" TabSkip="yes" />
+      </Dialog>
+
+      <!-- ===================================================== The end =================================================== -->
+
+      <Dialog Id="DoneDlg" Width="400" Height="280" Title="$(Title)">
+        <Control Id="Finish" Type="PushButton" X="304" Y="250" Width="80" Height="18" Default="yes" Cancel="yes" Text="[[Lang]_Finish]">
+          <Publish Event="DoAction" Value="LaunchApplication" Order="1" Condition="OpenNow AND Mode &lt;&gt; &quot;Removing&quot; AND ACTION &lt;&gt; &quot;ADMIN&quot;" />
+          <Publish Event="EndDialog" Value="Return" Order="2" />
+        </Control>
+        <Control Id="OpenNow" Type="CheckBox" X="156" Y="118" Width="228" Height="17" Property="OpenNow" CheckBoxValue="1" Text="[[Lang]_Open]" HideCondition="Mode = &quot;Removing&quot; OR ACTION = &quot;ADMIN&quot;" />
+        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />
+        <Control Id="Title" Type="Text" X="156" Y="32" Width="228" Height="24" NoPrefix="yes" Text="{\Title}[[Lang]_[Mode]Done]" />
+        <Control Id="Text" Type="Text" X="156" Y="64" Width="228" Height="40" NoPrefix="yes" Text="[[Lang]_DoneText]" HideCondition="Mode = &quot;Removing&quot;" />
+        <Control Id="Removed" Type="Text" X="156" Y="64" Width="228" Height="40" NoPrefix="yes" Hidden="yes" Text="[[Lang]_RemovingText]" ShowCondition="Mode = &quot;Removing&quot;" />
+      </Dialog>
+
+      <Dialog Id="CanceledDlg" Width="400" Height="280" Title="$(Title)">
+        <Control Id="Close" Type="PushButton" X="304" Y="250" Width="80" Height="18" Default="yes" Cancel="yes" Text="[[Lang]_Close]">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />
+        <Control Id="Title" Type="Text" X="156" Y="32" Width="228" Height="24" NoPrefix="yes" Text="{\Title}[[Lang]_CanceledTitle]" />
+        <Control Id="Text" Type="Text" X="156" Y="64" Width="228" Height="40" NoPrefix="yes" Text="[[Lang]_CanceledText]" />
+      </Dialog>
+
+      <Dialog Id="FailedDlg" Width="400" Height="280" Title="$(Title)">
+        <Control Id="Close" Type="PushButton" X="304" Y="250" Width="80" Height="18" Default="yes" Cancel="yes" Text="[[Lang]_Close]">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Tell" Type="Hyperlink" X="156" Y="118" Width="228" Height="17" Text="[[Lang]_FailedLink]" />
+        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />
+        <Control Id="Title" Type="Text" X="156" Y="32" Width="228" Height="24" NoPrefix="yes" Text="{\Title}[[Lang]_FailedTitle]" />
+        <Control Id="Text" Type="Text" X="156" Y="64" Width="228" Height="40" NoPrefix="yes" Text="[[Lang]_FailedText]" />
+      </Dialog>
+    </UI>
+  </Fragment>
+</Wix>

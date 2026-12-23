@@ -4,7 +4,6 @@
 .DESCRIPTION
     Needs Rust and WiX 5:
         dotnet tool install --global wix --version 5.0.2
-        wix extension add --global WixToolset.UI.wixext/5.0.2
     The names of the files are part of the agreement with the versions that are already installed: see
     docs/MIGRACAO-1X-PARA-2X.md before changing them.
 .EXAMPLE
@@ -22,7 +21,6 @@ param(
     # Only the tests of the installation use another number.
     [string]$Version,
     [string]$Wix = "wix",
-    [string]$WixUi = "WixToolset.UI.wixext/5.0.2",
     # Other definitions for the installer, for the tests.
     [string[]]$Define = @()
 )
@@ -53,9 +51,8 @@ try {
 
     if ($Only -ne "Rest") {
         Copy-Item $Program (Join-Path $stage "AtlasScreenShot.exe")
-        $arguments = @("build", "packaging/msi/AtlasScreenShot.wxs", "-ext", $WixUi, "-culture", "pt-BR", "-arch", "x64",
-            "-pdbtype", "none", "-intermediatefolder", (Join-Path $stage "wix"), "-b", "Program=$stage", "-d", "Version=$Version",
-            "-o", "$name-x64.msi")
+        $arguments = @("build", "packaging/msi/AtlasScreenShot.wxs", "packaging/msi/Wizard.wxs", "-arch", "x64", "-pdbtype", "none",
+            "-intermediatefolder", (Join-Path $stage "wix"), "-b", "Program=$stage", "-d", "Version=$Version", "-o", "$name-x64.msi")
         foreach ($d in $Define) { $arguments += @("-d", $d) }
         Invoke-Tool $Wix $arguments
     }
