@@ -17,6 +17,12 @@ param(
 )
 . "$PSScriptRoot\common.ps1"
 
+# What the person had in their folder, written by the code of that version.
+function Set-OldChoices {
+    $folder = New-Item -ItemType Directory -Path (Join-Path $env:APPDATA "AtlasScreenShot") -Force
+    Copy-Item "$Repository\crates\core\tests\settings-$From.json" (Join-Path $folder "settings.json") -Force
+}
+
 function Update-ByItself {
     $since = Get-Date
     switch ($How) {
@@ -51,6 +57,7 @@ try {
         if (-not (Test-Path $mark)) { New-Item $mark -Force | Out-Null }
         Set-ItemProperty $mark -Name "RelaunchAfterSetupUtcTicks" -Value "$((Get-Date).ToUniversalTime().Ticks)"
     }
+    if ($How -eq "Msi") { Set-OldChoices }
     Update-ByItself
     Assert-Settled $Version
     Assert-Reopened $program $Version
@@ -60,12 +67,11 @@ try {
     }
     if ($program) { Assert-Choices "en-US Light #10B981 Circular" }
     else {
-        # Nobody had it open: what that version leaves in the folder of the person, written by its own code. Up to 1.2.6
-        # it could not read that file itself, and opening it now would put the defaults back.
-        $folder = New-Item -ItemType Directory -Path (Join-Path $env:APPDATA "AtlasScreenShot") -Force
-        Copy-Item "$Repository\crates\core\tests\settings-$From.json" (Join-Path $folder "settings.json") -Force
+        # 1.2.6 cannot read its own file, and puts the defaults in it each time it opens, "--update" included: so what the
+        # new version reads comes from a file placed afterwards.
+        if ($How -ne "Msi") { Set-OldChoices }
         Assert-Choices "es-ES Light #10B981 Circular"
-        Remove-Item $folder -Recurse -Force
+        Remove-Item (Join-Path $env:APPDATA "AtlasScreenShot") -Recurse -Force
     }
     $d = Get-ItemProperty "$Key\Defaults"
     $values = "$($d.AutoStart) $($d.DefaultLanguage) $($d.ThemeMode)"

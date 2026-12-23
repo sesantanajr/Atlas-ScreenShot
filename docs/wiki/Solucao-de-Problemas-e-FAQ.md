@@ -46,12 +46,12 @@ Abra **Atualizações**: o motivo aparece ali.
 
 ### Minhas preferências voltaram ao padrão
 
-Acontecia na versão 1: até a 1.2.6, sempre que o programa abria; na 1.2.7, uma vez, ao substituir uma versão anterior. A versão 2 não tem esse problema. Se a 1.2.7 guardou uma cópia das preferências antigas, dá para recuperá-las:
+É um defeito da versão 1. Até a 1.2.6, acontecia sempre que o programa abria, inclusive durante a troca por uma versão nova. Na 1.2.7, uma vez, ao substituir uma anterior. A versão 2 mantém o que você escolher. Se a 1.2.7 guardou uma cópia das preferências antigas, tente recuperá-las:
 
 1. Saia do Atlas pelo ícone ao lado do relógio.
 2. Abra a pasta `%APPDATA%\AtlasScreenShot`.
 3. Apague `settings.json` e troque o nome de `settings.unreadable.json` para `settings.json`.
-4. Abra o Atlas.
+4. Abra o Atlas. Se as opções continuarem no padrão, a cópia foi feita depois que a versão antiga as apagou.
 
 ### A janela aparece em branco, piscando ou com cores estranhas
 

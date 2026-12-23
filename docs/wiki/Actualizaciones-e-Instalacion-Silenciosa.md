@@ -32,7 +32,7 @@ En **Actualizaciones › Cuando haya una versión nueva**:
 
 ## De la versión 1.x a la 2
 
-La versión antigua encuentra e instala la nueva. Preferencias, atajos y directivas se conservan.
+La versión antigua encuentra e instala la nueva. Preferencias, atajos y directivas se conservan. Solo de la 1.2.3 a la 1.2.6, con instalador, [las preferencias pueden volver a los valores predeterminados](Solucion-de-Problemas-y-FAQ#mis-preferencias-volvieron-a-los-valores-predeterminados) una última vez.
 
 | Versión instalada | Qué esperar |
 | --- | --- |

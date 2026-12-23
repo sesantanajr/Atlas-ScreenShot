@@ -46,12 +46,12 @@ Open **Updates**: the reason is there.
 
 ### My preferences went back to the defaults
 
-This happened in version 1: up to 1.2.6, each time the program opened; in 1.2.7, once, when it replaced an older version. Version 2 does not have this problem. If 1.2.7 kept a copy of the old preferences, you can get them back:
+It is a defect of version 1. Up to 1.2.6, it happened each time the program opened, also while a new version replaced it. In 1.2.7, once, when it replaced an older one. Version 2 keeps what you choose. If 1.2.7 kept a copy of the old preferences, try to get them back:
 
 1. Exit Atlas from its icon beside the clock.
 2. Open the folder `%APPDATA%\AtlasScreenShot`.
 3. Delete `settings.json` and rename `settings.unreadable.json` to `settings.json`.
-4. Open Atlas.
+4. Open Atlas. If the options are still the defaults, the copy was made after the old version erased them.
 
 ### The window is blank, flickers or has odd colors
 

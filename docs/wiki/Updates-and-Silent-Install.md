@@ -32,7 +32,7 @@ In **Updates › When there is a new version**:
 
 ## From version 1.x to 2
 
-The old version finds and installs the new one. Preferences, shortcuts and policies are kept.
+The old version finds and installs the new one. Preferences, shortcuts and policies are kept. Only from 1.2.3 to 1.2.6, with the installer, [preferences may go back to the defaults](Troubleshooting-and-FAQ#my-preferences-went-back-to-the-defaults) one last time.
 
 | Installed version | What to expect |
 | --- | --- |

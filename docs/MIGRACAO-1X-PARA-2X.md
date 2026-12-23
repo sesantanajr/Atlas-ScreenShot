@@ -54,11 +54,21 @@ cada vez que abria, **todas as preferências voltavam ao padrão**, sem aviso. A
 arquivo de uma versão anterior: ao substituí-la, volta ao padrão mais uma vez e guarda uma cópia em
 `settings.unreadable.json`. A 2.0 lê os dois formatos.
 
-| Caminho até a 2.0 | Preferências que a pessoa encontra |
-|---|---|
-| Da 1.2.7 | Todas |
-| Direto da 1.2.6 ou anterior | As que valiam quando a versão antiga foi fechada |
-| Da 1.2.6 ou anterior, passando pela 1.2.7 | As da 1.2.7. As anteriores estão na cópia: feche o Atlas e troque o nome dela para `settings.json` |
+O que a pessoa encontra ao abrir a 2.0 pela primeira vez:
+
+| Direto da | Pelo aplicativo ou com o MSI aberto à mão | Com o MSI do Intune, ou na cópia portátil |
+|---|---|---|
+| 1.2.7 | Todas as preferências | Todas as preferências |
+| 1.2.3 a 1.2.6 | **As padrão, uma última vez** | As que valiam quando ela foi fechada |
+| 1.0.0 a 1.2.2 | As que valiam quando ela foi fechada | As que valiam quando ela foi fechada |
+
+A diferença está na saída da versão antiga. O instalador a abre com `--quit`, na conta de quem instala, para pedir que o
+programa feche, e da 1.2.3 à 1.2.6 abrir já basta para o arquivo voltar ao padrão. O Intune instala com a conta do sistema,
+que tem outra pasta de preferências.
+
+Quem passou pela 1.2.7 encontra as preferências da 1.2.7. As anteriores podem estar na cópia: feche o Atlas, apague
+`settings.json` e dê esse nome a `settings.unreadable.json`. Se a troca foi da 1.2.3 à 1.2.6 pelo aplicativo, a cópia também
+só tem as opções padrão.
 
 As opções da instalação MSI e as políticas não dependem desse arquivo e não foram afetadas.
 

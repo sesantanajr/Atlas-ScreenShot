@@ -32,7 +32,7 @@ Em **Atualizações › Quando houver uma versão nova**:
 
 ## Da versão 1.x para a 2
 
-A versão antiga encontra e instala a nova. Preferências, atalhos e políticas são mantidos.
+A versão antiga encontra e instala a nova. Preferências, atalhos e políticas são mantidos. Só da 1.2.3 à 1.2.6, com instalador, [as preferências podem voltar ao padrão](Solucao-de-Problemas-e-FAQ#minhas-preferências-voltaram-ao-padrão) uma última vez.
 
 | Versão instalada | O que esperar |
 | --- | --- |
