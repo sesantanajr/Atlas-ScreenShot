@@ -878,6 +878,8 @@ impl<V: View> Proc for Inner<V> {
                     }
                     None
                 }
+                // Alt alone would activate a menu that does not exist and swallow the next key.
+                WM_SYSCOMMAND if (wp.0 & 0xFFF0) as u32 == SC_KEYMENU && lp.0 == 0 => done,
                 WM_ERASEBKGND => Some(LRESULT(1)),
                 WM_PAINT => {
                     let _ = ValidateRect(Some(h), None);

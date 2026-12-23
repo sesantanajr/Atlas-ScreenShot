@@ -353,6 +353,12 @@ strings! {
     Redo: "Refazer", "Rehacer", "Redo";
     ClearMarkup: "Limpar anotações", "Borrar anotaciones", "Clear markup";
 
+    DuplicateItem: "Duplicar", "Duplicar", "Duplicate";
+    DeleteItem: "Excluir", "Eliminar", "Delete";
+    ToFront: "Trazer para a frente", "Traer al frente", "Bring to front";
+    ToBack: "Enviar para trás", "Enviar al fondo", "Send to back";
+    Pictures: "Imagens", "Imágenes", "Pictures";
+
     // Capture overlay
     OverlayRegion: "Arraste para selecionar ou clique em uma janela", "Arrastre para seleccionar o haga clic en una ventana", "Drag to select, or click a window";
     OverlayWindow: "Clique na janela que quer capturar", "Haga clic en la ventana que quiere capturar", "Click the window you want to capture";

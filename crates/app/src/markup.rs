@@ -257,6 +257,12 @@ impl Markup {
         }
     }
 
+    /// Starts from objects drawn somewhere else.
+    pub fn load(&mut self, items: Vec<Item>) {
+        self.next_id = items.iter().map(|i| i.id + 1).max().unwrap_or(1);
+        self.items = items;
+    }
+
     pub fn can_undo(&self) -> bool {
         !self.undo.is_empty()
     }

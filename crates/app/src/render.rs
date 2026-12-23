@@ -1,0 +1,394 @@
+//! The finished picture: capture, annotations, frame and watermark. The editor preview and the exported file are drawn by
+//! the same function, so what is seen is what is saved.
+
+use std::rc::Rc;
+
+use atlas_core::names::{self, Who};
+use atlas_core::settings::{Backdrop, Settings};
+use atlas_core::time;
+use atlas_ui::*;
+use windows::core::Result;
+
+use crate::markup::{Item, Look, Markup};
+
+/// Shape of a capture.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub enum Cut {
+    #[default]
+    Rect,
+    Ellipse,
+    /// Outline drawn by hand, in pixels of the picture.
+    Free(Rc<Vec<Point>>),
+}
+
+impl Cut {
+    fn hole(&self, r: Rect, radius: f32, at: Point, k: f32) -> Hole {
+        match self {
+            Cut::Rect => Hole::Rect(r, radius),
+            Cut::Ellipse => Hole::Ellipse(r),
+            Cut::Free(v) => Hole::Polygon(v.iter().map(|p| pt(at.x + p.x * k, at.y + p.y * k)).collect()),
+        }
+    }
+}
+
+/// A capture that can still be edited.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Document {
+    pub image: Image,
+    pub cut: Cut,
+    pub items: Vec<Item>,
+    /// Pixels of the picture per DIP: the scale of the monitor it came from.
+    pub unit: f32,
+}
+
+impl Document {
+    pub fn plain(image: Image) -> Document {
+        Document { image, cut: Cut::Rect, items: Vec::new(), unit: 1.0 }
+    }
+
+    /// Only the pixels matter: nothing drawn, nothing cut.
+    pub fn is_plain(&self) -> bool {
+        self.items.is_empty() && self.cut == Cut::Rect
+    }
+}
+
+/// Background placed around a capture to present it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FrameStyle {
+    pub backdrop: Backdrop,
+    /// Sizes in DIP.
+    pub margin: f32,
+    pub radius: f32,
+    pub bar: bool,
+    pub shadow: bool,
+}
+
+pub const BAR: f32 = 34.0;
+
+impl FrameStyle {
+    pub fn new(backdrop: Backdrop) -> FrameStyle {
+        FrameStyle { backdrop, margin: 44.0, radius: 14.0, bar: false, shadow: true }
+    }
+
+    pub fn fill(backdrop: Backdrop) -> Option<Fill> {
+        let c = |a: u32, b: u32, c: u32| {
+            Some(Fill::Linear(
+                pt(0.0, 0.0),
+                pt(1.0, 1.0),
+                vec![(0.0, Color::rgb(a)), (0.55, Color::rgb(b)), (1.0, Color::rgb(c))],
+            ))
+        };
+        match backdrop {
+            Backdrop::None => None,
+            Backdrop::Obsidian => c(0x0F121C, 0x1C2134, 0x0A0C12),
+            Backdrop::Aurora => c(0x4F46E5, 0x7C3AED, 0x06B6D4),
+            Backdrop::Oceanic => c(0x0F172A, 0x1D4ED8, 0x0EA5E9),
+            Backdrop::Emerald => c(0x064E3B, 0x059669, 0x14B8A6),
+            Backdrop::Sunset => c(0x7C2D12, 0xEA580C, 0xF43F5E),
+            Backdrop::Slate => c(0xE2E8F0, 0xCBD5E1, 0xF1F5F9),
+        }
+    }
+}
+
+/// Where things go in the finished picture, for a capture of a given size.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sheet {
+    pub size: Size,
+    pub content: Rect,
+    /// Capture plus the window bar.
+    panel: Rect,
+}
+
+pub fn sheet(content: Size, frame: Option<&FrameStyle>, unit: f32) -> Sheet {
+    let (m, bar) = match frame {
+        Some(f) => ((f.margin * unit).round(), if f.bar { (BAR * unit).round() } else { 0.0 }),
+        None => (0.0, 0.0),
+    };
+    let panel = rect(m, m, content.w, content.h + bar);
+    Sheet {
+        size: size(content.w + 2.0 * m, content.h + bar + 2.0 * m),
+        content: rect(m, m + bar, content.w, content.h),
+        panel,
+    }
+}
+
+/// What goes around the capture when there is no frame.
+#[derive(Clone, Debug)]
+pub enum Outside {
+    Transparent,
+    Fill(Color),
+    /// Nothing: the caller paints it.
+    Keep,
+}
+
+/// Everything needed to draw a picture.
+pub struct Scene<'a> {
+    pub image: &'a Image,
+    pub cut: &'a Cut,
+    pub markup: &'a Markup,
+    pub frame: Option<FrameStyle>,
+    pub watermark: Option<&'a str>,
+    pub unit: f32,
+}
+
+impl Scene<'_> {
+    pub fn sheet(&self) -> Sheet {
+        sheet(self.image.size(), self.frame.as_ref(), self.unit)
+    }
+
+    /// Draws the picture with its corner at `at` and `k` target units per pixel.
+    pub fn paint(&self, p: &mut Painter<'_>, at: Point, k: f32, outside: Outside) {
+        let u = self.unit;
+        let s = self.sheet();
+        let content = rect(0.0, 0.0, s.content.w, s.content.h);
+        // The capture goes first, without any clip, because blur and pixelate read what is already drawn. The rest is
+        // painted around it.
+        let whole = 1.0 - (k * p.scale).fract().abs() < 0.001 || (k * p.scale).fract().abs() < 0.001;
+        p.scaled(k, at.x + s.content.x * k, at.y + s.content.y * k, |p| {
+            p.image(self.image, content, None, !whole);
+            self.markup.paint(p, content);
+            if let Some(w) = self.watermark {
+                self.paint_watermark(p, content, w);
+            }
+        });
+        p.scaled(k, at.x, at.y, |p| {
+            let all = rect(0.0, 0.0, s.size.w, s.size.h);
+            // Annotations may stick out of the capture.
+            let reach = all.inflate(40_000.0);
+            let radius = self.frame.map_or(0.0, |f| f.radius * u).min(s.panel.w.min(s.panel.h) / 2.0);
+            let hole = self.cut.hole(if self.frame.is_some() { s.panel } else { s.content }, radius, s.content.origin(), 1.0);
+            match (self.frame, &outside) {
+                (Some(f), _) => {
+                    p.clip_outside(reach, std::slice::from_ref(&hole), |p| self.paint_backdrop(p, &f, &s, all, radius));
+                    if f.bar && *self.cut == Cut::Rect {
+                        self.paint_bar(p, &s, radius);
+                    }
+                    match self.cut {
+                        Cut::Rect => p.stroke_round(s.panel.inflate(0.5 * u), radius, 1.2 * u, Color::rgba(0xFFFFFF, 0.24)),
+                        Cut::Ellipse => p.stroke_ellipse(s.content, 1.2 * u, Color::rgba(0xFFFFFF, 0.24)),
+                        Cut::Free(_) => {}
+                    }
+                }
+                (None, Outside::Transparent) => p.erase_outside(reach, &[hole]),
+                (None, Outside::Fill(c)) => p.clip_outside(reach, &[hole], |p| p.fill_rect(reach, *c)),
+                (None, Outside::Keep) => {}
+            }
+        });
+    }
+
+    fn paint_backdrop(&self, p: &mut Painter<'_>, f: &FrameStyle, s: &Sheet, all: Rect, radius: f32) {
+        let u = self.unit;
+        if let Some(fill) = FrameStyle::fill(f.backdrop) {
+            p.fill_rect(all, fill);
+            let light = if f.backdrop == Backdrop::Slate { 0.5 } else { 0.12 };
+            let glow = vec![(0.0, Color::rgba(0xFFFFFF, light)), (1.0, Color::rgba(0xFFFFFF, 0.0))];
+            p.fill_rect(all, Fill::Radial(pt(0.25, 0.16), 0.65, glow));
+        }
+        if f.shadow && !matches!(self.cut, Cut::Free(_)) {
+            let r = if *self.cut == Cut::Ellipse { s.content.w.min(s.content.h) / 2.0 } else { radius };
+            let blur = (f.margin * 0.9).clamp(10.0, 48.0) * u;
+            let around = if *self.cut == Cut::Ellipse { s.content } else { s.panel };
+            p.shadow(around, r, Shadow { blur, dy: blur * 0.32, color: Color::rgba(0x05060A, 0.5) });
+        }
+    }
+
+    fn paint_bar(&self, p: &mut Painter<'_>, s: &Sheet, radius: f32) {
+        let u = self.unit;
+        let bar = rect(s.panel.x, s.panel.y, s.panel.w, s.content.y - s.panel.y);
+        p.clip_round(s.panel, radius, |p| {
+            p.fill_rect(bar, Color::rgb(0x161922));
+            p.fill_rect(rect(bar.x, bar.bottom() - u, bar.w, u), Color::rgba(0xFFFFFF, 0.08));
+        });
+        for (i, c) in [0xFF5F56, 0xFFBD2E, 0x27C93F].into_iter().enumerate() {
+            let m = pt(bar.x + (18.0 + 18.0 * i as f32) * u, bar.center().y);
+            p.fill_ellipse(rect(m.x - 5.5 * u, m.y - 5.5 * u, 11.0 * u, 11.0 * u), Color::rgb(c));
+        }
+    }
+
+    fn paint_watermark(&self, p: &mut Painter<'_>, r: Rect, s: &str) {
+        let u = self.unit;
+        let style = TextStyle { max_lines: 1, ..TextStyle::new(12.0 * u, 600) };
+        let b = p.block(s, &style, (r.w - 44.0 * u).max(20.0));
+        let (w, h) = (b.size.w + 20.0 * u, b.size.h + 10.0 * u);
+        let q = match self.cut {
+            Cut::Rect => rect(r.right() - w - 12.0 * u, r.bottom() - h - 12.0 * u, w, h),
+            // Round and free captures have no corners: use the middle.
+            _ => rect(r.center().x - w / 2.0, r.bottom() - h - r.h * 0.12, w, h),
+        };
+        if r.w < 90.0 * u || r.h < 50.0 * u {
+            return;
+        }
+        p.fill_round(q, 7.0 * u, Color::rgba(0x0A1122, 0.62));
+        p.stroke_round(q, 7.0 * u, u, Color::rgba(0xFFFFFF, 0.2));
+        p.text_block(&b, pt(q.x + 10.0 * u, q.y + 5.0 * u), Color::rgba(0xF1F5F9, 0.95));
+    }
+}
+
+/// Options that come from the preferences when a capture is finished without passing through the editor.
+pub struct Finish {
+    pub frame: Option<FrameStyle>,
+    pub watermark: Option<String>,
+}
+
+impl Finish {
+    pub fn from(s: &Settings, framed: bool) -> Finish {
+        let backdrop = if s.default_studio_backdrop == Backdrop::None { Backdrop::Aurora } else { s.default_studio_backdrop };
+        Finish { frame: framed.then(|| FrameStyle::new(backdrop)), watermark: watermark(s) }
+    }
+
+    pub fn nothing() -> Finish {
+        Finish { frame: None, watermark: None }
+    }
+}
+
+/// Text of the watermark, when it is on.
+pub fn watermark(s: &Settings) -> Option<String> {
+    s.enable_watermark
+        .then(|| names::watermark(&s.watermark_template, &Who::current(&s.company_name), time::local_now()))
+        .filter(|w| !w.is_empty())
+}
+
+pub fn look(s: &Settings, unit: f32) -> Look {
+    Look { blur: s.blur_strength as f32, dim: s.dim_opacity as f32, unit }
+}
+
+/// Pixels of a finished picture.
+pub fn flatten(doc: &Document, s: &Settings, f: &Finish) -> Result<Pixels> {
+    flatten_with(&window::gfx()?, doc, s, f)
+}
+
+pub fn flatten_with(g: &Rc<Gfx>, doc: &Document, s: &Settings, f: &Finish) -> Result<Pixels> {
+    if doc.is_plain() && f.frame.is_none() && f.watermark.is_none() {
+        return Ok(doc.image.px().clone());
+    }
+    let mut markup = Markup::new(look(s, doc.unit));
+    markup.load(doc.items.clone());
+    let scene = Scene {
+        image: &doc.image,
+        cut: &doc.cut,
+        markup: &markup,
+        frame: f.frame,
+        watermark: f.watermark.as_deref(),
+        unit: doc.unit,
+    };
+    let size = scene.sheet().size;
+    let mut px = Canvas::new(g)?.render(size.w as u32, size.h as u32, 1.0, Color::TRANSPARENT, |p| {
+        scene.paint(p, pt(0.0, 0.0), 1.0, Outside::Transparent)
+    })?;
+    if f.frame.is_some_and(|f| f.backdrop != Backdrop::None) {
+        // Drawing over an opaque background can leave 254 here and there, which would cost an alpha channel in the file.
+        for p in px.data.chunks_exact_mut(4) {
+            p[3] = 255;
+        }
+    }
+    Ok(px)
+}
+
+/// Smaller copy that fits in a box, for previews.
+pub fn thumbnail(g: &Rc<Gfx>, px: &Image, max: Size) -> Result<Image> {
+    let s = px.size();
+    let k = (max.w / s.w).min(max.h / s.h).min(1.0);
+    let (w, h) = ((s.w * k).round().max(1.0), (s.h * k).round().max(1.0));
+    let mut c = Canvas::new(g)?;
+    Ok(Image::new(c.render(w as u32, h as u32, 1.0, Color::TRANSPARENT, |p| p.image(px, rect(0.0, 0.0, w, h), None, true))?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::markup::Shape;
+
+    fn solid(w: u32, h: u32, c: [u8; 4]) -> Image {
+        let mut px = Pixels::new(w, h);
+        px.data.chunks_exact_mut(4).for_each(|p| p.copy_from_slice(&c));
+        Image::new(px)
+    }
+
+    fn gfx() -> Rc<Gfx> {
+        atlas_ui::gfx::init_com();
+        Gfx::new(Driver::Software).unwrap()
+    }
+
+    fn doc(cut: Cut) -> Document {
+        Document { image: solid(200, 120, [30, 60, 200, 255]), cut, items: Vec::new(), unit: 1.0 }
+    }
+
+    #[test]
+    fn a_plain_capture_is_untouched() {
+        let d = doc(Cut::Rect);
+        let out = flatten_with(&gfx(), &d, &Settings::default(), &Finish::nothing()).unwrap();
+        assert_eq!(&out, d.image.px());
+    }
+
+    #[test]
+    fn round_and_free_captures_have_transparent_smooth_edges() {
+        let g = gfx();
+        let s = Settings::default();
+        let out = flatten_with(&g, &doc(Cut::Ellipse), &s, &Finish::nothing()).unwrap();
+        assert_eq!(out.get(0, 0).unwrap()[3], 0);
+        assert_eq!(out.get(100, 60).unwrap(), [200, 60, 30, 255]);
+        assert!(out.data.chunks_exact(4).any(|p| p[3] > 40 && p[3] < 215), "the border is antialiased");
+        // Smooth edges keep the color of the capture instead of a dark halo.
+        let edge = (0..200).find_map(|x| out.get(x, 8).filter(|p| p[3] > 100 && p[3] < 200)).unwrap();
+        assert!(edge[0].abs_diff(200) < 6 && edge[2].abs_diff(30) < 6, "{edge:?}");
+
+        let tri = Cut::Free(Rc::new(vec![pt(0.0, 0.0), pt(199.0, 0.0), pt(0.0, 119.0)]));
+        let out = flatten_with(&g, &doc(tri), &s, &Finish::nothing()).unwrap();
+        assert_eq!(out.get(20, 20).unwrap()[3], 255);
+        assert_eq!(out.get(190, 110).unwrap()[3], 0);
+    }
+
+    #[test]
+    fn the_frame_surrounds_the_capture() {
+        let mut f = FrameStyle::new(Backdrop::Emerald);
+        f.bar = true;
+        let fin = Finish { frame: Some(f), watermark: None };
+        let out = flatten_with(&gfx(), &doc(Cut::Rect), &Settings::default(), &fin).unwrap();
+        assert_eq!((out.w, out.h), (288, 242));
+        assert!(out.is_opaque());
+        assert_eq!(out.get(144, 140).unwrap(), [200, 60, 30, 255], "the capture keeps its pixels");
+        assert_ne!(out.get(46, 46).unwrap(), [0x16, 0x19, 0x22, 255], "rounded corner of the bar");
+        assert_eq!(out.get(144, 60).unwrap(), [0x16, 0x19, 0x22, 255]);
+    }
+
+    #[test]
+    fn redaction_and_blur_hide_the_original() {
+        // Black and white stripes, the worst case for a weak blur.
+        let mut px = Pixels::new(200, 120);
+        for (i, p) in px.data.chunks_exact_mut(4).enumerate() {
+            let v = if (i % 200) / 3 % 2 == 0 { 255 } else { 0 };
+            p.copy_from_slice(&[v, v, v, 255]);
+        }
+        let img = Image::new(px);
+        let s = Settings::default();
+        let contrast = |shape: Shape| {
+            let item = Item { id: 1, shape, color: Color::rgb(0x111111), width: 3.0, filled: false };
+            let d = Document { image: img.clone(), cut: Cut::Rect, items: vec![item], unit: 1.0 };
+            let out = flatten_with(&gfx(), &d, &s, &Finish::nothing()).unwrap();
+            let row: Vec<u8> = (70..130).map(|x| out.get(x, 60).unwrap()[0]).collect();
+            row.iter().max().unwrap() - row.iter().min().unwrap()
+        };
+        let r = rect(40.0, 20.0, 120.0, 80.0);
+        assert_eq!(contrast(Shape::Redact(r)), 0);
+        assert!(contrast(Shape::Blur(r)) < 12);
+        assert!(contrast(Shape::Pixelate(r)) < 60);
+    }
+
+    #[test]
+    fn watermark_only_when_enabled() {
+        let mut s = Settings::default();
+        assert!(watermark(&s).is_none());
+        s.enable_watermark = true;
+        s.company_name = "Contoso".into();
+        s.watermark_template = "{company}".into();
+        assert_eq!(watermark(&s).as_deref(), Some("Contoso"));
+    }
+
+    #[test]
+    fn thumbnails_never_grow() {
+        let g = gfx();
+        let i = solid(400, 100, [0, 0, 0, 255]);
+        assert_eq!(thumbnail(&g, &i, size(200.0, 200.0)).unwrap().size(), size(200.0, 50.0));
+        assert_eq!(thumbnail(&g, &i, size(900.0, 900.0)).unwrap().size(), size(400.0, 100.0));
+    }
+}

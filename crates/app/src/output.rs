@@ -1,0 +1,446 @@
+//! Where a capture can go: clipboard, files, other programs.
+
+use std::path::{Path, PathBuf};
+
+use atlas_core::names::{self, Who};
+use atlas_core::settings::{ImageFormat, Settings, write_atomic};
+use atlas_core::{paths, time};
+use atlas_ui::*;
+use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::System::Com::*;
+use windows::Win32::System::DataExchange::*;
+use windows::Win32::System::Memory::*;
+use windows::Win32::System::Ole::*;
+use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{HSTRING, PCWSTR, Result, w};
+
+use crate::model::Shared;
+use crate::screen::{pcwstr, wide};
+use crate::strings::{T, t};
+
+// ---- Clipboard ----------------------------------------------------------------------------------------------------
+
+/// The clipboard is shared by every program: remote desktops, Teams and security agents often hold it for a moment.
+fn with_clipboard<R>(owner: HWND, f: impl FnOnce() -> R) -> Option<R> {
+    for attempt in 0..12 {
+        if unsafe { OpenClipboard(Some(owner)) }.is_ok() {
+            let r = f();
+            unsafe {
+                let _ = CloseClipboard();
+            }
+            return Some(r);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(15 + 5 * attempt));
+    }
+    None
+}
+
+unsafe fn put(format: u32, bytes: &[u8]) -> bool {
+    unsafe {
+        let Ok(g) = GlobalAlloc(GMEM_MOVEABLE, bytes.len().max(1)) else { return false };
+        let p = GlobalLock(g) as *mut u8;
+        if p.is_null() {
+            let _ = GlobalFree(Some(g));
+            return false;
+        }
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), p, bytes.len());
+        let _ = GlobalUnlock(g);
+        // From here on the memory belongs to Windows.
+        let ok = SetClipboardData(format, Some(HANDLE(g.0))).is_ok();
+        if !ok {
+            let _ = GlobalFree(Some(g));
+        }
+        ok
+    }
+}
+
+pub fn copy_text(owner: HWND, s: &str) -> bool {
+    let units: Vec<u8> = s.replace("\r\n", "\n").replace('\n', "\r\n").encode_utf16().chain(Some(0)).flat_map(u16::to_le_bytes).collect();
+    with_clipboard(owner, || unsafe { EmptyClipboard().is_ok() && put(CF_UNICODETEXT.0 as u32, &units) }).unwrap_or(false)
+}
+
+fn png_format() -> u32 {
+    unsafe { RegisterClipboardFormatW(w!("PNG")) }
+}
+
+fn bytes_of<X>(v: &X) -> &[u8] {
+    unsafe { std::slice::from_raw_parts(v as *const X as *const u8, size_of::<X>()) }
+}
+
+/// Copies a picture in the formats that programs understand: PNG (browsers, chats, new Office), a bitmap with
+/// transparency and an opaque one for the programs that ignore it and would show black corners.
+pub fn copy_picture(owner: HWND, px: &Pixels, png: &[u8]) -> bool {
+    let (bgr, _) = gfx::flatten_bgr24(px);
+    let head = BITMAPINFOHEADER {
+        biSize: size_of::<BITMAPINFOHEADER>() as u32,
+        biWidth: px.w as i32,
+        biHeight: px.h as i32,
+        biPlanes: 1,
+        biBitCount: 24,
+        biCompression: BI_RGB.0,
+        biSizeImage: bgr.len() as u32,
+        ..Default::default()
+    };
+    let mut dib = Vec::with_capacity(size_of::<BITMAPINFOHEADER>() + bgr.len());
+    dib.extend_from_slice(bytes_of(&head));
+    let stride = (px.w as usize * 3 + 3) & !3;
+    // Bitmaps on the clipboard are stored from the bottom up: many programs do not read the other order.
+    for row in bgr.chunks_exact(stride).rev() {
+        dib.extend_from_slice(row);
+    }
+    drop(bgr);
+    let v5 = (!px.is_opaque()).then(|| {
+        let head = BITMAPV5HEADER {
+            bV5Size: size_of::<BITMAPV5HEADER>() as u32,
+            bV5Width: px.w as i32,
+            bV5Height: px.h as i32,
+            bV5Planes: 1,
+            bV5BitCount: 32,
+            bV5Compression: BI_BITFIELDS,
+            bV5SizeImage: px.data.len() as u32,
+            bV5RedMask: 0x00FF_0000,
+            bV5GreenMask: 0x0000_FF00,
+            bV5BlueMask: 0x0000_00FF,
+            bV5AlphaMask: 0xFF00_0000,
+            bV5CSType: 0x7352_4742, // sRGB
+            bV5Intent: LCS_GM_IMAGES as u32,
+            ..Default::default()
+        };
+        let mut out = Vec::with_capacity(size_of::<BITMAPV5HEADER>() + px.data.len());
+        out.extend_from_slice(bytes_of(&head));
+        for row in gfx::unpremultiply(px).chunks_exact(px.stride()).rev() {
+            out.extend_from_slice(row);
+        }
+        out
+    });
+    with_clipboard(owner, || unsafe {
+        if EmptyClipboard().is_err() {
+            return false;
+        }
+        let ok = png.is_empty() || put(png_format(), png);
+        if let Some(v5) = &v5 {
+            put(CF_DIBV5.0 as u32, v5);
+        }
+        put(CF_DIB.0 as u32, &dib) && ok
+    })
+    .unwrap_or(false)
+}
+
+/// Picture on the clipboard: PNG, bitmap or a copied image file.
+pub fn paste_picture(owner: HWND) -> Option<Pixels> {
+    let read = |format: u32| unsafe {
+        let h = GetClipboardData(format).ok()?;
+        let g = HGLOBAL(h.0);
+        let p = GlobalLock(g) as *const u8;
+        if p.is_null() {
+            return None;
+        }
+        let v = std::slice::from_raw_parts(p, GlobalSize(g)).to_vec();
+        let _ = GlobalUnlock(g);
+        Some(v)
+    };
+    let (png, dib, file) = with_clipboard(owner, || {
+        let png = read(png_format());
+        let file = if png.is_none() { dropped_file() } else { None };
+        let dib = if png.is_none() && file.is_none() { read(CF_DIB.0 as u32) } else { None };
+        (png, dib, file)
+    })?;
+    if let Some(px) = png.and_then(|b| gfx::decode_image(&b).ok()) {
+        return Some(px);
+    }
+    if let Some(f) = file {
+        return gfx::decode_image_file(&f).ok();
+    }
+    // A bitmap file is the clipboard format with a small header in front.
+    let dib = dib?;
+    let int = |i: usize| dib.get(i..i + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
+    let (size, bits, comp, colors) = (int(0)?, int(12)? >> 16, int(16)?, int(32)?);
+    let table = if bits <= 8 { 4 * if colors == 0 { 1 << bits } else { colors } } else { 4 * colors };
+    let masks = if comp == BI_BITFIELDS.0 && size == 40 { 12 } else { 0 };
+    let mut bmp = Vec::with_capacity(dib.len() + 14);
+    bmp.extend_from_slice(b"BM");
+    bmp.extend_from_slice(&(dib.len() as u32 + 14).to_le_bytes());
+    bmp.extend_from_slice(&[0; 4]);
+    bmp.extend_from_slice(&(14 + size + masks + table).to_le_bytes());
+    bmp.extend_from_slice(&dib);
+    gfx::decode_image(&bmp).ok()
+}
+
+fn dropped_file() -> Option<PathBuf> {
+    unsafe {
+        let h = GetClipboardData(CF_HDROP.0 as u32).ok()?;
+        let drop = HDROP(h.0);
+        let mut buf = vec![0u16; DragQueryFileW(drop, 0, None) as usize + 1];
+        let n = DragQueryFileW(drop, 0, Some(&mut buf)) as usize;
+        let p = PathBuf::from(String::from_utf16_lossy(&buf[..n]));
+        is_picture(&p).then_some(p)
+    }
+}
+
+pub fn is_picture(p: &Path) -> bool {
+    let e = p.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    ["png", "jpg", "jpeg", "bmp", "webp", "gif", "tif", "tiff", "ico", "heic", "avif", "jxl"].contains(&e.as_str())
+}
+
+// ---- Files --------------------------------------------------------------------------------------------------------
+
+pub fn encode(px: &Pixels, format: ImageFormat, quality: u32) -> std::result::Result<Vec<u8>, String> {
+    let text = |e: windows::core::Error| e.message();
+    match format {
+        ImageFormat::Png => gfx::encode_png(px).map_err(text),
+        ImageFormat::Jpeg => gfx::encode_jpeg(px, quality).map_err(text),
+        ImageFormat::Bmp => gfx::encode_bmp(px).map_err(text),
+        ImageFormat::Webp => encode_webp(px),
+    }
+}
+
+/// WebP without loss: text and interfaces keep every pixel, usually in a smaller file than PNG.
+fn encode_webp(px: &Pixels) -> std::result::Result<Vec<u8>, String> {
+    use image_webp::{ColorType, WebPEncoder};
+    let opaque = px.is_opaque();
+    let mut raw = Vec::with_capacity(px.w as usize * px.h as usize * if opaque { 3 } else { 4 });
+    let straight = if opaque { None } else { Some(gfx::unpremultiply(px)) };
+    for p in straight.as_deref().unwrap_or(&px.data).chunks_exact(4) {
+        raw.extend_from_slice(&[p[2], p[1], p[0]]);
+        if !opaque {
+            raw.push(p[3]);
+        }
+    }
+    let mut out = Vec::new();
+    let kind = if opaque { ColorType::Rgb8 } else { ColorType::Rgba8 };
+    WebPEncoder::new(&mut out).encode(&raw, px.w, px.h, kind).map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
+/// Path of the next automatic file. The counter is only consumed when the file is really written.
+pub fn next_path(s: &Settings, sequence: u32) -> PathBuf {
+    let who = Who::current(&s.company_name);
+    let stem = names::file_stem(&s.file_name_pattern, &who, time::local_now(), sequence + 1);
+    names::free_path(&paths::save_folder(&s.save_folder), &stem, s.image_format.extension())
+}
+
+/// Writes a picture in the format of the extension. The file only appears when it is complete.
+pub fn save(px: &Pixels, png: Option<&[u8]>, path: &Path, quality: u32) -> std::result::Result<(), String> {
+    let format = ImageFormat::from_path(path).unwrap_or(ImageFormat::Png);
+    match png {
+        Some(b) if format == ImageFormat::Png => write_atomic(path, b),
+        _ => write_atomic(path, &encode(px, format, quality)?),
+    }
+}
+
+/// Folder of the files made only to be dragged to other programs.
+pub fn drag_folder() -> PathBuf {
+    std::env::temp_dir().join("AtlasScreenShot")
+}
+
+/// Deletes the drag files of the previous days.
+pub fn clean_drag_folder() {
+    let Ok(list) = std::fs::read_dir(drag_folder()) else { return };
+    for e in list.flatten() {
+        let old = e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|d| d.as_secs() > 86_400));
+        if old {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+// ---- Dialogs ------------------------------------------------------------------------------------------------------
+
+fn item_path(i: &IShellItem) -> Option<PathBuf> {
+    unsafe {
+        let p = i.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let s = p.to_string().ok().map(PathBuf::from);
+        CoTaskMemFree(Some(p.0 as _));
+        s
+    }
+}
+
+fn shell_folder(p: &Path) -> Option<IShellItem> {
+    unsafe { SHCreateItemFromParsingName(&HSTRING::from(p.as_os_str()), None).ok() }
+}
+
+/// "Save as" dialog, already filled with the preferred folder, name and format.
+pub fn ask_path(owner: HWND, shared: &Shared) -> Option<PathBuf> {
+    let (s, seq) = {
+        let m = shared.get();
+        (m.now.clone(), m.state.sequence)
+    };
+    let suggestion = next_path(&s, seq);
+    let kinds = [(ImageFormat::Png, "PNG", "*.png"), (ImageFormat::Webp, "WebP", "*.webp"), (ImageFormat::Jpeg, "JPEG", "*.jpg;*.jpeg"), (ImageFormat::Bmp, "BMP", "*.bmp")];
+    let texts: Vec<(Vec<u16>, Vec<u16>)> = kinds.iter().map(|(_, n, p)| (wide(&format!("{n} ({p})")), wide(p))).collect();
+    let specs: Vec<COMDLG_FILTERSPEC> =
+        texts.iter().map(|(n, p)| COMDLG_FILTERSPEC { pszName: pcwstr(n), pszSpec: pcwstr(p) }).collect();
+    let folder = suggestion.parent()?.to_path_buf();
+    let _ = std::fs::create_dir_all(&folder);
+    unsafe {
+        let run = || -> Result<PathBuf> {
+            let d: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?;
+            d.SetFileTypes(&specs)?;
+            d.SetFileTypeIndex(kinds.iter().position(|k| k.0 == s.image_format).unwrap_or(0) as u32 + 1)?;
+            d.SetDefaultExtension(&HSTRING::from(s.image_format.extension()))?;
+            d.SetFileName(&HSTRING::from(suggestion.file_stem().unwrap_or_default()))?;
+            if let Some(f) = shell_folder(&folder) {
+                d.SetDefaultFolder(&f)?;
+            }
+            d.SetOptions(d.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT | FOS_PATHMUSTEXIST)?;
+            d.Show(Some(owner))?;
+            item_path(&d.GetResult()?).ok_or_else(windows::core::Error::empty)
+        };
+        run().ok()
+    }
+}
+
+pub fn ask_folder(owner: HWND, now: &Path) -> Option<PathBuf> {
+    unsafe {
+        let run = || -> Result<PathBuf> {
+            let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+            d.SetOptions(d.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)?;
+            if let Some(f) = shell_folder(now) {
+                d.SetFolder(&f)?;
+            }
+            d.Show(Some(owner))?;
+            item_path(&d.GetResult()?).ok_or_else(windows::core::Error::empty)
+        };
+        run().ok()
+    }
+}
+
+pub fn ask_picture(owner: HWND) -> Option<PathBuf> {
+    unsafe {
+        let name = wide(t(T::Pictures));
+        let spec = [COMDLG_FILTERSPEC { pszName: pcwstr(&name), pszSpec: w!("*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.ico") }];
+        let run = || -> Result<PathBuf> {
+            let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+            d.SetFileTypes(&spec)?;
+            d.SetOptions(d.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST)?;
+            d.Show(Some(owner))?;
+            item_path(&d.GetResult()?).ok_or_else(windows::core::Error::empty)
+        };
+        run().ok()
+    }
+}
+
+/// Asks a window to close as soon as it is idle.
+pub fn post_close(h: HWND) {
+    unsafe {
+        let _ = PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0));
+    }
+}
+
+// ---- Shell --------------------------------------------------------------------------------------------------------
+
+/// Opens a web page in the browser. Anything that is not http(s) is refused.
+pub fn open_link(url: &str) -> bool {
+    match crate::overlay::web_address(url) {
+        Some(u) => shell_open(u),
+        None => false,
+    }
+}
+
+pub fn open_folder(p: &Path) -> bool {
+    let _ = std::fs::create_dir_all(p);
+    p.is_dir() && shell_open(&p.to_string_lossy())
+}
+
+fn shell_open(target: &str) -> bool {
+    unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(target), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL).0 as isize > 32 }
+}
+
+pub fn show_in_folder(p: &Path) -> bool {
+    unsafe {
+        let pidl = ILCreateFromPathW(&HSTRING::from(p.as_os_str()));
+        if pidl.is_null() {
+            return false;
+        }
+        let ok = SHOpenFolderAndSelectItems(pidl, None, 0).is_ok();
+        ILFree(Some(pidl));
+        ok
+    }
+}
+
+/// Drags a file to another program. Returns true when it was dropped somewhere.
+pub fn drag_file(owner: HWND, p: &Path) -> bool {
+    unsafe {
+        let run = || -> Result<bool> {
+            let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(p.as_os_str()), None)?;
+            let data: IDataObject = item.BindToHandler(None, &BHID_DataObject)?;
+            let done = SHDoDragDrop(Some(owner), &data, None::<&IDropSource>, DROPEFFECT_COPY)?;
+            Ok(done != DROPEFFECT_NONE)
+        };
+        run().unwrap_or(false)
+    }
+}
+
+/// The discreet sound Windows uses for notices.
+pub fn play_sound() {
+    unsafe {
+        let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(MB_ICONASTERISK);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn picture(alpha: bool) -> Pixels {
+        let mut px = Pixels::new(37, 21);
+        for (i, p) in px.data.chunks_exact_mut(4).enumerate() {
+            let a = if alpha && i % 3 == 0 { 0 } else { 255 };
+            p.copy_from_slice(if a == 0 { &[0, 0, 0, 0] } else { &[1, 2, 3, 255] });
+            if a == 255 {
+                p[0] = (i % 251) as u8;
+            }
+        }
+        px
+    }
+
+    #[test]
+    fn lossless_formats_keep_every_pixel() {
+        gfx::init_com();
+        for alpha in [false, true] {
+            let px = picture(alpha);
+            assert_eq!(gfx::decode_image(&encode(&px, ImageFormat::Png, 90).unwrap()).unwrap(), px);
+            // Read back with the decoder of the same crate: the one of Windows is an optional component.
+            let webp = encode(&px, ImageFormat::Webp, 90).unwrap();
+            let mut d = image_webp::WebPDecoder::new(std::io::Cursor::new(&webp)).unwrap();
+            assert_eq!(d.dimensions(), (37, 21));
+            assert_eq!(d.has_alpha(), alpha);
+            let mut out = vec![0; d.output_buffer_size().unwrap()];
+            d.read_image(&mut out).unwrap();
+            let n = if alpha { 4 } else { 3 };
+            for (got, want) in out.chunks_exact(n).zip(px.data.chunks_exact(4)) {
+                assert_eq!([got[2], got[1], got[0]], want[..3]);
+            }
+        }
+        let bmp = gfx::decode_image(&encode(&picture(false), ImageFormat::Bmp, 90).unwrap()).unwrap();
+        assert_eq!(bmp, picture(false));
+    }
+
+    #[test]
+    fn saves_by_extension_and_reports_errors() {
+        gfx::init_com();
+        let dir = std::env::temp_dir().join(format!("atlas-save-{}", std::process::id()));
+        let px = picture(false);
+        for (name, magic) in [("a.png", &b"\x89PNG"[..]), ("b.jpg", &b"\xFF\xD8"[..]), ("c.webp", &b"RIFF"[..]), ("d.bmp", &b"BM"[..])] {
+            let p = dir.join("sub").join(name);
+            save(&px, None, &p, 90).unwrap();
+            assert!(std::fs::read(&p).unwrap().starts_with(magic), "{name}");
+        }
+        assert!(save(&px, None, Path::new("Z:\\?*\\x.png"), 90).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn links_must_be_web_pages() {
+        assert!(!open_link("file:///C:/Windows/System32/calc.exe"));
+        assert!(!open_link("calc.exe"));
+    }
+
+    #[test]
+    fn knows_pictures() {
+        assert!(is_picture(Path::new("C:\\x\\A.PNG")) && !is_picture(Path::new("a.exe")) && !is_picture(Path::new("png")));
+    }
+}

@@ -9,7 +9,9 @@ use atlas_core::policy::Policies;
 use atlas_core::settings::{Action, Mode, Settings, ThemeMode};
 use atlas_core::state::State;
 use atlas_core::time::Date;
-use atlas_ui::{Color, Image, Theme};
+use atlas_ui::{Color, Image, Pixels, Theme};
+
+use crate::render::Document;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -49,6 +51,40 @@ pub enum ShotCmd {
     Remove,
     Drag,
     ShowInFolder,
+}
+
+/// How a capture ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Act {
+    Copy,
+    Save,
+    SaveAndCopy,
+    Pin,
+    Edit,
+    /// Copy the text in it.
+    Text,
+}
+
+/// What came out of the capture overlay.
+#[derive(Clone, Debug)]
+pub struct Taken {
+    pub doc: Document,
+    pub mode: Mode,
+    pub act: Act,
+    /// File chosen by the person. Otherwise the name is automatic.
+    pub path: Option<PathBuf>,
+    pub framed: bool,
+}
+
+/// Work with pictures that a window hands over to the application.
+#[derive(Clone, Debug)]
+pub enum Ask {
+    /// The overlay is gone. Nothing means that the person gave up.
+    Captured(Option<Box<Taken>>),
+    /// Reads the text (or the codes) of a picture and answers to the window: 0 is the overlay, the others are editors.
+    Read { codes: bool, doc: Document, window: u64 },
+    /// A picture edited in window `window` is ready to be copied, saved or pinned.
+    Edited { window: u64, act: Act, px: Pixels, path: Option<PathBuf> },
 }
 
 /// Finished capture kept for the session.
@@ -107,6 +143,7 @@ pub struct Model {
     pub key_test: Option<Option<String>>,
     pub logo: Option<Image>,
     pub queue: Vec<Cmd>,
+    pub asks: Vec<Ask>,
     /// Wakes the application after a command is queued. Absent in tests.
     pub wake: Option<Box<dyn Fn()>>,
 }
@@ -132,6 +169,14 @@ impl Shared {
     pub fn send(&self, c: Cmd) {
         let mut m = self.0.borrow_mut();
         m.queue.push(c);
+        if let Some(w) = &m.wake {
+            w();
+        }
+    }
+
+    pub fn ask(&self, a: Ask) {
+        let mut m = self.0.borrow_mut();
+        m.asks.push(a);
         if let Some(w) = &m.wake {
             w();
         }

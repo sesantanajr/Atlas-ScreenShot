@@ -82,11 +82,19 @@ features = [
 [profile.dev]
 debug = "line-tables-only"
 
+# Reading codes without optimization is 20 times slower, and most of the library is compiled into our crate.
+[profile.dev.package.rxing]
+opt-level = 2
+
+[profile.dev.package.atlas-screenshot]
+opt-level = 1
+
 [profile.release]
 opt-level = "s"
 lto = "fat"
 codegen-units = 1
-panic = "abort"
+# Workers that read codes or text survive a failure of a library instead of taking the application down.
+panic = "unwind"
 strip = "symbols"
 
 # Same optimizations as the shipped build, minus the slow link: used for day-to-day checks.

@@ -27,6 +27,7 @@ pub mod vk {
     pub const UP: u16 = 0x26;
     pub const RIGHT: u16 = 0x27;
     pub const DOWN: u16 = 0x28;
+    pub const INSERT: u16 = 0x2D;
     pub const DELETE: u16 = 0x2E;
 }
 
@@ -1222,7 +1223,7 @@ fn describe<M>(cx: &mut Cx<'_, M>, n: &Node<M>, nid: Id, r: Rect, disabled: bool
             _ => None,
         },
         checked: match role {
-            Role::Toggle => find_toggle(),
+            Role::Toggle => find_toggle().or(Some(n.selected)),
             Role::Radio | Role::Tab => Some(n.selected),
             _ => None,
         },

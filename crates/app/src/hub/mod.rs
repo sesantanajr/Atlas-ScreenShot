@@ -40,7 +40,14 @@ pub enum Tab {
     System,
 }
 
+pub use preferences::{ACCENTS, STROKES};
+
 type Change = Rc<dyn Fn(&mut Settings)>;
+
+/// Name of a capture mode.
+pub fn mode_name(m: atlas_core::settings::Mode) -> T {
+    capture::MODES.iter().find(|x| x.0 == m).map_or(T::ModeRegion, |x| x.1)
+}
 
 #[derive(Clone)]
 pub enum Msg {

@@ -1,0 +1,251 @@
+//! Behaviour of the selection layer, over an invented desktop.
+
+mod common;
+
+use std::rc::Rc;
+
+use atlas_app::markup::{Shape, Tool};
+use atlas_app::model::*;
+use atlas_app::overlay::{Found, Msg, Overlay, Purpose};
+use atlas_app::render::Cut;
+use atlas_core::settings::*;
+use atlas_ui::headless::Stage;
+use atlas_ui::*;
+use common::*;
+
+const K: f32 = 1.25;
+
+struct Bench {
+    s: Stage<Overlay>,
+    shared: Shared,
+}
+
+fn bench(g: &Rc<Gfx>, purpose: Purpose, mode: Mode, f: impl FnOnce(&mut Model)) -> Bench {
+    let shared = model(f);
+    let d = desktop(g, false);
+    let area = d.area();
+    let mut s = Stage::new(g, Overlay::new(shared.clone(), d, purpose, mode), size(area.w / K, area.h / K), K);
+    s.event(Event::Shown);
+    s.settle();
+    Bench { s, shared }
+}
+
+impl Bench {
+    /// What the overlay handed over when it closed.
+    fn taken(&self) -> Option<Taken> {
+        let mut m = self.shared.edit();
+        assert_eq!(m.asks.len(), 1, "one answer, always");
+        match m.asks.pop() {
+            Some(Ask::Captured(t)) => t.map(|t| *t),
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+/// Pixels to DIP of the overlay.
+fn px(x: f32, y: f32) -> Point {
+    pt(x / K, y / K)
+}
+
+#[test]
+fn a_click_takes_the_window_and_a_drag_takes_an_area() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.click(px(1400.0, 600.0));
+    assert!(b.s.view.locked);
+    let window = b.s.view.sel.unwrap();
+    assert!(window.x > 1255.0 && window.w > 500.0, "{window:?}");
+    b.s.key(vk::RETURN, Mods::NONE);
+    let t = b.taken().unwrap();
+    assert_eq!((t.act, t.doc.image.size().w, t.doc.image.size().h), (Act::Copy, window.w, window.h));
+
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.drag(px(100.0, 200.0), px(499.0, 449.0), Mods::NONE);
+    assert_eq!(b.s.view.sel, Some(rect(100.0, 200.0, 400.0, 250.0)));
+    assert!(b.shared.get().asks.is_empty(), "stays open to annotate");
+    b.s.key(vk::RETURN, Mods::NONE);
+    assert!(b.s.closed);
+    assert_eq!(b.taken().unwrap().doc.image.size(), size(400.0, 250.0));
+    assert_eq!(b.shared.get().state.last_region, Some([100, 200, 400, 250]));
+}
+
+#[test]
+fn quick_flows_finish_on_release() {
+    let g = software();
+    for (flow, act) in [(Workflow::Copy, Act::Copy), (Workflow::SaveAndCopy, Act::SaveAndCopy), (Workflow::Editor, Act::Edit)] {
+        let mut b = bench(&g, Purpose::Capture, Mode::Region, |m| m.user.post_capture_workflow = flow);
+        b.s.drag(px(100.0, 200.0), px(400.0, 400.0), Mods::NONE);
+        assert!(b.s.closed);
+        assert_eq!(b.taken().unwrap().act, act);
+    }
+    // Alt always stops to annotate, Ctrl always copies.
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |m| m.user.post_capture_workflow = Workflow::Copy);
+    b.s.drag(px(100.0, 200.0), px(400.0, 400.0), Mods { alt: true, ..Mods::NONE });
+    assert!(!b.s.closed && b.s.view.locked);
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.drag(px(100.0, 200.0), px(400.0, 400.0), Mods::CTRL);
+    assert_eq!(b.taken().unwrap().act, Act::Copy);
+}
+
+#[test]
+fn escape_and_right_click_give_up() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    assert!(b.s.closed && b.taken().is_none());
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.pointer(PointerKind::Down(Button::Right), px(300.0, 300.0), Mods::NONE);
+    assert!(b.s.closed && b.taken().is_none());
+    // While dragging, Esc only cancels the drag.
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.pointer(PointerKind::Down(Button::Left), px(100.0, 300.0), Mods::NONE);
+    b.s.pointer(PointerKind::Move, px(300.0, 500.0), Mods::NONE);
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    assert!(!b.s.closed && b.s.view.sel.is_none());
+}
+
+#[test]
+fn moving_the_selection_keeps_the_drawing_and_its_history() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);
+    b.s.view.markup.borrow_mut().choose(Tool::Rect);
+    b.s.drag(px(350.0, 260.0), px(500.0, 360.0), Mods::NONE);
+    b.s.settle();
+    let before = b.s.view.markup.borrow().items[0].shape.clone();
+    assert_eq!(b.s.view.markup.borrow().items.len(), 1);
+    // Alt moves the selection with any tool in hand.
+    b.s.drag(px(600.0, 500.0), px(640.0, 520.0), Mods { alt: true, ..Mods::NONE });
+    assert_eq!(b.s.view.sel, Some(rect(340.0, 220.0, 500.0, 400.0)));
+    assert_eq!(b.s.view.markup.borrow().items[0].shape, before);
+    assert!(b.s.view.markup.borrow().can_undo() && !b.s.view.markup.borrow().can_redo());
+    b.s.key(b'Z' as u16, Mods::CTRL);
+    assert!(b.s.view.markup.borrow().items.is_empty());
+    b.s.key(b'Y' as u16, Mods::CTRL);
+    // In the result, the drawing is relative to the capture.
+    b.s.key(b'C' as u16, Mods::CTRL);
+    let t = b.taken().unwrap();
+    let (Shape::Rect(a), Shape::Rect(o)) = (&t.doc.items[0].shape, &before) else { panic!() };
+    assert_eq!((a.x, a.y), (o.x - 340.0, o.y - 220.0));
+}
+
+#[test]
+fn handles_and_arrows_adjust_the_selection() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);
+    b.s.settle();
+    b.s.drag(px(300.0, 200.0), px(250.0, 150.0), Mods::NONE);
+    assert_eq!(b.s.view.sel, Some(rect(250.0, 150.0, 550.0, 450.0)));
+    b.s.key(vk::RIGHT, Mods::NONE);
+    b.s.key(vk::DOWN, Mods::CTRL);
+    assert_eq!(b.s.view.sel, Some(rect(251.0, 160.0, 550.0, 450.0)));
+    b.s.key(vk::RIGHT, Mods::SHIFT);
+    assert_eq!(b.s.view.sel, Some(rect(251.0, 160.0, 551.0, 450.0)));
+}
+
+#[test]
+fn starting_over_never_loses_a_drawing() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);
+    b.s.settle();
+    b.s.drag(px(1000.0, 400.0), px(1200.0, 500.0), Mods::NONE);
+    assert_eq!(b.s.view.sel, Some(rect(1000.0, 400.0, 201.0, 101.0)), "a new area from outside");
+    b.s.settle();
+    b.s.view.markup.borrow_mut().choose(Tool::Rect);
+    b.s.drag(px(1030.0, 420.0), px(1100.0, 460.0), Mods::NONE);
+    assert_eq!(b.s.view.markup.borrow().items.len(), 1);
+    b.s.settle();
+    b.s.key(vk::ESCAPE, Mods::NONE); // leaves the object
+    b.s.drag(px(200.0, 700.0), px(400.0, 900.0), Mods::NONE);
+    assert_eq!(b.s.view.sel, Some(rect(1000.0, 400.0, 201.0, 101.0)));
+}
+
+#[test]
+fn round_and_free_shapes() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Circular, |_| ());
+    b.s.drag(px(300.0, 200.0), px(599.0, 399.0), Mods::SHIFT);
+    assert_eq!(b.s.view.cut, Cut::Ellipse);
+    let r = b.s.view.sel.unwrap();
+    assert_eq!(r.w, r.h);
+    let mut b = bench(&g, Purpose::Capture, Mode::Freeform, |_| ());
+    b.s.pointer(PointerKind::Down(Button::Left), px(300.0, 300.0), Mods::NONE);
+    for (x, y) in [(500.0, 280.0), (560.0, 500.0), (320.0, 520.0)] {
+        b.s.pointer(PointerKind::Move, px(x, y), Mods::NONE);
+    }
+    b.s.pointer(PointerKind::Up(Button::Left), px(320.0, 520.0), Mods::NONE);
+    assert!(matches!(&b.s.view.cut, Cut::Free(v) if v.len() == 4));
+    b.s.key(vk::RETURN, Mods::NONE);
+    let t = b.taken().unwrap();
+    let Cut::Free(v) = &t.doc.cut else { panic!() };
+    assert_eq!(v[0], pt(0.0, 20.0), "relative to the capture");
+    assert!(b.shared.get().state.last_region == Some([0, 0, 10, 10]), "only rectangles are repeated");
+}
+
+#[test]
+fn keyboard_modes_and_last_region() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |m| m.state.last_region = Some([10, 20, 300, 200]));
+    b.s.key(b'4' as u16, Mods::NONE);
+    assert_eq!(b.s.view.mode, Mode::Window);
+    b.s.key(b'R' as u16, Mods::NONE);
+    assert_eq!(b.s.view.sel, Some(rect(10.0, 20.0, 300.0, 200.0)));
+    // An area of a monitor that is gone is ignored.
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |m| m.state.last_region = Some([-3000, 0, 300, 200]));
+    b.s.key(b'R' as u16, Mods::NONE);
+    assert!(b.s.view.sel.is_none());
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.key(b'6' as u16, Mods::NONE);
+    assert_eq!(b.s.view.sel, Some(rect(0.0, 0.0, 1920.0, 1080.0)));
+}
+
+#[test]
+fn reading_text_and_codes() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Text, Mode::Region, |_| ());
+    b.s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);
+    assert_eq!(b.taken().unwrap().act, Act::Text);
+
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |m| m.user.disable_qr_scanner = true);
+    b.s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);
+    b.s.key(b'Q' as u16, Mods::NONE);
+    assert!(b.shared.get().asks.is_empty(), "blocked by policy");
+    b.s.key(b'O' as u16, Mods::NONE);
+    b.s.key(b'O' as u16, Mods::NONE);
+    assert!(matches!(b.shared.edit().asks.drain(..).as_slice(), [Ask::Read { codes: false, window: 0, .. }]), "once at a time");
+    b.s.send(Msg::Found(Found { codes: false, text: Err("Nenhum texto".into()) }));
+    b.s.settle();
+    assert!(b.s.find("Nenhum texto").is_some());
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    assert!(!b.s.closed, "Esc closes the panel first");
+}
+
+#[test]
+fn policies_remove_the_buttons() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |m| {
+        m.user.disable_save_to_disk = true;
+        m.user.disable_ocr = true;
+        m.user.disable_pin_to_screen = true;
+    });
+    b.s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);
+    b.s.settle();
+    let all = b.s.labels().join("|");
+    for gone in ["Salvar", "Fixar", "Copiar texto"] {
+        assert!(!all.contains(gone), "{gone} in {all}");
+    }
+    b.s.key(b'S' as u16, Mods::CTRL);
+    b.s.key(b'S' as u16, Mods { shift: true, ..Mods::CTRL });
+    b.s.key(b'P' as u16, Mods::CTRL);
+    assert!(!b.s.closed && b.shared.get().asks.is_empty());
+}
+
+#[test]
+fn full_screen_opens_ready_to_annotate() {
+    let g = software();
+    let b = bench(&g, Purpose::Capture, Mode::FullScreen, |_| ());
+    assert!(b.s.view.locked);
+    assert_eq!(b.s.view.sel, Some(rect(0.0, 0.0, 1920.0, 1080.0)));
+}

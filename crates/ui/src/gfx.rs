@@ -382,6 +382,20 @@ unsafe fn read_largest_frame(f: &IWICImagingFactory, dec: &IWICBitmapDecoder) ->
     }
 }
 
+/// Copy with another size, with a high quality filter. Works on any thread where COM is ready.
+pub fn resize(px: &Pixels, w: u32, h: u32) -> Result<Pixels> {
+    unsafe {
+        let f = wic()?;
+        let src = f.CreateBitmapFromMemory(px.w, px.h, &GUID_WICPixelFormat32bppPBGRA, px.stride() as u32, &px.data)?;
+        let s = f.CreateBitmapScaler()?;
+        s.Initialize(&src, w.max(1), h.max(1), WICBitmapInterpolationModeHighQualityCubic)?;
+        let mut out = Pixels::new(w.max(1), h.max(1));
+        let stride = out.stride() as u32;
+        s.CopyPixels(std::ptr::null(), stride, &mut out.data)?;
+        Ok(out)
+    }
+}
+
 /// Encodes a PNG in memory.
 pub fn encode_png(px: &Pixels) -> Result<Vec<u8>> {
     encode_wic(px, &GUID_ContainerFormatPng, None)

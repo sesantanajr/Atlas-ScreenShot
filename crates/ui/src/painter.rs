@@ -499,7 +499,23 @@ impl Painter<'_> {
 
     /// Clips to everything outside the given shapes, within `area`.
     pub fn clip_outside(&mut self, area: Rect, holes: &[Hole], f: impl FnOnce(&mut Self)) {
-        let build = || -> Result<ID2D1Geometry> {
+        if let Ok(g) = self.outside(area, holes) {
+            self.clip_geometry(&g, f);
+        }
+    }
+
+    /// Makes transparent everything outside the given shapes, within `area`. The edges are smooth.
+    pub fn erase_outside(&mut self, area: Rect, holes: &[Hole]) {
+        let Ok(g) = self.outside(area, holes) else { return };
+        unsafe {
+            self.c.dc.SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_COPY);
+            self.c.dc.FillGeometry(&g, self.solid(Color::TRANSPARENT), None::<&ID2D1Brush>);
+            self.c.dc.SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
+        }
+    }
+
+    fn outside(&self, area: Rect, holes: &[Hole]) -> Result<ID2D1Geometry> {
+        {
             unsafe {
                 let fac = &self.c.gfx.d2d_factory;
                 let mut acc: ID2D1Geometry = fac.CreateRectangleGeometry(&d2d_rect(area))?.cast()?;
@@ -520,9 +536,6 @@ impl Painter<'_> {
                 }
                 Ok(acc)
             }
-        };
-        if let Ok(g) = build() {
-            self.clip_geometry(&g, f);
         }
     }
 
@@ -628,7 +641,8 @@ impl Painter<'_> {
             let dc = self.c.dc.clone();
             let size = dc.GetPixelSize();
             let full = rect(0.0, 0.0, size.width as f32, size.height as f32);
-            let r = region.round().intersect(full);
+            let whole = region.round();
+            let r = whole.intersect(full);
             if r.w < 1.0 || r.h < 1.0 {
                 return Ok(());
             }
@@ -637,7 +651,18 @@ impl Painter<'_> {
                 Filter::Blur(sigma) => (sigma * 3.0).ceil(),
                 Filter::Pixelate(_) => 0.0,
             };
-            let src = r.inflate(margin).round().intersect(full);
+            let mut src = r.inflate(margin).round().intersect(full);
+            if let Filter::Pixelate(block) = filter {
+                // Blocks are counted from the corner of the region even when it starts outside the target, so that they
+                // do not dance while the picture is dragged around.
+                let block = block.max(2.0);
+                let skip = |hidden: f32| (hidden / block).ceil() * block;
+                let (dx, dy) = (skip(r.x - whole.x), skip(r.y - whole.y));
+                src = Rect::from_points(pt(whole.x + dx, whole.y + dy), pt(r.right(), r.bottom())).intersect(full);
+                if src.w < 1.0 || src.h < 1.0 {
+                    return Ok(());
+                }
+            }
             let to_u = |r: Rect| D2D_RECT_U { left: r.x as u32, top: r.y as u32, right: r.right() as u32, bottom: r.bottom() as u32 };
             let copy = dc.CreateBitmap(
                 D2D_SIZE_U { width: src.w as u32, height: src.h as u32 },
@@ -670,7 +695,7 @@ impl Painter<'_> {
                             &(D2D1_BORDER_MODE_HARD.0 as u32).to_le_bytes(),
                         )?;
                         let img = fx.GetOutput()?;
-                        self.clip_round(r, mask_radius, |p| {
+                        self.clip_round(whole, mask_radius, |p| {
                             p.c.dc.DrawImage(
                                 &img,
                                 Some(&Vector2 { x: src.x, y: src.y }),
@@ -683,13 +708,18 @@ impl Painter<'_> {
                     }
                     Filter::Pixelate(block) => {
                         let block = block.max(2.0);
-                        let (cols, rows) = ((r.w / block).ceil().max(1.0), (r.h / block).ceil().max(1.0));
+                        let (cols, rows) = ((src.w / block).ceil().max(1.0), (src.h / block).ceil().max(1.0));
                         // Average every block on the CPU: the GPU filters skip pixels when shrinking this much.
                         let px = read_back(&dc, &copy)?;
                         let small = average_blocks(&px, block as usize, cols as usize, rows as usize);
                         let tiny = upload(&dc, &small)?;
-                        let dst = rect(r.x, r.y, cols * block, rows * block);
-                        self.clip_round(r, mask_radius, |p| {
+                        let dst = rect(src.x, src.y, cols * block, rows * block);
+                        self.clip_round(whole, mask_radius, |p| {
+                            // The first row or column may be only partly visible: stretch its neighbour over it.
+                            if src.x > r.x || src.y > r.y {
+                                let edge = Rect::from_points(pt(r.x, r.y), pt(r.right(), r.bottom()));
+                                p.c.dc.DrawBitmap(&tiny, Some(&d2d_rect(edge)), 1.0, D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, None, None);
+                            }
                             p.c.dc.DrawBitmap(
                                 &tiny,
                                 Some(&d2d_rect(dst)),
