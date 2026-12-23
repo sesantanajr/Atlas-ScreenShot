@@ -63,6 +63,39 @@ fn opens_captures_and_closes() {
     assert!(saved.contains(&format!("\"version\": \"{}\"", env!("CARGO_PKG_VERSION"))), "{saved}");
 }
 
+/// Many captures in a row do not leave memory behind.
+#[test]
+fn captures_leave_no_memory_behind() {
+    let _only = alone();
+    let lab = Lab::new("memoria");
+    std::fs::write(lab.folder.join("settings.json"), r#"{"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#).unwrap();
+    let app = lab.start(Path::new(EXE), "--background");
+    wait("the program to be ready", || instance::Primary::is_running().then_some(()));
+    std::thread::sleep(Duration::from_millis(500));
+    println!("before: {:.1} MB private, {:.1} MB in use", app.memory().0, app.memory().1);
+    let mut after = Vec::new();
+    for _ in 0..8 {
+        assert!(instance::send("CAPTURE:Region"));
+        let overlay = lab.wait_window("Overlay");
+        std::thread::sleep(Duration::from_millis(200));
+        mouse(overlay, WM_MOUSEMOVE, 100, 100, 0);
+        mouse(overlay, WM_LBUTTONDOWN, 100, 100, 1);
+        mouse(overlay, WM_MOUSEMOVE, 700, 500, 1);
+        mouse(overlay, WM_LBUTTONUP, 700, 500, 0);
+        std::thread::sleep(Duration::from_millis(150));
+        while lab.window("Overlay").is_some() {
+            key(overlay, 0x1B);
+            std::thread::sleep(Duration::from_millis(80));
+        }
+        std::thread::sleep(Duration::from_millis(300));
+        after.push(app.memory().0);
+    }
+    println!("after each capture: {after:.1?} MB private, {:.1} MB in use", app.memory().1);
+    assert!(after[7] < after[2] + 12.0, "{after:?}");
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
+}
+
 /// Looks at the real screen, so it only runs when asked for, and says nothing about what is on it.
 #[test]
 #[ignore = "reads the screen"]

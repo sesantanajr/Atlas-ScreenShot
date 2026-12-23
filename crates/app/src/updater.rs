@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use atlas_core::http::{Fetch, WinHttp};
+use atlas_core::http::{Fetch, NetError, WinHttp};
 use atlas_core::policy::Policies;
 use atlas_core::reg::{self, Root};
 use atlas_core::settings::{MACHINE_KEY, Settings, UpdateMode, factory};
@@ -46,8 +46,49 @@ impl Step {
     }
 }
 
-pub fn network() -> Result<WinHttp, UpdateError> {
-    WinHttp::new(&format!("AtlasScreenShot/{VERSION}")).map_err(|e| UpdateError::Network(e.to_string()))
+pub fn network() -> Result<Box<dyn Fetch>, UpdateError> {
+    if let Some(f) = test_releases() {
+        return Ok(Box::new(Folder(f)));
+    }
+    match WinHttp::new(&format!("AtlasScreenShot/{VERSION}")) {
+        Ok(n) => Ok(Box::new(n)),
+        Err(e) => Err(UpdateError::Network(e.to_string())),
+    }
+}
+
+/// Folder that stands for the page of the releases in the tests. The published program does not know it.
+pub fn test_releases() -> Option<PathBuf> {
+    if cfg!(debug_assertions) && sandbox() { std::env::var_os("ATLAS_TEST_RELEASES").map(PathBuf::from) } else { None }
+}
+
+/// Releases in a folder: the files and a `latest.txt` with the number of the version.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn file(&self, url: &str) -> PathBuf {
+        self.0.join(url.rsplit('/').next().unwrap_or_default())
+    }
+}
+
+fn not_there(_: std::io::Error) -> NetError {
+    NetError::Status(404)
+}
+
+impl Fetch for Folder {
+    fn final_url(&self, url: &str) -> Result<String, NetError> {
+        let v = std::fs::read_to_string(self.0.join("latest.txt")).map_err(not_there)?;
+        Ok(url.replace("/latest", &format!("/tag/v{}", v.trim())))
+    }
+
+    fn get_text(&self, url: &str) -> Result<String, NetError> {
+        std::fs::read_to_string(self.file(url)).map_err(not_there)
+    }
+
+    fn download(&self, url: &str, to: &Path, progress: &mut dyn FnMut(u64, Option<u64>) -> bool) -> Result<(), NetError> {
+        let n = std::fs::copy(self.file(url), to).map_err(not_there)?;
+        progress(n, Some(n));
+        Ok(())
+    }
 }
 
 /// Updates are turned off, by the person or by the company.
@@ -64,7 +105,7 @@ pub fn check(net: &dyn Fetch, s: &Settings) -> Result<Option<Release>, UpdateErr
 }
 
 pub fn check_step(s: &Settings) -> Step {
-    Step::Checked(network().and_then(|n| check(&n, s)).map_err(|e| e.to_string()))
+    Step::Checked(network().and_then(|n| check(&*n, s)).map_err(|e| e.to_string()))
 }
 
 /// Turns received bytes into a few progress reports, instead of thousands.
@@ -399,7 +440,7 @@ pub fn with_permission(owner: isize, release: &Release, say: &dyn Fn(Step)) -> S
     let staging = paths::updates_dir();
     update::clean_downloads(&staging);
     let keys = update::trusted_keys();
-    let d = match update::download(&net, release, Package::Msi, &staging, &keys, &mut progress(say)) {
+    let d = match update::download(&*net, release, Package::Msi, &staging, &keys, &mut progress(say)) {
         Ok(d) => d,
         Err(e) => return Step::failed(&e),
     };
@@ -464,7 +505,7 @@ pub fn command(silent: bool) -> i32 {
         return say_line(true, "Updates disabled by policy.");
     }
     note("checking", VERSION, "");
-    let found = network().and_then(|n| check(&n, &s).map(|r| (n, r)));
+    let found = network().and_then(|n| check(&*n, &s).map(|r| (n, r)));
     let (net, release) = match found {
         Err(e) => {
             note("failed", VERSION, &e.to_string());
@@ -484,7 +525,7 @@ pub fn command(silent: bool) -> i32 {
         return say_line(false, &m);
     }
     if !for_everyone {
-        return match swap(&net, &release, &proc::this_exe(), &paths::updates_dir(), &update::trusted_keys(), &|_| {}) {
+        return match swap(&*net, &release, &proc::this_exe(), &paths::updates_dir(), &update::trusted_keys(), &|_| {}) {
             Ok(_) => {
                 note("installed", &target, "");
                 restart_running_copy();
@@ -519,7 +560,7 @@ pub fn command(silent: bool) -> i32 {
     };
     let staging = paths::updates_dir();
     update::clean_downloads(&staging);
-    let d = match update::download(&net, &release, Package::Msi, &staging, &update::trusted_keys(), &mut report) {
+    let d = match update::download(&*net, &release, Package::Msi, &staging, &update::trusted_keys(), &mut report) {
         Ok(d) => d,
         Err(e) => {
             if !e.retryable() {

@@ -1,0 +1,199 @@
+//! The program updates itself for real: it finds a release, downloads it, takes its place, opens again and, when the new
+//! version does not open, comes back. Everything happens on a desktop that nobody sees.
+#![cfg(debug_assertions)]
+
+#[path = "common/real.rs"]
+mod real;
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+use atlas_app::{instance, zip};
+use atlas_core::crypto;
+use real::*;
+
+const THIS: &str = env!("CARGO_PKG_VERSION");
+const LIMIT: Duration = Duration::from_secs(30);
+
+/// Number of the next version, with the same length.
+fn next() -> String {
+    format!("{}9", &THIS[..THIS.len() - 1])
+}
+
+/// The same program with another version number: every text with the number is changed.
+fn renumbered(exe: &[u8], version: &str) -> Vec<u8> {
+    let mut b = exe.to_vec();
+    let (from, mut i, mut n) = (THIS.as_bytes(), 0, 0);
+    while i + from.len() <= b.len() {
+        if b[i..].starts_with(from) {
+            b[i..i + from.len()].copy_from_slice(version.as_bytes());
+            n += 1;
+        }
+        i += 1;
+    }
+    assert!(n > 0);
+    b
+}
+
+struct Case {
+    lab: Lab,
+    exe: PathBuf,
+}
+
+/// A test that fails must not leave a copy running: the next one would talk to it.
+impl Drop for Case {
+    fn drop(&mut self) {
+        if instance::Primary::is_running() {
+            instance::ask_to_quit();
+            instance::wait_gone(Duration::from_secs(10));
+        }
+    }
+}
+
+/// Package with the next version. Compressing it takes a while, so all the tests share it.
+fn package() -> &'static [u8] {
+    static P: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    P.get_or_init(|| {
+        let new = renumbered(&std::fs::read(EXE).unwrap(), &next());
+        zip::pack(&[("README.md", b"Atlas"), ("AtlasScreenShot.exe", &new)])
+    })
+}
+
+/// A portable copy in a folder of its own, a page of releases with a newer version, and settings that must survive.
+fn case(tag: &str) -> Case {
+    let lab = Lab::new(tag);
+    let (app, feed) = (lab.folder.join("app"), lab.folder.join("releases"));
+    for d in [&app, &feed] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    let exe = app.join("AtlasScreenShot.exe");
+    std::fs::copy(EXE, &exe).unwrap();
+    let name = format!("Atlas-ScreenShot-{}-portable-x64.zip", next());
+    std::fs::write(feed.join("SHA256SUMS.txt"), format!("{}  {name}\n", crypto::hex(&crypto::sha256(package())))).unwrap();
+    std::fs::write(feed.join(name), package()).unwrap();
+    std::fs::write(feed.join("latest.txt"), next()).unwrap();
+    std::fs::write(lab.folder.join("settings.json"), r#"{"JpegQuality":81,"Language":"es-ES","ThemeMode":"Dark"}"#).unwrap();
+    unsafe {
+        std::env::set_var("ATLAS_TEST_RELEASES", &feed);
+        std::env::remove_var("ATLAS_TEST_BROKEN");
+    }
+    Case { lab, exe }
+}
+
+fn version_of(exe: &Path) -> String {
+    let out = Command::new(exe).arg("--version").output().unwrap();
+    String::from_utf8_lossy(&out.stdout).trim().to_owned()
+}
+
+fn log(lab: &Lab) -> String {
+    std::fs::read_to_string(lab.folder.join("Local/Logs/atlas.log")).unwrap_or_default()
+}
+
+fn files(exe: &Path) -> Vec<String> {
+    let mut v: Vec<String> =
+        std::fs::read_dir(exe.parent().unwrap()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    v.sort();
+    v
+}
+
+fn close() {
+    assert!(instance::ask_to_quit());
+    assert!(instance::wait_gone(LIMIT));
+}
+
+#[test]
+fn updates_by_itself_in_silence() {
+    let _only = alone();
+    let c = case("sozinho");
+    let start = Instant::now();
+    let old = c.lab.start(&c.exe, "--background");
+    // Nothing appears while it finds, downloads and replaces the version.
+    loop {
+        assert!(c.lab.windows().is_empty(), "something appeared: {:?}", c.lab.windows());
+        if let Some(code) = old.ends(Duration::from_millis(10)) {
+            assert_eq!(code, 0, "{}", log(&c.lab));
+            break;
+        }
+        assert!(start.elapsed() < LIMIT, "{}", log(&c.lab));
+    }
+    println!("replaced after {} ms", start.elapsed().as_millis());
+    assert!(instance::Primary::is_running(), "{}", log(&c.lab));
+    assert_eq!(version_of(&c.exe), next());
+    wait("the leftovers to go", || (files(&c.exe) == ["AtlasScreenShot.exe"]).then_some(()));
+    // The person finds the same settings, and the window opens in the new version.
+    let s = std::fs::read_to_string(c.lab.folder.join("settings.json")).unwrap();
+    for part in ["\"JpegQuality\": 81", "\"Language\": \"es-ES\"", "\"ThemeMode\": \"Dark\""] {
+        assert!(s.contains(part), "{part}: {s}");
+    }
+    assert!(instance::send("ACTIVATE"));
+    c.lab.wait_window("Window");
+    close();
+    let state = std::fs::read_to_string(c.lab.folder.join("state.json")).unwrap();
+    assert!(state.contains(&format!("\"version\": \"{}\"", next())), "{state}");
+}
+
+#[test]
+fn comes_back_when_the_new_version_does_not_open() {
+    let _only = alone();
+    let c = case("volta");
+    unsafe { std::env::set_var("ATLAS_TEST_BROKEN", "1") };
+    let old = c.lab.start(&c.exe, "--background");
+    assert_eq!(old.ends(LIMIT), Some(1), "{}", log(&c.lab));
+    // The previous version is in its place, open, and remembers which one failed.
+    wait("the previous version to open", || instance::Primary::is_running().then_some(()));
+    assert_eq!(version_of(&c.exe), THIS);
+    let state = || std::fs::read_to_string(c.lab.folder.join("state.json")).unwrap();
+    assert!(state().contains(&format!("\"broken_version\": \"{}\"", next())), "{}", state());
+    close();
+
+    // Even when it is time to check again, that version is not installed by itself another time.
+    let file = c.lab.folder.join("settings.json");
+    let s = std::fs::read_to_string(&file).unwrap();
+    let s: String = s.lines().filter(|l| !l.contains("LastUpdateCheckUtc") && !l.contains("LastAttempted")).map(|l| format!("{l}\n")).collect();
+    std::fs::write(&file, s).unwrap();
+    let again = c.lab.start(&c.exe, "--background");
+    wait("the check", || std::fs::read_to_string(&file).unwrap().contains("LastUpdateCheckUtc\": \"20").then_some(()));
+    std::thread::sleep(Duration::from_millis(1500));
+    assert!(again.is_running(), "{}", log(&c.lab));
+    assert_eq!(version_of(&c.exe), THIS);
+    close();
+}
+
+#[test]
+fn the_command_line_updates_an_open_program() {
+    let _only = alone();
+    let c = case("comando");
+    std::fs::write(c.lab.folder.join("settings.json"), r#"{"AutoUpdateMode":"Manual","JpegQuality":81}"#).unwrap();
+    let old = c.lab.start(&c.exe, "");
+    c.lab.wait_window("Window");
+    let command = c.lab.start(&c.exe, "--update --silent");
+    assert_eq!(command.ends(LIMIT), Some(0), "{}", log(&c.lab));
+    assert_eq!(old.ends(LIMIT), Some(0), "{}", log(&c.lab));
+    wait("the new version to open", || instance::Primary::is_running().then_some(()));
+    assert_eq!(version_of(&c.exe), next());
+    close();
+    // There is nothing newer now.
+    let command = c.lab.start(&c.exe, "--update --silent");
+    assert_eq!(command.ends(LIMIT), Some(0));
+    assert_eq!(files(&c.exe).iter().filter(|f| f.ends_with(".exe")).count(), 1);
+}
+
+#[test]
+fn damaged_downloads_change_nothing() {
+    let _only = alone();
+    let c = case("estragado");
+    let name = c.lab.folder.join("releases").join(format!("Atlas-ScreenShot-{}-portable-x64.zip", next()));
+    let mut b = std::fs::read(&name).unwrap();
+    let middle = b.len() / 2;
+    b[middle] ^= 1;
+    std::fs::write(&name, b).unwrap();
+    let app = c.lab.start(&c.exe, "--background");
+    wait("the refusal", || log(&c.lab).contains("SHA-256").then_some(()));
+    assert!(app.is_running());
+    assert_eq!(version_of(&c.exe), THIS);
+    assert_eq!(files(&c.exe), ["AtlasScreenShot.exe"]);
+    let left = std::fs::read_dir(c.lab.folder.join("Local/Updates")).map_or(0, |d| d.count());
+    assert_eq!(left, 0, "the refused package is deleted");
+    close();
+}

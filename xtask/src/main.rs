@@ -116,47 +116,16 @@ fn bitmap(px: &Pixels) -> Vec<u8> {
 
 // ---- Packages -----------------------------------------------------------------------------------------------------
 
-/// The same files always give the same package: the dates inside are fixed.
 fn pack(out: &Path, files: &[&str]) -> Done {
-    const DATE: u32 = (2026 - 1980) << 25 | 1 << 21 | 1 << 16;
-    let (mut body, mut index) = (Vec::new(), Vec::new());
+    let mut list = Vec::new();
     for f in files {
-        let path = Path::new(f);
-        let data = read(path)?;
-        let name = path.file_name().ok_or("a folder cannot be packed")?.to_string_lossy().into_owned();
-        let packed = miniz_oxide::deflate::compress_to_vec(&data, 10);
-        let mut common = Vec::new();
-        for v in [20u16, 0x0800, 8] {
-            common.extend(v.to_le_bytes());
-        }
-        for v in [DATE, atlas_app::zip::crc32(&data), packed.len() as u32, data.len() as u32] {
-            common.extend(v.to_le_bytes());
-        }
-        common.extend((name.len() as u16).to_le_bytes());
-        common.extend([0, 0]);
-        let at = body.len() as u32;
-        body.extend(0x0403_4B50u32.to_le_bytes());
-        body.extend(&common);
-        body.extend(name.as_bytes());
-        body.extend(&packed);
-        index.extend(0x0201_4B50u32.to_le_bytes());
-        index.extend(20u16.to_le_bytes());
-        index.extend(&common);
-        index.extend([0; 10]);
-        index.extend(at.to_le_bytes());
-        index.extend(name.as_bytes());
+        let name = Path::new(f).file_name().ok_or("a folder cannot be packed")?.to_string_lossy().into_owned();
+        list.push((name, read(Path::new(f))?));
     }
-    let (at, len, n) = (body.len() as u32, index.len() as u32, files.len() as u16);
-    body.extend(index);
-    body.extend(0x0605_4B50u32.to_le_bytes());
-    for v in [0, 0, n, n] {
-        body.extend(v.to_le_bytes());
-    }
-    body.extend(len.to_le_bytes());
-    body.extend(at.to_le_bytes());
-    body.extend([0, 0]);
-    write(out, &body)?;
-    Ok(format!("{} ({} bytes)", out.display(), body.len()))
+    let list: Vec<(&str, &[u8])> = list.iter().map(|(n, d)| (n.as_str(), d.as_slice())).collect();
+    let z = atlas_app::zip::pack(&list);
+    write(out, &z)?;
+    Ok(format!("{} ({} bytes)", out.display(), z.len()))
 }
 
 fn sums(folder: &Path) -> Done {

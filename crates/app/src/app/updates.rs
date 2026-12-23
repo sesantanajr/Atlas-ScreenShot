@@ -109,7 +109,7 @@ impl App {
             jobs::update(&self.mail, move |say| {
                 let run = || {
                     let net = updater::network()?;
-                    updater::swap(&net, &release, &exe, &paths::updates_dir(), &update::trusted_keys(), say)
+                    updater::swap(&*net, &release, &exe, &paths::updates_dir(), &update::trusted_keys(), say)
                 };
                 match run() {
                     Ok(s) => Step::Swapped(s),

@@ -144,6 +144,10 @@ pub fn run(start: Start) -> i32 {
     if start.at_logon && !now.start_with_windows && !now.protection().auto_start {
         return 0;
     }
+    // The tests of the update need a version that does not open.
+    if cfg!(debug_assertions) && sandbox() && start.confirm.is_some() && std::env::var_os("ATLAS_TEST_BROKEN").is_some() {
+        return 3;
+    }
     let patience = if start.after_update { Duration::from_secs(20) } else { Duration::ZERO };
     let Some(mut primary) = Primary::acquire(patience) else { return talk_to_the_other(&start, &now) };
 
@@ -324,6 +328,8 @@ impl App {
         if !sandbox() {
             self.set_timer(timer::UPDATE, 8_000);
             watch_policies(self.mail.clone());
+        } else if updater::test_releases().is_some() {
+            self.set_timer(timer::UPDATE, 700);
         }
         let kind = self.shared.get().installed;
         self.shared.edit().update = UpdateStatus::Idle;
@@ -547,6 +553,8 @@ impl App {
                 self.kill_timer(id);
                 if let Some(pid) = self.confirm.take() {
                     updater::confirm(pid);
+                    // The previous program is about to end, and its file can go.
+                    self.set_timer(timer::CLEAN, 4_000);
                 }
             }
             timer::UPDATE => self.update_time(),

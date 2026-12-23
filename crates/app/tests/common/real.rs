@@ -107,8 +107,12 @@ impl Drop for Lab {
         unsafe {
             let _ = CloseDesktop(self.desktop);
         }
-        if !std::thread::panicking() {
-            let _ = std::fs::remove_dir_all(&self.folder);
+        // A program that has just ended still holds its file for a moment.
+        for _ in 0..40 {
+            if std::thread::panicking() || std::fs::remove_dir_all(&self.folder).is_ok() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
         }
     }
 }

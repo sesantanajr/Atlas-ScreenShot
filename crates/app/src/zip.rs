@@ -1,4 +1,5 @@
-//! Just enough of the ZIP format to take one file out of a package that was already verified.
+//! Just enough of the ZIP format to take one file out of a package that was already verified, and to make the packages of
+//! the releases.
 
 use std::io::{Read, Seek, SeekFrom};
 
@@ -61,7 +62,45 @@ pub fn read_file<R: Read + Seek>(mut zip: R, name: &str, limit: usize) -> Result
     Err(format!("{name} is not in the package"))
 }
 
-pub fn crc32(data: &[u8]) -> u32 {
+/// Package with these files. The same files always give the same bytes: the dates inside are fixed.
+pub fn pack(files: &[(&str, &[u8])]) -> Vec<u8> {
+    const DATE: u32 = (2026 - 1980) << 25 | 1 << 21 | 1 << 16;
+    let (mut body, mut index) = (Vec::new(), Vec::new());
+    for (name, data) in files {
+        let packed = miniz_oxide::deflate::compress_to_vec(data, 9);
+        let mut common = Vec::new();
+        for v in [20u16, 0x0800, 8] {
+            common.extend(v.to_le_bytes());
+        }
+        for v in [DATE, crc32(data), packed.len() as u32, data.len() as u32] {
+            common.extend(v.to_le_bytes());
+        }
+        common.extend((name.len() as u16).to_le_bytes());
+        common.extend([0, 0]);
+        let at = body.len() as u32;
+        body.extend(b"PK\x03\x04");
+        body.extend(&common);
+        body.extend(name.as_bytes());
+        body.extend(&packed);
+        index.extend(b"PK\x01\x02\x14\x00");
+        index.extend(&common);
+        index.extend([0; 10]);
+        index.extend(at.to_le_bytes());
+        index.extend(name.as_bytes());
+    }
+    let (at, len, n) = (body.len() as u32, index.len() as u32, files.len() as u16);
+    body.extend(index);
+    body.extend(b"PK\x05\x06");
+    for v in [0, 0, n, n] {
+        body.extend(v.to_le_bytes());
+    }
+    body.extend(len.to_le_bytes());
+    body.extend(at.to_le_bytes());
+    body.extend([0, 0]);
+    body
+}
+
+fn crc32(data: &[u8]) -> u32 {
     let mut table = [0u32; 256];
     for (i, t) in table.iter_mut().enumerate() {
         *t = (0..8).fold(i as u32, |c, _| if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 });
@@ -70,11 +109,11 @@ pub fn crc32(data: &[u8]) -> u32 {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
 
-    /// Small package writer, for the tests of the updater as well.
-    pub fn pack(files: &[(&str, &[u8])], deflate: bool) -> Vec<u8> {
+    /// Writer with what other programs do and the one above does not.
+    fn odd_package(files: &[(&str, &[u8])], deflate: bool) -> Vec<u8> {
         let (mut out, mut dir) = (Vec::new(), Vec::new());
         for (name, data) in files {
             let body = if deflate { miniz_oxide::deflate::compress_to_vec(data, 6) } else { data.to_vec() };
@@ -112,7 +151,7 @@ pub(crate) mod tests {
     fn takes_a_file_out() {
         let big: Vec<u8> = (0..200_000u32).map(|i| (i.wrapping_mul(i) >> 7) as u8).collect();
         for deflate in [false, true] {
-            let z = pack(&[("README.md", b"oi"), ("AtlasScreenShot.exe", &big), ("x/AtlasScreenShot.exe", b"no")], deflate);
+            let z = odd_package(&[("README.md", b"oi"), ("AtlasScreenShot.exe", &big), ("x/AtlasScreenShot.exe", b"no")], deflate);
             let read = |n: &str, limit| read_file(std::io::Cursor::new(&z), n, limit);
             assert_eq!(read("AtlasScreenShot.exe", 1 << 20).unwrap(), big);
             assert_eq!(read("README.md", 1 << 20).unwrap(), b"oi");
@@ -122,8 +161,17 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn reads_what_it_writes() {
+        let text = "açaí ".repeat(500);
+        let z = pack(&[("a.txt", b""), ("b.txt", text.as_bytes())]);
+        assert!(z.len() < 400, "{}", z.len());
+        assert_eq!(read_file(std::io::Cursor::new(&z), "b.txt", 10_000).unwrap(), text.as_bytes());
+        assert_eq!(read_file(std::io::Cursor::new(&z), "a.txt", 10_000).unwrap(), b"");
+    }
+
+    #[test]
     fn damaged_packages_are_refused() {
-        let mut z = pack(&[("a", b"some contents that matter")], false);
+        let mut z = odd_package(&[("a", b"some contents that matter")], false);
         let i = z.windows(4).position(|w| w == b"some").unwrap();
         z[i] ^= 1;
         assert!(read_file(std::io::Cursor::new(&z), "a", 1000).is_err());
