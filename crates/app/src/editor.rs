@@ -47,6 +47,7 @@ pub enum Msg {
     Close,
 }
 
+/// Panel on the right and title on top, with the line that separates each from the picture.
 pub const PANEL: f32 = 292.0;
 const HEADER: f32 = 46.0;
 /// Space of the floating bars over the picture.
@@ -158,15 +159,19 @@ impl Editor {
 
     /// Scale (DIP per pixel) and corner of the picture inside the canvas.
     fn place(&self) -> (f32, Point) {
+        let (k, at) = self.exact_place();
+        // On whole pixels the picture is as sharp as the original.
+        let snap = |v: f32| (v * self.scale).round() / self.scale;
+        (k, pt(snap(at.x), snap(at.y)))
+    }
+
+    fn exact_place(&self) -> (f32, Point) {
         let c = self.canvas_size();
         let s = sheet(self.doc.image.size(), self.frame().as_ref(), self.doc.unit).size;
         let room = rect(28.0, TOP, (c.w - 56.0).max(40.0), (c.h - TOP - BOTTOM).max(40.0));
         let fit = (room.w / s.w).min(room.h / s.h).min(1.0 / self.scale).max(0.01);
         let k = self.zoom.unwrap_or(fit);
-        let at = pt(room.center().x + self.pan.x - s.w * k / 2.0, room.center().y + self.pan.y - s.h * k / 2.0);
-        // On whole pixels the picture is as sharp as the original.
-        let snap = |v: f32| (v * self.scale).round() / self.scale;
-        (k, pt(snap(at.x), snap(at.y)))
+        (k, pt(room.center().x + self.pan.x - s.w * k / 2.0, room.center().y + self.pan.y - s.h * k / 2.0))
     }
 
     fn content_origin(&self) -> Point {
@@ -180,12 +185,20 @@ impl Editor {
         pt((p.x - at.x) / k - o.x, (p.y - at.y) / k - o.y)
     }
 
+    /// Where a pixel of the picture is in the window.
+    pub fn on_screen(&self, p: Point) -> Point {
+        let (k, at) = self.place();
+        let o = self.content_origin();
+        pt(at.x + (o.x + p.x) * k, HEADER + at.y + (o.y + p.y) * k)
+    }
+
     fn zoom_to(&mut self, k: f32, anchor: Point) {
-        let (old, at) = self.place();
+        // Without rounding, which would add up over many steps of the wheel.
+        let (old, at) = self.exact_place();
         let k = k.clamp(0.04 / self.scale, 16.0 / self.scale);
         let q = pt((anchor.x - at.x) / old, (anchor.y - at.y) / old);
         self.zoom = Some(k);
-        let (_, now) = self.place();
+        let (_, now) = self.exact_place();
         self.pan = self.pan.offset(anchor.x - q.x * k - now.x, anchor.y - q.y * k - now.y);
         self.keep_in_sight();
     }
@@ -333,7 +346,7 @@ impl Editor {
     }
 
     fn leave(&mut self, host: &mut Host) {
-        if self.is_dirty() && !self.asking {
+        if self.is_dirty() {
             self.asking = true;
         } else {
             host.close();
@@ -533,7 +546,7 @@ impl Editor {
         let s = self.doc.image.size();
         row()
             .fill_w()
-            .h(HEADER)
+            .h(HEADER - 1.0)
             .caption()
             .cross(Cross::Start)
             .child(
@@ -659,7 +672,7 @@ impl Editor {
             })
             .child(primary(th, t(T::Copy), Some(Icon::Copy), Msg::Act(Act::Copy)).weight_w(1.0).h(40.0).no_focus().tip(with_key(t(T::Copy), "Ctrl+C")));
         col()
-            .w(PANEL)
+            .w(PANEL - 1.0)
             .fill_h()
             .bg(th.surface)
             .child(col().fill().scroll().key("panel").child(c))
@@ -854,9 +867,9 @@ impl View for Editor {
 
     fn caret(&self) -> Option<Rect> {
         let r = self.markup.borrow().caret_box()?;
-        let (k, at) = self.place();
-        let o = self.content_origin();
-        Some(rect(at.x + (o.x + r.x) * k, HEADER + at.y + (o.y + r.y) * k, r.w * k, r.h * k))
+        let (k, _) = self.place();
+        let at = self.on_screen(r.origin());
+        Some(rect(at.x, at.y, r.w * k, r.h * k))
     }
 
     fn event(&mut self, ev: Event, host: &mut Host) -> bool {

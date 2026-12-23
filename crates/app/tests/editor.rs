@@ -1,0 +1,175 @@
+//! Behaviour of the editor, over an invented capture.
+
+mod common;
+
+use std::rc::Rc;
+
+use atlas_app::editor::{Editor, Msg};
+use atlas_app::markup::{Shape, Tool};
+use atlas_app::model::*;
+use atlas_app::overlay;
+use atlas_app::render::{Cut, Document};
+use atlas_app::tools::Edit;
+use atlas_ui::headless::Stage;
+use atlas_ui::*;
+use common::*;
+
+struct Bench {
+    s: Stage<Editor>,
+    shared: Shared,
+}
+
+fn bench(g: &Rc<Gfx>, cut: Cut, f: impl FnOnce(&mut Model)) -> Bench {
+    let shared = model(f);
+    let doc: Document = overlay::cut_out(&desktop(g, false), rect(330.0, 370.0, 826.0, 430.0), &cut);
+    let mut s = Stage::new(g, Editor::new(shared.clone(), 7, doc, false), size(1240.0, 800.0), 1.0);
+    s.settle();
+    Bench { s, shared }
+}
+
+impl Bench {
+    fn drag(&mut self, a: (f32, f32), b: (f32, f32)) {
+        self.s.settle();
+        let (a, b) = (self.s.view.on_screen(pt(a.0, a.1)), self.s.view.on_screen(pt(b.0, b.1)));
+        self.s.drag(a, b, Mods::NONE);
+    }
+
+    fn picture(&self) -> (f32, f32) {
+        let s = self.s.view.doc.image.size();
+        (s.w, s.h)
+    }
+
+    fn boxes(&self) -> Vec<Rect> {
+        let m = self.s.view.markup.borrow();
+        m.items.iter().map(|i| if let Shape::Rect(r) = i.shape { r.round() } else { panic!("{i:?}") }).collect()
+    }
+
+    fn draw(&mut self, a: (f32, f32), b: (f32, f32)) {
+        self.s.send(Msg::Edit(Edit::Tool(Tool::Rect)));
+        self.drag(a, b);
+        self.s.send(Msg::Edit(Edit::Tool(Tool::Select)));
+        self.s.settle();
+    }
+}
+
+#[test]
+fn a_crop_moves_the_markup_and_can_be_undone() {
+    let g = software();
+    let mut b = bench(&g, Cut::Rect, |_| ());
+    b.draw((200.0, 150.0), (400.0, 250.0));
+    assert_eq!(b.boxes(), [rect(200.0, 150.0, 200.0, 100.0)]);
+
+    b.s.key(b'C' as u16, Mods::NONE);
+    assert!(b.s.view.crop.is_some());
+    b.drag((100.0, 50.0), (600.0, 350.0));
+    b.s.key(vk::RETURN, Mods::NONE);
+    assert_eq!((b.picture(), b.boxes()), ((500.0, 300.0), vec![rect(100.0, 100.0, 200.0, 100.0)]));
+
+    // What is drawn after the crop is undone before it.
+    b.draw((10.0, 10.0), (60.0, 60.0));
+    assert_eq!(b.boxes().len(), 2);
+    b.s.key(b'Z' as u16, Mods::CTRL);
+    assert_eq!((b.picture(), b.boxes().len()), ((500.0, 300.0), 1));
+    b.s.key(b'Z' as u16, Mods::CTRL);
+    assert_eq!((b.picture(), b.boxes()), ((826.0, 430.0), vec![rect(200.0, 150.0, 200.0, 100.0)]));
+    b.s.key(b'Z' as u16, Mods::CTRL);
+    assert!(b.boxes().is_empty());
+
+    // Giving up a crop changes nothing.
+    b.s.key(b'C' as u16, Mods::NONE);
+    b.drag((100.0, 50.0), (600.0, 350.0));
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    assert_eq!((b.picture(), b.s.view.crop, b.s.closed), ((826.0, 430.0), None, false));
+}
+
+#[test]
+fn asks_before_losing_changes() {
+    let g = software();
+    // Nothing changed: closes at once.
+    let mut b = bench(&g, Cut::Rect, |_| ());
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    assert!(b.s.closed);
+
+    let mut b = bench(&g, Cut::Rect, |_| ());
+    b.draw((200.0, 150.0), (400.0, 250.0));
+    b.s.event(Event::Close);
+    b.s.event(Event::Close);
+    assert!(!b.s.closed && b.s.find("Copiar e fechar").is_some());
+    keep("studio-pergunta", &b.s.settle());
+    b.s.press("Cancelar");
+    assert!(!b.s.closed && b.s.find("Copiar e fechar").is_none());
+    b.s.event(Event::Close);
+    b.s.press("Copiar e fechar");
+    assert!(b.s.closed);
+    let m = b.shared.get();
+    let [Ask::Edited { window: 7, act: Act::Copy, px, path: None }] = &m.asks[..] else { panic!("{:?}", m.asks) };
+    assert_eq!((px.w, px.h), (826, 430));
+    drop(m);
+
+    // Once copied there is nothing to lose.
+    let mut b = bench(&g, Cut::Rect, |_| ());
+    b.draw((200.0, 150.0), (400.0, 250.0));
+    assert!(b.s.view.is_dirty());
+    b.s.key(b'C' as u16, Mods::CTRL);
+    assert!(!b.s.view.is_dirty());
+    b.s.event(Event::Close);
+    assert!(b.s.closed);
+}
+
+#[test]
+fn what_is_exported_is_what_is_seen() {
+    let g = software();
+    let mut b = bench(&g, Cut::Rect, |_| ());
+    let bare = b.s.view.finished().unwrap();
+    b.s.press("Aurora");
+    assert!(b.s.view.is_dirty(), "a frame is a change");
+    let framed = b.s.view.finished().unwrap();
+    assert!(framed.w > bare.w && framed.h > bare.h);
+    // The capture is whole inside the frame, pixel by pixel.
+    let (dx, dy) = ((framed.w - bare.w) / 2, (framed.h - bare.h) / 2);
+    let at = |p: &Pixels, x: u32, y: u32| p.data[((y * p.w + x) * 4) as usize..][..4].to_vec();
+    for (x, y) in [(100, 40), (413, 215), (700, 400)] {
+        assert_eq!(at(&bare, x, y), at(&framed, x + dx, y + dy), "{x},{y}");
+    }
+    keep("studio-moldura", &b.s.settle());
+
+    // A circular capture keeps its transparent corners.
+    let b = bench(&g, Cut::Ellipse, |_| ());
+    let round = b.s.view.finished().unwrap();
+    assert_eq!((at(&round, 2, 2)[3], at(&round, 413, 215)[3]), (0, 255));
+}
+
+#[test]
+fn zoom_keeps_the_point_under_the_pointer() {
+    let g = software();
+    let mut b = bench(&g, Cut::Rect, |_| ());
+    let before = b.s.view.on_screen(pt(600.0, 300.0));
+    for _ in 0..6 {
+        b.s.wheel(before, 1.0, Mods::CTRL);
+    }
+    let after = b.s.view.on_screen(pt(600.0, 300.0));
+    let zoomed = b.s.view.on_screen(pt(700.0, 300.0)).x - after.x;
+    assert!(zoomed > 150.0, "{zoomed}");
+    assert!((after.x - before.x).abs() < 1.0 && (after.y - before.y).abs() < 1.0, "{before:?} {after:?}");
+    b.s.key(b'0' as u16, Mods::CTRL);
+    assert_eq!(b.s.view.on_screen(pt(600.0, 300.0)), before);
+}
+
+#[test]
+fn policies_remove_what_is_not_allowed() {
+    let g = software();
+    let mut b = bench(&g, Cut::Rect, |m| {
+        m.user.disable_save_to_disk = true;
+        m.user.disable_ocr = true;
+        m.user.disable_qr_scanner = true;
+        m.user.disable_pin_to_screen = true;
+    });
+    for gone in ["Salvar", "Copiar texto (OCR)", "Ler QR Code", "Fixar na tela"] {
+        assert!(b.s.find(gone).is_none(), "{gone}");
+    }
+    b.s.key(b'S' as u16, Mods { ctrl: true, shift: true, ..Mods::NONE });
+    b.s.key(b'P' as u16, Mods::CTRL);
+    b.s.key(b'O' as u16, Mods::NONE);
+    b.s.key(b'Q' as u16, Mods::NONE);
+    assert!(b.shared.get().asks.is_empty(), "{:?}", b.shared.get().asks);
+}
