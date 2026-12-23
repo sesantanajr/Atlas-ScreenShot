@@ -97,7 +97,7 @@ fn annotated(g: &Rc<Gfx>, language: Language) -> Pixels {
     let desk = desktop(g, false);
     let area = desk.area();
     let shared = model(|m| m.user.language = language);
-    let view = Overlay::new(shared, desk, Purpose::Capture, Mode::Region);
+    let view = Overlay::new(shared, 7, desk, Purpose::Capture, Mode::Region);
     let mut s = Stage::new(g, view, size(area.w / K, area.h / K), K);
     s.event(Event::Shown);
     s.settle();

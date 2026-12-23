@@ -440,11 +440,9 @@ impl<M: Clone + 'static> Ui<M> {
         if let Some(m) = self.st.mouse {
             for h in self.hits.iter().rev() {
                 if h.rect.contains(m) {
-                    if matches!(h.what, What::Block) {
-                        break;
-                    }
                     found.push(h.id);
-                    if h.popup {
+                    // What is under a panel does not see the pointer.
+                    if h.popup || matches!(h.what, What::Block) {
                         break;
                     }
                 }
@@ -533,7 +531,7 @@ impl<M: Clone + 'static> Ui<M> {
                     let old = std::mem::take(&mut self.st.hover);
                     self.st.mouse = None;
                     self.st.tip = None;
-                    self.emit_hover(&old, &mut out);
+                    self.emit_hover(&old, pos, mods, &mut out);
                 }
             }
             PointerKind::Down(b) => self.on_down(b, pos, mods, false, &mut out),
@@ -544,7 +542,24 @@ impl<M: Clone + 'static> Ui<M> {
         out
     }
 
-    fn emit_hover(&mut self, old: &[Id], out: &mut Output<M>) {
+    /// The mouse was taken away: its button will go up without this window knowing.
+    pub fn let_go(&mut self) {
+        self.st.press = None;
+        self.st.dragging = false;
+        for s in self.st.scrolls.values_mut() {
+            s.grab = None;
+        }
+        self.st.animating = true;
+    }
+
+    fn emit_hover(&mut self, old: &[Id], pos: Point, mods: Mods, out: &mut Output<M>) {
+        // First who loses the pointer, then who gets it.
+        for i in 0..self.hits.len() {
+            let h = &self.hits[i];
+            if matches!(h.what, What::Canvas(_)) && old.contains(&h.id) && !self.st.hover.contains(&h.id) {
+                self.canvas_event(i, PointerKind::Leave, pos, mods, out);
+            }
+        }
         for h in &self.hits {
             if let Some(f) = &h.hover {
                 let (was, is) = (old.contains(&h.id), self.st.hover.contains(&h.id));
@@ -569,7 +584,7 @@ impl<M: Clone + 'static> Ui<M> {
         let old = self.st.hover.clone();
         self.refresh_hover();
         if old != self.st.hover {
-            self.emit_hover(&old, out);
+            self.emit_hover(&old, pos, mods, out);
         }
         for s in self.st.scrolls.values_mut() {
             if let Some((y0, o0)) = s.grab {

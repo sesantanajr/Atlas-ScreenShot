@@ -24,7 +24,7 @@ fn bench(g: &Rc<Gfx>, purpose: Purpose, mode: Mode, f: impl FnOnce(&mut Model)) 
     let shared = model(f);
     let d = desktop(g, false);
     let area = d.area();
-    let mut s = Stage::new(g, Overlay::new(shared.clone(), d, purpose, mode), size(area.w / K, area.h / K), K);
+    let mut s = Stage::new(g, Overlay::new(shared.clone(), 7, d, purpose, mode), size(area.w / K, area.h / K), K);
     s.event(Event::Shown);
     s.settle();
     Bench { s, shared }
@@ -67,6 +67,20 @@ fn a_click_takes_the_window_and_a_drag_takes_an_area() {
     assert!(b.s.closed);
     assert_eq!(b.taken().unwrap().doc.image.size(), size(400.0, 250.0));
     assert_eq!(b.shared.get().state.last_region, Some([100, 200, 400, 250]));
+}
+
+#[test]
+fn the_bar_of_modes_hides_what_follows_the_pointer() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.hover(px(1400.0, 600.0));
+    assert!(b.s.view.target().is_some(), "the window under the pointer");
+    let name = b.s.labels().remove(0);
+    let button = b.s.find(&name).unwrap().rect.center();
+    b.s.hover(button);
+    assert!(b.s.view.target().is_none(), "over the buttons there is nothing to capture");
+    b.s.hover(px(1400.0, 600.0));
+    assert!(b.s.view.target().is_some());
 }
 
 #[test]
@@ -217,7 +231,7 @@ fn reading_text_and_codes() {
     b.s.key(b'O' as u16, Mods::NONE);
     b.s.key(b'O' as u16, Mods::NONE);
     assert!(
-        matches!(b.shared.edit().asks.drain(..).as_slice(), [Ask::Read { codes: false, window: 0, .. }]),
+        matches!(b.shared.edit().asks.drain(..).as_slice(), [Ask::Read { codes: false, window: 7, .. }]),
         "once at a time"
     );
     b.s.send(Msg::Found(Found { codes: false, text: Err("Nenhum texto".into()) }));

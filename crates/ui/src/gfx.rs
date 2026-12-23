@@ -330,11 +330,21 @@ fn swap_desc(w: u32, h: u32, alpha: DXGI_ALPHA_MODE) -> DXGI_SWAP_CHAIN_DESC1 {
     }
 }
 
-/// COM must be ready on the calling thread.
-pub fn init_com() {
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+/// COM must be ready on the calling thread, and stays that way until it ends. For the threads that last as long as the
+/// program.
+pub fn init_com() -> bool {
+    unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok() }
+}
+
+/// Runs something short that needs COM, and gives back what Windows keeps for each thread that uses it. Nothing that
+/// belongs to COM may come out in the answer.
+pub fn with_com<R>(work: impl FnOnce() -> R) -> R {
+    let ours = init_com();
+    let r = work();
+    if ours {
+        unsafe { CoUninitialize() };
     }
+    r
 }
 
 fn wic() -> Result<IWICImagingFactory> {

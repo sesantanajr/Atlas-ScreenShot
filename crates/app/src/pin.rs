@@ -199,3 +199,37 @@ impl View for Pin {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use atlas_ui::headless::Stage;
+
+    use super::*;
+    use crate::model::Model;
+
+    #[test]
+    fn the_buttons_are_there_only_while_the_pointer_is_over_the_picture() {
+        gfx::init_com();
+        let g = Gfx::new(Driver::Software).unwrap();
+        let v = Pin::new(Shared::new(Model::default()), Image::new(Pixels::new(600, 400)), 1.0, size(1536.0, 820.0));
+        let z = v.window_size();
+        let mut s = Stage::new(&g, v, z, 1.0);
+        let close = with_key(t(T::PinClose), "Esc");
+        let away = |s: &mut Stage<Pin>| {
+            s.pointer(PointerKind::Leave, pt(-1.0, -1.0), Mods::NONE);
+            s.find(&close).is_none()
+        };
+        assert!(s.find(&close).is_none());
+        s.hover(pt(300.0, 300.0));
+        let button = s.find(&close).expect("over the picture").rect.center();
+        s.hover(button);
+        assert!(s.find(&close).is_some(), "over the buttons themselves");
+        assert!(away(&mut s));
+        // Windows moves the window from here on, and is the one that sees the mouse button go up.
+        s.hover(pt(300.0, 300.0));
+        s.pointer(PointerKind::Down(Button::Left), pt(300.0, 300.0), Mods::NONE);
+        s.ui.let_go();
+        assert!(s.find(&close).is_some());
+        assert!(away(&mut s));
+    }
+}

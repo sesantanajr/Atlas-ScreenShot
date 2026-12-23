@@ -89,7 +89,7 @@ fn nothing_is_cut_in_any_language() {
         let d = desktop(&g, false);
         let mut s = Stage::new(
             &g,
-            Overlay::new(shared.clone(), d.clone(), Purpose::Capture, Mode::Region),
+            Overlay::new(shared.clone(), 7, d.clone(), Purpose::Capture, Mode::Region),
             size(1536.0, 864.0),
             1.25,
         );

@@ -258,7 +258,9 @@ pub fn look(s: &Settings, unit: f32) -> Look {
 
 /// Pixels of a finished picture.
 pub fn flatten(doc: &Document, s: &Settings, f: &Finish) -> Result<Pixels> {
-    flatten_with(&window::gfx()?, doc, s, f)
+    let once = || flatten_with(&window::gfx()?, doc, s, f);
+    // The video card may have been lost since the last drawing: the second time uses another one.
+    once().or_else(|_| once())
 }
 
 pub fn flatten_with(g: &Rc<Gfx>, doc: &Document, s: &Settings, f: &Finish) -> Result<Pixels> {

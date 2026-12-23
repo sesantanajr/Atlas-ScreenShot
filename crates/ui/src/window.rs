@@ -209,6 +209,10 @@ struct Inner<V: View> {
     state: RefCell<State<V>>,
     tracking: Cell<bool>,
     nc_down: Cell<bool>,
+    /// Windows gave the window its number, and with it who answers its messages.
+    born: Cell<bool>,
+    /// Drawings that failed in a row.
+    failures: Cell<u32>,
     shown: Cell<bool>,
     closing: Cell<bool>,
     surrogate: Cell<u16>,
@@ -358,7 +362,11 @@ impl<V: View> Window<V> {
                 Frame::Screen(_) => (WS_POPUP, WS_EX_TOPMOST | WS_EX_TOOLWINDOW),
             };
             let anchor = match opt.at {
-                At::Px(x, y) => POINT { x, y },
+                // A window belongs to the monitor that has most of it, not to the one with its corner.
+                At::Px(x, y) => {
+                    let k = scale_at(POINT { x, y }) / 2.0;
+                    POINT { x: x + (opt.size.w * k) as i32, y: y + (opt.size.h * k) as i32 }
+                }
                 At::Over(h) => {
                     let mut r = RECT::default();
                     let _ = GetWindowRect(h, &mut r);
@@ -367,7 +375,7 @@ impl<V: View> Window<V> {
                 At::Center => cursor,
             };
             let scale = scale_at(anchor);
-            let (x, y, w, h) = match opt.frame {
+            let (x, y, mut w, mut h) = match opt.frame {
                 Frame::Screen(r) => (r.left, r.top, r.right - r.left, r.bottom - r.top),
                 _ => {
                     let (w, h) = ((opt.size.w * scale).round() as i32, (opt.size.h * scale).round() as i32);
@@ -405,6 +413,8 @@ impl<V: View> Window<V> {
                 state: RefCell::new(State { view, ui, surface: None, dirty: true, dark: None }),
                 tracking: Cell::new(false),
                 nc_down: Cell::new(false),
+                born: Cell::new(false),
+                failures: Cell::new(0),
                 shown: Cell::new(false),
                 closing: Cell::new(false),
                 surrogate: Cell::new(0),
@@ -432,10 +442,20 @@ impl<V: View> Window<V> {
             let hwnd = match hwnd {
                 Ok(h) => h,
                 Err(e) => {
-                    drop(Box::from_raw(user));
+                    // A window that was born and died has already freed it.
+                    if !inner.born.get() {
+                        drop(Box::from_raw(user));
+                    }
                     return Err(e);
                 }
             };
+            // Windows has the last word about the monitor.
+            let real = GetDpiForWindow(hwnd) as f32 / 96.0;
+            if !matches!(opt.frame, Frame::Screen(_)) && real > 0.0 && real != scale {
+                inner.scale.set(real);
+                (w, h) = ((opt.size.w * real).round() as i32, (opt.size.h * real).round() as i32);
+                let _ = SetWindowPos(hwnd, None, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
             if matches!(opt.frame, Frame::Standard | Frame::Dialog) {
                 // Applies the WM_NCCALCSIZE below, which removes the system title bar.
                 let flags = SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;
@@ -452,6 +472,10 @@ impl<V: View> Window<V> {
             }
             let win = Window(inner);
             win.0.render();
+            if win.0.state.borrow().surface.is_none() {
+                // The video card may have been lost since the last window: this time it is another one.
+                win.0.render();
+            }
             if win.0.state.borrow().surface.is_none() {
                 let _ = DestroyWindow(hwnd);
                 return Err(windows::core::Error::from_hresult(DXGI_ERROR_DEVICE_REMOVED));
@@ -728,6 +752,10 @@ impl<V: View> Inner<V> {
             }
             Item::Event(ev) => {
                 let close = ev == Event::Close;
+                if ev == Event::CaptureLost {
+                    st.ui.let_go();
+                    self.tracking.set(false);
+                }
                 if matches!(ev, Event::SystemLook) {
                     st.ui.set_reduced_motion(!animations_enabled());
                 }
@@ -802,6 +830,23 @@ impl<V: View> Inner<V> {
         }
     }
 
+    /// Draws again after a failure, with another device: at once the first time, and then without keeping the processor busy
+    /// until the video card is back.
+    fn try_again(&self, st: &mut State<V>) {
+        if let Some(s) = st.surface.take() {
+            s.canvas.gfx.mark_lost();
+        }
+        st.ui.gfx.mark_lost();
+        let n = self.failures.get();
+        self.failures.set(n + 1);
+        if n == 0 {
+            return self.redraw();
+        }
+        unsafe {
+            SetTimer(Some(self.hwnd.get()), WAKE, 200 * n.min(10), None);
+        }
+    }
+
     fn draw(&self) {
         let h = self.hwnd.get();
         if h.is_invalid() || unsafe { IsIconic(h).as_bool() } {
@@ -822,7 +867,7 @@ impl<V: View> Inner<V> {
                 self.create_surface(&g, w, hh)
             }) {
                 Ok(s) => st.surface = Some(s),
-                Err(_) => return,
+                Err(_) => return self.try_again(st),
             }
             st.dirty = true;
         }
@@ -841,13 +886,9 @@ impl<V: View> Inner<V> {
             unsafe { s.swap.Present(1, DXGI_PRESENT(0)).ok() }
         });
         if ok.is_err() {
-            if let Some(s) = &st.surface {
-                s.canvas.gfx.mark_lost();
-            }
-            st.surface = None;
-            self.redraw();
-            return;
+            return self.try_again(st);
         }
+        self.failures.set(0);
         if st.ui.animating() {
             self.redraw();
         } else if let Some(s) = st.ui.wake() {
@@ -999,6 +1040,7 @@ impl<V: View> Proc for Inner<V> {
         unsafe {
             match msg {
                 WM_NCCREATE => {
+                    self.born.set(true);
                     self.hwnd.set(HWND(wp.0 as _));
                     None
                 }
@@ -1016,7 +1058,7 @@ impl<V: View> Proc for Inner<V> {
                 }
                 WM_NCHITTEST => self.hit_test(lp),
                 WM_GETMINMAXINFO => {
-                    let k = scale_at(POINT::default()).max(self.scale.get());
+                    let k = self.scale.get();
                     let m = &mut *(lp.0 as *mut MINMAXINFO);
                     if self.frame == Frame::Standard {
                         m.ptMinTrackSize = POINT { x: (self.min_size.w * k) as i32, y: (self.min_size.h * k) as i32 };
@@ -1049,7 +1091,9 @@ impl<V: View> Proc for Inner<V> {
                         let r = &*(lp.0 as *const RECT);
                         let flags = SWP_NOZORDER | SWP_NOACTIVATE;
                         let _ = SetWindowPos(h, None, r.left, r.top, r.right - r.left, r.bottom - r.top, flags);
-                        self.state.borrow_mut().dirty = true;
+                        if let Ok(mut st) = self.state.try_borrow_mut() {
+                            st.dirty = true;
+                        }
                         self.redraw();
                     }
                     done
@@ -1106,6 +1150,12 @@ impl<V: View> Proc for Inner<V> {
                     self.pointer_message(kind, lp, false);
                     if !self.hwnd.get().is_invalid() && wp.0 & 0x13 == 0 {
                         let _ = ReleaseCapture();
+                        // A drag that ended outside: Windows says that the pointer left only to who does not have it.
+                        let (w, hh) = self.client();
+                        let (x, y) = (lo(lp.0), hi(lp.0));
+                        if x < 0 || y < 0 || x >= w as i32 || y >= hh as i32 {
+                            self.push(Item::Pointer(PointerKind::Leave, pt(-1.0, -1.0), Mods::NONE));
+                        }
                     }
                     done
                 }

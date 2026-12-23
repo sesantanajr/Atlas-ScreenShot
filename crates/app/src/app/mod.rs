@@ -44,6 +44,8 @@ use crate::{card, cli, guard, install, jobs, keys, output, proc, screen, session
 const WM_WAKE: u32 = WM_APP + 3;
 /// A window closed: what depended on it goes on.
 const WM_SWEEP: u32 = WM_APP + 4;
+/// A message of Windows that waited for its turn.
+const WM_LATER: u32 = WM_APP + 5;
 
 mod timer {
     pub const SAVE: usize = 1;
@@ -101,6 +103,7 @@ pub struct App {
 
     hub: RefCell<Option<Window<Hub>>>,
     overlay: RefCell<Option<Window<Overlay>>>,
+    overlay_id: Cell<u64>,
     countdown: RefCell<Option<Window<Countdown>>>,
     /// What happens when the countdown closes, and if it goes on.
     after_countdown: RefCell<Option<(Plan, Rc<Cell<bool>>)>>,
@@ -206,6 +209,7 @@ pub fn run(start: Start) -> i32 {
         unsaved: Cell::new(loaded.first_run),
         hub: RefCell::default(),
         overlay: RefCell::default(),
+        overlay_id: Cell::new(0),
         countdown: RefCell::default(),
         after_countdown: RefCell::default(),
         card: RefCell::default(),
@@ -322,7 +326,30 @@ fn taskbar_created() -> u32 {
     ID.with(|i| *i)
 }
 
+/// Windows delivers these directly, even while the application waits for the answer of Explorer or of another window, in
+/// the middle of something.
+fn comes_unannounced(msg: u32) -> bool {
+    matches!(
+        msg,
+        WM_SETTINGCHANGE
+            | WM_THEMECHANGED
+            | WM_SYSCOLORCHANGE
+            | WM_DISPLAYCHANGE
+            | WM_POWERBROADCAST
+            | WM_WTSSESSION_CHANGE
+            | WM_CLOSE
+    ) || msg == taskbar_created()
+}
+
 extern "system" fn host_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if comes_unannounced(msg) {
+        // They go to the end of the queue. What they point to is only valid now, and nobody here uses it.
+        unsafe {
+            let _ = PostMessageW(Some(h), WM_LATER, WPARAM(msg as usize), LPARAM(wp.0 as isize));
+        }
+        // The answer of Windows to WM_CLOSE would be to destroy the window.
+        return if msg == WM_CLOSE { LRESULT(0) } else { unsafe { DefWindowProcW(h, msg, wp, lp) } };
+    }
     match app().and_then(|a| a.message(msg, wp, lp)) {
         Some(r) => r,
         None => unsafe { DefWindowProcW(h, msg, wp, lp) },
@@ -361,9 +388,10 @@ impl App {
         self.shared.edit().update = UpdateStatus::Idle;
         // Registry and task scheduler: nobody waits for them.
         let _ = std::thread::Builder::new().name("atlas-settle".into()).spawn(move || {
-            gfx::init_com();
-            install::settle(kind);
-            settle_guardian(kind, now.protection().watchdog);
+            gfx::with_com(|| {
+                install::settle(kind);
+                settle_guardian(kind, now.protection().watchdog);
+            });
             output::clean_drag_folder();
         });
         if start.after_update {
@@ -462,26 +490,9 @@ impl App {
                 self.timer(wp.0);
                 DONE
             }
-            WM_SETTINGCHANGE | WM_THEMECHANGED | WM_SYSCOLORCHANGE => {
-                self.system_look();
-                None
-            }
-            // The picture of the desktop no longer matches the monitors.
-            WM_DISPLAYCHANGE => {
-                self.cancel_capture();
-                None
-            }
-            WM_POWERBROADCAST if matches!(wp.0 as u32, PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND) => {
-                self.awake();
-                None
-            }
-            WM_WTSSESSION_CHANGE => {
-                match wp.0 as u32 {
-                    WTS_SESSION_LOCK => self.cancel_capture(),
-                    WTS_SESSION_UNLOCK | WTS_CONSOLE_CONNECT | WTS_REMOTE_CONNECT => self.awake(),
-                    _ => {}
-                }
-                None
+            WM_LATER => {
+                self.news(wp.0 as u32, lp.0 as u32);
+                DONE
             }
             WM_QUERYENDSESSION => Some(LRESULT(1)),
             WM_ENDSESSION => {
@@ -492,18 +503,30 @@ impl App {
                 }
                 DONE
             }
+            _ => None,
+        }
+    }
+
+    /// Something changed in Windows. `what` is the first parameter of the message.
+    fn news(self: &Rc<Self>, msg: u32, what: u32) {
+        match msg {
+            WM_SETTINGCHANGE | WM_THEMECHANGED | WM_SYSCOLORCHANGE => self.system_look(),
+            // The picture of the desktop no longer matches the monitors.
+            WM_DISPLAYCHANGE => self.cancel_capture(),
+            WM_POWERBROADCAST if matches!(what, PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND) => self.awake(),
+            WM_WTSSESSION_CHANGE => match what {
+                WTS_SESSION_LOCK => self.cancel_capture(),
+                WTS_SESSION_UNLOCK | WTS_CONSOLE_CONNECT | WTS_REMOTE_CONNECT => self.awake(),
+                _ => {}
+            },
             // Sent by `taskkill` and by installers that look for open programs.
-            WM_CLOSE => {
-                self.asked_to_quit();
-                DONE
-            }
+            WM_CLOSE => self.asked_to_quit(),
             m if m == taskbar_created() => {
                 self.tray.borrow().ensure();
                 self.tray_checks.set(0);
                 self.set_timer(timer::TRAY, TRAY_CHECKS[0]);
-                DONE
             }
-            _ => None,
+            _ => {}
         }
     }
 
@@ -855,14 +878,15 @@ impl App {
     }
 
     fn apply_tray(&self) {
-        let m = self.shared.get();
-        let s = &m.now;
-        let key = hub::spoken(&s.primary_print_hotkey);
+        let (key, company, logo) = {
+            let m = self.shared.get();
+            (hub::spoken(&m.now.primary_print_hotkey), m.now.company_name.clone(), m.logo.clone())
+        };
         let mut tip = if key.is_empty() { "Atlas ScreenShot".to_owned() } else { tf(T::TrayTip, &[("key", &key)]) };
-        if !s.company_name.is_empty() {
-            tip = format!("{}\n{tip}", s.company_name);
+        if !company.is_empty() {
+            tip = format!("{company}\n{tip}");
         }
-        self.tray.borrow_mut().set(m.logo.as_ref(), tip);
+        self.tray.borrow_mut().set(logo.as_ref(), tip);
     }
 
     fn load_logo(&self) {
@@ -912,10 +936,7 @@ impl App {
             self.protect(&now);
             let (kind, watchdog) = (self.shared.get().installed, now.protection().watchdog);
             if watchdog != before.protection().watchdog {
-                let _ = std::thread::spawn(move || {
-                    gfx::init_com();
-                    settle_guardian(kind, watchdog);
-                });
+                let _ = std::thread::spawn(move || gfx::with_com(|| settle_guardian(kind, watchdog)));
             }
         }
         if now.max_history_items != before.max_history_items {
@@ -1089,7 +1110,7 @@ impl App {
     }
 
     fn report(&self) -> String {
-        let keys = self.keys.borrow();
+        let keys = self.keys.borrow().summary();
         let lines: Vec<String> = std::fs::read_to_string(paths::logs_dir().join("atlas.log"))
             .map(|s| s.lines().rev().take(60).map(str::to_owned).collect())
             .unwrap_or_default();
@@ -1097,7 +1118,7 @@ impl App {
         let text = format!(
             "Atlas ScreenShot {VERSION} ({})\r\nshortcuts: {}\r\nopen for: {} min\r\n\r\n{}\r\n\r\n{}",
             install::label(self.shared.get().installed),
-            keys.summary(),
+            keys,
             self.started.elapsed().as_secs() / 60,
             cli::status().replace('\n', "\r\n"),
             log.join("\r\n"),

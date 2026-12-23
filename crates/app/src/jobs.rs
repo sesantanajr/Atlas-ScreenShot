@@ -93,8 +93,11 @@ pub struct Picture {
     pub failed: Option<String>,
 }
 
-/// Pictures are finished one at a time, in order. Keeps the last `{seq}` used, which the settings may not know yet.
-static LINE: Mutex<u32> = Mutex::new(0);
+/// Pictures are copied one at a time, so the clipboard ends with the last one.
+static COPYING: Mutex<()> = Mutex::new(());
+/// And saved one at a time, which may take long on a network folder: the next copy does not wait for it. Keeps the last
+/// `{seq}` used, which the settings may not know yet.
+static SAVING: Mutex<u32> = Mutex::new(0);
 
 /// Runs work in the background. Whatever happens, something is posted: a window never waits for ever.
 fn spawn(
@@ -105,8 +108,7 @@ fn spawn(
 ) {
     let post = mail.clone();
     let body = move || {
-        gfx::init_com();
-        let done = catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| {
+        let done = gfx::with_com(|| catch_unwind(AssertUnwindSafe(work))).unwrap_or_else(|_| {
             log::write("jobs", "a background job failed");
             failed()
         });
@@ -142,7 +144,7 @@ pub fn picture(mail: &Mailbox, order: Order) {
 }
 
 fn finish(o: Order) -> Picture {
-    let mut last = LINE.lock().unwrap_or_else(|e| e.into_inner());
+    let turn = COPYING.lock().unwrap_or_else(|e| e.into_inner());
     let mut p = Picture {
         id: o.id,
         mode: o.mode,
@@ -152,7 +154,7 @@ fn finish(o: Order) -> Picture {
         png: Arc::default(),
         copied: None,
         saved: None,
-        sequence: o.sequence.max(*last),
+        sequence: o.sequence,
         keep: o.keep,
         reply: o.reply,
         failed: None,
@@ -175,17 +177,20 @@ fn finish(o: Order) -> Picture {
     let px = image.px();
     p.size = (px.w, px.h);
     p.copied = o.copy.map(|h| output::copy_picture(HWND(h as _), px, &p.png));
+    drop(turn);
     p.saved = o.save.map(|place| {
+        let mut last = SAVING.lock().unwrap_or_else(|e| e.into_inner());
+        p.sequence = p.sequence.max(*last);
         let (path, auto) = match place {
             Place::File(f) => (f, false),
             Place::Auto => (output::next_path(&o.settings, p.sequence), true),
         };
         output::save(px, Some(&p.png), &path, o.settings.jpeg_quality as u32).map(|()| {
             p.sequence += auto as u32;
+            *last = p.sequence;
             path
         })
     });
-    *last = p.sequence;
     if o.keep {
         p.thumb = Some(reduced(px));
     }
@@ -286,6 +291,19 @@ mod tests {
             keep: true,
             reply: Reply::Card,
         }
+    }
+
+    #[test]
+    fn a_slow_folder_does_not_hold_the_next_copy() {
+        let slow = SAVING.lock().unwrap_or_else(|e| e.into_inner());
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let next = Order { save: None, ..order(&Settings::default(), 3) };
+            let _ = tx.send(gfx::with_com(|| finish(next)));
+        });
+        let p = rx.recv_timeout(std::time::Duration::from_secs(30)).expect("waits for the folder of the other one");
+        assert!(p.failed.is_none() && p.png.len() > 100 && p.sequence == 3);
+        drop(slow);
     }
 
     #[test]

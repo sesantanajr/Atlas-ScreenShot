@@ -52,7 +52,7 @@ const K: f32 = 1.25;
 fn stage(g: &std::rc::Rc<Gfx>, shared: &Shared, purpose: Purpose, mode: Mode) -> Stage<Overlay> {
     let d = desktop(g, false);
     let area = d.area();
-    let mut s = Stage::new(g, Overlay::new(shared.clone(), d, purpose, mode), size(area.w / K, area.h / K), K);
+    let mut s = Stage::new(g, Overlay::new(shared.clone(), 7, d, purpose, mode), size(area.w / K, area.h / K), K);
     s.event(Event::Shown);
     s
 }

@@ -357,6 +357,9 @@ impl Editor {
     // ---- Input ---------------------------------------------------------------------------------------------------
 
     fn pointer(&mut self, ev: CanvasEvent) {
+        if ev.kind == PointerKind::Leave {
+            return;
+        }
         let moved = pt(ev.pos.x - self.at.x, ev.pos.y - self.at.y);
         self.at = ev.pos;
         self.mods = ev.mods;

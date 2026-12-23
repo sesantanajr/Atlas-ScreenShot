@@ -126,7 +126,8 @@ impl App {
         let a = desk.area();
         let (x, y) = desk.origin;
         let screen = RECT { left: x, top: y, right: x + a.w as i32, bottom: y + a.h as i32 };
-        let mut view = Overlay::new(self.shared.clone(), desk, plan.purpose, plan.mode);
+        let id = self.next_id();
+        let mut view = Overlay::new(self.shared.clone(), id, desk, plan.purpose, plan.mode);
         if let Some(r) = again {
             view = view.with_area(r);
         }
@@ -139,6 +140,7 @@ impl App {
         match Window::open(opt, view) {
             Ok(w) => {
                 w.on_closed(self.sweeper());
+                self.overlay_id.set(id);
                 self.overlay.replace(Some(w));
             }
             Err(e) => {
@@ -365,14 +367,11 @@ impl App {
     }
 
     pub(super) fn read_done(self: &Rc<Self>, to: u64, found: Found) {
-        if to == 0 {
-            let w = self.overlay.borrow().clone().filter(Window::is_open);
-            if let Some(w) = w {
-                w.send(overlay::Msg::Found(found));
-            }
-            return;
-        }
         if to != BY_CARD {
+            let w = self.overlay.borrow().clone().filter(Window::is_open);
+            if let Some(w) = w.filter(|_| to == self.overlay_id.get()) {
+                return w.send(overlay::Msg::Found(found));
+            }
             let w = self.studios.borrow().iter().find(|s| s.id == to).map(|s| s.window.clone());
             if let Some(w) = w.filter(Window::is_open) {
                 w.send(editor::Msg::Found(found));

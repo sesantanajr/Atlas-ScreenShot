@@ -88,6 +88,8 @@ pub struct Overlay {
     note: Option<String>,
     reading: bool,
     found: Option<Found>,
+    /// Number of this window: the answer to a question of the last capture may come late.
+    id: u64,
     /// Chosen in the "save as" dialog, which runs outside the view.
     path: Rc<RefCell<Option<PathBuf>>>,
     finished: bool,
@@ -103,7 +105,7 @@ const BAR_H: f32 = 92.0;
 const CLICK: f32 = 5.0;
 
 impl Overlay {
-    pub fn new(shared: Shared, desk: Rc<Desktop>, purpose: Purpose, mode: Mode) -> Overlay {
+    pub fn new(shared: Shared, id: u64, desk: Rc<Desktop>, purpose: Purpose, mode: Mode) -> Overlay {
         let (theme, now, last_tool) = {
             let m = shared.get();
             let theme = m.contrast.clone().unwrap_or_else(|| Rc::new(Theme::new(true, m.accent())));
@@ -118,6 +120,7 @@ impl Overlay {
         let at = desk.pointer;
         let mut o = Overlay {
             shared,
+            id,
             theme,
             desk,
             purpose,
@@ -187,7 +190,7 @@ impl Overlay {
     }
 
     /// Area under the pointer that a click would capture.
-    fn target(&self) -> Option<(Rect, String)> {
+    pub fn target(&self) -> Option<(Rect, String)> {
         if self.over_bar || self.purpose == Purpose::Color {
             return None;
         }
@@ -324,6 +327,9 @@ impl Overlay {
     // ---- Mouse ---------------------------------------------------------------------------------------------------
 
     fn pointer(&mut self, ev: CanvasEvent, host: &mut Host) {
+        if ev.kind == PointerKind::Leave {
+            return;
+        }
         let area = self.desk.area();
         let k = host.scale;
         let p = pt((ev.pos.x * k).round().clamp(0.0, area.w - 1.0), (ev.pos.y * k).round().clamp(0.0, area.h - 1.0));
@@ -722,7 +728,7 @@ impl Overlay {
         if let Some(doc) = self.document() {
             self.reading = true;
             self.found = None;
-            self.shared.ask(Ask::Read { codes, doc, window: 0 });
+            self.shared.ask(Ask::Read { codes, doc, window: self.id });
         }
     }
 

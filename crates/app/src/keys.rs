@@ -92,6 +92,8 @@ pub struct Press {
     pub vk: u16,
     pub down: bool,
     pub mods: u8,
+    /// Clock of Windows, in milliseconds.
+    pub at: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,35 +111,60 @@ pub struct Filter {
     pub table: Table,
     /// Combinations registered with Windows, which delivers them by itself.
     pub claimed: HashSet<Binding>,
-    /// Key swallowed on its way down.
-    held: Option<u16>,
+    keys: Down,
 }
+
+/// Keys that are down.
+#[derive(Clone, Copy, Default)]
+struct Down {
+    /// Swallowed, and when it last arrived.
+    held: Option<(u16, u32)>,
+    /// Print Screen, which was not ours when it went down.
+    let_go: bool,
+}
+
+/// A key that is held repeats at least once a second. After a longer silence it is another press: going up was not seen,
+/// because it happened in the lock screen or because the keyboard does not tell.
+const REPEAT: u32 = 1200;
 
 impl Filter {
     pub fn decide(&mut self, p: Press) -> Verdict {
+        let held = self.keys.held.filter(|h| h.0 == p.vk);
         if !p.down {
-            if self.held == Some(p.vk) {
-                self.held = None;
+            if held.is_some() {
+                self.keys.held = None;
                 return Verdict::Swallow;
             }
             // Many keyboards only report that Print Screen went up.
             if p.vk == VK_SNAPSHOT
+                && !std::mem::take(&mut self.keys.let_go)
                 && let Some(a) = self.table.find(Binding { mods: p.mods, vk: p.vk })
             {
                 return Verdict::Fire(a);
             }
             return Verdict::Pass;
         }
-        if self.held == Some(p.vk) {
+        if held.is_some_and(|(_, at)| p.at.wrapping_sub(at) < REPEAT) {
+            self.keys.held = Some((p.vk, p.at));
             return Verdict::Swallow;
         }
         let b = Binding { mods: p.mods, vk: p.vk };
         match self.table.find(b) {
             Some(a) if Table::is_special(b) || !self.claimed.contains(&b) => {
-                self.held = Some(p.vk);
+                self.keys.held = Some((p.vk, p.at));
                 Verdict::Fire(a)
             }
-            _ => Verdict::Pass,
+            _ => {
+                self.ignore(p);
+                Verdict::Pass
+            }
+        }
+    }
+
+    /// The key belongs to somebody else, from going down to going up.
+    fn ignore(&mut self, p: Press) {
+        if p.vk == VK_SNAPSHOT {
+            self.keys.let_go = p.down;
         }
     }
 }
@@ -154,6 +181,10 @@ static TESTING: AtomicBool = AtomicBool::new(false);
 
 /// Some keyboards send Print Screen with other codes.
 fn normalize(k: &KBDLLHOOKSTRUCT) -> u16 {
+    // Text typed by another program (screen keyboards, password managers): the scan code is the character.
+    if k.vkCode == VK_PACKET.0 as u32 {
+        return VK_PACKET.0;
+    }
     let extended = k.flags.contains(LLKHF_EXTENDED);
     if k.vkCode == VK_PRINT.0 as u32 || k.scanCode == 0x54 || (k.scanCode == 0x37 && extended) {
         VK_SNAPSHOT
@@ -187,7 +218,7 @@ fn hide_win_key() {
 
 extern "system" fn on_key(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let pass = || unsafe { CallNextHookEx(None, code, wp, lp) };
-    if code < 0 || PAUSED.load(Ordering::Relaxed) {
+    if code < 0 {
         return pass();
     }
     let k = unsafe { &*(lp.0 as *const KBDLLHOOKSTRUCT) };
@@ -196,9 +227,16 @@ extern "system" fn on_key(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         return pass();
     }
     let mods = modifiers();
+    let press = Press { vk, down, mods, at: k.time };
     let Ok(mut shared) = HOOKED.lock() else { return pass() };
     let Some(s) = shared.as_mut() else { return pass() };
+    if PAUSED.load(Ordering::Relaxed) {
+        s.filter.ignore(press);
+        drop(shared);
+        return pass();
+    }
     if TESTING.load(Ordering::Relaxed) {
+        s.filter.ignore(press);
         let print = vk == VK_SNAPSHOT;
         if down || print {
             let name =
@@ -209,7 +247,7 @@ extern "system" fn on_key(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         drop(shared);
         return if print { LRESULT(1) } else { pass() };
     }
-    match s.filter.decide(Press { vk, down, mods }) {
+    match s.filter.decide(press) {
         Verdict::Pass => {
             drop(shared);
             pass()
@@ -336,7 +374,9 @@ impl Keys {
         let needed = TESTING.load(Ordering::Relaxed)
             || self.table.map.keys().any(|b| Table::is_special(*b) || !self.claimed.contains(b));
         if let Ok(mut h) = HOOKED.lock() {
-            let filter = Filter { table: self.table.clone(), claimed: self.claimed.clone(), held: None };
+            // The shortcuts may change while a key is down. A new hook has not seen any.
+            let keys = h.as_ref().filter(|_| self.hook.is_some()).map(|s| s.filter.keys).unwrap_or_default();
+            let filter = Filter { table: self.table.clone(), claimed: self.claimed.clone(), keys };
             *h = needed.then(|| Shared { filter, mail: self.mail.clone() });
         }
         // Without a reason to look at the keyboard, there is no hook.
@@ -502,7 +542,7 @@ mod tests {
 
     fn press(s: &str, down: bool) -> Press {
         let b = b(s);
-        Press { vk: b.vk, down, mods: b.mods }
+        Press { vk: b.vk, down, mods: b.mods, at: 0 }
     }
 
     fn table(f: impl FnOnce(&mut Settings)) -> Table {
@@ -564,8 +604,24 @@ mod tests {
         Filter {
             table: table(|s| s.intercept_win_shift_s = true),
             claimed: claimed.iter().map(|s| b(s)).collect(),
-            held: None,
+            ..Default::default()
         }
+    }
+
+    #[test]
+    fn typed_text_is_not_print_screen() {
+        let key = |vk: VIRTUAL_KEY, scan: u32, flags| {
+            normalize(&KBDLLHOOKSTRUCT { vkCode: vk.0 as u32, scanCode: scan, flags, ..Default::default() })
+        };
+        let none = KBDLLHOOKSTRUCT_FLAGS(0);
+        // The capital T and the character 7, sent as text by another program.
+        assert_eq!(key(VK_PACKET, 'T' as u32, LLKHF_INJECTED), VK_PACKET.0);
+        assert_eq!(key(VK_PACKET, '7' as u32, LLKHF_INJECTED | LLKHF_EXTENDED), VK_PACKET.0);
+        // The key itself, with the codes that keyboards give it.
+        assert_eq!(key(VK_PRINT, 0, none), VK_SNAPSHOT);
+        assert_eq!(key(VIRTUAL_KEY(VK_SNAPSHOT), 0x37, LLKHF_EXTENDED), VK_SNAPSHOT);
+        assert_eq!(key(VIRTUAL_KEY(0xFF), 0x54, none), VK_SNAPSHOT);
+        assert_eq!(key(VK_MULTIPLY, 0x37, none), VK_MULTIPLY.0);
     }
 
     #[test]
@@ -585,6 +641,26 @@ mod tests {
         assert_eq!(f.decide(press("PrintScreen", true)), Verdict::Swallow);
         assert_eq!(f.decide(press("PrintScreen", false)), Verdict::Swallow);
         assert_eq!(f.decide(press("PrintScreen", true)), Verdict::Fire(Action::Primary));
+        // The clock of Windows starts again every 49 days.
+        let at = |at: u32| Press { at, ..press("PrintScreen", true) };
+        assert_eq!(f.decide(at(u32::MAX - 100)), Verdict::Fire(Action::Primary));
+        assert_eq!(f.decide(at(400)), Verdict::Swallow);
+        // It went up where nobody could see it: this is another press.
+        assert_eq!(f.decide(at(9_000)), Verdict::Fire(Action::Primary));
+    }
+
+    #[test]
+    fn a_key_that_was_not_ours_stays_that_way_until_it_goes_up() {
+        let mut f = Filter { table: table(|s| s.replace_print_screen = false), ..Default::default() };
+        assert_eq!(f.decide(press("PrintScreen", true)), Verdict::Pass);
+        // Alt went down in the meantime: these are not the keys of the window capture.
+        assert_eq!(f.decide(press("Alt+PrintScreen", false)), Verdict::Pass);
+        assert_eq!(f.decide(press("Alt+PrintScreen", true)), Verdict::Fire(Action::Window));
+        assert_eq!(f.decide(press("Alt+PrintScreen", false)), Verdict::Swallow);
+        // A press that a window was recording as a new shortcut.
+        f.ignore(press("Alt+PrintScreen", true));
+        assert_eq!(f.decide(press("Alt+PrintScreen", false)), Verdict::Pass);
+        assert_eq!(f.decide(press("Alt+PrintScreen", false)), Verdict::Fire(Action::Window));
     }
 
     #[test]
