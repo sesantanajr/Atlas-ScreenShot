@@ -10,10 +10,19 @@ Dois preparativos, feitos uma única vez. Sem eles a publicação funciona, com 
 ### 1. Assinatura do programa (Authenticode)
 
 Um programa nativo, novo, sem assinatura, que lê a tela e o teclado, é o perfil que os antivírus e o SmartScreen mais
-questionam. Assine antes de levar a 2.0 a muitos computadores.
+questionam. Assine antes de levar a 2.0 a muitos computadores. Três caminhos, com o que valia em dezembro de 2026:
 
-A esteira já assina o executável e o MSI quando estes segredos existem no repositório (**Settings › Secrets and
-variables › Actions**), com os mesmos nomes da 1.x:
+| Opção | Quem pode usar | Custo | O que muda na esteira |
+|---|---|---|---|
+| [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/quickstart#prerequisites) | Empresas dos EUA, Canadá, União Europeia, Reino Unido e alguns outros países; pessoas, só nos EUA e no Canadá. **O Brasil não está na lista** | Cerca de US$ 10 por mês | Nada: basta criar os segredos abaixo |
+| [SignPath Foundation](https://signpath.org/terms) | Projetos de código aberto que ela aceitar. O editor que aparece no Windows é "SignPath Foundation" | Grátis | O passo de assinatura, e cada versão espera a sua aprovação |
+| Certificado OV de uma autoridade, como DigiCert ou Sectigo | Qualquer país | US$ 150 a 300 por ano | O conteúdo de `packaging/sign.ps1`. Peça a chave guardada em nuvem: a esteira não lê um token USB |
+
+Nenhuma delas tira o aviso do SmartScreen no primeiro dia. A confiança vem com o tempo, desde que o editor seja sempre o
+mesmo.
+
+Para o Azure, a esteira já assina o executável e o MSI quando estes segredos existem no repositório (**Settings › Secrets
+and variables › Actions**), com os mesmos nomes da 1.x:
 
 | Segredo | Conteúdo |
 |---|---|

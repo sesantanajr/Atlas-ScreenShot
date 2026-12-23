@@ -16,7 +16,7 @@ The [release workflow](.github/workflows/build.yml) signs the program and the in
 
 Without them, the release goes out unsigned, and Windows may show "Windows protected your PC" when somebody opens a file downloaded with the browser. Installations made by Intune, by Group Policy or by the updater of Atlas do not show that message.
 
-[SignPath Foundation](https://signpath.org) signs open-source projects for free and is an alternative. It would need its own step in the workflow.
+Azure does not accept publishers of every country, and Brazil is not on its list. The alternatives are [SignPath Foundation](https://signpath.org), which signs open-source projects for free, and a certificate from an authority. Each one would need its own step in the workflow. [docs/PUBLICACAO.md](docs/PUBLICACAO.md) compares the three (in Portuguese).
 
 ## Release signature
 
