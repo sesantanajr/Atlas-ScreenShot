@@ -396,6 +396,11 @@ fn what_was_drawn_is_not_lost_with_one_key() {
     assert!(!b.s.closed && b.s.find(warning).is_some());
     b.s.press("Cancelar  (Esc)");
     assert!(b.s.closed && b.taken().is_none());
+
+    // When Windows is locked or the monitors change, there is nobody to ask and no screen to draw on.
+    let mut b = drawn();
+    b.s.send(atlas_app::overlay::Msg::Cancel);
+    assert!(b.s.closed && b.taken().is_none());
 }
 
 #[test]

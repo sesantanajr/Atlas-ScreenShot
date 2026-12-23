@@ -42,6 +42,9 @@ pub enum Msg {
     Save,
     Read(bool),
     Reselect,
+    /// The person does not want it any more.
+    GiveUp,
+    /// It makes no sense any more: Windows was locked, or the monitors changed.
     Cancel,
     Found(Found),
     CloseFound,
@@ -824,7 +827,7 @@ impl Overlay {
             .child_if(has_last, || tool(th, Icon::Repeat, &with_key(t(T::LastRegion), "R"), false, Msg::LastRegion))
             .child(tool(th, Icon::Timer, t(T::TrayDelayed), false, Msg::Delay))
             .child(tools::separator(th))
-            .child(tool(th, Icon::X, &with_key(t(T::Cancel), "Esc"), false, Msg::Cancel));
+            .child(tool(th, Icon::X, &with_key(t(T::Cancel), "Esc"), false, Msg::GiveUp));
         let hint = t(match (self.purpose, self.mode) {
             (Purpose::Text, _) => T::OverlayText,
             (_, Mode::Window) => T::OverlayWindow,
@@ -900,7 +903,7 @@ impl Overlay {
                     .disabled(!mk.can_redo()),
             )
             .child(spacer())
-            .child(tool(th, Icon::X, &with_key(t(T::Cancel), "Esc"), false, Msg::Cancel))
+            .child(tool(th, Icon::X, &with_key(t(T::Cancel), "Esc"), false, Msg::GiveUp))
             .child_if(!s.disable_save_to_disk, || {
                 tool(th, Icon::Save, &with_key(t(T::SaveFile), "Ctrl+S"), false, Msg::Save)
             })
@@ -1158,7 +1161,8 @@ impl View for Overlay {
             Msg::Save => self.save(false, host),
             Msg::Read(codes) => self.read(codes),
             Msg::Reselect => self.reselect(),
-            Msg::Cancel => self.give_up(host),
+            Msg::GiveUp => self.give_up(host),
+            Msg::Cancel => self.cancel(host),
             Msg::Found(f) => {
                 self.reading = false;
                 if let Ok(s) = &f.text {
