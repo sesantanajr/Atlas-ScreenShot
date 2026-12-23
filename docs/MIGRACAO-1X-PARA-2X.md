@@ -38,6 +38,10 @@ Da 2.0 em diante, toda atualização é silenciosa.
 | WebP com perda, com a qualidade do JPEG | WebP sem perda. A opção de qualidade vale só para JPEG |
 | Registro de erros em `%APPDATA%\AtlasScreenShot\error.log` | `%LOCALAPPDATA%\AtlasScreenShot\Logs\atlas.log` |
 | Desligar "Iniciar com o Windows" não funcionava em instalações MSI | Funciona |
+| Reparar o MSI com outras opções mudava as opções do computador | Só instalar ou atualizar grava as opções. Para mudar depois, use as políticas |
+
+Se a troca da 1.2.7 para a 2.0 falhar, a 1.2.7 volta inteira, menos a tarefa do Guardian, que ela mesma apaga ao começar a
+sair. O programa volta a abrir na próxima entrada no Windows, e a tarefa volta na próxima instalação.
 
 Para voltar à 1.2.7, desinstale a 2.0 e instale o MSI antigo. As preferências servem nas duas direções. O instalador não
 aceita a versão antiga por cima da nova.

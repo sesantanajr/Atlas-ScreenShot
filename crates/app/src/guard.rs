@@ -20,6 +20,7 @@ const UNTIL: &str = "MaintenanceUntilUtcTicks";
 const SETUP: &str = "LastSetupUtcTicks";
 const SETUP_SEEN: &str = "LastSetupSeenUtcTicks";
 const RELAUNCH: &str = "RelaunchAfterSetupUtcTicks";
+const STARTS: &str = "StartsInVain";
 pub const MAINTENANCE: &str = "MaintenanceMode";
 /// The companion ends with this code when no policy asks for it any more. Same number as the companion of 1.x.
 const NOT_NEEDED: u32 = 3;
@@ -66,6 +67,27 @@ pub fn stop_companion() {
 
 fn machine_maintenance() -> bool {
     reg::get(Root::Machine, MACHINE_KEY, MAINTENANCE).and_then(|v| v.as_bool()).unwrap_or(false)
+        && !reg::last_write(Root::Machine, MACHINE_KEY)
+            .is_some_and(|marked| abandoned(marked, time::booted_ticks(), time::now_ticks()))
+}
+
+/// A setup that was cut in the middle never takes its mark away, and the packages of 1.x forget it after a change. None
+/// goes on after Windows starts again, nor takes this long.
+fn abandoned(marked: i64, booted: i64, now: i64) -> bool {
+    marked < booted || now - marked > 2 * HOUR
+}
+
+/// Counts this start. True when the last ones ended before the program was working and it is time to look for a newer
+/// version: at the fourth start, the eighth, the sixteenth...
+pub fn starts_in_vain() -> bool {
+    let n = ticks(Root::User, user_key(), STARTS).clamp(0, 1 << 40) + 1;
+    mark(STARTS, n);
+    n >= 4 && (n as u64).is_power_of_two()
+}
+
+/// The program is working, or closed because somebody asked.
+pub fn works() {
+    reg::delete_value(Root::User, user_key(), STARTS);
 }
 
 /// The administrator of the computer requires protection: what a person can write does not turn it off.
@@ -133,6 +155,10 @@ fn decide(f: Facts) -> Option<&'static str> {
 /// with `reopen`.
 pub fn ensure_running(at_logon: bool, reopen: bool) -> i32 {
     let after_setup = setup_finished() | reopen;
+    if reopen {
+        // The setup is over even when it failed, and then there is no new date to tell.
+        end_maintenance();
+    }
     let asked = after_setup && relaunch_asked();
     let s = settings_in_force();
     let p = s.protection();
@@ -358,6 +384,27 @@ mod tests {
     }
 
     #[test]
+    fn a_setup_that_was_cut_is_over() {
+        let now = 1000 * HOUR;
+        assert!(!abandoned(now - HOUR / 60, now - 10 * HOUR, now), "it is working");
+        assert!(abandoned(now - 3 * HOUR, now - 10 * HOUR, now), "none takes three hours");
+        assert!(abandoned(now - HOUR / 2, now - HOUR / 4, now), "Windows started again after it");
+    }
+
+    #[test]
+    fn starts_that_do_not_work_are_counted() {
+        if !sandbox() {
+            return;
+        }
+        works();
+        let asked: Vec<usize> = (1..=20).filter(|_| starts_in_vain()).collect();
+        assert_eq!(asked, [4, 8, 16]);
+        works();
+        assert!(!starts_in_vain());
+        works();
+    }
+
+    #[test]
     fn requests_of_this_person_are_used_once() {
         // In the sandbox these marks live in a key of the tests.
         if !sandbox() {
@@ -373,6 +420,8 @@ mod tests {
         assert!(ticks(Root::User, user_key(), UNTIL) > time::now_ticks());
         end_maintenance();
         assert_eq!(ticks(Root::User, user_key(), UNTIL), 0);
-        reg::delete_tree(Root::User, user_key());
+        for v in [UNTIL, RELAUNCH] {
+            reg::delete_value(Root::User, user_key(), v);
+        }
     }
 }

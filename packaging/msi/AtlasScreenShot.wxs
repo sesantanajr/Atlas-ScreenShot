@@ -33,12 +33,13 @@
     <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
     <Property Id="ARPHELPLINK" Value="https://github.com/sesantanajr/Atlas-ScreenShot" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/sesantanajr/Atlas-ScreenShot" />
-    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CostFinalize" />
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[AtlasFolder]" After="CostFinalize" />
 
     <!-- The program closes itself when it is asked to, so Windows does not have to look for it nor ask anybody. -->
     <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
 
-    <!-- Options for msiexec and Intune. The names and the defaults are the ones of 1.x. -->
+    <!-- Options for msiexec and Intune. The names and the defaults are the ones of 1.x. They are written when a version
+         is installed, not when it is repaired: see MachineDefaults. -->
     <?define Name = AUTOSTART?><?define Registry = AutoStart?><?define Default = 1?><?include Option.wxi?>
     <?define Name = REPLACEPRINTSCREEN?><?define Registry = ReplacePrintScreen?><?define Default = 1?><?include Option.wxi?>
     <?define Name = DEFAULTLANG?><?define Registry = DefaultLanguage?><?define Default = Auto?><?include Option.wxi?>
@@ -67,14 +68,6 @@
     <!-- 0 leaves out the task that opens the program when somebody signs in and brings it back where a policy asks. -->
     <?define Name = GUARDIANTASK?><?define Registry = GuardianTask?><?define Default = 1?><?include Option.wxi?>
 
-    <!-- Another folder chosen at the first installation. -->
-    <Property Id="INSTALLFOLDER" Secure="yes" />
-    <Property Id="REMEMBERED_INSTALLFOLDER">
-      <RegistrySearch Id="RememberINSTALLFOLDER" Root="HKLM" Key="Software\AtlasScreenShot" Name="InstallFolder" Type="raw" />
-    </Property>
-    <SetProperty Id="INSTALLFOLDER" Value="[REMEMBERED_INSTALLFOLDER]" After="AppSearch" Sequence="both"
-                 Condition="NOT INSTALLFOLDER AND REMEMBERED_INSTALLFOLDER" Action="AtlasUseRemembered_INSTALLFOLDER" />
-
     <!-- Pages of the wizard. With /qn or /passive they do not appear. -->
     <WixVariable Id="WixUIBannerBmp" Value="packaging\msi\banner.bmp" />
     <WixVariable Id="WixUIDialogBmp" Value="packaging\msi\dialog.bmp" />
@@ -84,11 +77,11 @@
     <ui:WixUI Id="WixUI_FeatureTree" />
 
     <!-- Asks the version that is there, whatever it is, to close before Windows looks at the files in use. -->
-    <CustomAction Id="AskToClose" Directory="INSTALLFOLDER" Execute="immediate" Return="ignore"
-                  ExeCommand="&quot;[INSTALLFOLDER]AtlasScreenShot.exe&quot; --quit" />
+    <CustomAction Id="AskToClose" Directory="AtlasFolder" Execute="immediate" Return="ignore"
+                  ExeCommand="&quot;[AtlasFolder]AtlasScreenShot.exe&quot; --quit" />
     <!-- The same when the program goes away: Print Screen returns to Windows. -->
-    <CustomAction Id="AskToLeave" Directory="INSTALLFOLDER" Execute="immediate" Return="ignore"
-                  ExeCommand="&quot;[INSTALLFOLDER]AtlasScreenShot.exe&quot; --quit --forget" />
+    <CustomAction Id="AskToLeave" Directory="AtlasFolder" Execute="immediate" Return="ignore"
+                  ExeCommand="&quot;[AtlasFolder]AtlasScreenShot.exe&quot; --quit --forget" />
 
     <!-- The 1.x packages mark the computer as in maintenance while they leave. If this installation fails, nobody else
          would take the mark away, and by then the program that could do it is not in its place. -->
@@ -140,7 +133,9 @@
 
     <StandardDirectory Id="System64Folder" />
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="Atlas ScreenShot">
+      <!-- Not in capital letters, so that the command line cannot change it. The system runs the program from here, and
+           anybody may ask for a repair: with another folder, that would be a way to become the system. -->
+      <Directory Id="AtlasFolder" Name="Atlas ScreenShot">
         <Directory Id="PoliciesFolder" Name="Policies">
           <Directory Id="PoliciesPtBrFolder" Name="pt-BR" />
           <Directory Id="PoliciesEsEsFolder" Name="es-ES" />
@@ -153,12 +148,12 @@
     </StandardDirectory>
     <StandardDirectory Id="DesktopFolder" />
 
-    <!-- The identities of the components are the ones of 1.x. -->
-    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+    <!-- The identities of the components are the ones of 1.x, except for MachineDefaults. -->
+    <ComponentGroup Id="ProductComponents" Directory="AtlasFolder">
       <Component Id="MainExecutable" Guid="8A365F40-7C91-4E2B-9A15-365A71A50101">
         <File Id="AtlasScreenShotExe" Source="!(bindpath.Program)\AtlasScreenShot.exe" KeyPath="yes" />
         <!-- The program asks for this value to know that it is the copy of the whole computer. -->
-        <RegistryValue Root="HKLM" Key="Software\AtlasScreenShot" Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" />
+        <RegistryValue Root="HKLM" Key="Software\AtlasScreenShot" Name="InstallFolder" Type="string" Value="[AtlasFolder]" />
         <!-- In case the last step could not run: the mark that the 1.x packages leave while they are removed. -->
         <RemoveRegistryValue Root="HKLM" Key="Software\AtlasScreenShot" Name="MaintenanceMode" />
       </Component>
@@ -169,9 +164,13 @@
         <File Id="ThirdPartyFile" Source="THIRD-PARTY-NOTICES.md" />
       </Component>
 
-      <Component Id="MachineDefaults" Guid="8A365F40-7C91-4E2B-9A15-365A71A50103">
+      <!-- The options of the whole computer belong to whoever installed it, but anybody may ask for a repair, and with
+           other options in the command line. So they are written once by each package: NeverOverwrite looks for the value
+           that this same package left, and an upgrade is always another package. -->
+      <Component Id="MachineDefaults" Guid="8A365F40-7C91-4E2B-9A15-365A71A50111" NeverOverwrite="yes">
+        <RegistryValue Root="HKLM" Key="Software\AtlasScreenShot\Package" Name="[ProductCode]" Type="string" Value="$(Version)" KeyPath="yes" />
         <RegistryKey Root="HKLM" Key="Software\AtlasScreenShot\Defaults">
-          <RegistryValue Name="InstalledVersion" Type="string" Value="$(Version)" KeyPath="yes" />
+          <RegistryValue Name="InstalledVersion" Type="string" Value="$(Version)" />
           <RegistryValue Name="AutoStart" Type="string" Value="[AUTOSTART]" />
           <RegistryValue Name="ReplacePrintScreen" Type="string" Value="[REPLACEPRINTSCREEN]" />
           <RegistryValue Name="DefaultLanguage" Type="string" Value="[DEFAULTLANG]" />
@@ -202,18 +201,18 @@
       </Component>
     </ComponentGroup>
 
-    <ComponentGroup Id="AutoStartComponents" Directory="INSTALLFOLDER">
+    <ComponentGroup Id="AutoStartComponents" Directory="AtlasFolder">
       <Component Id="MachineAutoStart" Guid="8A365F40-7C91-4E2B-9A15-365A71A50104" Condition="AUTOSTART = &quot;1&quot;">
         <!-- With at-logon the program leaves at once when the person turned the start with Windows off. -->
         <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="AtlasScreenShot" Type="string"
-                       Value="&quot;[INSTALLFOLDER]AtlasScreenShot.exe&quot; --background --at-logon" KeyPath="yes" />
+                       Value="&quot;[AtlasFolder]AtlasScreenShot.exe&quot; --background --at-logon" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 
     <ComponentGroup Id="ShortcutComponents" Directory="AppMenuFolder">
       <Component Id="StartMenuShortcut" Guid="8A365F40-7C91-4E2B-9A15-365A71A50105">
         <Shortcut Id="AtlasScreenShotStartMenuShortcut" Name="Atlas ScreenShot" Description="Captura e anotação de tela"
-                  Target="[INSTALLFOLDER]AtlasScreenShot.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" />
+                  Target="[AtlasFolder]AtlasScreenShot.exe" WorkingDirectory="AtlasFolder" Icon="AppIcon.ico" />
         <RemoveFolder Id="RemoveAppMenuFolder" On="uninstall" />
         <RegistryValue Root="HKLM" Key="Software\AtlasScreenShot" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
@@ -222,7 +221,7 @@
     <ComponentGroup Id="DesktopShortcutComponents" Directory="DesktopFolder">
       <Component Id="DesktopShortcut" Guid="8A365F40-7C91-4E2B-9A15-365A71A50110">
         <Shortcut Id="AtlasScreenShotDesktopShortcut" Name="Atlas ScreenShot" Description="Captura e anotação de tela"
-                  Target="[INSTALLFOLDER]AtlasScreenShot.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" />
+                  Target="[AtlasFolder]AtlasScreenShot.exe" WorkingDirectory="AtlasFolder" Icon="AppIcon.ico" />
         <RegistryValue Root="HKLM" Key="Software\AtlasScreenShot" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </ComponentGroup>

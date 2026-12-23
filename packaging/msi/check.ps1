@@ -68,6 +68,15 @@ foreach ($name in $options.Keys) {
     Assert ($actions.Values | Where-Object { $_[2] -eq $name -and $_[3] -like "[[]REMEMBERED_*" }) "$name is forgotten in an upgrade"
 }
 
+# Anybody may ask for a repair, which runs as the system: the folder cannot come from the command line, and the options
+# are written once by each package. 128 = msidbComponentAttributesNeverOverwrite.
+$public = Get-Rows 'SELECT `Directory` FROM `Directory`' 1 | ForEach-Object { $_[0] } | Where-Object { $_ -ceq $_.ToUpperInvariant() -and $_ -ne "TARGETDIR" }
+Assert (-not $public) "folders that the command line can change: $public"
+$defaults = Get-Rows 'SELECT `Component`, `Attributes`, `KeyPath` FROM `Component`' 3 | Where-Object { $_[0] -eq "MachineDefaults" }
+Assert ([int]$defaults[1] -band 128) "a repair would write the options again"
+$mark = Get-Rows 'SELECT `Registry`, `Name` FROM `Registry`' 2 | Where-Object { $_[0] -eq $defaults[2] } | ForEach-Object { $_[1] }
+Assert ($mark -eq "[ProductCode]") "the options would not be written by an upgrade (their mark is $mark)"
+
 $features = Get-Rows 'SELECT `Feature` FROM `Feature`' 1 | ForEach-Object { $_[0] }
 Assert (-not (Compare-Object $features @("MainFeature", "AutoStartFeature", "DesktopShortcutFeature"))) "features: $features"
 

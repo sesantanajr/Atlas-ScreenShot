@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use windows::Win32::Security::OWNER_SECURITY_INFORMATION;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::System::TaskScheduler::*;
 use windows::Win32::System::Variant::VARIANT;
@@ -126,7 +127,24 @@ fn submit(t: Task, exe: &Path, flags: i32) -> Result<()> {
 
 /// Creates the task, or replaces it.
 pub fn register(t: Task, exe: &Path) -> Result<()> {
+    if t != Task::UserGuardian {
+        // Anybody could have made one with this name before, and would keep the right to delete it or to turn it off.
+        let owner = find(t).and_then(|x| unsafe { x.GetSecurityDescriptor(OWNER_SECURITY_INFORMATION.0 as i32) });
+        if owner.is_ok_and(|o| !made_by_admins(&o)) {
+            remove(t);
+        }
+    }
+    unsafe {
+        // It usually exists already.
+        let _ = root()?.CreateFolder(&BSTR::from(FOLDER), &VARIANT::default());
+    }
     submit(t, exe, TASK_CREATE_OR_UPDATE.0)
+}
+
+/// Whether the owner in a text of Windows (SDDL) is the system or the group of the administrators.
+fn made_by_admins(sddl: &BSTR) -> bool {
+    let s = String::from_utf16_lossy(sddl);
+    ["O:SY", "O:BA"].iter().any(|o| s.starts_with(o))
 }
 
 pub fn exists(t: Task) -> bool {
@@ -156,6 +174,20 @@ pub fn run_in_session(t: Task, session: u32) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Read from tasks that every Windows has.
+    #[test]
+    fn tells_who_made_a_task() {
+        let check = |s: &str| made_by_admins(&BSTR::from(s));
+        assert!(check("O:SYG:SY") && check("O:BAG:S-1-5-21-1-2-3-513"));
+        assert!(!check(&format!("O:{}G:BA", user_sid())) && !check(""));
+        let path = BSTR::from("\\Microsoft\\Windows\\Time Synchronization\\SynchronizeTime");
+        let owner = OWNER_SECURITY_INFORMATION.0 as i32;
+        // Without the right to read it, there is nothing to compare.
+        if let Ok(o) = unsafe { root().unwrap().GetTask(&path).and_then(|x| x.GetSecurityDescriptor(owner)) } {
+            assert!(made_by_admins(&o), "{o:?}");
+        }
+    }
 
     /// The service checks the definitions without creating anything.
     #[test]

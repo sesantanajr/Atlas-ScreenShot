@@ -162,6 +162,14 @@ pub fn run(start: Start) -> i32 {
     let start = Start { after_update, ..start };
     let patience = if after_update { Duration::from_secs(20) } else { Duration::ZERO };
     let Some(mut primary) = Primary::acquire(patience) else { return talk_to_the_other(&start, &now) };
+    if guard::starts_in_vain() && updater::rescue(&now, start.background) {
+        return 0;
+    }
+    // The same for one version only. The number stays out of the instructions: the tests change it in the program.
+    let number = std::hint::black_box(VERSION);
+    if cfg!(debug_assertions) && sandbox() && std::env::var_os("ATLAS_TEST_BROKEN").is_some_and(|v| v == number) {
+        return 3;
+    }
 
     unsafe {
         let _ = OleInitialize(None);
@@ -239,6 +247,8 @@ pub fn run(start: Start) -> i32 {
             DispatchMessageW(&msg);
         }
     }
+
+    guard::works();
 
     // From here on another copy can take over.
     APP.set(None);

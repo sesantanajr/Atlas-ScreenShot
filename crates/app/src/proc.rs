@@ -1,15 +1,15 @@
 //! Processes: starting them, starting them for each person who is using the computer, and closing older copies.
 
-use std::ffi::c_void;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use atlas_core::rights::{self, Security};
 use windows::Win32::Foundation::*;
-use windows::Win32::Security::Authorization::{ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1};
 use windows::Win32::Security::*;
 use windows::Win32::System::Diagnostics::ToolHelp::*;
 use windows::Win32::System::Environment::{CreateEnvironmentBlock, DestroyEnvironmentBlock};
+use windows::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories};
 use windows::Win32::System::RemoteDesktop::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Shell::*;
@@ -30,17 +30,19 @@ pub fn is_system() -> bool {
 }
 
 pub fn is_elevated() -> bool {
+    rights::is_elevated()
+}
+
+/// The first thing that the program does.
+pub fn close_the_doors() {
     unsafe {
-        let mut token = HANDLE::default();
-        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() {
-            return false;
+        // Libraries come from Windows and from nowhere else. A portable copy is often opened in the folder of downloads,
+        // where a web page can leave a file with the name of one of them.
+        let _ = SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if is_system() {
+            // Set for the whole computer, it could name a folder where everybody writes.
+            std::env::remove_var(atlas_core::paths::DATA_VARIABLE);
         }
-        let token = Owned(token);
-        let mut e = TOKEN_ELEVATION::default();
-        let mut n = 0;
-        let size = size_of::<TOKEN_ELEVATION>() as u32;
-        GetTokenInformation(token.0, TokenElevation, Some(&mut e as *mut _ as *mut c_void), size, &mut n).is_ok()
-            && e.TokenIsElevated != 0
     }
 }
 
@@ -288,14 +290,10 @@ pub fn harden(on: bool) {
         // SYNCHRONIZE, READ_CONTROL and PROCESS_QUERY_LIMITED_INFORMATION. The owner (OW) would otherwise be allowed to
         // give the rights back.
         let sddl = format!("D:P(A;;0x1FFFFF;;;SY)(A;;0x1FFFFF;;;BA)(A;;0x121000;;;{})(A;;0x121000;;;OW)", user_sid());
-        let mut sd = PSECURITY_DESCRIPTOR::default();
-        if ConvertStringSecurityDescriptorToSecurityDescriptorW(&HSTRING::from(sddl), SDDL_REVISION_1, &mut sd, None)
-            .is_ok()
+        if let Some(s) = Security::new(&sddl)
+            && SetKernelObjectSecurity(me, DACL_SECURITY_INFORMATION, s.descriptor()).is_ok()
         {
-            if SetKernelObjectSecurity(me, DACL_SECURITY_INFORMATION, sd).is_ok() {
-                *before = Some(old);
-            }
-            let _ = LocalFree(Some(HLOCAL(sd.0)));
+            *before = Some(old);
         }
     }
 }

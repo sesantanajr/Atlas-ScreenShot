@@ -5,11 +5,11 @@ use std::fs::File;
 use std::io::{Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use crate::crypto;
 use crate::http::{Fetch, NetError};
 use crate::settings::{Settings, UpdateMode};
 use crate::time::{Date, TICKS_PER_SECOND};
 use crate::version::Version;
+use crate::{crypto, paths, rights};
 
 pub const DEFAULT_REPO: &str = "sesantanajr/Atlas-ScreenShot";
 const HOUR: i64 = 3600 * TICKS_PER_SECOND;
@@ -248,7 +248,10 @@ pub fn download(
             return Err(UpdateError::Verification(format!("SHA-256 of {name} does not match")));
         }
         file.seek(SeekFrom::Start(0)).map_err(|e| UpdateError::Install(e.to_string(), true))?;
-        Ok(Download { file, path, folder: folder.clone() })
+        // Whoever installs it opens it again by its name, which must lead to this same file.
+        let path = paths::final_path(&file).unwrap_or(path);
+        let folder = path.parent().unwrap_or(&folder).to_owned();
+        Ok(Download { file, path, folder })
     })();
     if result.is_err() {
         let _ = std::fs::remove_dir_all(&folder);
@@ -256,13 +259,15 @@ pub fn download(
     result
 }
 
-/// Creates a folder that did not exist: a download never mixes with another one.
+/// Creates a folder that did not exist: a download never mixes with another one. What an administrator is about to run
+/// is out of reach of the other programs of the same person.
 fn new_folder(root: &Path, version: &str) -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(root)?;
     let start = crate::time::now_ticks();
+    let private = rights::is_elevated();
     for i in 0.. {
         let folder = root.join(format!("{version}-{:x}", start + i));
-        match std::fs::create_dir(&folder) {
+        match if private { rights::create_private_dir(&folder) } else { std::fs::create_dir(&folder) } {
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && i < 100 => {}
             r => return r.map(|_| folder),
         }
@@ -433,7 +438,9 @@ mod tests {
     #[test]
     fn finds_downloads_and_verifies() {
         let (d, trash) = get(&published(None), &[]).unwrap();
-        assert!(d.path.ends_with("Atlas-ScreenShot-2.0.0-x64.msi") && d.path.starts_with(&trash.0));
+        assert!(d.path.ends_with("Atlas-ScreenShot-2.0.0-x64.msi") && d.path.starts_with(&d.folder));
+        let ours = std::fs::read_dir(&trash.0).unwrap().next().unwrap().unwrap().file_name();
+        assert_eq!(d.folder.file_name(), Some(&*ours));
         assert!(std::fs::OpenOptions::new().write(true).open(&d.path).is_err(), "nobody can change it after the check");
         // Two downloads at the same instant do not share a folder.
         let r = latest(&published(None), &Source::default()).unwrap();

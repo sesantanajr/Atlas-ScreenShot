@@ -38,4 +38,16 @@ fn main() {
     let out = Path::new(&std::env::var("OUT_DIR").unwrap()).join("app.rc");
     std::fs::write(&out, rc).unwrap();
     embed_resource::compile(&out, embed_resource::NONE).manifest_required().unwrap();
+    libraries_only_from_windows();
+}
+
+/// Windows looks for the libraries of a program first in its own folder, which for a portable copy is often the one of
+/// the downloads. 0x800 = LOAD_LIBRARY_SEARCH_SYSTEM32: only in System32.
+fn libraries_only_from_windows() {
+    let var = |n: &str| std::env::var(n).unwrap_or_default();
+    match (&*var("CARGO_CFG_TARGET_ENV"), &*var("CARGO_CFG_TARGET_ABI")) {
+        ("msvc", _) => println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800"),
+        ("gnu", "llvm") => println!("cargo:rustc-link-arg-bins=-Wl,-Xlink=-dependentloadflag:0x800"),
+        _ => println!("cargo:warning=this linker does not limit where the libraries come from"),
+    }
 }

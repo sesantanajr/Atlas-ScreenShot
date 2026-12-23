@@ -9,6 +9,7 @@ pub mod paths;
 pub mod policy;
 pub mod protection;
 pub mod reg;
+pub mod rights;
 pub mod settings;
 pub mod state;
 pub mod time;

@@ -371,7 +371,8 @@ pub fn open_link(url: &str) -> bool {
 
 pub fn open_folder(p: &Path) -> bool {
     let _ = std::fs::create_dir_all(p);
-    p.is_dir() && shell_open(&p.to_string_lossy())
+    // With the final bar, or Windows could open a program with the same name that is beside the folder.
+    p.is_dir() && shell_open(&p.join("").to_string_lossy())
 }
 
 fn shell_open(target: &str) -> bool {

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use windows::Win32::Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS, WIN32_ERROR};
+use windows::Win32::Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS, FILETIME, WIN32_ERROR};
 use windows::Win32::System::Registry::*;
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -166,6 +166,14 @@ pub fn exists(root: Root, path: &str) -> bool {
     open(root, path, KEY_READ).is_some()
 }
 
+/// When a value of this key changed for the last time, in ticks.
+pub fn last_write(root: Root, path: &str) -> Option<i64> {
+    let k = open(root, path, KEY_READ)?;
+    let mut t = FILETIME::default();
+    let r = unsafe { RegQueryInfoKeyW(k.0, None, None, None, None, None, None, None, None, None, None, Some(&mut t)) };
+    (r == ERROR_SUCCESS).then(|| crate::time::from_file_time(t))
+}
+
 /// Every value of a key; empty when it does not exist.
 pub fn values(root: Root, path: &str) -> Values {
     let mut out = Values::default();
@@ -282,6 +290,8 @@ mod tests {
         let v = values(Root::User, &path);
         assert_eq!(v.bool("FLAG"), Some(true));
         assert_eq!(v.iter().count(), 2);
+        let ago = crate::time::now_ticks() - last_write(Root::User, &path).unwrap();
+        assert!(ago.abs() < 60 * crate::time::TICKS_PER_SECOND, "{ago}");
         delete_value(Root::User, &path, "Flag");
         assert!(get(Root::User, &path, "Flag").is_none());
         delete_tree(Root::User, "Software\\AtlasScreenShotTests");

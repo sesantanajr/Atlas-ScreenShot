@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use atlas_app::{instance, zip};
+use atlas_app::{guard, instance, zip};
 use atlas_core::crypto;
 use real::*;
 
@@ -167,6 +167,25 @@ fn comes_back_when_the_new_version_does_not_open() {
     std::thread::sleep(Duration::from_millis(1500));
     assert!(again.is_running(), "{}", log(&c.lab));
     assert_eq!(version_of(&c.exe), THIS);
+    close();
+}
+
+/// A release that breaks before it can look for the next one would otherwise stay for ever.
+#[test]
+fn a_version_that_never_opens_is_replaced() {
+    let _only = alone();
+    let c = case("quebrada");
+    guard::works();
+    unsafe { std::env::set_var("ATLAS_TEST_BROKEN", THIS) };
+    for n in 1..4 {
+        assert_eq!(c.lab.start(&c.exe, "--background").ends(LIMIT), Some(3), "start {n}: {}", log(&c.lab));
+    }
+    assert_eq!(version_of(&c.exe), THIS);
+    // The fourth start looks for a newer version before anything else.
+    assert_eq!(c.lab.start(&c.exe, "--background").ends(LIMIT), Some(0), "{}", log(&c.lab));
+    assert_eq!(version_of(&c.exe), next());
+    wait("the new version to open", || instance::Primary::is_running().then_some(()));
+    assert!(c.lab.windows().is_empty(), "it was opened in the background: {:?}", c.lab.windows());
     close();
 }
 

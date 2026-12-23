@@ -21,7 +21,7 @@ use atlas_core::version::is_newer;
 use atlas_core::{crypto, log, paths, state, time};
 use windows::Win32::Foundation::HWND;
 
-use crate::instance::{Lock, Signal, sandbox};
+use crate::instance::{Signal, Turn, sandbox};
 use crate::model::{Installed, VERSION};
 use crate::proc::{self, EXE, Elevated};
 use crate::{guard, install, tasks, zip};
@@ -224,7 +224,8 @@ fn replace(fresh: &Path, exe: &Path) -> Result<PathBuf, UpdateError> {
     };
     let (new, old) = (beside(".new"), beside(&format!(".{}.old", time::now_ticks())));
     // Copied first: the download may be on another disk, and from here on there are only quick changes of name.
-    std::fs::copy(fresh, &new).map_err(|e| io("there is no permission to write in the folder of the program", e))?;
+    paths::copy_to_disk(fresh, &new)
+        .map_err(|e| io("there is no permission to write in the folder of the program", e))?;
     let r = patiently(|| std::fs::rename(exe, &old)).and_then(|()| {
         patiently(|| std::fs::rename(&new, exe)).inspect_err(|_| {
             let _ = std::fs::rename(&old, exe);
@@ -306,16 +307,51 @@ pub fn left_by_one(exe: &Path) -> bool {
 /// Deletes the files that earlier updates left beside the program, from 1.x too.
 pub fn clean_leftovers(exe: &Path) {
     let Some(list) = exe.parent().and_then(|d| std::fs::read_dir(d).ok()) else { return };
+    // A portable copy may have any name.
+    let own = exe.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
     for e in list.flatten() {
         let n = e.file_name().to_string_lossy().to_lowercase();
-        let ours = n.starts_with("atlasscreenshot.exe") || n.starts_with("atlasguardian.exe");
+        let ours = [&*own, "atlasscreenshot.exe", "atlasguardian.exe"].iter().any(|p| n.starts_with(p));
         if ours && (n.ends_with(".old") || n.ends_with(".new")) {
             let _ = std::fs::remove_file(e.path());
         }
     }
 }
 
+/// The last starts of this version did not work, so the interface never had the chance to look for a newer one. True
+/// when it is already in the place of this one, and open.
+pub fn rescue(s: &Settings, background: bool) -> bool {
+    if is_off(s) || s.auto_update_mode != UpdateMode::Auto {
+        return false;
+    }
+    log::write("update", &format!("the last starts of {VERSION} did not work; looking for a newer version"));
+    let exe = proc::this_exe();
+    let found = if install::kind() == Installed::Machine {
+        tasks::run(tasks::Task::Updater).map(|()| None).map_err(|e| UpdateError::Install(e.message(), true))
+    } else {
+        let broken = state::load().broken_version;
+        network().and_then(|net| match check(&*net, s)?.filter(|r| r.version != broken) {
+            None => Ok(None),
+            Some(r) => swap(&*net, &r, &exe, &paths::updates_dir(), &update::trusted_keys(), &|_| {}).map(Some),
+        })
+    };
+    match found {
+        Ok(None) => false,
+        Ok(Some(_)) => {
+            guard::works();
+            proc::start(&exe, if background { "--background --after-update" } else { "--after-update" }).is_some()
+        }
+        Err(e) => {
+            log::write("update", &e.to_string());
+            false
+        }
+    }
+}
+
 // ---- Copy of the whole computer -----------------------------------------------------------------------------------
+
+/// One update of the whole computer at a time.
+const TURN: &str = "Global\\AtlasScreenShot_Updater";
 
 const STATUS_KEY: &str = "Software\\AtlasScreenShot\\Updater";
 
@@ -520,14 +556,10 @@ pub fn command(silent: bool) -> i32 {
     let elevated = proc::is_elevated();
     let for_everyone = install::kind() == Installed::Machine;
     // Two at the same time (the task and a management tool) would fight for the installer of Windows.
-    let _only_one = if elevated {
-        match Lock::acquire("Global\\AtlasScreenShot_Updater", Duration::ZERO) {
-            None => return say_line(true, "Another update is already running."),
-            l => l,
-        }
-    } else {
-        None
-    };
+    let turn = elevated.then(|| Turn::of_the_computer(TURN, Duration::ZERO));
+    if matches!(turn, Some(Turn::Taken)) {
+        return say_line(true, "Another update is already running.");
+    }
     let s = if elevated && for_everyone { machine_settings() } else { guard::settings_in_force() };
     let note = |state: &str, version: &str, message: &str| {
         if elevated {
@@ -635,7 +667,12 @@ pub fn apply_setup(msi: &Path, version: &str, sha256: &str) -> i32 {
     if !proc::is_elevated() {
         return 1;
     }
-    let _only_one = Lock::acquire("Global\\AtlasScreenShot_Updater", Duration::from_secs(60));
+    // Whoever started this program is about to let go of it.
+    let turn = Turn::of_the_computer(TURN, Duration::from_secs(60));
+    if matches!(turn, Turn::Taken) {
+        log::write("update", "another update is already running");
+        return 1;
+    }
     // Others may read it, and nobody may change it from here on.
     let checked = std::fs::OpenOptions::new().read(true).share_mode(1).open(msi).and_then(|mut f| {
         let h = crypto::sha256_reader(&mut f)?;
@@ -770,6 +807,13 @@ mod tests {
         assert!(left_by_one(&exe));
         clean_leftovers(&exe);
         assert!(!left_by_one(&exe) && exe.exists() && dir.join("other.old").exists());
+        // Somebody changed the name of a portable copy.
+        let (mine, old) = (dir.join("Captura.exe"), dir.join("Captura.exe.7.old"));
+        for f in [&mine, &old] {
+            std::fs::write(f, b"2").unwrap();
+        }
+        clean_leftovers(&mine);
+        assert!(mine.exists() && !old.exists() && dir.join("other.old").exists());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

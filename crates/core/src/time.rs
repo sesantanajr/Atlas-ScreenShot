@@ -1,7 +1,7 @@
 //! Dates without a time zone database: Windows does the conversions.
 
 use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
-use windows::Win32::System::SystemInformation::{GetLocalTime, GetSystemTime};
+use windows::Win32::System::SystemInformation::{GetLocalTime, GetSystemTime, GetTickCount64};
 use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
@@ -61,7 +61,7 @@ impl Date {
                 return 0;
             }
         }
-        (((f.dwHighDateTime as i64) << 32) | f.dwLowDateTime as i64) + TICKS_1601
+        from_file_time(f)
     }
 
     pub fn from_ticks(t: i64) -> Option<Date> {
@@ -118,6 +118,16 @@ pub const TICKS_PER_SECOND: i64 = 10_000_000;
 
 pub fn now_ticks() -> i64 {
     utc_now().ticks()
+}
+
+/// Ticks of a date of the file system or of the registry.
+pub fn from_file_time(f: FILETIME) -> i64 {
+    (((f.dwHighDateTime as i64) << 32) | f.dwLowDateTime as i64) + TICKS_1601
+}
+
+/// When Windows started.
+pub fn booted_ticks() -> i64 {
+    now_ticks() - unsafe { GetTickCount64() } as i64 * (TICKS_PER_SECOND / 1000)
 }
 
 #[cfg(test)]

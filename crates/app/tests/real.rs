@@ -31,6 +31,8 @@ fn opens_captures_and_closes() {
     let second = lab.start(&exe(), "");
     assert_eq!(second.ends(SOON), Some(0));
     assert!(app.is_running());
+    // It does not wait for the first one to hear it, and a window that is closed before that opens again.
+    std::thread::sleep(Duration::from_millis(300));
 
     // Closing the window leaves the program beside the clock.
     unsafe { PostMessageW(Some(hub), WM_CLOSE, Default::default(), Default::default()).unwrap() };
@@ -65,6 +67,24 @@ fn opens_captures_and_closes() {
     assert!(!instance::Primary::is_running());
     let saved = std::fs::read_to_string(lab.folder.join("state.json")).unwrap();
     assert!(saved.contains(&format!("\"version\": \"{}\"", env!("CARGO_PKG_VERSION"))), "{saved}");
+}
+
+/// A portable copy is often opened in the folder of downloads, where a web page can leave a file with the name of a
+/// library of Windows.
+#[test]
+fn ignores_libraries_left_beside_it() {
+    use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetErrorMode};
+    let _only = alone();
+    let lab = Lab::new("biblioteca");
+    let copy = lab.folder.join("AtlasScreenShot.exe");
+    std::fs::copy(exe(), &copy).unwrap();
+    for name in ["bcrypt", "d2d1", "d3d11", "dcomp", "dwmapi", "dwrite", "uiautomationcore", "userenv", "winhttp"] {
+        std::fs::write(lab.folder.join(format!("{name}.dll")), "this is not a library").unwrap();
+    }
+    // Without a message on the screen when it goes wrong.
+    unsafe { SetErrorMode(SEM_FAILCRITICALERRORS) };
+    let out = std::process::Command::new(&copy).arg("--version").output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), env!("CARGO_PKG_VERSION"), "{:?}", out.status);
 }
 
 /// A screen reader finds the controls by name and uses them.

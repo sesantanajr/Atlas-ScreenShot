@@ -32,6 +32,7 @@ impl App {
     /// First seconds after the start and then every half hour.
     pub(super) fn update_time(self: &Rc<Self>) {
         self.set_timer(timer::UPDATE, HALF_HOUR);
+        guard::works();
         let s = self.shared.get().user.clone();
         let now = self.now();
         let merged = Settings { last_update_check_utc: s.last_update_check_utc, ..now };

@@ -101,12 +101,12 @@ fn install_to(folder: &Path, desktop: bool, integrate: bool) -> Result<PathBuf, 
             // It may be running: a file in use can change its name, but not be written.
             let old = folder.join(format!("{EXE}.{}.old", time::now_ticks()));
             std::fs::rename(&exe, &old).map_err(|e| e.to_string())?;
-            if let Err(e) = std::fs::copy(&me, &exe) {
+            if let Err(e) = paths::copy_to_disk(&me, &exe) {
                 let _ = std::fs::rename(&old, &exe);
                 return Err(e.to_string());
             }
         } else {
-            std::fs::copy(&me, &exe).map_err(|e| e.to_string())?;
+            paths::copy_to_disk(&me, &exe).map_err(|e| e.to_string())?;
         }
     }
     if integrate {

@@ -5,6 +5,7 @@ use std::sync::OnceLock;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
+use atlas_core::rights::Security;
 use atlas_core::settings::Mode;
 use windows::Win32::Foundation::*;
 use windows::Win32::Security::Authorization::*;
@@ -14,7 +15,7 @@ use windows::Win32::System::IO::CancelSynchronousIo;
 use windows::Win32::System::Pipes::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
-use windows::core::{HSTRING, PWSTR};
+use windows::core::{HRESULT, HSTRING, PWSTR};
 
 /// Something that happened outside the interface thread.
 #[derive(Debug)]
@@ -83,13 +84,41 @@ fn read_sid() -> Option<String> {
         let mut len = 0;
         GetTokenInformation(token.0, TokenUser, Some(buf.as_mut_ptr() as _), size_of_val(&buf) as u32, &mut len)
             .ok()?;
-        let user = &*(buf.as_ptr() as *const TOKEN_USER);
+        sid_text((*(buf.as_ptr() as *const TOKEN_USER)).User.Sid)
+    }
+}
+
+fn sid_text(sid: PSID) -> Option<String> {
+    unsafe {
         let mut s = PWSTR::null();
-        ConvertSidToStringSidW(user.User.Sid, &mut s).ok()?;
+        ConvertSidToStringSidW(sid, &mut s).ok()?;
         let text = s.to_string().ok();
         let _ = LocalFree(Some(HLOCAL(s.0 as _)));
         text
     }
+}
+
+/// The group of the administrators and the system.
+const ADMINS: [&str; 2] = ["S-1-5-32-544", "S-1-5-18"];
+
+/// Whether an object with a name was made by one of these. The names are no secret: any program can make an object with
+/// one of ours before we do.
+fn made_by(h: HANDLE, trusted: &[&str]) -> bool {
+    let (mut owner, mut sd) = (PSID::default(), PSECURITY_DESCRIPTOR::default());
+    unsafe {
+        let (what, who) = (SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION);
+        if GetSecurityInfo(h, what, who, Some(&mut owner), None, None, None, Some(&mut sd)) != ERROR_SUCCESS {
+            return false;
+        }
+        let text = sid_text(owner);
+        let _ = LocalFree(Some(HLOCAL(sd.0)));
+        text.is_some_and(|t| trusted.contains(&t.as_str()))
+    }
+}
+
+/// Made by a program of this person, of an administrator or of the system.
+fn is_ours(h: HANDLE) -> bool {
+    made_by(h, &[user_sid(), ADMINS[0], ADMINS[1]])
 }
 
 pub(crate) struct Owned(pub HANDLE);
@@ -104,36 +133,6 @@ impl Drop for Owned {
             unsafe {
                 let _ = CloseHandle(self.0);
             }
-        }
-    }
-}
-
-/// Security of our named objects: the person, administrators and the system.
-struct Guard(PSECURITY_DESCRIPTOR);
-
-impl Guard {
-    fn new(sddl: &str) -> Option<Guard> {
-        let mut sd = PSECURITY_DESCRIPTOR::default();
-        unsafe {
-            ConvertStringSecurityDescriptorToSecurityDescriptorW(&HSTRING::from(sddl), SDDL_REVISION_1, &mut sd, None)
-                .ok()?;
-        }
-        Some(Guard(sd))
-    }
-
-    fn attributes(&self) -> SECURITY_ATTRIBUTES {
-        SECURITY_ATTRIBUTES {
-            nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
-            lpSecurityDescriptor: self.0.0,
-            bInheritHandle: false.into(),
-        }
-    }
-}
-
-impl Drop for Guard {
-    fn drop(&mut self) {
-        unsafe {
-            let _ = LocalFree(Some(HLOCAL(self.0.0)));
         }
     }
 }
@@ -205,14 +204,49 @@ impl Drop for Lock {
     }
 }
 
+/// Answer to whoever wants to do something that only one program of the computer can do at a time.
+pub enum Turn {
+    /// Until this is dropped.
+    Ours(Lock),
+    /// Another program is doing it.
+    Taken,
+    /// Nobody can tell, because somebody without rights over the computer took the name. That does not count: otherwise
+    /// any person could stop the updates of everybody.
+    Unknown,
+}
+
+impl Turn {
+    /// For programs with the rights of an administrator.
+    pub fn of_the_computer(name: &str, wait: Duration) -> Turn {
+        Turn::among(name, wait, &ADMINS)
+    }
+
+    fn among(name: &str, wait: Duration, trusted: &[&str]) -> Turn {
+        let sddl = format!("O:{0}D:P(A;;GA;;;SY)(A;;GA;;;{0})", trusted[0]);
+        let Some(security) = Security::new(&sddl) else { return Turn::Unknown };
+        let sa = security.attributes();
+        let Ok(h) = (unsafe { CreateMutexW(Some(&sa), false, &HSTRING::from(name)) }) else { return Turn::Unknown };
+        let h = Owned(h);
+        if !made_by(h.0, trusted) {
+            return Turn::Unknown;
+        }
+        match unsafe { WaitForSingleObject(h.0, wait.as_millis() as u32) } {
+            WAIT_OBJECT_0 | WAIT_ABANDONED => Turn::Ours(Lock(h)),
+            _ => Turn::Taken,
+        }
+    }
+}
+
 /// Named event with manual reset.
 pub struct Signal(pub(crate) Owned);
 
 impl Signal {
+    /// Nothing when a program of somebody else already has an event with this name.
     pub fn create(name: &str) -> Option<Signal> {
-        let guard = Guard::new(&format!("D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;{})", user_sid()))?;
-        let sa = guard.attributes();
-        unsafe { CreateEventW(Some(&sa), true, false, &HSTRING::from(name)).ok().map(|h| Signal(Owned(h))) }
+        let security = Security::new(&format!("D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;{})", user_sid()))?;
+        let sa = security.attributes();
+        let h = Owned(unsafe { CreateEventW(Some(&sa), true, false, &HSTRING::from(name)) }.ok()?);
+        is_ours(h.0).then_some(Signal(h))
     }
 
     /// Only for the threads of this program.
@@ -311,42 +345,57 @@ fn parse(command: &str) -> Option<Note> {
 }
 
 fn listen_pipe(mail: Mailbox) {
-    let name = HSTRING::from(pipe_name());
-    // The owner matters: the 1.x versions only talk to a pipe that belongs to the same person.
-    let guard = Guard::new(&format!("O:{0}D:P(A;;GA;;;{0})(A;;GA;;;SY)", user_sid()));
-    let mut failures = 0;
-    while failures < 20 {
-        let sa = guard.as_ref().map(Guard::attributes);
-        let pipe = unsafe {
-            CreateNamedPipeW(
-                &name,
-                PIPE_ACCESS_INBOUND,
-                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                1,
-                0,
-                512,
-                0,
-                sa.as_ref().map(|s| s as *const _),
-            )
-        };
-        if pipe.is_invalid() {
-            failures += 1;
-            std::thread::sleep(Duration::from_millis(250));
-            continue;
+    const SHORT: Duration = Duration::from_millis(50);
+    let mut pause = SHORT;
+    loop {
+        if let Some(pipe) = create_pipe(&pipe_name()) {
+            // Always the same pipe: its name is never free for a program of somebody else.
+            while let Some(command) = next_command(&pipe) {
+                pause = SHORT;
+                if let Some(n) = command.as_deref().and_then(parse) {
+                    mail.post(n);
+                }
+            }
         }
-        failures = 0;
-        let pipe = Owned(pipe);
-        let connected = unsafe { ConnectNamedPipe(pipe.0, None) };
-        if connected.is_err() && unsafe { GetLastError() } != ERROR_PIPE_CONNECTED {
-            continue;
-        }
-        if let Some(n) = read_command(&pipe).as_deref().and_then(parse) {
-            mail.post(n);
-        }
-        unsafe {
-            let _ = DisconnectNamedPipe(pipe.0);
-        }
+        // The copy that this one replaces may still have it. Whoever else took the name lets go of it some day.
+        std::thread::sleep(pause);
+        pause = (pause * 2).min(Duration::from_secs(5));
     }
+}
+
+/// Nothing while another program has a pipe with this name.
+fn create_pipe(name: &str) -> Option<Owned> {
+    // The owner matters: the 1.x versions only talk to a pipe that belongs to the same person.
+    let security = Security::new(&format!("O:{0}D:P(A;;GA;;;{0})(A;;GA;;;SY)", user_sid()));
+    let sa = security.as_ref().map(Security::attributes);
+    let pipe = unsafe {
+        CreateNamedPipeW(
+            &HSTRING::from(name),
+            PIPE_ACCESS_INBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE,
+            PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+            1,
+            0,
+            512,
+            0,
+            sa.as_ref().map(|s| s as *const _),
+        )
+    };
+    (!pipe.is_invalid()).then_some(Owned(pipe))
+}
+
+/// Waits for somebody and reads what they say. Nothing when the pipe does not work any more.
+fn next_command(pipe: &Owned) -> Option<Option<String>> {
+    let connected = unsafe { ConnectNamedPipe(pipe.0, None) };
+    // Somebody can arrive, and even leave, before anybody waits for them. What they wrote is still there.
+    let early = |c: HRESULT| [ERROR_PIPE_CONNECTED, ERROR_NO_DATA].iter().any(|e| e.to_hresult() == c);
+    if connected.is_err_and(|e| !early(e.code())) {
+        return None;
+    }
+    let command = read_command(pipe);
+    unsafe {
+        let _ = DisconnectNamedPipe(pipe.0);
+    }
+    Some(command)
 }
 
 /// Reads one short line. A client that says nothing cannot hold the pipe for long.
@@ -377,7 +426,11 @@ fn read_command(pipe: &Owned) -> Option<String> {
 
 /// Sends a command to the running copy, 1.x included.
 pub fn send(command: &str) -> bool {
-    let name = HSTRING::from(pipe_name());
+    send_to(&pipe_name(), command)
+}
+
+fn send_to(name: &str, command: &str) -> bool {
+    let name = HSTRING::from(name);
     let thread = unsafe { OpenThread(THREAD_TERMINATE, false, GetCurrentThreadId()) }.map(Owned);
     let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     // A stuck server must not freeze whoever is calling (a shortcut, the installer).
@@ -398,7 +451,7 @@ pub fn send(command: &str) -> bool {
         let h = unsafe {
             CreateFileW(
                 &name,
-                GENERIC_WRITE.0,
+                GENERIC_WRITE.0 | READ_CONTROL.0,
                 FILE_SHARE_NONE,
                 None,
                 OPEN_EXISTING,
@@ -410,7 +463,7 @@ pub fn send(command: &str) -> bool {
             Ok(h) => {
                 let h = Owned(h);
                 let line = format!("{}\n", command.trim());
-                break unsafe { WriteFile(h.0, Some(line.as_bytes()), None, None) }.is_ok();
+                break is_ours(h.0) && unsafe { WriteFile(h.0, Some(line.as_bytes()), None, None) }.is_ok();
             }
             Err(e) if e.code() == ERROR_PIPE_BUSY.to_hresult() && Instant::now() < end => unsafe {
                 let _ = WaitNamedPipeW(&name, 200);
@@ -424,16 +477,10 @@ pub fn send(command: &str) -> bool {
 }
 
 /// Asks the running copy to close, whatever its version. The events reach a copy of another integrity level; the pipe
-/// is for when there is no event to open.
+/// is for when this session has none.
 pub fn ask_to_quit() -> bool {
-    let mut any = false;
-    for n in quit_names() {
-        if let Some(s) = Signal::open(&n) {
-            s.set();
-            any = true;
-        }
-    }
-    any || send("QUIT")
+    let [everywhere, here] = quit_names().map(|n| Signal::open(&n).inspect(Signal::set).is_some());
+    here || send("QUIT") || everywhere
 }
 
 /// Waits for the running copy to be gone.
@@ -478,6 +525,49 @@ mod tests {
         assert!(std::thread::spawn(move || Lock::acquire(&n, Duration::ZERO).is_none()).join().unwrap());
         drop(l);
         assert!(!Lock::is_held(&name));
+    }
+
+    #[test]
+    fn a_stranger_cannot_hold_the_turn_of_the_computer() {
+        let name = format!("Local\\AtlasTestTurn_{}", std::process::id());
+        let turn = |trusted: &[&str]| {
+            let (name, trusted) = (name.clone(), trusted.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+            let ask =
+                move || Turn::among(&name, Duration::ZERO, &trusted.iter().map(|s| s.as_str()).collect::<Vec<_>>());
+            // From another thread, as another program would.
+            std::thread::spawn(move || match ask() {
+                Turn::Ours(_) => "ours",
+                Turn::Taken => "taken",
+                Turn::Unknown => "unknown",
+            })
+            .join()
+            .unwrap()
+        };
+        let me = [user_sid()];
+        assert_eq!(turn(&me), "ours");
+        let Turn::Ours(held) = Turn::among(&name, Duration::ZERO, &me) else { panic!() };
+        assert_eq!(turn(&me), "taken");
+        assert_eq!(turn(&["S-1-5-19"]), "unknown", "for them, this one was made by a stranger");
+        drop(held);
+        assert_eq!(turn(&me), "ours");
+    }
+
+    /// The commands arrive one after the other, also from whoever does not wait to be heard.
+    #[test]
+    fn the_pipe_hears_everybody() {
+        let name = format!("\\\\.\\pipe\\AtlasTest_{}", std::process::id());
+        let pipe = create_pipe(&name).unwrap();
+        assert!(create_pipe(&name).is_none(), "there is only one");
+        assert!(send_to(&name, "ACTIVATE"));
+        assert_eq!(next_command(&pipe), Some(Some("ACTIVATE\n".into())), "it left before anybody listened");
+        for c in ["QUIT", "CAPTURE:Window"] {
+            let n = name.clone();
+            let client = std::thread::spawn(move || send_to(&n, c));
+            assert_eq!(next_command(&pipe), Some(Some(format!("{c}\n"))));
+            assert!(client.join().unwrap());
+        }
+        drop(pipe);
+        assert!(create_pipe(&name).is_some());
     }
 
     #[test]

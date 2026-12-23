@@ -1,8 +1,11 @@
 //! Folders used by the application, and safe handling of paths that come from settings and policies.
 
+use std::fs::File;
+use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 
 use windows::Win32::Foundation::HANDLE;
+use windows::Win32::Storage::FileSystem::{GETFINALPATHNAMEBYHANDLE_FLAGS, GetFinalPathNameByHandleW};
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
 use windows::Win32::UI::Shell::*;
@@ -17,9 +20,12 @@ pub fn known_folder(id: &GUID) -> Option<PathBuf> {
     }
 }
 
-/// Folder of `settings.json`. The environment variable is used by tests and by portable setups.
+/// Another place for the settings, the logs and the downloads. Used by tests and by portable setups.
+pub const DATA_VARIABLE: &str = "ATLAS_SCREENSHOT_DATA";
+
+/// Folder of `settings.json`.
 pub fn data_dir() -> PathBuf {
-    match std::env::var("ATLAS_SCREENSHOT_DATA") {
+    match std::env::var(DATA_VARIABLE) {
         Ok(d) if !d.trim().is_empty() => PathBuf::from(d),
         _ => known_folder(&FOLDERID_RoamingAppData).unwrap_or_default().join("AtlasScreenShot"),
     }
@@ -27,7 +33,7 @@ pub fn data_dir() -> PathBuf {
 
 /// Logs and downloads. Follows the data folder when it is overridden.
 pub fn local_dir() -> PathBuf {
-    match std::env::var("ATLAS_SCREENSHOT_DATA") {
+    match std::env::var(DATA_VARIABLE) {
         Ok(d) if !d.trim().is_empty() => PathBuf::from(d).join("Local"),
         _ => known_folder(&FOLDERID_LocalAppData).unwrap_or_default().join("AtlasScreenShot"),
     }
@@ -43,6 +49,39 @@ pub fn updates_dir() -> PathBuf {
 
 pub fn pictures_dir() -> PathBuf {
     known_folder(&FOLDERID_Pictures).unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// Where an open file really is, without the links of the way that led to it: somebody could change them later.
+pub fn final_path(f: &File) -> Option<PathBuf> {
+    let mut buf = vec![0u16; 1024];
+    loop {
+        let (h, plain) = (HANDLE(f.as_raw_handle() as _), GETFINALPATHNAMEBYHANDLE_FLAGS(0));
+        let n = unsafe { GetFinalPathNameByHandleW(h, &mut buf, plain) } as usize;
+        if n == 0 || n > 40_000 {
+            return None;
+        }
+        if n > buf.len() {
+            buf.resize(n + 1, 0);
+            continue;
+        }
+        let s = String::from_utf16(&buf[..n]).ok()?;
+        return Some(match s.strip_prefix("\\\\?\\") {
+            Some(net) if net.starts_with("UNC\\") => format!("\\\\{}", &net[4..]).into(),
+            Some(local) => local.into(),
+            None => s.into(),
+        });
+    }
+}
+
+/// Copies a program, and returns when it is on the disk: a power cut right after must not leave an empty file with its
+/// name.
+pub fn copy_to_disk(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::copy(from, to)?;
+    // The copy is there already: an antivirus that holds it for a moment is not a failure.
+    if let Ok(f) = File::options().write(true).open(to) {
+        let _ = f.sync_all();
+    }
+    Ok(())
 }
 
 pub fn expand_env(s: &str) -> String {
@@ -100,6 +139,24 @@ mod tests {
             assert_eq!(safe_local_image(p), "", "{p}");
         }
         assert_eq!(safe_local_image("\"C:\\logo.png\""), "C:\\logo.png");
+    }
+
+    #[test]
+    fn a_file_says_where_it_is() {
+        let at = std::env::temp_dir().join(format!("Atlas-final-{}.txt", std::process::id()));
+        std::fs::write(&at, b"x").unwrap();
+        // By another way: upper case and a folder that goes back.
+        let detour = std::env::temp_dir().join(".").join(at.file_name().unwrap().to_string_lossy().to_uppercase());
+        let found = final_path(&File::open(detour).unwrap()).unwrap();
+        assert_eq!(found.file_name(), at.file_name());
+        assert!(found.is_absolute() && found.is_file(), "{}", found.display());
+        assert!(!found.to_string_lossy().contains("\\\\?\\"));
+        let copy = at.with_extension("copy");
+        copy_to_disk(&at, &copy).unwrap();
+        assert_eq!(std::fs::read(&copy).unwrap(), b"x");
+        assert!(copy_to_disk(&copy.with_extension("missing"), &copy).is_err());
+        std::fs::remove_file(at).unwrap();
+        std::fs::remove_file(copy).unwrap();
     }
 
     #[test]
