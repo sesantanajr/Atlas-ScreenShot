@@ -28,7 +28,7 @@ dependencies = [
 
 [[package]]
 name = "atlas-core"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -37,7 +37,7 @@ dependencies = [
 
 [[package]]
 name = "atlas-screenshot"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "atlas-core",
  "atlas-ui",
@@ -53,7 +53,7 @@ dependencies = [
 
 [[package]]
 name = "atlas-ui"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "windows",
  "windows-core 0.101.0",

@@ -62,11 +62,11 @@ computadores se atualizarem, troque o segredo e só então apague a linha antiga
 5. Marque a versão e envie a marca:
 
    ```powershell
-   git tag -a v2.0.0 -m "Atlas ScreenShot 2.0.0"
+   git tag -a v2.0.1 -m "Atlas ScreenShot 2.0.1"
    ```
 
    ```powershell
-   git push origin v2.0.0
+   git push origin refs/tags/v2.0.1
    ```
 
 A esteira repete tudo, confere se a marca é igual ao `Cargo.toml`, assina e publica. Só publica se todos os testes
@@ -87,7 +87,7 @@ Cria em `dist` os mesmos arquivos da publicação, sem assinatura. Precisa do Ru
 [CONTRIBUTING.md](../CONTRIBUTING.md)). Para conferir o resultado sem instalar nada:
 
 ```powershell
-pwsh packaging/msi/check.ps1 -Msi dist/Atlas-ScreenShot-2.0.0-x64.msi -Version 2.0.0
+pwsh packaging/msi/check.ps1 -Msi dist/Atlas-ScreenShot-2.0.1-x64.msi -Version 2.0.1
 ```
 
 ```powershell

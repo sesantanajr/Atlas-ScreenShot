@@ -27,13 +27,13 @@ ECDSA P-256 over the exact bytes of `SHA256SUMS.txt`. The public keys are in [`c
 The hash, against the line of the file in `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\Atlas-ScreenShot-2.0.0-x64.msi
+Get-FileHash .\Atlas-ScreenShot-2.0.1-x64.msi
 ```
 
 The origin: which commit and which workflow of this repository built the file, with the [GitHub CLI](https://cli.github.com):
 
 ```powershell
-gh attestation verify .\Atlas-ScreenShot-2.0.0-x64.msi -R sesantanajr/Atlas-ScreenShot
+gh attestation verify .\Atlas-ScreenShot-2.0.1-x64.msi -R sesantanajr/Atlas-ScreenShot
 ```
 
 ## Roles

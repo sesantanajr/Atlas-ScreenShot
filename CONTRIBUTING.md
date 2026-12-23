@@ -24,8 +24,8 @@ Windows 10 or 11, 64-bit, with:
 | Draw the pictures of the documentation again | `cargo test --workspace --test documentation -- --ignored` |
 | Check the links of the documentation | `node tools/check_docs.mjs` |
 | Make every file of a release, in `dist` | `pwsh packaging/build.ps1` |
-| Check the installer without installing it | `pwsh packaging/msi/check.ps1 -Msi dist/Atlas-ScreenShot-2.0.0-x64.msi -Version 2.0.0` |
-| Draw the pages of the installer | `pwsh packaging/msi/preview.ps1 -Msi dist/Atlas-ScreenShot-2.0.0-x64.msi -Out pages` |
+| Check the installer without installing it | `pwsh packaging/msi/check.ps1 -Msi dist/Atlas-ScreenShot-2.0.1-x64.msi -Version 2.0.1` |
+| Draw the pages of the installer | `pwsh packaging/msi/preview.ps1 -Msi dist/Atlas-ScreenShot-2.0.1-x64.msi -Out pages` |
 | Check that the 1.x versions accept the files | `pwsh tests/legacy/run.ps1 -Release dist` |
 
 To try the program without touching your own Atlas, set two variables first. It then ignores the installed copy, uses another data folder and does not register shortcuts or change Windows settings:

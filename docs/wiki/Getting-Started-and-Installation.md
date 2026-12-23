@@ -31,7 +31,7 @@ When it ends, Atlas is next to the clock, ready to use, in the language of your 
 Compare the result of this command with the line of the file in `SHA256SUMS.txt`, on the page of the version:
 
 ```powershell
-Get-FileHash .\Atlas-ScreenShot-2.0.0-x64.msi
+Get-FileHash .\Atlas-ScreenShot-2.0.1-x64.msi
 ```
 
 ## Portable copy

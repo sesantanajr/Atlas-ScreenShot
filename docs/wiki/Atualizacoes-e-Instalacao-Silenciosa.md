@@ -50,7 +50,7 @@ A versão antiga encontra e instala a nova. Preferências, atalhos e políticas 
 Em um terminal de administrador, ou como sistema:
 
 ```powershell
-msiexec /i Atlas-ScreenShot-2.0.0-x64.msi /qn /norestart
+msiexec /i Atlas-ScreenShot-2.0.1-x64.msi /qn /norestart
 ```
 
 O Atlas abre na bandeja, para quem estiver conectado, assim que a instalação termina. Código `0` é sucesso. Se algo falhar, repita com `/l*v instalacao.log` para gerar um registro.
@@ -58,7 +58,7 @@ O Atlas abre na bandeja, para quem estiver conectado, assim que a instalação t
 Para já deixar configurado, acrescente opções:
 
 ```powershell
-msiexec /i Atlas-ScreenShot-2.0.0-x64.msi /qn /norestart THEME=Dark DEFAULTLANG=pt-BR COMPANYNAME="Contoso"
+msiexec /i Atlas-ScreenShot-2.0.1-x64.msi /qn /norestart THEME=Dark DEFAULTLANG=pt-BR COMPANYNAME="Contoso"
 ```
 
 ### Opções do instalador
@@ -99,7 +99,7 @@ Sem indicação, `1` liga e `0` desliga. O instalador **lembra as opções**: um
 ### Desinstalar
 
 ```powershell
-msiexec /x Atlas-ScreenShot-2.0.0-x64.msi /qn /norestart
+msiexec /x Atlas-ScreenShot-2.0.1-x64.msi /qn /norestart
 ```
 
 ## Sem administrador
