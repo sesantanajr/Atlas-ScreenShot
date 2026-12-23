@@ -227,7 +227,11 @@ fn looks_right_on_the_desktop() {
 #[ignore = "reads the screen"]
 fn copies_the_screen() {
     use atlas_app::screen::Desktop;
-    unsafe { std::env::remove_var("ATLAS_TEST_SCREEN") };
+    unsafe {
+        std::env::remove_var("ATLAS_TEST_SCREEN");
+        use windows::Win32::UI::HiDpi::*;
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
     for with_pointer in [false, true] {
         let t = Instant::now();
         let d = Desktop::grab(with_pointer, 16_384).unwrap();

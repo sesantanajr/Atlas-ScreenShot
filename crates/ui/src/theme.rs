@@ -44,6 +44,8 @@ impl Theme {
         let on_accent = accent.readable_text();
         if dark {
             let bg = Color::rgb(0x0E1015);
+            // Menus and dialogs are the lightest background, the hardest for light text.
+            let raised = Color::rgb(0x1A1D25);
             Theme {
                 dark,
                 high_contrast: false,
@@ -52,7 +54,7 @@ impl Theme {
                 surface: Color::rgba(0xFFFFFF, 0.042),
                 surface_hover: Color::rgba(0xFFFFFF, 0.075),
                 surface_press: Color::rgba(0xFFFFFF, 0.03),
-                raised: Color::rgb(0x1A1D25),
+                raised,
                 line: Color::rgba(0xFFFFFF, 0.075),
                 line_strong: Color::rgba(0xFFFFFF, 0.16),
                 text: Color::rgb(0xF2F4F9),
@@ -61,7 +63,7 @@ impl Theme {
                 accent,
                 accent2,
                 on_accent,
-                accent_text: readable_on(accent, bg, true),
+                accent_text: readable_on(accent, raised, true),
                 accent_soft: accent.with_alpha(0.16),
                 accent_line: accent.with_alpha(0.45),
                 success: Color::rgb(0x34D399),
@@ -87,15 +89,15 @@ impl Theme {
                 line_strong: Color::rgba(0x0F172A, 0.2),
                 text: Color::rgb(0x12151C),
                 text2: Color::rgb(0x4B5468),
-                text3: Color::rgb(0x6C7589),
+                text3: Color::rgb(0x646D81),
                 accent,
                 accent2,
                 on_accent,
                 accent_text: readable_on(accent, bg, false),
                 accent_soft: accent.with_alpha(0.11),
                 accent_line: accent.with_alpha(0.4),
-                success: Color::rgb(0x0B8A5F),
-                warning: Color::rgb(0xA85F00),
+                success: Color::rgb(0x0A7D55),
+                warning: Color::rgb(0xA35B00),
                 danger: Color::rgb(0xC92A2A),
                 field: Color::rgba(0x0F172A, 0.035),
                 scrim: Color::rgba(0x1B2130, 0.38),
@@ -165,11 +167,15 @@ mod tests {
             for dark in [true, false] {
                 let t = Theme::new(dark, Color::rgb(accent));
                 for (name, c) in [("text", t.text), ("text2", t.text2), ("text3", t.text3), ("accent", t.accent_text)] {
-                    let r = c.contrast(t.bg);
-                    assert!(r >= 4.5, "{name} dark={dark} accent={accent:06X}: {r:.2}");
+                    for (place, back) in [("window", t.bg), ("card", t.surface.over(t.bg)), ("menu", t.raised)] {
+                        let r = c.contrast(back);
+                        assert!(r >= 4.5, "{name} on the {place}, dark={dark} accent={accent:06X}: {r:.2}");
+                    }
                 }
                 for c in [t.success, t.warning, t.danger] {
-                    assert!(c.contrast(t.bg) >= 4.5, "status color dark={dark}: {:.2}", c.contrast(t.bg));
+                    for back in [t.bg, t.surface.over(t.bg), t.raised] {
+                        assert!(c.contrast(back) >= 4.5, "status color dark={dark}: {:.2}", c.contrast(back));
+                    }
                 }
                 assert!(t.on_accent.contrast(t.accent) >= 3.0);
             }

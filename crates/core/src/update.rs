@@ -220,8 +220,7 @@ pub fn download(
         return Err(UpdateError::Verification("only stable releases are installed".into()));
     }
     let name = release.file_name(package);
-    let folder = folder.join(format!("{}-{:x}", release.version, crate::time::now_ticks()));
-    std::fs::create_dir_all(&folder).map_err(|e| UpdateError::Install(e.to_string(), true))?;
+    let folder = new_folder(folder, &release.version).map_err(|e| UpdateError::Install(e.to_string(), true))?;
     let result = (|| {
         let sums = net.get_text(&release.url("SHA256SUMS.txt")).map_err(network)?;
         if !keys.is_empty() {
@@ -255,6 +254,20 @@ pub fn download(
         let _ = std::fs::remove_dir_all(&folder);
     }
     result
+}
+
+/// Creates a folder that did not exist: a download never mixes with another one.
+fn new_folder(root: &Path, version: &str) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(root)?;
+    let start = crate::time::now_ticks();
+    for i in 0.. {
+        let folder = root.join(format!("{version}-{:x}", start + i));
+        match std::fs::create_dir(&folder) {
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && i < 100 => {}
+            r => return r.map(|_| folder),
+        }
+    }
+    unreachable!()
 }
 
 /// Deletes downloads left behind by earlier updates.
@@ -392,21 +405,38 @@ mod tests {
         Fake { files, asked: RefCell::new(Vec::new()) }
     }
 
-    fn get(net: &Fake, keys: &[Vec<u8>]) -> Result<Download, UpdateError> {
+    fn get(net: &Fake, keys: &[Vec<u8>]) -> Result<(Download, Trash), UpdateError> {
         let r = latest(net, &Source::default())?;
         assert_eq!(r.version, "2.0.0");
-        let dir = std::env::temp_dir().join(format!("atlas-update-{}", std::process::id()));
-        download(net, &r, Package::Msi, &dir, keys, &mut |_, _| true)
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let trash = Trash(std::env::temp_dir().join(format!("atlas-update-{}-{n}", std::process::id())));
+        let d = download(net, &r, Package::Msi, &trash.0, keys, &mut |_, _| true);
+        if d.is_err() {
+            assert_eq!(std::fs::read_dir(&trash.0).unwrap().count(), 0, "nothing is left behind");
+        }
+        Ok((d?, trash))
+    }
+
+    /// Folder deleted at the end. It comes after the download, which holds the file open.
+    struct Trash(PathBuf);
+
+    impl Drop for Trash {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
     }
 
     #[test]
     fn finds_downloads_and_verifies() {
-        let d = get(&published(None), &[]).unwrap();
-        assert!(d.path.ends_with("Atlas-ScreenShot-2.0.0-x64.msi"));
+        let (d, trash) = get(&published(None), &[]).unwrap();
+        assert!(d.path.ends_with("Atlas-ScreenShot-2.0.0-x64.msi") && d.path.starts_with(&trash.0));
         assert!(std::fs::OpenOptions::new().write(true).open(&d.path).is_err(), "nobody can change it after the check");
-        let folder = d.folder.clone();
-        drop(d);
-        std::fs::remove_dir_all(folder).unwrap();
+        // Two downloads at the same instant do not share a folder.
+        let r = latest(&published(None), &Source::default()).unwrap();
+        let other = download(&published(None), &r, Package::Msi, &trash.0, &[], &mut |_, _| true).unwrap();
+        assert_ne!(d.folder, other.folder);
+        drop((d, other));
     }
 
     #[test]
@@ -421,12 +451,9 @@ mod tests {
         let (public, private) = crypto::generate().unwrap();
         let (_, stranger) = crypto::generate().unwrap();
         let keys = [public];
-        let d = get(&published(Some(&private)), &keys).unwrap();
-        let folder = d.folder.clone();
-        drop(d);
-        std::fs::remove_dir_all(folder).unwrap();
+        get(&published(Some(&private)), &keys).unwrap();
         for net in [published(None), published(Some(&stranger))] {
-            let e = get(&net, &keys).unwrap_err();
+            let e = get(&net, &keys).err().unwrap();
             assert!(matches!(e, UpdateError::Verification(_)) && !e.retryable(), "{e}");
         }
     }
