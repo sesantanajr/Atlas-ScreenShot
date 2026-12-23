@@ -141,12 +141,27 @@ const ONE: &str = "1";
 /// Moments, after the start, to check that the icon is there: Explorer may still be opening.
 const TRAY_CHECKS: [u32; 4] = [700, 1500, 2800, 6000];
 
+/// What the person chose and what the policies make of it.
+struct Choices {
+    first_run: bool,
+    user: Settings,
+    policies: Policies,
+    now: Settings,
+}
+
+impl Choices {
+    fn read() -> Choices {
+        let loaded = settings::load();
+        let policies = Policies::read();
+        let user = if loaded.first_run { policies.seed(&loaded.settings) } else { loaded.settings };
+        let now = policies.resolve(&user);
+        Choices { first_run: loaded.first_run, user, policies, now }
+    }
+}
+
 /// Opens the application and stays in it until it closes.
 pub fn run(start: Start) -> i32 {
-    let loaded = settings::load();
-    let policies = Policies::read();
-    let user = if loaded.first_run { policies.seed(&loaded.settings) } else { loaded.settings };
-    let now = policies.resolve(&user);
+    let now = Choices::read().now;
     // Windows starts the installed copy for everybody. Whoever does not want it sees nothing.
     if start.at_logon && !now.start_with_windows && !now.protection().auto_start {
         return 0;
@@ -156,12 +171,22 @@ pub fn run(start: Start) -> i32 {
     {
         return 3;
     }
-    let mut remembered = state::load();
     // Portable copies up to 1.2.3 open their successor without telling it that they are still closing.
-    let after_update = start.after_update || (remembered.version != VERSION && updater::left_by_one(&proc::this_exe()));
+    let after_update =
+        start.after_update || (state::load().version != VERSION && updater::left_by_one(&proc::this_exe()));
     let start = Start { after_update, ..start };
     let patience = if after_update { Duration::from_secs(20) } else { Duration::ZERO };
-    let Some(mut primary) = Primary::acquire(patience) else { return talk_to_the_other(&start, &now) };
+    let mut primary = loop {
+        if let Some(p) = Primary::acquire(patience) {
+            break p;
+        }
+        if let Some(code) = talk_to_the_other(&start, &now) {
+            return code;
+        }
+    };
+    // From here on, only this copy writes them. The one that has just closed, or the setup, may have done it meanwhile.
+    let Choices { first_run, user, policies, now } = Choices::read();
+    let mut remembered = state::load();
     if guard::starts_in_vain() && updater::rescue(&now, start.background) {
         return 0;
     }
@@ -190,7 +215,7 @@ pub fn run(start: Start) -> i32 {
 
     let installed = install::kind();
     // Settings without this file were written by a version that did not have it.
-    if remembered.version.is_empty() && !loaded.first_run {
+    if remembered.version.is_empty() && !first_run {
         remembered.version = ONE.into();
     }
     let model = Model {
@@ -214,7 +239,7 @@ pub fn run(start: Start) -> i32 {
         mail,
         notes,
         started: Instant::now(),
-        unsaved: Cell::new(loaded.first_run),
+        unsaved: Cell::new(first_run),
         hub: RefCell::default(),
         overlay: RefCell::default(),
         overlay_id: Cell::new(0),
@@ -238,7 +263,7 @@ pub fn run(start: Start) -> i32 {
         updates: RefCell::default(),
     });
     APP.set(Some(app.clone()));
-    app.open(&start, loaded.first_run);
+    app.open(&start, first_run);
 
     let mut msg = MSG::default();
     unsafe {
@@ -250,7 +275,8 @@ pub fn run(start: Start) -> i32 {
 
     guard::works();
 
-    // From here on another copy can take over.
+    // Whoever opens the program now waits a moment and gets another copy, instead of one that is closing.
+    primary.stop_listening();
     APP.set(None);
     let swap = app.close_down();
     drop(app);
@@ -268,18 +294,28 @@ pub fn run(start: Start) -> i32 {
     }
 }
 
-/// Another copy is open: it does what was asked for.
-fn talk_to_the_other(start: &Start, now: &Settings) -> i32 {
+/// Another copy is open: it does what was asked for. Nothing when it has just closed and this one can take its place.
+fn talk_to_the_other(start: &Start, now: &Settings) -> Option<i32> {
     let command = match start.capture {
         Some(m) => format!("CAPTURE:{}", m.unwrap_or(now.default_capture_mode).as_str()),
-        None if start.background => return 0,
+        None if start.background => return Some(0),
         None => "ACTIVATE".to_owned(),
     };
     unsafe {
         // Only the program that the person has just opened may put a window in front.
         let _ = AllowSetForegroundWindow(ASFW_ANY);
     }
-    !instance::send(&command) as i32
+    // While Windows is starting, the other one can take seconds to be ready to listen.
+    let end = Instant::now() + Duration::from_secs(10);
+    while Primary::is_running() {
+        if instance::send(&command) {
+            return Some(0);
+        }
+        if Instant::now() > end {
+            return Some(1);
+        }
+    }
+    None
 }
 
 /// Writes down what went wrong and, when it is the interface that stops, opens the application again.
@@ -556,6 +592,7 @@ impl App {
                 self.give_back_print.set(false);
             }
             Note::Language(l) => self.shared.set("AppLanguage", |s| s.language = l),
+            Note::StartWithWindows(on) => self.shared.set("StartWithWindows", |s| s.start_with_windows = on),
             Note::Policy => self.set_timer(timer::POLICY, 500),
             Note::Hotkey(a) => self.pressed(a),
             Note::Key(k) => {

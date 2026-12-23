@@ -1,6 +1,6 @@
 //! Keeping the application running where the company asks for it, and knowing when it may close.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use atlas_core::policy::Policies;
@@ -12,7 +12,7 @@ use windows::Win32::Foundation::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN};
 
-use crate::instance::{Lock, Owned, Primary, Signal, sandbox, stop_watchdog_name, watchdog_name};
+use crate::instance::{Lock, Owned, Primary, Signal, sandbox, sandbox_name, stop_watchdog_name, watchdog_name};
 use crate::proc;
 
 /// Marks of this person in the registry, shared with the 1.x versions.
@@ -27,7 +27,10 @@ const NOT_NEEDED: u32 = 3;
 const HOUR: i64 = 3600 * time::TICKS_PER_SECOND;
 
 fn user_key() -> &'static str {
-    if sandbox() { "Software\\AtlasScreenShotTests\\Guard" } else { MACHINE_KEY }
+    static KEY: OnceLock<String> = OnceLock::new();
+    KEY.get_or_init(|| {
+        if sandbox() { format!("Software\\AtlasScreenShotTests\\{}", sandbox_name()) } else { MACHINE_KEY.into() }
+    })
 }
 
 fn ticks(root: Root, key: &str, name: &str) -> i64 {

@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use atlas_core::reg;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::StationsAndDesktops::*;
 use windows::Win32::System::Threading::*;
@@ -155,6 +156,7 @@ impl Drop for Lab {
             }
             std::thread::sleep(Duration::from_millis(100));
         }
+        reg::delete_tree(reg::Root::User, &format!("Software\\AtlasScreenShotTests\\{}", self.name));
     }
 }
 

@@ -292,17 +292,117 @@ fn copies_the_screen() {
 
 /// The setup calls it with the language that was chosen there. Whether the program is open or not, only the language
 /// changes.
+/// What `settings.json` has in this key.
+fn saved(lab: &Lab, key: &str) -> Option<serde_json::Value> {
+    let text = std::fs::read_to_string(lab.folder.join("settings.json")).ok()?;
+    Some(serde_json::from_str::<serde_json::Value>(&text).ok()?[key].clone())
+}
+
+/// Whoever asks the program to close, such as the setup, may do it at the very moment when it opens.
 #[test]
-fn the_command_line_changes_the_language() {
+fn a_request_to_quit_is_heard_from_the_first_moment() {
+    let _only = alone();
+    let lab = Lab::new("fechar");
+    std::fs::write(lab.folder.join("settings.json"), r#"{"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#).unwrap();
+    let name = format!("Global\\AtlasScreenShotSandbox-{}_GracefulQuit", instance::sandbox_name());
+    for round in 0..8 {
+        let app = lab.start(&exe(), "--background");
+        let end = Instant::now() + SOON;
+        let request = loop {
+            match instance::Signal::open(&name) {
+                Some(s) => break s,
+                None => assert!(Instant::now() < end, "it did not open"),
+            }
+        };
+        request.set();
+        drop(request);
+        assert_eq!(app.ends(SOON), Some(0), "round {round}");
+    }
+}
+
+/// Just after the sign-in, the copy that starts with Windows can take seconds to be ready.
+#[test]
+fn the_shortcut_waits_for_a_copy_that_is_opening() {
+    let _only = alone();
+    let lab = Lab::new("abrindo");
+    let mut slow = instance::Primary::acquire(Duration::ZERO).unwrap();
+    let shortcut = lab.start(&exe(), "");
+    std::thread::sleep(Duration::from_millis(1500));
+    let (mail, notes) = instance::Mailbox::new(Default::default());
+    slow.listen(mail);
+    assert_eq!(shortcut.ends(SOON), Some(0));
+    assert!(matches!(notes.recv_timeout(SOON), Ok(instance::Note::Activate)));
+    slow.release();
+}
+
+/// Somebody closes the program and opens it again at once.
+#[test]
+fn the_shortcut_takes_the_place_of_a_copy_that_is_closing() {
+    let _only = alone();
+    let lab = Lab::new("fechando");
+    std::fs::write(lab.folder.join("settings.json"), r#"{"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#).unwrap();
+    let mut slow = instance::Primary::acquire(Duration::ZERO).unwrap();
+    let shortcut = lab.start(&exe(), "");
+    std::thread::sleep(Duration::from_millis(400));
+    slow.release();
+    lab.wait_window("Window");
+    assert!(instance::ask_to_quit());
+    assert_eq!(shortcut.ends(SOON), Some(0));
+}
+
+/// The version that opens after an update waits for the previous one to close, and the previous one may still write.
+#[test]
+fn what_the_previous_copy_saves_at_the_end_is_not_lost() {
+    let _only = alone();
+    let lab = Lab::new("passagem");
+    let choice = r#"{"Language":"pt-BR","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+    std::fs::write(lab.folder.join("settings.json"), choice).unwrap();
+    let old = lab.start(&exe(), "--background");
+    wait("the previous copy to open", || instance::send("LANGUAGE:pt-BR").then_some(()));
+    let new = lab.start(&exe(), "--background --after-update");
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(instance::send("LANGUAGE:es-ES"));
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(instance::ask_to_quit());
+    assert_eq!(old.ends(SOON), Some(0));
+    assert_eq!(saved(&lab, "Language"), Some("es-ES".into()));
+
+    // It saves everything that it knows, not only what changed.
+    wait("the new copy to open", || instance::send("STARTWITHWINDOWS:0").then_some(()));
+    wait("the new copy to save", || (saved(&lab, "StartWithWindows")? == false).then_some(()));
+    assert_eq!(saved(&lab, "Language"), Some("es-ES".into()));
+    assert!(instance::ask_to_quit());
+    assert_eq!(new.ends(SOON), Some(0));
+}
+
+/// The setup opens the program and, at the same moment, says what the person chose in its pages.
+#[test]
+fn a_choice_made_while_a_copy_opens_is_not_lost() {
+    let _only = alone();
+    let lab = Lab::new("escolha");
+    let choice = r#"{"Language":"Auto","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+    std::fs::write(lab.folder.join("settings.json"), choice).unwrap();
+    for (i, language) in ["es-ES", "en-US", "pt-BR", "es-ES", "en-US", "pt-BR"].into_iter().enumerate() {
+        let app = lab.start(&exe(), "--background");
+        std::thread::sleep(Duration::from_millis(i as u64 * 7));
+        assert_eq!(lab.start(&exe(), &format!("--language {language}")).ends(SOON), Some(0));
+        let on = i % 2 == 1;
+        wait("the copy to open", || instance::send(&format!("STARTWITHWINDOWS:{}", on as u8)).then_some(()));
+        wait("the copy to save", || (saved(&lab, "StartWithWindows")? == on).then_some(()));
+        assert_eq!(saved(&lab, "Language"), Some(language.into()), "round {i}");
+        assert!(instance::ask_to_quit());
+        assert_eq!(app.ends(SOON), Some(0));
+    }
+}
+
+#[test]
+fn the_command_line_changes_what_the_setup_asks() {
     let _only = alone();
     let lab = Lab::new("idioma");
     let settings = lab.folder.join("settings.json");
     let choice = r#"{"Language":"pt-BR","JpegQuality":71,"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
     std::fs::write(&settings, choice).unwrap();
-    let saved = |key: &str| {
-        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&settings).ok()?).ok()?;
-        Some(v[key].clone())
-    };
+    let saved = |key: &str| saved(&lab, key);
     let change = |l: &str| lab.start(&exe(), &format!("--language {l}")).ends(SOON);
 
     assert_eq!(change("es-ES"), Some(0));
@@ -323,10 +423,20 @@ fn the_command_line_changes_the_language() {
     assert!(instance::ask_to_quit());
     assert_eq!(app.ends(SOON), Some(0));
 
-    // Nobody has used it yet: the choice becomes the one of this person.
+    let start = |on: &str| lab.start(&exe(), &format!("--start-with-windows {on}")).ends(SOON);
+    assert_eq!(start("off"), Some(0));
+    assert_eq!((saved("StartWithWindows"), saved("Language")), (Some(false.into()), Some("en-US".into())));
+
+    // Nobody has used it yet, and what the setup says is already the default: this person still gets the first run.
     std::fs::remove_file(&settings).unwrap();
+    let _ = std::fs::remove_file(lab.folder.join("state.json"));
+    assert_eq!(change("Auto"), Some(0));
+    assert!(!settings.exists(), "there is nothing to save");
+    // Another choice becomes the one of this person, and it is not taken for settings left by the version 1.
     assert_eq!(change("es-ES"), Some(0));
     assert_eq!(saved("Language"), Some("es-ES".into()));
+    let state = std::fs::read_to_string(lab.folder.join("state.json")).unwrap();
+    assert!(state.contains(atlas_app::model::VERSION), "{state}");
 }
 
 #[test]

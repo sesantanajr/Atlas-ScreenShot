@@ -1,10 +1,13 @@
 //! One copy of the application per person and session. The names are the ones of the 1.x versions, so both understand
 //! each other while an update replaces one with the other.
 
-use std::sync::OnceLock;
+use std::os::windows::io::AsRawHandle;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, OnceLock};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use atlas_core::paths;
 use atlas_core::rights::Security;
 use atlas_core::settings::{Language, Mode};
 use windows::Win32::Foundation::*;
@@ -25,8 +28,9 @@ pub enum Note {
     Capture(Option<Mode>),
     /// The program is being removed: Print Screen goes back to Windows.
     GiveBack,
-    /// The setup, or somebody at the command line, chose a language.
+    /// The setup, or somebody at the command line, chose it.
     Language(Language),
+    StartWithWindows(bool),
     /// A policy changed in the registry.
     Policy,
     Hotkey(atlas_core::settings::Action),
@@ -66,8 +70,13 @@ pub fn sandbox() -> bool {
     *ON.get_or_init(|| std::env::var_os("ATLAS_SANDBOX").is_some_and(|v| v != "0"))
 }
 
-fn prefix() -> &'static str {
-    if sandbox() { "AtlasScreenShotSandbox" } else { "AtlasScreenShot" }
+/// In the sandbox there is one copy, and one set of marks, for each folder of data: the tests can run at the same time.
+pub fn sandbox_name() -> String {
+    paths::data_dir().file_name().unwrap_or_default().to_string_lossy().into_owned()
+}
+
+fn prefix() -> String {
+    if sandbox() { format!("AtlasScreenShotSandbox-{}", sandbox_name()) } else { "AtlasScreenShot".into() }
 }
 
 /// Identifier of the person, as text.
@@ -287,16 +296,50 @@ const SYNCHRONIZATION_SYNCHRONIZE: SYNCHRONIZATION_ACCESS_RIGHTS = SYNCHRONIZATI
 /// The running copy. Held by the main thread until the application ends.
 pub struct Primary {
     lock: Option<Lock>,
+    /// Requests to close this copy.
+    requests: Arc<Vec<Signal>>,
+    /// Set when it stops listening.
+    deaf: Arc<Signal>,
+    listeners: Vec<JoinHandle<()>>,
 }
 
 impl Primary {
     /// Nothing when another copy is running. After an update the previous one may still be closing, so it can wait.
     pub fn acquire(wait: Duration) -> Option<Primary> {
-        Lock::acquire(&primary_name(), wait).map(|l| Primary { lock: Some(l) })
+        let deaf = Arc::new(Signal::unnamed()?);
+        let lock = Lock::acquire(&primary_name(), wait)?;
+        // The others already see this copy, and can ask it to close long before it has time to listen.
+        let requests = quit_names().into_iter().filter_map(|n| {
+            let there_was = Signal::open(&n).is_some();
+            let s = Signal::create(&n)?;
+            // What was asked of a copy that is gone must not close this one.
+            if there_was {
+                s.reset();
+            }
+            Some(s)
+        });
+        Some(Primary { lock: Some(lock), requests: Arc::new(requests.collect()), deaf, listeners: Vec::new() })
+    }
+
+    /// Whoever has something to say waits for the next copy.
+    pub fn stop_listening(&mut self) {
+        self.deaf.set();
+        let end = Instant::now() + Duration::from_secs(2);
+        for t in self.listeners.drain(..) {
+            while !t.is_finished() && Instant::now() < end {
+                // Whoever waits for the pipe hears nothing else.
+                unsafe {
+                    let _ = CancelSynchronousIo(HANDLE(t.as_raw_handle()));
+                }
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        }
+        self.requests = Arc::default();
     }
 
     /// Lets a new copy start while this one is still closing.
     pub fn release(&mut self) {
+        self.stop_listening();
         self.lock = None;
     }
 
@@ -305,31 +348,27 @@ impl Primary {
     }
 
     /// Listens for the other copies and for requests to quit, in the background.
-    pub fn listen(&self, mail: Mailbox) {
-        let (a, b) = (mail.clone(), mail);
-        let _ =
-            std::thread::Builder::new().name("atlas-quit".into()).stack_size(128 << 10).spawn(move || listen_quit(a));
-        let _ =
-            std::thread::Builder::new().name("atlas-pipe".into()).stack_size(128 << 10).spawn(move || listen_pipe(b));
+    pub fn listen(&mut self, mail: Mailbox) {
+        let thread = |name: &str| std::thread::Builder::new().name(name.into()).stack_size(128 << 10);
+        let (to, requests, deaf) = (mail.clone(), self.requests.clone(), self.deaf.clone());
+        self.listeners.extend(thread("atlas-quit").spawn(move || listen_quit(&to, &requests, &deaf)));
+        let deaf = self.deaf.clone();
+        self.listeners.extend(thread("atlas-pipe").spawn(move || listen_pipe(&mail, &deaf)));
     }
 }
 
-fn listen_quit(mail: Mailbox) {
-    let signals: Vec<Signal> = quit_names().iter().filter_map(|n| Signal::create(n)).collect();
-    if signals.is_empty() {
-        return;
-    }
-    // A request sent to a copy that is already gone must not close this one.
-    signals.iter().for_each(Signal::reset);
-    let handles: Vec<HANDLE> = signals.iter().map(|s| s.0.0).collect();
+fn listen_quit(mail: &Mailbox, requests: &[Signal], deaf: &Signal) {
+    let handles: Vec<HANDLE> = requests.iter().chain([deaf]).map(|s| s.0.0).collect();
     loop {
         let r = unsafe { WaitForMultipleObjects(&handles, false, INFINITE) };
-        if r.0 >= WAIT_OBJECT_0.0 + handles.len() as u32 {
+        if r.0 >= WAIT_OBJECT_0.0 + requests.len() as u32 {
             return;
         }
-        signals.iter().for_each(Signal::reset);
+        requests.iter().for_each(Signal::reset);
         mail.post(Note::Quit);
-        std::thread::sleep(Duration::from_millis(150));
+        if deaf.wait(Duration::from_millis(150)) {
+            return;
+        }
     }
 }
 
@@ -346,11 +385,16 @@ fn parse(command: &str) -> Option<Note> {
             Language::Auto if !arg.eq_ignore_ascii_case("auto") => None,
             l => Some(Note::Language(l)),
         },
+        "STARTWITHWINDOWS" => match arg {
+            "1" => Some(Note::StartWithWindows(true)),
+            "0" => Some(Note::StartWithWindows(false)),
+            _ => None,
+        },
         _ => None,
     }
 }
 
-fn listen_pipe(mail: Mailbox) {
+fn listen_pipe(mail: &Mailbox, deaf: &Signal) {
     const SHORT: Duration = Duration::from_millis(50);
     let mut pause = SHORT;
     loop {
@@ -364,7 +408,9 @@ fn listen_pipe(mail: Mailbox) {
             }
         }
         // The copy that this one replaces may still have it. Whoever else took the name lets go of it some day.
-        std::thread::sleep(pause);
+        if deaf.wait(pause) {
+            return;
+        }
         pause = (pause * 2).min(Duration::from_secs(5));
     }
 }
@@ -514,6 +560,9 @@ mod tests {
         assert!(matches!(parse("CAPTURE"), Some(Note::Capture(None))));
         assert!(matches!(parse("LANGUAGE:es-ES\n"), Some(Note::Language(Language::Es))));
         assert!(parse("LANGUAGE:xx").is_none());
+        assert!(matches!(parse("STARTWITHWINDOWS:0"), Some(Note::StartWithWindows(false))));
+        assert!(matches!(parse("STARTWITHWINDOWS:1"), Some(Note::StartWithWindows(true))));
+        assert!(parse("STARTWITHWINDOWS:").is_none());
         assert!(parse("FORMAT C:").is_none());
         assert!(parse("").is_none());
     }

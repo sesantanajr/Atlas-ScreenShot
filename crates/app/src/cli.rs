@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use atlas_core::policy::{Enforcement, Policies};
 use atlas_core::settings::{self, Language, Mode};
+use atlas_core::state;
 
 use crate::model::VERSION;
 use crate::{guard, install, instance, keys, proc, updater};
@@ -22,6 +23,13 @@ pub struct Start {
     pub after_update: bool,
     /// Process of the previous version, which waits to hear that this one works.
     pub confirm: Option<u32>,
+}
+
+/// What a person decides in the setup, before the program opens.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Choices {
+    language: Option<Language>,
+    start_with_windows: Option<bool>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -45,8 +53,8 @@ enum Order {
     Update {
         silent: bool,
     },
-    /// `None` when it is not one of the languages of the application.
-    Language(Option<Language>),
+    /// `None` when one of the values means nothing.
+    Choose(Option<Choices>),
     ApplySetup {
         msi: PathBuf,
         version: String,
@@ -107,10 +115,21 @@ fn parse(args: &[String]) -> Order {
         Order::Install { silent, desktop: has("--desktop") }
     } else if has("--update") {
         Order::Update { silent }
-    } else if has("--language") {
-        let tag = after("--language").unwrap_or_default();
-        let l = Language::from_tag(&tag);
-        Order::Language((l != Language::Auto || tag.eq_ignore_ascii_case("auto")).then_some(l))
+    } else if has("--language") || has("--start-with-windows") {
+        let language = has("--language").then(|| {
+            let tag = after("--language").unwrap_or_default();
+            let l = Language::from_tag(&tag);
+            (l != Language::Auto || tag.eq_ignore_ascii_case("auto")).then_some(l)
+        });
+        let start = has("--start-with-windows").then(|| {
+            match after("--start-with-windows").unwrap_or_default().to_lowercase().as_str() {
+                "on" | "1" => Some(true),
+                "off" | "0" => Some(false),
+                _ => None,
+            }
+        });
+        let valid = language != Some(None) && start != Some(None);
+        Order::Choose(valid.then(|| Choices { language: language.flatten(), start_with_windows: start.flatten() }))
     } else {
         Order::Open(Start {
             background: has("--background") || has("--minimized"),
@@ -159,7 +178,7 @@ pub fn run(args: &[String]) -> Result<Start, i32> {
         },
         Order::Uninstall => install::uninstall(),
         Order::Update { silent } => updater::command(silent),
-        Order::Language(l) => change_language(l),
+        Order::Choose(c) => choose(c),
         Order::ApplySetup { msi, version, sha256 } => updater::apply_setup(&msi, &version, &sha256),
         Order::SetupPrepare { forget } => install::setup_prepare(forget),
         Order::SetupFinish => install::setup_finish(),
@@ -168,31 +187,51 @@ pub fn run(args: &[String]) -> Result<Start, i32> {
     })
 }
 
-/// Changes the language of this person and nothing else. The last page of the setup uses it.
-fn change_language(l: Option<Language>) -> i32 {
-    let Some(l) = l else {
-        eprintln!("--language: pt-BR, es-ES, en-US, Auto");
+/// Changes these preferences of the person and opens nothing. The last page of the setup uses it.
+fn choose(c: Option<Choices>) -> i32 {
+    let Some(c) = c else {
+        eprintln!("--language pt-BR | es-ES | en-US | Auto\n--start-with-windows on | off");
         return 1;
     };
     let policies = Policies::read();
-    if policies.locks("AppLanguage") {
+    let locked = |chosen: bool, name: &str| chosen && policies.locks(name);
+    if locked(c.language.is_some(), "AppLanguage") || locked(c.start_with_windows.is_some(), "StartWithWindows") {
         eprintln!("{}", crate::strings::t(crate::strings::T::Managed));
         return 1;
     }
     // The open copy keeps the settings in memory: it is the one that changes them.
-    if instance::send(&format!("LANGUAGE:{}", l.as_str())) {
+    let notes = [
+        c.language.map(|l| format!("LANGUAGE:{}", l.as_str())),
+        c.start_with_windows.map(|on| format!("STARTWITHWINDOWS:{}", on as u8)),
+    ];
+    let tell = || notes.iter().flatten().all(|n| instance::send(n));
+    if tell() {
         return 0;
     }
     let loaded = settings::load();
-    let mut s = if loaded.first_run { policies.seed(&loaded.settings) } else { loaded.settings };
-    s.language = l;
-    match settings::save(&s) {
-        Ok(()) => 0,
-        Err(e) => {
-            eprintln!("{e}");
-            1
-        }
+    let before = if loaded.first_run { policies.seed(&loaded.settings) } else { loaded.settings };
+    let mut s = before.clone();
+    s.language = c.language.unwrap_or(s.language);
+    s.start_with_windows = c.start_with_windows.unwrap_or(s.start_with_windows);
+    // What was chosen in the setup is also the default of the computer. Without a file, the person gets the first run.
+    if s == before {
+        return 0;
     }
+    if let Err(e) = settings::save(&s) {
+        eprintln!("{e}");
+        return 1;
+    }
+    // Settings of somebody who never opened the program would be taken for the ones of a version 1.
+    let mut state = state::load();
+    if loaded.first_run && state.version.is_empty() {
+        state.version = VERSION.into();
+        state::save(&state);
+    }
+    // A copy that was opening may have read the file a moment before.
+    if instance::Primary::is_running() {
+        tell();
+    }
+    0
 }
 
 /// The program has no console of its own. When it is called from one, without redirection, the answer goes there.
@@ -219,6 +258,8 @@ Atlas ScreenShot
   --uninstall             remove a instalação feita com --install
   --language [pt-BR|es-ES|en-US|Auto]
                           troca o idioma, sem abrir nada
+  --start-with-windows [on|off]
+                          abrir ou não junto com o Windows, sem abrir nada
   --status                diagnóstico em JSON
   --version               número da versão";
 
@@ -331,11 +372,28 @@ mod tests {
         let args = ["--apply-setup", "C:\\x y\\a.msi", "--expect", "2.0.1", "--sha256", "ab"].map(str::to_owned);
         let want = Order::ApplySetup { msi: "C:\\x y\\a.msi".into(), version: "2.0.1".into(), sha256: "ab".into() };
         assert_eq!(parse(&args), want);
-        assert_eq!(p("--language en-US"), Order::Language(Some(Language::En)));
-        assert_eq!(p("--language ES"), Order::Language(Some(Language::Es)));
-        assert_eq!(p("--language auto"), Order::Language(Some(Language::Auto)));
-        for wrong in ["--language", "--language fr-FR", "--language --background"] {
-            assert_eq!(p(wrong), Order::Language(None), "{wrong}");
+    }
+
+    #[test]
+    fn choices_of_the_setup() {
+        let language = |l| Order::Choose(Some(Choices { language: Some(l), ..Choices::default() }));
+        assert_eq!(p("--language en-US"), language(Language::En));
+        assert_eq!(p("--language ES"), language(Language::Es));
+        assert_eq!(p("--language auto"), language(Language::Auto));
+        let start = |on| Order::Choose(Some(Choices { start_with_windows: Some(on), ..Choices::default() }));
+        for (line, on) in [("on", true), ("1", true), ("OFF", false), ("0", false)] {
+            assert_eq!(p(&format!("--start-with-windows {line}")), start(on));
+        }
+        let both = Choices { language: Some(Language::Pt), start_with_windows: Some(false) };
+        assert_eq!(p("--language pt-BR --start-with-windows 0"), Order::Choose(Some(both)));
+        for wrong in [
+            "--language",
+            "--language fr-FR",
+            "--language --background",
+            "--start-with-windows",
+            "--language pt-BR --start-with-windows maybe",
+        ] {
+            assert_eq!(p(wrong), Order::Choose(None), "{wrong}");
         }
     }
 

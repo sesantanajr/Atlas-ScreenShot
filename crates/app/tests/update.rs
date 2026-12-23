@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use atlas_app::{guard, instance, zip};
+use atlas_app::{instance, zip};
 use atlas_core::crypto;
 use real::*;
 
@@ -175,7 +175,6 @@ fn comes_back_when_the_new_version_does_not_open() {
 fn a_version_that_never_opens_is_replaced() {
     let _only = alone();
     let c = case("quebrada");
-    guard::works();
     unsafe { std::env::set_var("ATLAS_TEST_BROKEN", THIS) };
     for n in 1..4 {
         assert_eq!(c.lab.start(&c.exe, "--background").ends(LIMIT), Some(3), "start {n}: {}", log(&c.lab));
@@ -186,6 +185,25 @@ fn a_version_that_never_opens_is_replaced() {
     assert_eq!(version_of(&c.exe), next());
     wait("the new version to open", || instance::Primary::is_running().then_some(()));
     assert!(c.lab.windows().is_empty(), "it was opened in the background: {:?}", c.lab.windows());
+    close();
+}
+
+/// The previous version is still there, waiting to know whether the new one works, but nobody talks to it any more.
+#[test]
+fn the_new_version_hears_what_is_said_during_the_change() {
+    let _only = alone();
+    let c = case("troca");
+    let old = c.lab.start(&c.exe, "--background");
+    wait("the previous version to open", || instance::Primary::is_running().then_some(()));
+    let end = Instant::now() + LIMIT;
+    while instance::Primary::is_running() {
+        assert!(Instant::now() < end, "{}", log(&c.lab));
+    }
+    // Somebody opens the program from its shortcut at this moment.
+    wait("somebody to hear", || instance::send("ACTIVATE").then_some(()));
+    c.lab.wait_window("Window");
+    assert_eq!(old.ends(LIMIT), Some(0), "{}", log(&c.lab));
+    assert_eq!(version_of(&c.exe), next());
     close();
 }
 

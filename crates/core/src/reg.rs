@@ -294,7 +294,7 @@ mod tests {
         assert!(ago.abs() < 60 * crate::time::TICKS_PER_SECOND, "{ago}");
         delete_value(Root::User, &path, "Flag");
         assert!(get(Root::User, &path, "Flag").is_none());
-        delete_tree(Root::User, "Software\\AtlasScreenShotTests");
+        delete_tree(Root::User, &path);
         assert!(!exists(Root::User, &path));
     }
 
