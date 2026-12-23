@@ -190,6 +190,12 @@ impl Color {
         Color { r: l(self.r, o.r), g: l(self.g, o.g), b: l(self.b, o.b), a: l(self.a, o.a) }
     }
 
+    /// What is seen when this color is painted over an opaque one.
+    pub fn over(self, back: Color) -> Color {
+        let l = |a: f32, b: f32| b + (a - b) * self.a;
+        Color { r: l(self.r, back.r), g: l(self.g, back.g), b: l(self.b, back.b), a: 1.0 }
+    }
+
     pub fn parse_hex(s: &str) -> Option<Color> {
         let s = s.trim().trim_start_matches('#');
         if s.len() != 6 {

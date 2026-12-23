@@ -34,15 +34,14 @@ pub fn page(cx: &Cx) -> Node<Msg> {
 
 fn text_field(cx: &Cx, name: &'static str, value: &str, hint: &str, w: f32, f: fn(&mut Settings, String)) -> Node<Msg> {
     let commit: Rc<dyn Fn(String) -> Msg> = Rc::new(move |v| set(name, move |s| f(s, v.clone())));
-    cx.guard(name, field(cx.t, value, hint, move |v| Msg::Draft(name, v), Some(commit)).w(w))
+    field(cx.t, value, hint, move |v| Msg::Draft(name, v), Some(commit)).w(w)
 }
 
 fn number(cx: &Cx, name: &'static str, v: (f32, f32, f32, f32), label: String, f: fn(&mut Settings, f32)) -> Node<Msg> {
-    let control = row()
+    row()
         .gap(12.0)
         .child(slider(cx.t, v, move |x| set(name, move |s| f(s, x))).w(160.0))
-        .child(text(label, 13.0, cx.t.text).weight(600).w(44.0).align(Align::End).one_line());
-    cx.guard(name, control)
+        .child(text(label, 13.0, cx.t.text).weight(600).w(44.0).align(Align::End).one_line())
 }
 
 fn capture(cx: &Cx) -> Vec<Node<Msg>> {
@@ -99,7 +98,7 @@ fn files(cx: &Cx) -> Vec<Node<Msg>> {
         file_stem(&s.file_name_pattern, &who, atlas_core::time::local_now(), cx.m.state.sequence + 1),
         s.image_format.extension()
     );
-    let quality = matches!(s.image_format, ImageFormat::Jpeg | ImageFormat::Webp);
+    let quality = s.image_format == ImageFormat::Jpeg;
     let mut picture = vec![cx.row("DefaultImageFormat", Icon::Image, T::Format, t(T::FormatText), {
         cx.choice("DefaultImageFormat", s.image_format, &formats, |s, v| s.image_format = v)
     })];
@@ -144,7 +143,7 @@ fn markup(cx: &Cx) -> Vec<Node<Msg>> {
     )];
     let backdrops: Vec<_> = Backdrop::ALL
         .iter()
-        .map(|b| (*b, if *b == Backdrop::None { t(T::DelayNone).to_owned() } else { b.as_str().to_owned() }))
+        .map(|b| (*b, if *b == Backdrop::None { t(T::FrameNone).to_owned() } else { b.as_str().to_owned() }))
         .collect();
     frame.push(cx.row("DefaultStudioBackdrop", Icon::Palette, T::FrameBackdrop, "", {
         cx.choice("DefaultStudioBackdrop", s.default_studio_backdrop, &backdrops, |s, v| s.default_studio_backdrop = v)
@@ -209,14 +208,14 @@ fn look(cx: &Cx) -> Vec<Node<Msg>> {
         (Language::Es, "Español".into()),
         (Language::En, "English".into()),
     ];
-    let accent = cx.guard("ThemeAccentPreset", cx.guard("ThemeAccentColor", accents));
+    let accent = cx.guard(&["ThemeAccentPreset", "ThemeAccentColor"], accents);
     let logo = row()
         .gap(8.0)
         .child_if(!s.custom_logo_path.is_empty(), || icon_button(th, Icon::Trash2, t(T::Remove), set("CustomLogoPath", |s| s.custom_logo_path.clear())))
         .child(secondary(th, t(T::Choose), None, Msg::Do(Cmd::ChooseLogo)));
     let help = row()
         .gap(8.0)
-        .child(text_field(cx, "CustomSupportLabel", &s.custom_support_label, "Suporte", 110.0, |s, v| s.custom_support_label = v))
+        .child(text_field(cx, "CustomSupportLabel", &s.custom_support_label, t(T::Support), 110.0, |s, v| s.custom_support_label = v))
         .child(text_field(cx, "CustomSupportUrl", &s.custom_support_url, "https://", 200.0, |s, v| s.custom_support_url = v));
     vec![
         group(th, "", vec![
@@ -235,7 +234,7 @@ fn look(cx: &Cx) -> Vec<Node<Msg>> {
                 text_field(cx, "CustomAppSubtitle", &s.custom_app_subtitle, "Jornada 365", 220.0, |s, v| s.custom_app_subtitle = v)
             }),
             cx.row("CustomLogoPath", Icon::Image, T::BrandLogo, t(T::BrandLogoText), logo),
-            cx.row("CustomSupportUrl", Icon::CircleHelp, T::SupportLabel, t(T::SupportLabelText), help),
+            setting(th, Icon::LifeBuoy, t(T::SupportLabel), t(T::SupportLabelText), cx.guard(&["CustomSupportUrl", "CustomSupportLabel"], help)),
         ]),
     ]
 }

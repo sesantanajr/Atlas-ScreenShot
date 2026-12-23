@@ -28,7 +28,7 @@ pub fn page(cx: &Cx) -> Node<Msg> {
     let (th, s) = (cx.t, cx.s());
     let tiles = MODES.map(|(mode, name, about)| mode_tile(cx, mode, t(name), t(about)));
     // One line of six or two of three, never a lonely tile.
-    let w = (cx.size.w - 232.0 - 72.0).min(980.0);
+    let w = cx.room();
     let cols = if w >= 740.0 { 6.0 } else { 3.0 };
     let tile_w = ((w - 12.0 * (cols - 1.0)) / cols).floor() - 1.0;
     let mut c = col()
@@ -60,7 +60,7 @@ pub fn spoken(binding: &str) -> String {
 
 pub fn empty(th: &Theme, title: &str, about: &str) -> Node<Msg> {
     let (line, soft) = (th.line_strong, th.accent_soft);
-    let accent = th.accent_text;
+    let (accent, paper) = (th.accent_text, th.surface.over(th.bg));
     card(th)
         .fill_w()
         .pad(26.0)
@@ -72,6 +72,8 @@ pub fn empty(th: &Theme, title: &str, about: &str) -> Node<Msg> {
                 for (dx, a) in [(-13.0, -9.0), (13.0, 9.0), (0.0, 0.0)] {
                     let q = rect(c.x - 27.0 + dx, c.y - 18.0 + dx.abs() * 0.18, 54.0, 37.0);
                     p.rotated(a, q.center(), |p| {
+                        // The colors are translucent, and one card must not be seen through the other.
+                        p.fill_round(q, 7.0, paper);
                         p.fill_round(q, 7.0, if dx == 0.0 { soft } else { line.fade(0.35) });
                         p.stroke_round(q, 7.0, 1.2, if dx == 0.0 { accent.fade(0.7) } else { line });
                     });
@@ -314,25 +316,24 @@ fn options(cx: &Cx) -> Node<Msg> {
         at,
     );
     let labelled = |label: T, name: &str, n: Node<Msg>| {
-        col().gap(7.0).child(text(t(label), 12.5, th.text2).weight(550).pad_xy(3.0, 0.0)).child(cx.guard(name, n))
+        col().gap(7.0).child(text(t(label), 12.5, th.text2).weight(550).pad_xy(3.0, 0.0)).child(cx.guard(&[name], n))
     };
     let tool = |ic: Icon, label: T, c: Cmd| secondary(th, t(label), Some(ic), Msg::Do(c));
-    let choices = row()
-        .gap(20.0)
-        .cross(Cross::End)
-        .child(labelled(T::AfterCapture, "PostCaptureWorkflow", flow))
-        .child(labelled(T::Delay, "DefaultDelaySeconds", delay));
     let tools = row()
         .gap(8.0)
         .cross(Cross::End)
         .child_if(!s.disable_ocr, || tool(Icon::ScanText, T::ToolTextShort, Cmd::ScreenText))
         .child(icon_tile(th, Icon::Pipette, t(T::ToolColor), Msg::Do(Cmd::PickColor)))
         .child(icon_tile(th, Icon::ClipboardPaste, t(T::ToolPaste), Msg::Do(Cmd::PasteToEditor)));
-    if cx.size.w - 232.0 > 800.0 {
-        row().fill_w().cross(Cross::End).child(choices).child(spacer()).child(tools)
-    } else {
-        col().gap(14.0).child(choices).child(tools)
-    }
+    row()
+        .fill_w()
+        .gap(16.0)
+        .cross(Cross::End)
+        .wrap(14.0)
+        .child(labelled(T::AfterCapture, "PostCaptureWorkflow", flow))
+        .child(labelled(T::Delay, "DefaultDelaySeconds", delay))
+        .child(spacer())
+        .child(tools)
 }
 
 fn icon_tile(th: &Theme, ic: Icon, tip: &str, msg: Msg) -> Node<Msg> {

@@ -333,6 +333,21 @@ impl<M: Clone + 'static> Ui<M> {
         self.st.scrolls.remove(&id);
     }
 
+    /// Texts of the last drawing that did not fit: cut with an ellipsis, or a single word broken in two lines.
+    pub fn misfits(&self) -> Vec<String> {
+        fn walk<M>(n: &Node<M>, l: &Laid, out: &mut Vec<String>) {
+            if let (Kind::Text { text, .. }, Some(b)) = (&n.kind, &l.block)
+                && (b.is_cut() || (b.lines > 1 && !text.contains(char::is_whitespace)))
+            {
+                out.push(text.clone());
+            }
+            n.kids.iter().zip(&l.kids).for_each(|(n, l)| walk(n, l, out));
+        }
+        let mut out = Vec::new();
+        walk(&self.root, &self.laid, &mut out);
+        out
+    }
+
     pub fn paint(&mut self, p: &mut Painter<'_>, size: Size, now: f64) {
         self.st.dt = if self.st.frame == 0 { 0.0 } else { (now - self.st.now).clamp(0.0, 0.034) as f32 };
         self.st.now = now;

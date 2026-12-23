@@ -138,7 +138,7 @@ fn profile(cx: &Cx) -> Node<Msg> {
     let list = names.iter().enumerate().map(|(k, n)| (t(*n).to_owned(), set("LockHotkeys", move |s| preset(s, k))));
     setting(th, Icon::WandSparkles, t(T::KeyboardProfile), t(T::KeyboardProfileText), {
         let n = select(th, list.collect(), selected).min_w(210.0).label(t(T::KeyboardProfile));
-        cx.guard("PrimaryPrintHotkey", n)
+        cx.guard(&["PrimaryPrintHotkey"], n)
     })
 }
 

@@ -104,6 +104,14 @@ impl TextBlock {
         buf.iter().map(|m| rect(m.left, m.top, m.width, m.height)).collect()
     }
 
+    /// Whether part of the text is missing (ends in an ellipsis) for lack of space.
+    pub fn is_cut(&self) -> bool {
+        let mut lines = vec![DWRITE_LINE_METRICS::default(); self.lines.max(1) as usize + 8];
+        let mut n = 0;
+        let read = unsafe { self.layout.GetLineMetrics(Some(&mut lines), &mut n) };
+        read.is_ok() && (n > self.lines || lines[..n as usize].iter().any(|l| l.isTrimmed.as_bool()))
+    }
+
     pub fn origin_for(&self, r: Rect) -> Point {
         pt(r.x, r.y + (r.h - self.size.h) / 2.0)
     }

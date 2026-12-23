@@ -85,7 +85,7 @@ strings! {
     ModeRegion: "Área", "Área", "Area";
     ModeWindow: "Janela", "Ventana", "Window";
     ModeMonitor: "Tela", "Pantalla", "Screen";
-    ModeFull: "Todas as telas", "Todas las pantallas", "All screens";
+    ModeFull: "Todas as telas", "Escritorio", "All screens";
     ModeFreeform: "Forma livre", "Forma libre", "Freeform";
     ModeCircular: "Círculo", "Círculo", "Circle";
     ModeRegionText: "Arraste um retângulo", "Arrastre un rectángulo", "Drag a rectangle";
@@ -95,7 +95,7 @@ strings! {
     ModeFreeformText: "Contorne com o mouse", "Contornee con el ratón", "Draw around anything";
     ModeCircularText: "Recorte redondo", "Recorte redondo", "Round cutout";
     ToolText: "Copiar texto da tela", "Copiar texto de la pantalla", "Copy text from the screen";
-    ToolTextShort: "Texto da tela", "Texto de la pantalla", "Text from screen";
+    ToolTextShort: "Texto da tela", "Copiar texto", "Text from screen";
     ToolColor: "Conta-gotas de cor", "Cuentagotas de color", "Color picker";
     ToolPaste: "Editar imagem copiada", "Editar imagen copiada", "Edit copied image";
     AfterCapture: "Depois de capturar", "Después de capturar", "After capturing";
@@ -202,9 +202,9 @@ strings! {
     FileName: "Nome do arquivo", "Nombre del archivo", "File name";
     FileNameText: "Exemplo: {name}", "Ejemplo: {name}", "Example: {name}";
     Format: "Formato", "Formato", "Format";
-    FormatText: "PNG mantém a transparência; JPEG e WebP geram arquivos menores.", "PNG mantiene la transparencia; JPEG y WebP generan archivos más pequeños.", "PNG keeps transparency; JPEG and WebP make smaller files.";
+    FormatText: "PNG abre em qualquer lugar. WebP também não perde qualidade e ocupa menos. JPEG é o menor, com perda.", "PNG se abre en cualquier lugar. WebP tampoco pierde calidad y ocupa menos. JPEG es el más pequeño, con pérdida.", "PNG opens anywhere. WebP is also lossless and smaller. JPEG is the smallest, with some loss.";
     Quality: "Qualidade", "Calidad", "Quality";
-    QualityText: "Vale para JPEG e WebP.", "Se aplica a JPEG y WebP.", "Applies to JPEG and WebP.";
+    QualityText: "Vale para o formato JPEG.", "Se aplica al formato JPEG.", "Applies to the JPEG format.";
     StrokeColor: "Cor inicial", "Color inicial", "Starting color";
     StrokeColorText: "Setas, formas, texto e passos começam com ela.", "Flechas, formas, texto y pasos comienzan con él.", "Arrows, shapes, text and steps start with it.";
     StrokeWidth: "Espessura inicial", "Grosor inicial", "Starting thickness";

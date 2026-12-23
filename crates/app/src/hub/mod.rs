@@ -91,6 +91,11 @@ pub struct Hub {
 }
 
 const NOTICE: u32 = 1;
+const SIDEBAR: f32 = 232.0;
+/// Space on each side of the pages.
+const MARGIN: f32 = 36.0;
+/// Smallest main window.
+pub const MIN_SIZE: Size = Size { w: 860.0, h: 560.0 };
 
 impl Hub {
     pub fn new(shared: Shared) -> Hub {
@@ -117,13 +122,19 @@ impl Cx<'_> {
         &self.m.now
     }
 
-    /// Locks a control when a policy decides the setting.
-    fn guard(&self, name: &str, control: Node<Msg>) -> Node<Msg> {
-        if self.m.policies.locks(name) { managed(self.t, t(T::Managed), control) } else { control }
+    /// Width of the pages.
+    fn room(&self) -> f32 {
+        let side = if self.m.policies.kiosk() { 0.0 } else { SIDEBAR };
+        (self.size.w - side - 2.0 * MARGIN).min(980.0)
+    }
+
+    /// Locks a control when a policy decides one of its settings.
+    fn guard(&self, names: &[&str], control: Node<Msg>) -> Node<Msg> {
+        if names.iter().any(|n| self.m.policies.locks(n)) { managed(self.t, t(T::Managed), control) } else { control }
     }
 
     fn row(&self, name: &str, ic: Icon, title: T, about: &str, control: Node<Msg>) -> Node<Msg> {
-        setting(self.t, ic, t(title), about, self.guard(name, control))
+        setting(self.t, ic, t(title), about, self.guard(&[name], control))
     }
 
     fn switch(&self, name: &'static str, ic: Icon, title: T, about: T, on: bool, f: fn(&mut Settings, bool)) -> Node<Msg> {
@@ -134,7 +145,7 @@ impl Cx<'_> {
         switch(self.t, ic, t(title), t(about), on, set(name, move |s| f(s, !on)))
     }
 
-    /// Drop-down for a setting with a fixed list of values.
+    /// Drop-down for a setting with a fixed list of values. The line it is in locks it.
     fn choice<V: Copy + PartialEq + 'static>(
         &self,
         name: &'static str,
@@ -147,7 +158,7 @@ impl Cx<'_> {
             let v = *v;
             (l.clone(), set(name, move |s| f(s, v)))
         });
-        self.guard(name, select(self.t, list.collect(), selected))
+        select(self.t, list.collect(), selected)
     }
 }
 
@@ -178,13 +189,13 @@ impl View for Hub {
             Page::About => about::page(&cx),
         };
         let body = col().fill().scroll().key(&format!("page-{page:?}-{:?}", self.tab)).child(
-            col().fill_w().pad_ltrb(36.0, 6.0, 36.0, 40.0).child(
-                col().fill_w().max_w(980.0).key(&format!("content-{page:?}-{:?}", self.tab)).enter(10.0).child(content),
+            col().fill_w().pad_ltrb(MARGIN, 6.0, MARGIN, 40.0).cross(if kiosk { Cross::Center } else { Cross::Start }).child(
+                col().w(cx.room()).key(&format!("content-{page:?}-{:?}", self.tab)).enter(10.0).child(content),
             ),
         );
         let main = col()
             .fill()
-            .child(caption(&th, info))
+            .child(caption(&th, info, kiosk.then(|| brand(&cx, 26.0))))
             .child(body);
         let root = row()
             .fill()
@@ -265,14 +276,45 @@ impl View for Hub {
 }
 
 /// Top strip with the window buttons. Dragging it moves the window.
-fn caption(th: &Theme, info: &Info) -> Node<Msg> {
+fn caption(th: &Theme, info: &Info, brand: Option<Node<Msg>>) -> Node<Msg> {
     row()
         .fill_w()
-        .h(44.0)
+        .h(if brand.is_some() { 60.0 } else { 44.0 })
         .caption()
         .cross(Cross::Start)
+        .child_opt(brand.map(|b| b.w(300.0).pad_ltrb(20.0, 14.0, 0.0, 0.0)))
         .child(spacer())
         .child(window_buttons(th, info.maximized, [Msg::Minimize, Msg::Maximize, Msg::Close]))
+}
+
+/// Logo and name.
+fn brand(cx: &Cx, side: f32) -> Node<Msg> {
+    let (th, s) = (cx.t, cx.s());
+    let name = if s.company_name.is_empty() { "Atlas ScreenShot" } else { &s.company_name };
+    let under = if !s.custom_app_subtitle.is_empty() {
+        s.custom_app_subtitle.clone()
+    } else if !s.company_name.is_empty() {
+        "Atlas ScreenShot".into()
+    } else {
+        "Jornada 365".into()
+    };
+    row()
+        .gap(12.0)
+        .child(match &cx.m.logo {
+            Some(i) => {
+                let mut p = picture(i.clone()).size(side, side);
+                p.kind = Kind::Picture { image: i.clone(), cover: false, radius: 8.0 };
+                p
+            }
+            None => crate::brand::mark(side),
+        })
+        .child(
+            col()
+                .fill_w()
+                .gap(1.0)
+                .child(text(name, 14.5, th.text).weight(650).one_line())
+                .child(text(under, 12.0, th.text2).one_line()),
+        )
 }
 
 fn sidebar(cx: &Cx, page: Page) -> Node<Msg> {
@@ -300,38 +342,10 @@ fn sidebar(cx: &Cx, page: Page) -> Node<Msg> {
             .role(Role::Tab)
             .selected(on)
     };
-    let name = if s.company_name.is_empty() { "Atlas ScreenShot" } else { &s.company_name };
-    let under = if !s.custom_app_subtitle.is_empty() {
-        s.custom_app_subtitle.clone()
-    } else if !s.company_name.is_empty() {
-        "Atlas ScreenShot".into()
-    } else {
-        "Jornada 365".into()
-    };
-    let brand = row()
-        .fill_w()
-        .h(72.0)
-        .pad_ltrb(12.0, 14.0, 8.0, 0.0)
-        .gap(12.0)
-        .caption()
-        .child(match &cx.m.logo {
-            Some(i) => {
-                let mut p = picture(i.clone()).size(34.0, 34.0);
-                p.kind = Kind::Picture { image: i.clone(), cover: false, radius: 8.0 };
-                p
-            }
-            None => crate::brand::mark(34.0),
-        })
-        .child(
-            col()
-                .fill_w()
-                .gap(1.0)
-                .child(text(name, 14.5, th.text).weight(650).one_line())
-                .child(text(under, 12.0, th.text2).one_line()),
-        );
+    let brand = brand(cx, 34.0).fill_w().h(72.0).pad_ltrb(12.0, 14.0, 8.0, 0.0).caption();
     let governed = cx.m.policies.any();
     col()
-        .w(232.0)
+        .w(SIDEBAR)
         .fill_h()
         .pad_ltrb(12.0, 0.0, 12.0, 14.0)
         .gap(3.0)
@@ -346,6 +360,23 @@ fn sidebar(cx: &Cx, page: Page) -> Node<Msg> {
         .child_if(!s.hide_about_section, || item(Page::About, Icon::Info, T::NavAbout))
         .child(spacer())
         .child_opt(update_pill(cx))
+        .child_if(!s.custom_support_url.is_empty(), || {
+            let label = if s.custom_support_label.is_empty() { t(T::Support) } else { &s.custom_support_label };
+            row()
+                .key("support")
+                .fill_w()
+                .h(38.0)
+                .pad_xy(12.0, 0.0)
+                .gap(12.0)
+                .radius(10.0)
+                .bg_states(th.text.with_alpha(0.06), th.text.with_alpha(0.1))
+                .child(icon(Icon::LifeBuoy, 18.0, th.text2).hover_color(th.text))
+                .child(text(label, 14.0, th.text2).weight(500).hover_color(th.text).one_line().fill_w())
+                .child(icon(Icon::ExternalLink, 14.0, th.text3))
+                .on_click(Msg::Do(Cmd::Link(s.custom_support_url.clone())))
+                .role(Role::Button)
+                .label(label)
+        })
         .child_if(governed, || {
             row()
                 .fill_w()
@@ -360,12 +391,8 @@ fn sidebar(cx: &Cx, page: Page) -> Node<Msg> {
                 .gap(6.0)
                 .pad_ltrb(4.0, 6.0, 0.0, 0.0)
                 .child(icon_button(th, if th.dark { Icon::Sun } else { Icon::Moon }, t(T::ThemeToggle), Msg::Theme))
-                .child_if(!s.custom_support_url.is_empty(), || {
-                    let label = if s.custom_support_label.is_empty() { "?" } else { &s.custom_support_label };
-                    link(th, label, Some(Icon::ExternalLink), Msg::Do(Cmd::Link(s.custom_support_url.clone())))
-                })
                 .child(spacer())
-                .child(text(format!("v{}", crate::model::VERSION), 12.0, th.text3).pad_xy(8.0, 0.0)),
+                .child(text(format!("v{}", crate::model::VERSION), 12.0, th.text3).one_line().pad_xy(8.0, 0.0)),
         )
 }
 

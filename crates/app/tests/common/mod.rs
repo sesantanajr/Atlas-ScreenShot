@@ -4,6 +4,8 @@
 use std::rc::Rc;
 
 use atlas_app::model::*;
+use atlas_app::overlay;
+use atlas_app::render::Cut;
 use atlas_app::screen::{Desktop, Monitor, Target};
 use atlas_core::settings::*;
 use atlas_ui::*;
@@ -153,4 +155,22 @@ pub fn desktop(g: &Rc<Gfx>, two: bool) -> Rc<Desktop> {
         ],
         pointer: pt(700.0, 500.0),
     })
+}
+
+pub fn with_shots(g: &Rc<Gfx>, m: &mut Model) {
+    let d = desktop(g, false);
+    let areas = [rect(88.0, 80.0, 1100.0, 750.0), rect(1263.0, 188.0, 538.0, 588.0), rect(330.0, 370.0, 826.0, 430.0), rect(0.0, 0.0, 1920.0, 1080.0)];
+    for (i, a) in areas.into_iter().enumerate() {
+        let doc = overlay::cut_out(&d, a, &Cut::Rect);
+        m.shots.push(Shot {
+            id: i as u64 + 1,
+            thumb: atlas_app::render::thumbnail(g, &doc.image, size(560.0, 320.0)).unwrap(),
+            size: (a.w as u32, a.h as u32),
+            at: atlas_core::time::local_now(),
+            mode: [Mode::Window, Mode::Window, Mode::Region, Mode::FullScreen][i],
+            path: (i == 2).then(|| "C:\\Users\\Marina\\Pictures\\Atlas\\Vendas por semana.png".into()),
+            unit: 1.0,
+            png: Default::default(),
+        });
+    }
 }

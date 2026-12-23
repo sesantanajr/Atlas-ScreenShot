@@ -5,12 +5,15 @@ mod common;
 use atlas_app::card::{self, Card, Content};
 use atlas_app::countdown::{self, Countdown};
 use atlas_app::editor::Editor;
+use atlas_app::flyout::Flyout;
 use atlas_app::hub::{Hub, Page, Tab};
 use atlas_app::markup::Tool;
 use atlas_app::model::*;
 use atlas_app::overlay::{self, Found, Overlay, Purpose};
 use atlas_app::pin::Pin;
 use atlas_app::render::{Cut, Document};
+use atlas_core::policy::Policies;
+use atlas_core::reg::Value;
 use atlas_core::settings::*;
 use atlas_ui::headless::Stage;
 use atlas_ui::*;
@@ -142,21 +145,95 @@ fn studio() {
 }
 
 /// History with three captures.
-fn with_shots(g: &std::rc::Rc<Gfx>, m: &mut Model) {
-    let d = desktop(g, false);
-    let areas = [rect(88.0, 80.0, 1100.0, 750.0), rect(1263.0, 188.0, 538.0, 588.0), rect(330.0, 370.0, 826.0, 430.0), rect(0.0, 0.0, 1920.0, 1080.0)];
-    for (i, a) in areas.into_iter().enumerate() {
-        let doc = overlay::cut_out(&d, a, &Cut::Rect);
-        m.shots.push(Shot {
-            id: i as u64 + 1,
-            thumb: atlas_app::render::thumbnail(g, &doc.image, size(560.0, 320.0)).unwrap(),
-            size: (a.w as u32, a.h as u32),
-            at: atlas_core::time::local_now(),
-            mode: [Mode::Window, Mode::Window, Mode::Region, Mode::FullScreen][i],
-            path: (i == 2).then(|| "C:\\Users\\Marina\\Pictures\\Atlas\\Vendas por semana.png".into()),
-            unit: 1.0,
-            png: Default::default(),
-        });
+fn policies(v: &[(&str, &str)]) -> Policies {
+    let value = |x: &str| x.parse::<i64>().map(Value::Int).unwrap_or(Value::Str(x.into()));
+    Policies::new(v.iter().map(|(n, x)| (*n, value(x))).collect(), Default::default())
+}
+
+/// The main window in less common situations.
+#[test]
+fn hub_states() {
+    let g = software();
+    let hub = |f: &dyn Fn(&mut Model), page: Page, w: f32| {
+        let mut s = Stage::new(&g, Hub::new(model(|m| f(m))), size(w, 740.0), 1.0);
+        s.view.page = page;
+        s.event(Event::Resized);
+        s
+    };
+    let updates = [
+        ("checando", UpdateStatus::Checking),
+        ("disponivel", UpdateStatus::Available("2.1.0".into())),
+        ("baixando", UpdateStatus::Downloading("2.1.0".into(), 0.42)),
+        ("instalando", UpdateStatus::Installing("2.1.0".into())),
+        ("falhou", UpdateStatus::InstallFailed("2.1.0".into(), "A assinatura do pacote não confere. Nada foi instalado.".into())),
+        ("semrede", UpdateStatus::CheckFailed("Sem conexão com a internet.".into())),
+    ];
+    for (i, (name, u)) in updates.into_iter().enumerate() {
+        let theme = [ThemeMode::Dark, ThemeMode::Light][i % 2];
+        let mut s = hub(&|m| (m.update, m.user.theme_mode) = (u.clone(), theme), Page::Updates, 1120.0);
+        keep(&format!("hub-atualizacao-{name}"), &s.settle());
+    }
+    let managed = |m: &mut Model| {
+        m.policies = policies(&[
+            ("CompanyName", "Contoso Brasil"),
+            ("CustomSupportLabel", "Central de TI"),
+            ("CustomSupportUrl", "https://suporte.contoso.com"),
+            ("JpegQuality", "80"),
+            ("DefaultCaptureMode", "Window"),
+            ("PreventUserExit", "1"),
+            ("PlayCaptureSound", "0"),
+            ("AutoUpdateMode", "NotifyOnly"),
+            ("RegionHotkey", "Ctrl+Shift+S"),
+        ]);
+    };
+    for page in [Page::Preferences, Page::Organization, Page::Hotkeys] {
+        keep(&format!("hub-empresa-{page:?}"), &hub(&managed, page, 1120.0).settle());
+    }
+    let kiosk = |m: &mut Model| m.policies = policies(&[("PolicyEnforcementMode", "2"), ("CompanyName", "Contoso Brasil")]);
+    keep("hub-quiosque", &hub(&kiosk, Page::Capture, 1120.0).settle());
+    for (page, name) in [(Page::Capture, "Capturar"), (Page::Preferences, "Preferencias"), (Page::Hotkeys, "Atalhos")] {
+        keep(&format!("hub-estreita-{name}"), &hub(&|_| (), page, 860.0).settle());
+    }
+    let mut s = hub(&|_| (), Page::Preferences, 1120.0);
+    s.settle();
+    s.press("Modo padrão");
+    keep("hub-lista-aberta", &s.settle());
+    let mut s = hub(&|m| m.user.theme_mode = ThemeMode::Light, Page::Preferences, 1120.0);
+    s.view.tab = Tab::System;
+    s.event(Event::Resized);
+    s.settle();
+    s.press("Restaurar");
+    keep("hub-restaurar", &s.settle());
+    let mut s = hub(&|_| (), Page::Capture, 1120.0);
+    s.settle();
+    s.send(atlas_app::hub::Msg::Notice("Relatório copiado".into(), true));
+    keep("hub-aviso", &s.settle());
+}
+
+#[test]
+fn tray_menu() {
+    let g = software();
+    for (theme, tag) in [(ThemeMode::Dark, "escuro"), (ThemeMode::Light, "claro")] {
+        for (name, full) in [("simples", false), ("completo", true)] {
+            let v = Flyout::new(model(|m| {
+                m.user.theme_mode = theme;
+                if full {
+                    m.update = UpdateStatus::Available("2.1.0".into());
+                    m.policies = policies(&[
+                        ("CompanyName", "Contoso Brasil"),
+                        ("CustomSupportLabel", "Central de TI"),
+                        ("CustomSupportUrl", "https://suporte.contoso.com"),
+                        ("PreventUserExit", "1"),
+                    ]);
+                }
+            }));
+            let s = v.window_size();
+            let mut st = Stage::new(&g, v, s, 1.25);
+            st.clear = Color::rgb(0x31456B);
+            st.settle();
+            st.hover(pt(70.0, 110.0));
+            keep(&format!("bandeja-{name}-{tag}"), &st.settle());
+        }
     }
 }
 

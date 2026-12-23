@@ -19,7 +19,6 @@ const W: f32 = 316.0;
 #[derive(Clone, Debug)]
 pub enum Msg {
     Do(Cmd),
-    Over(usize),
 }
 
 pub struct Flyout {
@@ -212,13 +211,9 @@ impl View for Flyout {
     }
 
     fn update(&mut self, msg: Msg, host: &mut Host) {
-        match msg {
-            Msg::Do(c) => {
-                self.shared.send(c);
-                host.close();
-            }
-            Msg::Over(l) => self.at = Some((l, 0)),
-        }
+        let Msg::Do(c) = msg;
+        self.shared.send(c);
+        host.close();
     }
 
     fn event(&mut self, ev: Event, host: &mut Host) -> bool {

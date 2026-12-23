@@ -12,7 +12,7 @@ const ICONS = `
 app-window arrow-left arrow-up-right bell blend building-2 camera check chevron-down chevron-left chevron-right chevron-up
 circle circle-alert circle-check circle-dashed circle-help clipboard-paste clock copy crop download droplets
 ellipsis expand external-link eye-off file-text focus folder-open frame globe grid-3x3 hand heart highlighter history
-image images info keyboard languages lasso layers lightbulb link list-ordered lock maximize-2 minus monitor moon mouse-pointer-2
+image images info keyboard languages life-buoy lasso layers lightbulb link list-ordered lock maximize-2 minus monitor moon mouse-pointer-2
 move palette panel-top pencil pencil-line pin pin-off pipette play plus power printer qr-code redo-2 refresh-cw repeat rocket rotate-ccw ruler save scan
 scan-text search settings-2 shield shield-check slash sliders-horizontal sparkles square square-dashed square-round-corner
 rectangle-ellipsis panel-right log-out bring-to-front send-to-back scan-qr-code

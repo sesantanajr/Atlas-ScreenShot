@@ -16,7 +16,7 @@ pub enum Msg {
     Cancel,
 }
 
-pub const SIZE: Size = Size { w: 336.0, h: 124.0 };
+pub const SIZE: Size = Size { w: 376.0, h: 124.0 };
 const TICK: u32 = 1;
 
 pub struct Countdown {

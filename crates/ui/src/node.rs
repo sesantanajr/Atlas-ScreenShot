@@ -79,6 +79,7 @@ pub struct Style {
     pub main: Main,
     pub align_self: Option<Cross>,
     pub grid: Option<f32>,
+    pub wrap: Option<f32>,
     pub scroll: bool,
     pub clip: bool,
     pub place: Point,
@@ -116,6 +117,7 @@ impl Default for Style {
             main: Main::Start,
             align_self: None,
             grid: None,
+            wrap: None,
             scroll: false,
             clip: false,
             place: pt(0.0, 0.0),
@@ -464,6 +466,12 @@ impl<M> Node<M> {
     /// Lays the children out in equal columns at least `min_col` wide.
     pub fn grid(mut self, min_col: f32) -> Self {
         self.style.grid = Some(min_col);
+        self
+    }
+    /// For rows: when the children do not fit side by side, the ones left over go to the next line and the flexible
+    /// spaces disappear.
+    pub fn wrap(mut self, line_gap: f32) -> Self {
+        self.style.wrap = Some(line_gap);
         self
     }
     pub fn scroll(mut self) -> Self {

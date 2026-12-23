@@ -111,6 +111,11 @@ fn container<M>(n: &Node<M>, inner: Limits, text: &mut TextEngine) -> (Vec<Laid>
     if s.dir == Dir::Stack {
         return stacked(n, inner, text);
     }
+    if let Some(line_gap) = s.wrap
+        && let Some(r) = wrapped(n, line_gap, inner, text)
+    {
+        return r;
+    }
     let lim = if s.scroll { Limits { max_h: f32::INFINITY, min_h: 0.0, ..inner } } else { inner };
     let (kids, size) = flex(n, lim, s.dir == Dir::Row, text);
     let content_h = size.h;
@@ -154,6 +159,42 @@ fn grid<M>(n: &Node<M>, min_col: f32, inner: Limits, text: &mut TextEngine) -> (
         y += row_h;
     }
     (out, Size { w: width, h: y }, y)
+}
+
+/// Children in more than one line, or nothing when they fit in a single one.
+fn wrapped<M>(n: &Node<M>, line_gap: f32, inner: Limits, text: &mut TextEngine) -> Option<(Vec<Laid>, Size, f32)> {
+    let gap = n.style.gap;
+    let free = Limits { min_w: 0.0, max_w: f32::INFINITY, min_h: 0.0, max_h: f32::INFINITY };
+    let mut kids: Vec<Laid> = n.kids.iter().map(|k| layout(k, free, text)).collect();
+    let real: Vec<usize> = (0..kids.len()).filter(|i| !matches!(n.kids[*i].kind, Kind::Space)).collect();
+    let need = real.iter().map(|i| kids[*i].size.w + gap).sum::<f32>() - gap;
+    if need <= inner.max_w {
+        return None;
+    }
+    let (mut at, mut line): (Point, Vec<usize>) = (pt(0.0, 0.0), Vec::new());
+    let mut width = 0.0f32;
+    let close = |kids: &mut Vec<Laid>, line: &mut Vec<usize>, at: &mut Point| {
+        let h = line.iter().map(|i| kids[*i].size.h).fold(0.0, f32::max);
+        for i in line.drain(..) {
+            kids[i].pos.y = at.y + h - kids[i].size.h;
+        }
+        *at = pt(0.0, at.y + h + line_gap);
+    };
+    for i in real {
+        if kids[i].size.w > inner.max_w {
+            kids[i] = layout(&n.kids[i], Limits { max_w: inner.max_w, ..free }, text);
+        }
+        if at.x > 0.0 && at.x + kids[i].size.w > inner.max_w {
+            close(&mut kids, &mut line, &mut at);
+        }
+        kids[i].pos = pt(at.x, 0.0);
+        at.x += kids[i].size.w + gap;
+        width = width.max(at.x - gap);
+        line.push(i);
+    }
+    close(&mut kids, &mut line, &mut at);
+    let h = at.y - line_gap;
+    Some((kids, Size { w: width.max(inner.min_w), h }, h))
 }
 
 fn flex<M>(n: &Node<M>, lim: Limits, horizontal: bool, text: &mut TextEngine) -> (Vec<Laid>, Size) {

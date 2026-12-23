@@ -975,7 +975,7 @@ impl App {
         let mut opt = Options {
             title: "Atlas ScreenShot".into(),
             size: size(1120.0, 780.0),
-            min_size: size(840.0, 560.0),
+            min_size: hub::MIN_SIZE,
             maximized,
             ..Options::default()
         };
