@@ -1,6 +1,6 @@
 # Code signing policy
 
-Atlas is ready for two independent signatures, which answer different questions. **Neither is in use yet:** 2.0.0 is published without them, and updates are checked by SHA-256, as in 1.x.
+Atlas is ready for two independent signatures, which answer different questions. **Neither is in use yet:** every release so far went out without them, and updates are checked by SHA-256, as in 1.x.
 
 | Signature | Who checks it | What it proves |
 | --- | --- | --- |

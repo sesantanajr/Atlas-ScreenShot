@@ -67,7 +67,7 @@ DirectWrite. A apresentação usa DirectComposition, o que dá transparência e 
   do Windows. `ATLAS_GRAPHICS=software` força esse modo.
 - **Escala:** a janela é ciente de DPI por monitor. Tudo no código está em pixels independentes; só `screen.rs` e
   `overlay.rs` lidam com pixels reais.
-- **Acessibilidade (`uia.rs`):** cada elemento interativo aparece para leitores de tela com nome, papel, estado e ação.
+- **Acessibilidade (`uia.rs`):** cada elemento interativo aparece para leitores de tela com nome, papel, estado e ação. As mensagens curtas são lidas em voz alta quando aparecem.
   O contraste alto do Windows e a opção de reduzir animações são respeitados.
 
 ## Memória
