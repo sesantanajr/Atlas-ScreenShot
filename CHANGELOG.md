@@ -2,7 +2,7 @@
 
 All notable changes to **Atlas ScreenShot** will be documented in this file.
 
-## [2.0.0] - 2026-12-22
+## [2.0.0] - 2026-12-23
 Atlas ScreenShot was rewritten from scratch as a native Windows program, in Rust. It is the same product for Windows, for Intune and for the versions already installed: 1.x updates itself to 2.0 and keeps settings, shortcuts and policies.
 
 | | 1.2.7 | 2.0.0 |

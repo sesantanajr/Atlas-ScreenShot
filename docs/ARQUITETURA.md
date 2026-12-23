@@ -116,8 +116,8 @@ sequenceDiagram
   participant M as Windows Installer
   App->>G: Há versão nova?
   App->>T: Atualize
-  T->>G: SHA256SUMS.txt, assinatura e MSI
-  T->>T: Confere assinatura e SHA-256
+  T->>G: SHA256SUMS.txt e MSI
+  T->>T: Confere o SHA-256 e, se houver chave, a assinatura
   T->>M: msiexec /qn, por uma cópia temporária
   M->>App: Feche
   M->>M: Troca os arquivos
