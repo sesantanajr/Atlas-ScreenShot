@@ -445,6 +445,52 @@ strings! {
     TrayProtected: "Mantido ativo pela sua organização", "Mantenido activo por su organización", "Kept running by your organization";
     Support: "Suporte", "Soporte", "Support";
     TrayTip: "Atlas ScreenShot — {key} para capturar", "Atlas ScreenShot — {key} para capturar", "Atlas ScreenShot — {key} to capture";
+
+    // Command line
+    SettingsHeld: "Outro programa está usando o arquivo de preferências. Tente de novo.", "Otro programa está usando el archivo de preferencias. Inténtelo de nuevo.", "Another program is using the file of the preferences. Try again.";
+    Help: "\
+--capture [Region|Window|Monitor|FullScreen|Freeform|Circular]
+                          captura agora (sem o modo, usa o das preferências)
+  --background            abre só o ícone ao lado do relógio
+  --quit                  fecha a cópia aberta
+  --update [--silent]     procura e instala uma versão nova
+  --install [--silent] [--desktop]
+                          instala só para você, sem administrador
+  --uninstall             remove a instalação feita com --install
+  --language [pt-BR|es-ES|en-US|Auto]
+                          troca o idioma, sem abrir nada
+  --start-with-windows [on|off]
+                          abrir ou não junto com o Windows, sem abrir nada
+  --status                diagnóstico em JSON
+  --version               número da versão", "\
+--capture [Region|Window|Monitor|FullScreen|Freeform|Circular]
+                          captura ahora (sin el modo, usa el de las preferencias)
+  --background            abre solo el icono junto al reloj
+  --quit                  cierra la copia abierta
+  --update [--silent]     busca e instala una versión nueva
+  --install [--silent] [--desktop]
+                          instala solo para usted, sin administrador
+  --uninstall             quita la instalación hecha con --install
+  --language [pt-BR|es-ES|en-US|Auto]
+                          cambia el idioma, sin abrir nada
+  --start-with-windows [on|off]
+                          abrir o no junto con Windows, sin abrir nada
+  --status                diagnóstico en JSON
+  --version               número de la versión", "\
+--capture [Region|Window|Monitor|FullScreen|Freeform|Circular]
+                          captures now (without a mode, uses the one of the preferences)
+  --background            only opens the icon beside the clock
+  --quit                  closes the open copy
+  --update [--silent]     looks for a new version and installs it
+  --install [--silent] [--desktop]
+                          installs it only for you, without an administrator
+  --uninstall             removes what --install installed
+  --language [pt-BR|es-ES|en-US|Auto]
+                          changes the language, without opening anything
+  --start-with-windows [on|off]
+                          opens with Windows or not, without opening anything now
+  --status                diagnosis in JSON
+  --version               number of the version";
 }
 
 #[cfg(test)]

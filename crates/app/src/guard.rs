@@ -338,27 +338,29 @@ fn look_after(stop: &Signal) {
 const RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const RUN_NAME: &str = "AtlasScreenShot";
 
-/// Makes the entry of this person match the preference. The one of the installer, for the whole computer, stays: it
-/// starts the program with `--at-logon`, which leaves at once when the person does not want it.
-pub fn sync_auto_start(on: bool) {
-    if sandbox() {
-        return;
-    }
-    let for_everyone = reg::get(Root::Machine, RUN, RUN_NAME).is_some();
+/// What Windows starts for this person. In the sandbox it is a list of the tests, that Windows does not read.
+fn run_key() -> String {
+    if sandbox() { format!("{}\\Run", user_key()) } else { RUN.into() }
+}
+
+/// Makes the entry of this person match the settings in force. The one of the installer, for the whole computer, stays:
+/// it starts the program with `--at-logon`, which leaves at once when the person does not want it.
+pub fn sync_auto_start(s: &Settings) {
+    let on = s.start_with_windows || s.protection().auto_start;
+    let for_everyone = !sandbox() && reg::get(Root::Machine, RUN, RUN_NAME).is_some();
+    let key = run_key();
     if on && !for_everyone {
         let line = format!("\"{}\" --background --at-logon", proc::this_exe().display());
-        if reg::get_text(Root::User, RUN, RUN_NAME).as_deref() != Some(&line) {
-            let _ = reg::set_text(Root::User, RUN, RUN_NAME, &line);
+        if reg::get_text(Root::User, &key, RUN_NAME).as_deref() != Some(&line) {
+            let _ = reg::set_text(Root::User, &key, RUN_NAME, &line);
         }
-    } else if reg::get(Root::User, RUN, RUN_NAME).is_some() {
-        reg::delete_value(Root::User, RUN, RUN_NAME);
+    } else if reg::get(Root::User, &key, RUN_NAME).is_some() {
+        reg::delete_value(Root::User, &key, RUN_NAME);
     }
 }
 
 pub fn remove_auto_start() {
-    if !sandbox() {
-        reg::delete_value(Root::User, RUN, RUN_NAME);
-    }
+    reg::delete_value(Root::User, &run_key(), RUN_NAME);
 }
 
 #[cfg(test)]

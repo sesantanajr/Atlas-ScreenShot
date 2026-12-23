@@ -2,13 +2,17 @@
 //! forward (or back) never loses a choice.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use windows::Win32::Foundation::{
+    ERROR_ACCESS_DENIED, ERROR_CRC, ERROR_FILE_CORRUPT, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION,
+};
 
 use crate::hotkey::Binding;
 use crate::protection::Protection;
 use crate::reg::{self, Root, Values};
-use crate::{log, paths};
+use crate::{encoding, log, paths};
 
 macro_rules! text_enum {
     ($(#[$m:meta])* $name:ident { $($(#[$vm:meta])* $v:ident = $text:literal $(| $alias:literal)*),+ $(,)? }) => {
@@ -636,24 +640,57 @@ pub struct Loaded {
     pub settings: Settings,
     /// There was no usable file: first run of this person.
     pub first_run: bool,
+    /// Why the file is out of reach for now: another program holds it, or it is in a network that is not there yet.
+    /// These are not the choices of the person, and nobody saves anything until they are known.
+    pub unread: Option<String>,
 }
 
 pub fn load() -> Loaded {
     let path = file_path();
-    match std::fs::read_to_string(&path) {
-        Ok(text) => match Settings::from_json(&text) {
-            Ok(settings) => return Loaded { settings, first_run: false },
+    let aside = path.with_file_name("settings.unreadable.json");
+    let mut unread = None;
+    match read(&path) {
+        Ok(bytes) => match Settings::from_json(&encoding::text(&bytes)) {
+            Ok(settings) => return Loaded { settings, first_run: false, unread },
             Err(e) => {
                 // The next save would replace it: keep a copy so the choices can still be recovered.
-                let copy = path.with_file_name("settings.unreadable.json");
-                let _ = std::fs::copy(&path, copy);
+                let _ = std::fs::copy(&path, &aside);
                 log::write("settings", &format!("settings.json could not be read ({e}); a copy was kept"));
             }
         },
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => log::write("settings", &format!("settings.json could not be opened: {e}")),
+        // A drive or a server that is not there does not have the file either.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && path.ancestors().last().is_some_and(Path::exists) => {}
+        // The permissions or the disk do not let anybody read it, and waiting would change nothing.
+        Err(e) if matches!(code(&e), DENIED | BAD_SECTOR | CORRUPT) && std::fs::rename(&path, &aside).is_ok() => {
+            log::write("settings", &format!("settings.json could not be opened ({e}) and was put aside"));
+        }
+        Err(e) => unread = Some(e.to_string()),
     }
-    Loaded { settings: factory(), first_run: true }
+    Loaded { settings: factory(), first_run: unread.is_none(), unread }
+}
+
+const DENIED: u32 = ERROR_ACCESS_DENIED.0;
+const BAD_SECTOR: u32 = ERROR_CRC.0;
+const CORRUPT: u32 = ERROR_FILE_CORRUPT.0;
+const SHARED: u32 = ERROR_SHARING_VIOLATION.0;
+const LOCKED: u32 = ERROR_LOCK_VIOLATION.0;
+
+fn code(e: &std::io::Error) -> u32 {
+    e.raw_os_error().unwrap_or_default() as u32
+}
+
+/// Tries again, for a second, while another program holds the file: an antivirus or a backup only needs a moment.
+fn read(path: &Path) -> std::io::Result<Vec<u8>> {
+    let mut tries = 20;
+    loop {
+        match std::fs::read(path) {
+            Err(e) if tries > 0 && matches!(code(&e), DENIED | SHARED | LOCKED) => {
+                tries -= 1;
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            r => return r,
+        }
+    }
 }
 
 /// Settings of a new installation: built-in values plus the defaults of the installer.

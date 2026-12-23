@@ -110,13 +110,12 @@ const CLICK: f32 = 5.0;
 
 impl Overlay {
     pub fn new(shared: Shared, id: u64, desk: Rc<Desktop>, purpose: Purpose, mode: Mode) -> Overlay {
-        let (theme, now, last) = {
+        let monitor = desk.monitor_at(desk.pointer);
+        let (theme, now, mk) = {
             let m = shared.get();
             let theme = m.contrast.clone().unwrap_or_else(|| Rc::new(Theme::new(true, m.accent())));
-            (theme, m.now.clone(), m.state.clone())
+            (theme, m.now.clone(), Markup::from_model(&m, desk.monitor(monitor).scale))
         };
-        let monitor = desk.monitor_at(desk.pointer);
-        let mk = Markup::from_settings(&now, &last, desk.monitor(monitor).scale);
         let at = desk.pointer;
         let mut o = Overlay {
             shared,

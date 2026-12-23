@@ -100,6 +100,8 @@ pub struct App {
     /// Settings that are applied, to see what changed.
     applied: RefCell<Settings>,
     unsaved: Cell<bool>,
+    /// The choices of the person are out of reach. Until they are known, nothing is saved over them.
+    unread: Cell<bool>,
 
     hub: RefCell<Option<Window<Hub>>>,
     overlay: RefCell<Option<Window<Overlay>>>,
@@ -144,6 +146,8 @@ const TRAY_CHECKS: [u32; 4] = [700, 1500, 2800, 6000];
 /// What the person chose and what the policies make of it.
 struct Choices {
     first_run: bool,
+    /// Why these are not the choices of the person.
+    unread: Option<String>,
     user: Settings,
     policies: Policies,
     now: Settings,
@@ -151,11 +155,11 @@ struct Choices {
 
 impl Choices {
     fn read() -> Choices {
-        let loaded = settings::load();
+        let settings::Loaded { settings: user, first_run, unread } = settings::load();
         let policies = Policies::read();
-        let user = if loaded.first_run { policies.seed(&loaded.settings) } else { loaded.settings };
+        let user = if first_run || unread.is_some() { policies.seed(&user) } else { user };
         let now = policies.resolve(&user);
-        Choices { first_run: loaded.first_run, user, policies, now }
+        Choices { first_run, unread, user, policies, now }
     }
 }
 
@@ -176,6 +180,7 @@ pub fn run(start: Start) -> i32 {
         start.after_update || (state::load().version != VERSION && updater::left_by_one(&proc::this_exe()));
     let start = Start { after_update, ..start };
     let patience = if after_update { Duration::from_secs(20) } else { Duration::ZERO };
+    let mut tries = 0;
     let mut primary = loop {
         if let Some(p) = Primary::acquire(patience) {
             break p;
@@ -183,9 +188,16 @@ pub fn run(start: Start) -> i32 {
         if let Some(code) = talk_to_the_other(&start, &now) {
             return code;
         }
+        // The other one has just closed, unless what has its name is something else.
+        tries += 1;
+        if tries == 40 {
+            log::write("app", "could not open: another program has something with the name of the open copy");
+            return 1;
+        }
+        std::thread::sleep(Duration::from_millis(50));
     };
     // From here on, only this copy writes them. The one that has just closed, or the setup, may have done it meanwhile.
-    let Choices { first_run, user, policies, now } = Choices::read();
+    let Choices { first_run, unread, user, policies, now } = Choices::read();
     let mut remembered = state::load();
     if guard::starts_in_vain() && updater::rescue(&now, start.background) {
         return 0;
@@ -216,7 +228,11 @@ pub fn run(start: Start) -> i32 {
     let installed = install::kind();
     // Settings without this file were written by a version that did not have it.
     if remembered.version.is_empty() {
-        remembered.version = if first_run { VERSION } else { ONE }.into();
+        remembered.version = if first_run || unread.is_some() { VERSION } else { ONE }.into();
+    }
+    if let Some(e) = &unread {
+        log::write("settings", &format!("settings.json is out of reach for now: {e}"));
+        wait_for_settings(mail.clone());
     }
     let model = Model {
         user,
@@ -240,6 +256,7 @@ pub fn run(start: Start) -> i32 {
         notes,
         started: Instant::now(),
         unsaved: Cell::new(first_run),
+        unread: Cell::new(unread.is_some()),
         hub: RefCell::default(),
         overlay: RefCell::default(),
         overlay_id: Cell::new(0),
@@ -292,6 +309,18 @@ pub fn run(start: Start) -> i32 {
         Some(s) => !s.hand_over(Duration::from_secs(60)) as i32,
         None => 0,
     }
+}
+
+/// Reads the settings again until they can be known: a backup is over, or the network of the company is there.
+fn wait_for_settings(mail: Mailbox) {
+    let body = move || loop {
+        std::thread::sleep(Duration::from_secs(2));
+        let found = Choices::read();
+        if found.unread.is_none() {
+            return mail.post(Note::Settings(Box::new(found.user)));
+        }
+    };
+    let _ = std::thread::Builder::new().name("atlas-settings".into()).stack_size(256 << 10).spawn(body);
 }
 
 /// Another copy is open: it does what was asked for. Nothing when it has just closed and this one can take its place.
@@ -587,6 +616,17 @@ impl App {
             }
             Note::Language(l) => self.shared.set("AppLanguage", |s| s.language = l),
             Note::StartWithWindows(on) => self.shared.set("StartWithWindows", |s| s.start_with_windows = on),
+            Note::Settings(s) => {
+                {
+                    let mut m = self.shared.edit();
+                    m.user = *s;
+                    // It was in the same place.
+                    m.state = state::load();
+                }
+                self.unread.set(false);
+                self.shared.resolve();
+                self.apply();
+            }
             Note::Policy => self.set_timer(timer::POLICY, 500),
             Note::Hotkey(a) => self.pressed(a),
             Note::Key(k) => {
@@ -732,13 +772,7 @@ impl App {
             }
             Cmd::InstallHere => self.install_here(),
             Cmd::ResetAll => {
-                {
-                    let mut m = self.shared.edit();
-                    let previous = m.user.previous_windows_snipping_setting;
-                    m.user = settings::factory();
-                    m.user.previous_windows_snipping_setting = previous;
-                }
-                self.shared.resolve();
+                self.shared.reset();
                 self.apply();
             }
             Cmd::Open(page) => self.open_hub(Some(page)),
@@ -946,7 +980,7 @@ impl App {
     /// Protection required by the company, and the start with Windows.
     fn protect(&self, s: &Settings) {
         let p = s.protection();
-        guard::sync_auto_start(s.start_with_windows || p.auto_start);
+        guard::sync_auto_start(s);
         self.companion.borrow_mut().set(p.watchdog);
         if !sandbox() {
             proc::harden(p.dacl);
@@ -1007,7 +1041,7 @@ impl App {
 
     fn save(&self) {
         self.kill_timer(timer::SAVE);
-        if !self.unsaved.replace(false) {
+        if self.unread.get() || !self.unsaved.replace(false) {
             return;
         }
         let m = self.shared.get();

@@ -31,6 +31,8 @@ pub enum Note {
     /// The setup, or somebody at the command line, chose it.
     Language(Language),
     StartWithWindows(bool),
+    /// The choices of the person, which were out of reach when the program opened.
+    Settings(Box<atlas_core::settings::Settings>),
     /// A policy changed in the registry.
     Policy,
     Hotkey(atlas_core::settings::Action),

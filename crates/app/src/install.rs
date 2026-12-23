@@ -210,7 +210,7 @@ fn start_hidden(exe: &Path, args: &str) {
 fn give_key_back() {
     let mut l = settings::load();
     let (previous, _) = keys::give_print_key(false, l.settings.previous_windows_snipping_setting);
-    if previous != l.settings.previous_windows_snipping_setting && !l.first_run {
+    if previous != l.settings.previous_windows_snipping_setting && !l.first_run && l.unread.is_none() {
         l.settings.previous_windows_snipping_setting = previous;
         let _ = settings::save(&l.settings);
     }

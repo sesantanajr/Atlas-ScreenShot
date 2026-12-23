@@ -8,10 +8,12 @@ Fixes and finishing touches, after the first day of 2.0.0. It arrives by itself,
 ### Fixed
 - **Blur and pixelate did nothing on the screen.** They only showed up in the file that was copied or saved. Now they appear while you drag, in the capture and in the editor.
 - **An update could leave Atlas closed for up to two minutes.** The setup made Windows look for the programs that use its files in an old and slow way. In the tests of this version, Atlas is open again 3 to 6 seconds after the installation begins, coming from 1.2.6, 1.2.7 and 2.0.0.
-- One key threw away everything that was drawn in a capture. Now `Esc` and the close button ask for it one more time.
+- One key or one click threw away everything that was drawn in a capture. Now the first one only warns, and the second one gives it up.
+- Preferences went back to the default when their file could not be read as the program opened: a backup was holding it, it was in a network that came after the person, or a script had written it in another encoding.
 - The spotlight also darkened the arrows and texts that were already there.
 - In the editor, a crop that was undone could not be redone.
 - Opening, closing or capturing could be ignored while Atlas was opening or being updated.
+- When a new version did not open and the previous one came back, the Updates page did not say so.
 - Whoever got Atlas 2 as their first version could be welcomed as somebody who came from version 1.
 - Screen readers did not say the short messages, such as the ones after a capture.
 
@@ -22,7 +24,7 @@ Fixes and finishing touches, after the first day of 2.0.0. It arrives by itself,
 - **Each tool has its own color and size**, which are kept for the next captures. The highlighter starts yellow and the redaction bar starts black.
 - Blur and pixelate have their own strength, in the bar or with the mouse wheel.
 - Tools that need a drag say so, until the first time they are used.
-- `--language` and `--start-with-windows` change these two preferences without opening anything.
+- `--language` and `--start-with-windows` change these two preferences without opening anything, and `--help` answers in the language of the person.
 
 ### For administrators
 - Same files, options, policies and folders. In Intune, only the package and the version of the detection rule change.

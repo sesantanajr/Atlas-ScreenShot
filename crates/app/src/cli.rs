@@ -8,6 +8,7 @@ use atlas_core::settings::{self, Language, Mode};
 use atlas_core::state;
 
 use crate::model::VERSION;
+use crate::strings::{self, T, t};
 use crate::{guard, install, instance, keys, proc, updater};
 
 /// How the application should open.
@@ -154,7 +155,8 @@ pub fn run(args: &[String]) -> Result<Start, i32> {
             0
         }
         Order::Help => {
-            println!("{HELP}");
+            speak();
+            println!("Atlas ScreenShot\n\n  {}", t(T::Help));
             0
         }
         Order::Status => {
@@ -187,6 +189,11 @@ pub fn run(args: &[String]) -> Result<Start, i32> {
     })
 }
 
+/// The answers are in the language of the person.
+fn speak() {
+    strings::set_language(guard::settings_in_force().language);
+}
+
 /// Changes these preferences of the person and opens nothing. The last page of the setup uses it.
 fn choose(c: Option<Choices>) -> i32 {
     let Some(c) = c else {
@@ -196,7 +203,8 @@ fn choose(c: Option<Choices>) -> i32 {
     let policies = Policies::read();
     let locked = |chosen: bool, name: &str| chosen && policies.locks(name);
     if locked(c.language.is_some(), "AppLanguage") || locked(c.start_with_windows.is_some(), "StartWithWindows") {
-        eprintln!("{}", crate::strings::t(crate::strings::T::Managed));
+        speak();
+        eprintln!("{}", t(T::Managed));
         return 1;
     }
     // The open copy keeps the settings in memory: it is the one that changes them.
@@ -209,10 +217,19 @@ fn choose(c: Option<Choices>) -> i32 {
         return 0;
     }
     let loaded = settings::load();
+    if loaded.unread.is_some() {
+        speak();
+        eprintln!("{}", t(T::SettingsHeld));
+        return 1;
+    }
     let before = if loaded.first_run { policies.seed(&loaded.settings) } else { loaded.settings };
     let mut s = before.clone();
     s.language = c.language.unwrap_or(s.language);
     s.start_with_windows = c.start_with_windows.unwrap_or(s.start_with_windows);
+    // Nobody may open the program before the next sign-in.
+    if c.start_with_windows.is_some() {
+        guard::sync_auto_start(&policies.resolve(&s));
+    }
     // What was chosen in the setup is also the default of the computer. Without a file, the person gets the first run.
     if s == before {
         return 0;
@@ -244,24 +261,6 @@ fn attach_console() {
         }
     }
 }
-
-const HELP: &str = "\
-Atlas ScreenShot
-
-  --capture [Region|Window|Monitor|FullScreen|Freeform|Circular]
-                          captura agora (sem o modo, usa o das preferências)
-  --background            abre só o ícone ao lado do relógio
-  --quit                  fecha a cópia aberta
-  --update [--silent]     procura e instala uma versão nova
-  --install [--silent] [--desktop]
-                          instala só para você, sem administrador
-  --uninstall             remove a instalação feita com --install
-  --language [pt-BR|es-ES|en-US|Auto]
-                          troca o idioma, sem abrir nada
-  --start-with-windows [on|off]
-                          abrir ou não junto com o Windows, sem abrir nada
-  --status                diagnóstico em JSON
-  --version               número da versão";
 
 /// `--status`: inventory for Intune and support. Field names and order are the ones of 1.x; new ones go at the end.
 pub fn status() -> String {

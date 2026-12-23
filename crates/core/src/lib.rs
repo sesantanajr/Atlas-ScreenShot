@@ -1,6 +1,7 @@
 //! Settings, policies, update rules and other logic of Atlas ScreenShot that has no interface.
 
 pub mod crypto;
+pub mod encoding;
 pub mod hotkey;
 pub mod http;
 pub mod log;

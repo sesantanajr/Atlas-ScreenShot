@@ -9,10 +9,10 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
 use atlas_core::settings::Settings;
-use atlas_core::state::State;
 use atlas_ui::edit::{Move, TextEdit};
 use atlas_ui::*;
 
+use crate::model::Model;
 use crate::strings::T;
 use crate::style::Style;
 
@@ -354,14 +354,14 @@ impl Markup {
     }
 
     /// Starts with the tool and the style that were used last time.
-    pub fn from_settings(s: &Settings, last: &State, unit: f32) -> Markup {
-        let style = Style::new(s, &last.marks);
+    pub fn from_model(m: &Model, unit: f32) -> Markup {
+        let style = m.style();
         Markup {
-            tool: Tool::from_name(&last.last_tool).unwrap_or(Tool::Select),
+            tool: Tool::from_name(&m.state.last_tool).unwrap_or(Tool::Select),
             style,
             shared: style,
-            first_step: s.default_step_start_number.max(1) as u32,
-            ..Markup::new(Look::of(s, unit))
+            first_step: m.now.default_step_start_number.max(1) as u32,
+            ..Markup::new(Look::of(&m.now, unit))
         }
     }
 

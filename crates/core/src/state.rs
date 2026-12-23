@@ -37,6 +37,13 @@ pub struct Marks {
     pub text_filled: bool,
 }
 
+impl Marks {
+    /// Every tool begins again with the thickness of the preferences.
+    pub fn forget_sizes(&mut self) {
+        (self.marker_size, self.text_size, self.number_size) = (None, None, None);
+    }
+}
+
 fn path() -> std::path::PathBuf {
     crate::paths::data_dir().join("state.json")
 }

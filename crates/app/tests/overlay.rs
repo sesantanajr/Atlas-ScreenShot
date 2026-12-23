@@ -335,6 +335,75 @@ fn a_look_that_the_company_decided_is_not_remembered() {
     assert_eq!(b.shared.get().user.stroke_color, "#EF4444");
 }
 
+/// Sizes of the tools in the next capture: arrow, highlighter, text and number.
+fn next_sizes(g: &Rc<Gfx>, shared: &Shared) -> [f32; 4] {
+    let next = layer(g, shared, Purpose::Capture, Mode::Region);
+    let style = next.view.markup.borrow().style;
+    [Tool::Arrow, Tool::Marker, Tool::Text, Tool::Step].map(|t| style.size(t))
+}
+
+/// A capture where somebody changes these and then gives up.
+fn try_out(g: &Rc<Gfx>, shared: &Shared, tool: Tool, edits: &[Edit]) {
+    let mut s = layer(g, shared, Purpose::Capture, Mode::Region);
+    s.drag(px(300.0, 100.0), px(779.0, 339.0), Mods::NONE);
+    s.send(Msg::Edit(Edit::Tool(tool)));
+    edits.iter().for_each(|e| s.send(Msg::Edit(*e)));
+    s.key(vk::ESCAPE, Mods::NONE);
+    assert!(s.closed);
+}
+
+/// The preference says how thick everything begins. A capture only changes the tool that is being used.
+#[test]
+fn a_thickness_chosen_in_the_preferences_is_for_every_tool() {
+    let g = software();
+    let shared = model(|_| ());
+    try_out(&g, &shared, Tool::Text, &[Edit::Width(8.0)]);
+    assert_eq!(next_sizes(&g, &shared), [3.0, 3.0, 8.0, 3.0]);
+    shared.set("DefaultStrokeThickness", |s| s.stroke_thickness = 5.0);
+    assert_eq!(next_sizes(&g, &shared), [5.0; 4]);
+    try_out(&g, &shared, Tool::Arrow, &[Edit::Width(7.0)]);
+    assert_eq!(next_sizes(&g, &shared), [7.0, 5.0, 5.0, 5.0], "a thicker arrow does not make the texts bigger");
+}
+
+#[test]
+fn a_thickness_that_the_company_decided_is_the_one_of_every_capture() {
+    let g = software();
+    let policy = [("DefaultStrokeThickness", atlas_core::reg::Value::Int(4))];
+    let shared = model(|m| {
+        m.policies = atlas_core::policy::Policies::new(policy.into_iter().collect(), Default::default());
+    });
+    for (tool, size) in [(Tool::Text, 8.0), (Tool::Arrow, 7.0), (Tool::Step, 2.0)] {
+        try_out(&g, &shared, tool, &[Edit::Width(size)]);
+        assert_eq!(next_sizes(&g, &shared), [4.0; 4], "after {tool:?}");
+    }
+}
+
+/// Also what is not in the preferences, such as the color of the highlighter.
+#[test]
+fn after_restoring_everything_a_capture_starts_like_the_first_one() {
+    let g = software();
+    // The language is of the whole process, and the other tests are reading it.
+    let policy = [("AppLanguage", atlas_core::reg::Value::Str("pt-BR".into()))];
+    let shared = model(|m| {
+        m.policies = atlas_core::policy::Policies::new(policy.into_iter().collect(), Default::default());
+    });
+    let start = || {
+        let s = layer(&g, &shared, Purpose::Capture, Mode::Region);
+        let m = s.view.markup.borrow();
+        (m.tool, m.style)
+    };
+    let first = start();
+    let green = Color::rgb(0x22C55E);
+    try_out(&g, &shared, Tool::Marker, &[Edit::Color(green), Edit::Width(6.0)]);
+    try_out(&g, &shared, Tool::Arrow, &[Edit::Color(green), Edit::Fill(true)]);
+    assert_ne!(start(), first);
+    shared.edit().user.previous_windows_snipping_setting = Some(-1);
+    shared.reset();
+    assert_eq!(start(), first);
+    let kept = shared.get().user.previous_windows_snipping_setting;
+    assert_eq!(kept, Some(-1), "what Windows had before Atlas is not a preference");
+}
+
 /// A button with a mosaic does not say that one has to drag. Whoever already did it does not need the hint.
 #[test]
 fn what_hides_or_highlights_says_how_until_it_is_used() {

@@ -6,6 +6,7 @@ mod real;
 use std::time::{Duration, Instant};
 
 use atlas_app::instance;
+use atlas_core::reg;
 use real::*;
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -513,9 +514,19 @@ fn the_command_line_changes_what_the_setup_asks() {
     assert!(instance::ask_to_quit());
     assert_eq!(app.ends(SOON), Some(0));
 
+    // In the sandbox, the list of what Windows starts is a key of the tests.
+    let list = format!("Software\\AtlasScreenShotTests\\{}\\Run", instance::sandbox_name());
+    let entry = || reg::get_text(reg::Root::User, &list, "AtlasScreenShot").unwrap_or_default();
     let start = |on: &str| lab.start(&exe(), &format!("--start-with-windows {on}")).ends(SOON);
     assert_eq!(start("off"), Some(0));
     assert_eq!((saved("StartWithWindows"), saved("Language")), (Some(false.into()), Some("en-US".into())));
+    assert_eq!(entry(), "");
+    for _ in 0..2 {
+        // Nobody opens the program before the next sign-in, and it has to be there.
+        assert_eq!(start("on"), Some(0));
+        assert!(entry().ends_with("AtlasScreenShot.exe\" --background --at-logon"), "{:?}", entry());
+        reg::delete_value(reg::Root::User, &list, "AtlasScreenShot");
+    }
 
     // Nobody has used it yet, and what the setup says is already the default: this person still gets the first run.
     std::fs::remove_file(&settings).unwrap();
@@ -527,6 +538,98 @@ fn the_command_line_changes_what_the_setup_asks() {
     assert_eq!(saved("Language"), Some("es-ES".into()));
     let state = std::fs::read_to_string(lab.folder.join("state.json")).unwrap();
     assert!(state.contains(atlas_app::model::VERSION), "{state}");
+}
+
+/// The PowerShell of Windows writes in UTF-16 or in the encoding of the computer, and so do old editors.
+#[test]
+fn settings_written_by_other_programs_are_understood() {
+    let _only = alone();
+    let lab = Lab::new("escrita");
+    let text = r#"{"JpegQuality":71,"SaveFolder":"C:\\João"}"#;
+    let utf16 = "\u{feff}".encode_utf16().chain(text.encode_utf16()).flat_map(u16::to_le_bytes).collect();
+    let latin: Vec<u8> = text.chars().map(|c| c as u32 as u8).collect();
+    for (name, bytes) in [("UTF-16", utf16), ("the encoding of the computer", latin)] {
+        std::fs::write(lab.folder.join("settings.json"), bytes).unwrap();
+        assert_eq!(lab.start(&exe(), "--language es-ES").ends(SOON), Some(0));
+        assert_eq!(saved(&lab, "Language"), Some("es-ES".into()));
+        assert_eq!(saved(&lab, "JpegQuality"), Some(71.into()), "{name}");
+    }
+}
+
+/// A backup can hold the file, for a moment or for a long time, and in a company it can be in a network that comes after
+/// the person. What was chosen is still there.
+#[test]
+fn settings_that_cannot_be_read_now_are_not_lost() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let _only = alone();
+    let lab = Lab::new("presa");
+    let file = lab.folder.join("settings.json");
+    std::fs::write(&file, r#"{"JpegQuality":71,"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#).unwrap();
+    let hold = || std::fs::OpenOptions::new().read(true).share_mode(0).open(&file).unwrap();
+    let choices = || Some((saved(&lab, "JpegQuality")?, saved(&lab, "Language")?));
+    let written = || std::fs::metadata(&file).unwrap().modified().unwrap();
+
+    let held = hold();
+    let change = lab.start(&exe(), "--language es-ES");
+    std::thread::sleep(Duration::from_millis(400));
+    drop(held);
+    assert_eq!(change.ends(SOON), Some(0), "a moment is not a problem");
+    assert_eq!(choices(), Some((71.into(), "es-ES".into())));
+
+    let (held, before) = (hold(), written());
+    assert_eq!(lab.start(&exe(), "--language en-US").ends(SOON), Some(1));
+    let app = lab.start(&exe(), "--background");
+    // It listens after it has looked for them. What it does not understand changes nothing.
+    wait("the program to be ready", || instance::send("ANYBODY").then_some(()));
+    std::thread::sleep(Duration::from_millis(500));
+    drop(held);
+    wait("the program to read them", || (written() != before).then_some(()));
+    assert_eq!(choices(), Some((71.into(), "es-ES".into())));
+    assert!(instance::send("LANGUAGE:en-US"));
+    wait("the change to be saved", || (choices()? == (71.into(), "en-US".into())).then_some(()));
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
+}
+
+/// Waiting for a file that will never open would leave the program without memory. It stays aside, for whoever can.
+#[test]
+fn settings_that_nobody_can_read_are_put_aside() {
+    let _only = alone();
+    let lab = Lab::new("aparte");
+    // Windows answers the same as for a file of somebody else: access denied.
+    std::fs::create_dir(lab.folder.join("settings.json")).unwrap();
+    assert_eq!(lab.start(&exe(), "--language es-ES").ends(SOON), Some(0));
+    assert_eq!(saved(&lab, "Language"), Some("es-ES".into()));
+    assert!(lab.folder.join("settings.unreadable.json").is_dir());
+}
+
+/// Another program can have something with the same name. This one does not stay there for ever, using the processor.
+#[test]
+fn a_name_that_belongs_to_something_else_does_not_hold_the_program() {
+    let _only = alone();
+    let lab = Lab::new("nome");
+    let name = format!("Local\\AtlasScreenShotSandbox-{}_Primary_{}", instance::sandbox_name(), instance::user_sid());
+    let _taken = instance::Signal::create(&name).unwrap();
+    assert_eq!(lab.start(&exe(), "").ends(SOON), Some(1));
+    let log = std::fs::read_to_string(lab.folder.join("Local/Logs/atlas.log")).unwrap_or_default();
+    assert!(log.contains("could not open"), "{log}");
+}
+
+/// Also in a console, it speaks the language that the person chose.
+#[test]
+fn the_help_is_in_the_language_of_the_person() {
+    let _only = alone();
+    let lab = Lab::new("ajuda");
+    for (language, words) in
+        [("pt-BR", "fecha a cópia aberta"), ("es-ES", "cierra la copia abierta"), ("en-US", "closes the open copy")]
+    {
+        std::fs::write(lab.folder.join("settings.json"), format!(r#"{{"Language":"{language}"}}"#)).unwrap();
+        let out = std::process::Command::new(exe()).arg("--help").output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(text.contains(words), "{language}: {text}");
+        // Only the explanations change.
+        assert!(text.contains("--start-with-windows [on|off]"), "{language}: {text}");
+    }
 }
 
 /// The setup opens the program beside the clock. The window comes with the last page of the setup, or days later.

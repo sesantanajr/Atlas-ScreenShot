@@ -210,20 +210,36 @@ impl Shared {
             if m.policies.locks(name) {
                 return;
             }
+            let before = m.user.stroke_thickness;
             f(&mut m.user);
+            // It is for every tool. What a capture changed in one of them is written after this.
+            if m.user.stroke_thickness != before {
+                m.state.marks.forget_sizes();
+            }
         }
         self.resolve();
         self.send(Cmd::Apply);
+    }
+
+    /// As in a new installation. What Windows had before Atlas is not a preference.
+    pub fn reset(&self) {
+        {
+            let mut m = self.0.borrow_mut();
+            let previous = m.user.previous_windows_snipping_setting;
+            m.user = atlas_core::settings::factory();
+            m.user.previous_windows_snipping_setting = previous;
+            // The tools of the capture also begin as they came.
+            m.state.marks = Default::default();
+            m.state.last_tool.clear();
+        }
+        self.resolve();
     }
 
     /// The next capture starts with the tool and the style of this one. What is a preference changes there, unless a policy
     /// decides it.
     pub fn remember(&self, m: &mut Markup) {
         let (tool, was) = (format!("{:?}", m.tool), std::mem::replace(&mut m.shared, m.style));
-        let others = {
-            let x = self.get();
-            Style::new(&x.now, &x.state.marks)
-        };
+        let others = self.get().style();
         let now = m.style.changed(was, others);
         if now == others && self.get().state.last_tool == tool {
             return;
@@ -253,6 +269,15 @@ impl Shared {
 }
 
 impl Model {
+    /// How the marks of the next capture begin. A thickness that the company decided is the one of every tool.
+    pub fn style(&self) -> Style {
+        let mut last = self.state.marks.clone();
+        if self.policies.locks("DefaultStrokeThickness") {
+            last.forget_sizes();
+        }
+        Style::new(&self.now, &last)
+    }
+
     pub fn dark(&self) -> bool {
         match self.now.theme_mode {
             ThemeMode::Dark => true,

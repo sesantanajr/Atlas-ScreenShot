@@ -104,11 +104,10 @@ pub struct Editor {
 
 impl Editor {
     pub fn new(shared: Shared, id: u64, doc: Document, framed: bool) -> Editor {
-        let (now, last) = {
+        let (now, mut mk) = {
             let m = shared.get();
-            (m.now.clone(), m.state.clone())
+            (m.now.clone(), Markup::from_model(&m, doc.unit))
         };
-        let mut mk = Markup::from_settings(&now, &last, doc.unit);
         mk.load(doc.items.clone());
         let base = Finish::from(&now, true).frame.unwrap();
         let on = framed || now.beauty_frame_by_default || now.default_studio_backdrop != Backdrop::None;
