@@ -338,6 +338,21 @@ pub fn pointer_monitor() -> (RECT, f32) {
     list.iter().find(|m| holds(&m.area, p)).or(list.first()).map_or((RECT::default(), 1.0), |m| (m.area, m.scale))
 }
 
+/// Place in the lower right corner of the monitor with the pointer for a window of this size (in DIP).
+pub fn corner_of_screen(s: Size) -> RECT {
+    let p = window::cursor_pos();
+    let (area, k) = (window::work_area_at(p), window::scale_at(p));
+    let (w, h) = ((s.w * k).round() as i32, (s.h * k).round() as i32);
+    RECT { left: area.right - w, top: area.bottom - h, right: area.right, bottom: area.bottom }
+}
+
+pub fn move_to_corner(h: HWND, s: Size) {
+    let r = corner_of_screen(s);
+    unsafe {
+        let _ = SetWindowPos(h, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
 /// True when the window in front belongs to another program and covers a whole monitor: a game, a film or slides.
 pub fn full_screen_app() -> bool {
     unsafe {

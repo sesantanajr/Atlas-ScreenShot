@@ -375,6 +375,7 @@ strings! {
     OpenEditor: "Abrir no editor", "Abrir en el editor", "Open in the editor";
     ReadText: "Copiar texto (OCR)", "Copiar texto (OCR)", "Copy text (OCR)";
     ReadCode: "Ler QR Code ou código de barras", "Leer código QR o de barras", "Read QR code or barcode";
+    ReadCodeShort: "Ler QR Code", "Leer código QR", "Read QR code";
     KeyC: "C copia a cor", "C copia el color", "C copies the color";
 
     // Editor

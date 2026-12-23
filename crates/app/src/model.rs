@@ -76,12 +76,16 @@ pub struct Taken {
     pub framed: bool,
 }
 
+/// Instead of the number of a window: the answer goes to the card in the corner of the screen.
+pub const BY_CARD: u64 = u64::MAX;
+
 /// Work with pictures that a window hands over to the application.
 #[derive(Clone, Debug)]
 pub enum Ask {
     /// The overlay is gone. Nothing means that the person gave up.
     Captured(Option<Box<Taken>>),
-    /// Reads the text (or the codes) of a picture and answers to the window: 0 is the overlay, the others are editors.
+    /// Reads the text (or the codes) of a picture and answers to the window: 0 is the overlay, the others are editors, or
+    /// [`BY_CARD`].
     Read { codes: bool, doc: Document, window: u64 },
     /// A picture edited in window `window` is ready to be copied, saved or pinned.
     Edited { window: u64, act: Act, px: Pixels, path: Option<PathBuf> },

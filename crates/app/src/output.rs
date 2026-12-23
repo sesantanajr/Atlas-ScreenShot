@@ -330,6 +330,13 @@ pub fn post_close(h: HWND) {
     }
 }
 
+/// Sends a timer event to a window as soon as it is idle: how a modal dialog delivers its answer.
+pub fn ring(h: HWND, timer: u32) {
+    unsafe {
+        SetTimer(Some(h), timer as usize, 1, None);
+    }
+}
+
 // ---- Shell --------------------------------------------------------------------------------------------------------
 
 /// Opens a web page in the browser. Anything that is not http(s) is refused.

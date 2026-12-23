@@ -186,7 +186,7 @@ impl View for Hub {
             .child(main);
         let mut layers = stack().fill().child(root);
         if let Some((s, ok)) = &self.notice {
-            layers = layers.child(notice(&th, s, *ok));
+            layers = layers.child(toast(&th, s, *ok).place(0.5, 1.0).offset(116.0, -22.0));
         }
         if self.confirm_reset {
             layers = layers.child(dialog(&th, t(T::ResetConfirm), t(T::ResetConfirmText), vec![
@@ -257,32 +257,13 @@ impl View for Hub {
 
 /// Top strip with the window buttons. Dragging it moves the window.
 fn caption(th: &Theme, info: &Info) -> Node<Msg> {
-    let b = |ic: Icon, tip: T, msg: Msg, close: bool| {
-        let (hover, press, over) = if close {
-            (Color::rgb(0xC42B1C), Color::rgb(0xB3261A), Color::WHITE)
-        } else {
-            (th.text.with_alpha(0.08), th.text.with_alpha(0.05), th.text)
-        };
-        row()
-            .size(46.0, 34.0)
-            .main(Main::Center)
-            .bg_states(hover, press)
-            .child(icon(ic, 14.0, th.text2).hover_color(over))
-            .on_click(msg)
-            .no_focus()
-            .label(t(tip))
-            .role(Role::Button)
-    };
-    let max = if info.maximized { (Icon::Copy, T::Restore) } else { (Icon::Square, T::Maximize) };
     row()
         .fill_w()
         .h(44.0)
         .caption()
         .cross(Cross::Start)
         .child(spacer())
-        .child(b(Icon::Minus, T::Minimize, Msg::Minimize, false))
-        .child(b(max.0, max.1, Msg::Maximize, false).key("window-maximize"))
-        .child(b(Icon::X, T::Close, Msg::Close, true))
+        .child(window_buttons(th, info.maximized, [Msg::Minimize, Msg::Maximize, Msg::Close]))
 }
 
 fn sidebar(cx: &Cx, page: Page) -> Node<Msg> {
@@ -405,22 +386,4 @@ fn update_pill(cx: &Cx) -> Option<Node<Msg>> {
             .on_click(Msg::Go(Page::Updates))
             .role(Role::Button),
     )
-}
-
-fn notice(th: &Theme, s: &str, ok: bool) -> Node<Msg> {
-    let (ic, c) = if ok { (Icon::CircleCheck, th.success) } else { (Icon::CircleAlert, th.danger) };
-    row()
-        .key("notice")
-        .pad_xy(16.0, 11.0)
-        .gap(10.0)
-        .max_w(520.0)
-        .bg(th.raised)
-        .border(1.0, th.line_strong)
-        .radius(12.0)
-        .shadow(th.shadow_big)
-        .enter(14.0)
-        .child(icon(ic, 17.0, c))
-        .child(text(s, 13.5, th.text).weight(550))
-        .place(0.5, 1.0)
-        .offset(116.0, -22.0)
 }

@@ -17,6 +17,8 @@ pub struct Stage<V: View> {
     pub ui: Ui<V::Msg>,
     pub clip: MemoryClipboard,
     pub closed: bool,
+    /// What is behind the view: transparent windows need something to be seen.
+    pub clear: Color,
     canvas: Canvas,
     size: Size,
     scale: f32,
@@ -29,7 +31,7 @@ impl<V: View> Stage<V> {
         let ui = Ui::new(gfx, view.theme());
         let canvas = Canvas::new(gfx).expect("canvas");
         let mut s =
-            Stage { view, ui, clip: MemoryClipboard::default(), closed: false, canvas, size, scale, now: 1.0, dirty: true };
+            Stage { view, ui, clip: MemoryClipboard::default(), closed: false, clear: Color::TRANSPARENT, canvas, size, scale, now: 1.0, dirty: true };
         s.event(Event::Shown);
         s
     }
@@ -54,8 +56,8 @@ impl<V: View> Stage<V> {
             self.ui.set_root(root);
         }
         let (w, h) = ((self.size.w * self.scale).round() as u32, (self.size.h * self.scale).round() as u32);
-        let (ui, size, now) = (&mut self.ui, self.size, self.now);
-        self.canvas.render(w, h, self.scale, Color::TRANSPARENT, |p| ui.paint(p, size, now)).expect("render")
+        let (ui, size, now, clear) = (&mut self.ui, self.size, self.now, self.clear);
+        self.canvas.render(w, h, self.scale, clear, |p| ui.paint(p, size, now)).expect("render")
     }
 
     /// Lets every animation finish and returns the final picture.

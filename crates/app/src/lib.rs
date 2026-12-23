@@ -2,11 +2,15 @@
 
 pub mod assets;
 pub mod brand;
+pub mod card;
+pub mod countdown;
+pub mod editor;
 pub mod hub;
 pub mod markup;
 pub mod model;
 pub mod output;
 pub mod overlay;
+pub mod pin;
 pub mod reader;
 pub mod render;
 pub mod screen;

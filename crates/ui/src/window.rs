@@ -1146,6 +1146,33 @@ impl Clipboard for SystemClipboard {
     }
 }
 
+/// Moves the window with the pointer until the button is released, like a title bar does.
+pub fn drag_window(h: HWND) {
+    unsafe {
+        let _ = ReleaseCapture();
+        SendMessageW(h, WM_NCLBUTTONDOWN, Some(WPARAM(HTCAPTION as usize)), Some(LPARAM(0)));
+    }
+}
+
+/// Changes the size (in DIP) around the center of the window.
+pub fn resize_around_center(h: HWND, s: Size) {
+    unsafe {
+        let mut r = RECT::default();
+        let _ = GetWindowRect(h, &mut r);
+        let k = GetDpiForWindow(h).max(96) as f32 / 96.0;
+        let (w, t) = ((s.w * k).round() as i32, (s.h * k).round() as i32);
+        let (x, y) = ((r.left + r.right - w) / 2, (r.top + r.bottom - t) / 2);
+        let _ = SetWindowPos(h, None, x, y, w, t, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+pub fn set_topmost(h: HWND, on: bool) {
+    unsafe {
+        let after = if on { HWND_TOPMOST } else { HWND_NOTOPMOST };
+        let _ = SetWindowPos(h, Some(after), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+}
+
 pub fn minimize(h: HWND) {
     unsafe {
         let _ = ShowWindow(h, SW_MINIMIZE);

@@ -153,8 +153,7 @@ pub fn style<M: Message>(th: &Theme, m: &Markup, wrap: impl Fn(Edit) -> M + Clon
         r = r.child(separator(th)).child(chip(th, name, on, wrap(Edit::Fill(!on))));
     }
     if x == Tool::Step {
-        let n = m.items.iter().filter_map(|i| if let crate::markup::Shape::Step(_, n) = i.shape { Some(n) } else { None }).min();
-        let n = n.unwrap_or(m.first_step);
+        let n = first_step(m);
         r = r
             .child(separator(th))
             .child(text(t(T::StartAt), 12.5, th.text2).one_line())
@@ -196,6 +195,78 @@ pub fn object_bar<M: Message>(th: &Theme, object: Rect, area: Rect, avoid: Rect,
         .offset(r.x, r.y)
         .key("object")
         .enter(4.0)
+}
+
+/// Same options of [`style`], stacked for a side panel.
+pub fn style_panel<M: Message>(th: &Theme, m: &Markup, wrap: impl Fn(Edit) -> M + Clone + 'static) -> Node<M> {
+    let x = m.context();
+    let mut c = col().fill_w().gap(12.0);
+    if x.has_color() {
+        let now = m.current_color();
+        c = c.child(col().fill_w().grid(30.0).gap(6.0).children(STROKES.iter().chain(&["#111318"]).map(|v| {
+            let v = Color::parse_hex(v).unwrap();
+            swatch(th, v, v.to_hex() == now.to_hex(), &tf(T::ColorName, &[("c", &v.to_hex())]), wrap(Edit::Color(v)))
+                .size(30.0, 30.0)
+                .no_focus()
+        })));
+    }
+    if x.has_width() {
+        let w = m.current_width();
+        let wrap = wrap.clone();
+        c = c.child(labelled(th, t(T::Thickness), &format!("{w:.0}"), slider(th, (w, 1.0, 18.0, 0.5), move |v| wrap(Edit::Width(v)))));
+    }
+    if x.has_fill() {
+        let on = m.current_fill();
+        let name = t(if x == Tool::Text { T::FillText } else { T::Fill });
+        c = c.child(option(th, name, on, wrap(Edit::Fill(!on))));
+    }
+    if x == Tool::Step {
+        let n = first_step(m);
+        c = c.child(
+            row()
+                .fill_w()
+                .child(text(t(T::StartAt), 13.0, th.text2).one_line().fill_w())
+                .child(tool(th, Icon::Minus, "−1", false, wrap(Edit::FirstStep(n.saturating_sub(1).max(1)))).size(28.0, 28.0))
+                .child(text(n.to_string(), 13.5, th.text).weight(650).align(Align::Center).w(30.0))
+                .child(tool(th, Icon::Plus, "+1", false, wrap(Edit::FirstStep(n + 1))).size(28.0, 28.0)),
+        );
+    }
+    c
+}
+
+fn first_step(m: &Markup) -> u32 {
+    let drawn = m.items.iter().filter_map(|i| if let crate::markup::Shape::Step(_, n) = i.shape { Some(n) } else { None });
+    drawn.min().unwrap_or(m.first_step)
+}
+
+/// Slider with its name and value above.
+pub fn labelled<M: Message>(th: &Theme, name: &str, value: &str, slider: Node<M>) -> Node<M> {
+    col()
+        .fill_w()
+        .gap(5.0)
+        .child(
+            row()
+                .fill_w()
+                .child(text(name, 13.0, th.text2).one_line().fill_w())
+                .child(text(value, 12.5, th.text3).weight(550).one_line()),
+        )
+        .child(slider.fill_w().label(name).no_focus())
+}
+
+/// Line with a name and a switch.
+pub fn option<M: Message>(th: &Theme, name: &str, on: bool, msg: M) -> Node<M> {
+    row()
+        .fill_w()
+        .h(32.0)
+        .pad_xy(8.0, 0.0)
+        .radius(8.0)
+        .bg_states(th.text.with_alpha(0.04), th.text.with_alpha(0.08))
+        .child(text(name, 13.0, th.text2).one_line().fill_w().hover_color(th.text))
+        .child(Node::new(Kind::Toggle { on, look: toggle_look(th) }))
+        .on_click(msg)
+        .no_focus()
+        .role(Role::Toggle)
+        .label(name)
 }
 
 /// Small on/off button with a word.
