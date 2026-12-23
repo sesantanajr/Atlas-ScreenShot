@@ -1,0 +1,243 @@
+//! When to look for a new version and when to install it: never while the person is using the application.
+
+use atlas_core::settings::UpdateMode;
+use atlas_core::time;
+use atlas_core::update::{self, Release};
+
+use super::*;
+use crate::updater::{Step, Swap};
+
+#[derive(Default)]
+pub struct Updates {
+    /// Newer version found in the last check.
+    release: Option<Release>,
+    /// A check or an installation is running.
+    busy: bool,
+    /// The person asked for what is running, and wants to see how it ends.
+    asked: bool,
+    /// This copy can only be updated with the permission of an administrator.
+    needs_admin: bool,
+    /// The new version is in place and waits for a quiet moment to open.
+    ready: Option<Swap>,
+    /// The application is closing to give way to this version.
+    pub(super) swap: Option<Swap>,
+}
+
+const HALF_HOUR: u32 = 30 * 60 * 1000;
+const RETRY: u32 = 30_000;
+/// Somebody who has just captured something may capture again.
+const QUIET: Duration = Duration::from_secs(60);
+
+impl App {
+    /// First seconds after the start and then every half hour.
+    pub(super) fn update_time(self: &Rc<Self>) {
+        self.set_timer(timer::UPDATE, HALF_HOUR);
+        let s = self.shared.get().user.clone();
+        let now = self.now();
+        let merged = Settings { last_update_check_utc: s.last_update_check_utc, ..now };
+        if updater::is_off(&merged) || self.updates.borrow().busy {
+            return;
+        }
+        if update::check_is_due(&merged, time::utc_now()) {
+            self.check_updates(false);
+        } else if merged.auto_update_mode == UpdateMode::Auto && self.updates.borrow().release.is_some() {
+            self.install_update(false);
+        }
+    }
+
+    pub(super) fn check_updates(self: &Rc<Self>, asked: bool) {
+        {
+            let mut u = self.updates.borrow_mut();
+            u.asked |= asked;
+            if std::mem::replace(&mut u.busy, true) {
+                return;
+            }
+        }
+        if asked {
+            self.show_update(UpdateStatus::Checking);
+        }
+        let s = self.now();
+        jobs::update(&self.mail, move |_| updater::check_step(&s));
+    }
+
+    /// Installs the version that was found. Without being asked, only when nobody would notice.
+    pub(super) fn install_update(self: &Rc<Self>, asked: bool) {
+        let Some(release) = self.updates.borrow().release.clone() else {
+            return if asked { self.check_updates(true) } else { () };
+        };
+        let (s, kind, broken) = {
+            let m = self.shared.get();
+            (m.user.clone(), m.installed, m.state.broken_version.clone())
+        };
+        if !asked {
+            let tired = !update::attempt_is_due(&s, &release.version, time::utc_now()) || broken == release.version;
+            if tired || self.updates.borrow().needs_admin {
+                return;
+            }
+            if !self.is_quiet() {
+                return self.set_timer(timer::IDLE, RETRY);
+            }
+        }
+        self.kill_timer(timer::IDLE);
+        {
+            let mut u = self.updates.borrow_mut();
+            u.asked |= asked;
+            if std::mem::replace(&mut u.busy, true) {
+                return;
+            }
+        }
+        {
+            let mut m = self.shared.edit();
+            m.user.last_attempted_auto_update_version = release.version.clone();
+            m.user.last_attempted_auto_update_utc = time::utc_now().iso();
+            if asked {
+                // Whoever insists gives the version another chance.
+                m.state.broken_version.clear();
+            }
+        }
+        self.unsaved.set(true);
+        self.save();
+        self.show_update(UpdateStatus::Downloading(release.version.clone(), 0.0));
+        if kind == Installed::Machine {
+            if asked && self.updates.borrow().needs_admin {
+                return self.install_with_permission(release);
+            }
+            guard::ask_relaunch();
+            jobs::update(&self.mail, updater::by_task);
+        } else {
+            let exe = proc::this_exe();
+            jobs::update(&self.mail, move |say| {
+                let run = || {
+                    let net = updater::network()?;
+                    updater::swap(&net, &release, &exe, &paths::updates_dir(), &update::trusted_keys(), say)
+                };
+                match run() {
+                    Ok(s) => Step::Swapped(s),
+                    Err(e) => Step::Failed { why: e.to_string(), retry: e.retryable(), needs_admin: false },
+                }
+            });
+        }
+    }
+
+    fn install_with_permission(self: &Rc<Self>, release: Release) {
+        let owner = self.hub_window().0 as isize;
+        jobs::update(&self.mail, move |say| updater::with_permission(owner, &release, say));
+    }
+
+    /// Nothing open, nothing being captured and nothing captured in the last minute.
+    fn is_quiet(&self) -> bool {
+        self.nothing_open() && !self.capturing.get() && self.last_capture.get().is_none_or(|t| t.elapsed() >= QUIET)
+    }
+
+    pub(super) fn idle_time(self: &Rc<Self>) {
+        if !self.is_quiet() {
+            return;
+        }
+        self.kill_timer(timer::IDLE);
+        let ready = self.updates.borrow_mut().ready.take();
+        match ready {
+            Some(s) => self.give_way(s),
+            None => self.install_update(false),
+        }
+    }
+
+    fn give_way(self: &Rc<Self>, s: Swap) {
+        if self.leaving.replace(true) {
+            return;
+        }
+        self.keep_session();
+        self.give_back_print.set(false);
+        self.save();
+        self.updates.borrow_mut().swap = Some(s);
+        unsafe { PostQuitMessage(0) }
+    }
+
+    pub(super) fn show_update(&self, u: UpdateStatus) {
+        self.shared.edit().update = u;
+        self.refresh();
+    }
+
+    pub(super) fn update_step(self: &Rc<Self>, step: Step) {
+        let version = self.updates.borrow().release.as_ref().map(|r| r.version.clone()).unwrap_or_default();
+        match step {
+            Step::Progress(f) => self.show_update(UpdateStatus::Downloading(version, f)),
+            Step::Installing => self.show_update(UpdateStatus::Installing(version)),
+            Step::Checked(result) => {
+                let asked = {
+                    let mut u = self.updates.borrow_mut();
+                    u.busy = false;
+                    std::mem::take(&mut u.asked)
+                };
+                self.checked(result, asked);
+            }
+            Step::Swapped(s) => {
+                let asked = {
+                    let mut u = self.updates.borrow_mut();
+                    u.busy = false;
+                    std::mem::take(&mut u.asked)
+                };
+                if asked || self.is_quiet() {
+                    return self.give_way(s);
+                }
+                self.show_update(UpdateStatus::Installing(version));
+                self.updates.borrow_mut().ready = Some(s);
+                self.set_timer(timer::IDLE, RETRY);
+            }
+            Step::Failed { why, retry, needs_admin } => {
+                let (asked, release) = {
+                    let mut u = self.updates.borrow_mut();
+                    u.busy = false;
+                    let before = std::mem::replace(&mut u.needs_admin, needs_admin);
+                    // The task of the installer is not there: Windows asks for an administrator instead.
+                    let ask_now = u.asked && needs_admin && !before;
+                    (std::mem::take(&mut u.asked), u.release.clone().filter(|_| ask_now))
+                };
+                log::write("update", &format!("{version}: {why}"));
+                if let Some(r) = release {
+                    let mut u = self.updates.borrow_mut();
+                    (u.busy, u.asked) = (true, true);
+                    drop(u);
+                    return self.install_with_permission(r);
+                }
+                if retry {
+                    self.shared.edit().user.last_attempted_auto_update_version.clear();
+                    self.save_soon();
+                }
+                self.show_update(if asked { UpdateStatus::InstallFailed(version, why) } else { UpdateStatus::Available(version) });
+            }
+        }
+    }
+
+    fn checked(self: &Rc<Self>, result: Result<Option<Release>, String>, asked: bool) {
+        let mode = self.shared.get().now.auto_update_mode;
+        match result {
+            Err(why) => {
+                log::write("update", &why);
+                if asked {
+                    self.show_update(UpdateStatus::CheckFailed(why));
+                }
+            }
+            Ok(found) => {
+                // Only an answer counts: without network, the next attempt does not wait a whole day.
+                self.shared.edit().user.last_update_check_utc = time::utc_now().iso();
+                self.save_soon();
+                let known = std::mem::replace(&mut self.updates.borrow_mut().release, found.clone());
+                let Some(r) = found else {
+                    return self.show_update(if asked { UpdateStatus::UpToDate } else { UpdateStatus::Idle });
+                };
+                self.show_update(UpdateStatus::Available(r.version.clone()));
+                let off = updater::is_off(&self.now());
+                if mode == UpdateMode::Auto && !off {
+                    self.install_update(false);
+                } else if !asked && known.is_none_or(|k| k.version != r.version) {
+                    self.tell(Content::Note {
+                        ok: true,
+                        title: tf(T::UpdateFound, &[("v", &r.version)]),
+                        body: t(T::UpdateCard).into(),
+                        link: Some((t(T::InstallNow).into(), Cmd::InstallUpdate)),
+                    });
+                }
+            }
+        }
+    }
+}

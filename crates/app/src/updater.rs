@@ -1,0 +1,632 @@
+//! Installs new versions by itself, without windows or questions.
+//!
+//! * A copy of one person (portable or installed for that person) replaces its own file. The new program has to answer
+//!   before it takes the place of this one, and has to open afterwards: otherwise the previous one comes back.
+//! * The copy of the whole computer asks a task of the installer, which runs as the system. That task obeys only the
+//!   administrator of the computer and the published release, never the person who started it.
+
+use std::fs::File;
+use std::io::Read;
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use atlas_core::http::{Fetch, WinHttp};
+use atlas_core::policy::Policies;
+use atlas_core::reg::{self, Root};
+use atlas_core::settings::{MACHINE_KEY, Settings, UpdateMode, factory};
+use atlas_core::update::{self, Download, Package, Release, Source, UpdateError};
+use atlas_core::version::is_newer;
+use atlas_core::{crypto, log, paths, state, time};
+use windows::Win32::Foundation::HWND;
+
+use crate::instance::{Lock, Signal, sandbox};
+use crate::model::{Installed, VERSION};
+use crate::proc::{self, EXE, Elevated};
+use crate::{guard, install, tasks, zip};
+
+/// News of an update, for the interface.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Step {
+    /// Answer of a check. Nothing means that this is the newest version.
+    Checked(Result<Option<Release>, String>),
+    /// Part of the download that is done, from 0 to 1.
+    Progress(f32),
+    /// The installer of Windows took over; it asks this program to close when it needs to.
+    Installing,
+    /// The new program is in its place: this one has to leave and hand over to it.
+    Swapped(Swap),
+    Failed { why: String, retry: bool, needs_admin: bool },
+}
+
+impl Step {
+    fn failed(e: &UpdateError) -> Step {
+        Step::Failed { why: e.to_string(), retry: e.retryable(), needs_admin: false }
+    }
+}
+
+pub fn network() -> Result<WinHttp, UpdateError> {
+    WinHttp::new(&format!("AtlasScreenShot/{VERSION}")).map_err(|e| UpdateError::Network(e.to_string()))
+}
+
+/// Updates are turned off, by the person or by the company.
+pub fn is_off(s: &Settings) -> bool {
+    !s.enable_auto_update || s.auto_update_mode == UpdateMode::Off
+}
+
+/// Newest release, when it is newer than this program.
+pub fn check(net: &dyn Fetch, s: &Settings) -> Result<Option<Release>, UpdateError> {
+    let source = Source::parse(&s.custom_update_url)
+        .ok_or_else(|| UpdateError::Verification("the address of the updates in the policies is not valid".into()))?;
+    let r = update::latest(net, &source)?;
+    Ok(is_newer(&r.version, VERSION).then_some(r))
+}
+
+pub fn check_step(s: &Settings) -> Step {
+    Step::Checked(network().and_then(|n| check(&n, s)).map_err(|e| e.to_string()))
+}
+
+/// Turns received bytes into a few progress reports, instead of thousands.
+fn progress(say: &dyn Fn(Step)) -> impl FnMut(u64, Option<u64>) -> bool + '_ {
+    let mut last = -1.0;
+    move |done, total| {
+        let p = total.map_or(0.0, |t| done as f32 / t.max(1) as f32);
+        if p - last >= 0.01 {
+            last = p;
+            say(Step::Progress(p));
+        }
+        true
+    }
+}
+
+fn io(what: &str, e: std::io::Error) -> UpdateError {
+    // A folder without permission will not have it in an hour either.
+    let retry = e.kind() != std::io::ErrorKind::PermissionDenied;
+    UpdateError::Install(format!("{what}: {e}"), retry)
+}
+
+/// Antivirus programs hold a new file for a moment to look at it.
+fn patiently<R>(mut f: impl FnMut() -> std::io::Result<R>) -> std::io::Result<R> {
+    for _ in 0..12 {
+        match f() {
+            // Access denied, sharing violation
+            Err(e) if matches!(e.raw_os_error(), Some(5 | 32)) => std::thread::sleep(Duration::from_millis(250)),
+            r => return r,
+        }
+    }
+    f()
+}
+
+// ---- Copy of one person -------------------------------------------------------------------------------------------
+
+/// New program already in the place of this one, which waits under another name.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Swap {
+    pub version: String,
+    pub exe: PathBuf,
+    pub old: PathBuf,
+}
+
+/// Downloads a release, verifies it, tries the new program and puts it in the place of `exe`.
+pub fn swap(
+    net: &dyn Fetch,
+    release: &Release,
+    exe: &Path,
+    staging: &Path,
+    keys: &[Vec<u8>],
+    say: &dyn Fn(Step),
+) -> Result<Swap, UpdateError> {
+    update::clean_downloads(staging);
+    let d = update::download(net, release, Package::Portable, staging, keys, &mut progress(say))?;
+    let result = (|| {
+        // Read from the same open file that was verified.
+        let bytes = zip::read_file(&d.file, EXE, 256 << 20).map_err(UpdateError::Verification)?;
+        let fresh = d.folder.join(EXE);
+        std::fs::write(&fresh, bytes).map_err(|e| io("could not write the new version", e))?;
+        answers(&fresh, &release.version).map_err(|e| UpdateError::Install(e, true))?;
+        replace(&fresh, exe).map(|old| Swap { version: release.version.clone(), exe: exe.into(), old })
+    })();
+    let folder = d.folder.clone();
+    drop(d);
+    let _ = std::fs::remove_dir_all(folder);
+    result
+}
+
+/// Runs a program once. It has to say its version.
+fn answers(exe: &Path, version: &str) -> Result<(), String> {
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let mut child = patiently(|| {
+        Command::new(exe)
+            .arg("--version")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+    })
+    .map_err(|e| format!("Windows did not start the new version: {e}"))?;
+    let limit = Instant::now() + Duration::from_secs(20);
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if Instant::now() < limit => std::thread::sleep(Duration::from_millis(40)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("the new version did not answer".into());
+            }
+        }
+    }
+    let mut out = String::new();
+    if let Some(mut o) = child.stdout.take() {
+        let _ = o.read_to_string(&mut out);
+    }
+    if out.trim() == version { Ok(()) } else { Err(format!("the new version answered “{}”", out.trim())) }
+}
+
+/// Puts `fresh` in the place of `exe`, which may be running. Returns the new name of the previous file.
+fn replace(fresh: &Path, exe: &Path) -> Result<PathBuf, UpdateError> {
+    let beside = |suffix: &str| {
+        let mut n = exe.file_name().unwrap_or(EXE.as_ref()).to_owned();
+        n.push(suffix);
+        exe.with_file_name(n)
+    };
+    let (new, old) = (beside(".new"), beside(&format!(".{}.old", time::now_ticks())));
+    // Copied first: the download may be on another disk, and from here on there are only quick changes of name.
+    std::fs::copy(fresh, &new).map_err(|e| io("there is no permission to write in the folder of the program", e))?;
+    let r = patiently(|| std::fs::rename(exe, &old)).and_then(|()| {
+        patiently(|| std::fs::rename(&new, exe)).inspect_err(|_| {
+            let _ = std::fs::rename(&old, exe);
+        })
+    });
+    match r {
+        Ok(()) => Ok(old),
+        Err(e) => {
+            let _ = std::fs::remove_file(&new);
+            Err(io("could not replace the program", e))
+        }
+    }
+}
+
+impl Swap {
+    /// The previous program goes back to its place.
+    pub fn undo(&self) -> std::io::Result<()> {
+        let bad = self.exe.with_extension("exe.bad.old");
+        let _ = std::fs::remove_file(&bad);
+        patiently(|| std::fs::rename(&self.exe, &bad))?;
+        patiently(|| std::fs::rename(&self.old, &self.exe))?;
+        let _ = std::fs::remove_file(&bad);
+        Ok(())
+    }
+
+    /// Starts the new version and waits until it says that it is working. If it does not, the previous one returns.
+    /// To be called when this process has already let go of everything that only one copy can have.
+    pub fn hand_over(&self, patience: Duration) -> bool {
+        let me = std::process::id();
+        let signal = Signal::create(&ready_name(me));
+        let child = proc::start(&self.exe, &format!("--background --after-update --confirm {me}"));
+        let limit = Instant::now() + patience;
+        let works = match (&child, &signal) {
+            (None, _) => false,
+            (Some(_), None) => true,
+            (Some(c), Some(s)) => loop {
+                if s.wait(Duration::from_millis(200)) {
+                    break true;
+                }
+                if c.wait(Duration::ZERO).is_some() || Instant::now() > limit {
+                    break false;
+                }
+            },
+        };
+        if works {
+            return true;
+        }
+        log::write("update", &format!("version {} did not open; going back to {VERSION}", self.version));
+        if let Some(c) = child {
+            c.end();
+        }
+        if let Err(e) = self.undo() {
+            log::write("update", &format!("could not go back: {e}"));
+        }
+        let mut s = state::load();
+        s.broken_version = self.version.clone();
+        state::save(&s);
+        proc::start(&self.exe, "--background --after-update");
+        false
+    }
+}
+
+fn ready_name(pid: u32) -> String {
+    format!("Local\\AtlasScreenShot_UpdateOk_{pid}")
+}
+
+/// Tells the previous version, which is waiting, that this one is working.
+pub fn confirm(pid: u32) {
+    if let Some(s) = Signal::open(&ready_name(pid)) {
+        s.set();
+    }
+}
+
+/// Deletes the files that earlier updates left beside the program, from 1.x too.
+pub fn clean_leftovers(exe: &Path) {
+    let Some(list) = exe.parent().and_then(|d| std::fs::read_dir(d).ok()) else { return };
+    for e in list.flatten() {
+        let n = e.file_name().to_string_lossy().to_lowercase();
+        let ours = n.starts_with("atlasscreenshot.exe") || n.starts_with("atlasguardian.exe");
+        if ours && (n.ends_with(".old") || n.ends_with(".new")) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+// ---- Copy of the whole computer -----------------------------------------------------------------------------------
+
+const STATUS_KEY: &str = "Software\\AtlasScreenShot\\Updater";
+
+/// What the task of the system said last.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Status {
+    pub state: String,
+    pub version: String,
+    pub message: String,
+    pub ran: i64,
+    pub percent: u32,
+}
+
+pub fn status() -> Status {
+    let v = reg::values(Root::Machine, STATUS_KEY);
+    let text = |n: &str| v.text(n).unwrap_or_default();
+    Status {
+        state: text("State"),
+        version: text("Version"),
+        message: text("Message"),
+        ran: time::Date::parse_iso(&text("LastRunUtc")).map_or(0, |d| d.ticks()),
+        percent: v.int("Percent").unwrap_or(0) as u32,
+    }
+}
+
+/// Only the system and administrators can write there. 1.2.7 reads the same values.
+fn record(state: &str, version: &str, message: &str, log_file: Option<&Path>) {
+    if sandbox() {
+        return;
+    }
+    let short: String = message.chars().take(600).collect();
+    let set = |n: &str, v: &str| {
+        let _ = reg::set_text(Root::Machine, STATUS_KEY, n, v);
+    };
+    set("State", state);
+    set("Version", version);
+    set("Message", &short);
+    if let Some(l) = log_file {
+        set("LogPath", &l.to_string_lossy());
+    }
+    set("LastRunUtc", &time::utc_now().iso());
+}
+
+fn record_percent(p: u32) {
+    if !sandbox() {
+        let _ = reg::set_u32(Root::Machine, STATUS_KEY, "Percent", p);
+        let _ = reg::set_text(Root::Machine, STATUS_KEY, "LastRunUtc", &time::utc_now().iso());
+    }
+}
+
+/// A package that failed is not downloaded again for a day.
+fn is_blocked(version: &str) -> bool {
+    let v = reg::values(Root::Machine, STATUS_KEY);
+    blocked(&v.text("BlockedVersion").unwrap_or_default(), &v.text("BlockedUntilUtcTicks").unwrap_or_default(), version, time::now_ticks())
+}
+
+fn blocked(blocked_version: &str, until: &str, version: &str, now: i64) -> bool {
+    blocked_version.eq_ignore_ascii_case(version) && until.trim().parse().is_ok_and(|t: i64| now < t)
+}
+
+fn block(version: &str) {
+    if !sandbox() {
+        let _ = reg::set_text(Root::Machine, STATUS_KEY, "BlockedVersion", version);
+        let until = time::now_ticks() + 24 * 3600 * time::TICKS_PER_SECOND;
+        let _ = reg::set_text(Root::Machine, STATUS_KEY, "BlockedUntilUtcTicks", &until.to_string());
+    }
+}
+
+/// How the answer of the task looks to a person who is waiting for a version.
+fn read_status(s: &Status, asked_at: i64) -> Option<Step> {
+    // The clock of the marks is the same as ours; a second covers the rounding.
+    if s.ran < asked_at - time::TICKS_PER_SECOND {
+        return None;
+    }
+    let failed = |retry| Step::Failed { why: s.message.clone(), retry, needs_admin: false };
+    Some(match s.state.as_str() {
+        "checking" => Step::Progress(0.0),
+        "downloading" => Step::Progress(s.percent.min(100) as f32 / 100.0),
+        "installing" | "installed" => Step::Installing,
+        "failed" => failed(true),
+        "skipped" | "disabled" | "up-to-date" => failed(false),
+        _ => return None,
+    })
+}
+
+/// Asks the task of the installer for an update and follows it until the setup closes this program.
+pub fn by_task(say: &dyn Fn(Step)) -> Step {
+    let asked_at = time::now_ticks();
+    if let Err(e) = tasks::run(tasks::Task::Updater) {
+        log::write("update", &format!("the task of the installer did not start: {e}"));
+        return Step::Failed { why: e.message(), retry: false, needs_admin: true };
+    }
+    let (mut heard, mut last) = (Instant::now(), None);
+    loop {
+        std::thread::sleep(Duration::from_millis(700));
+        let now = read_status(&status(), asked_at);
+        if now != last
+            && let Some(step) = now.clone()
+        {
+            heard = Instant::now();
+            if matches!(step, Step::Failed { .. }) {
+                return step;
+            }
+            say(step);
+            last = now;
+        }
+        let limit = if last == Some(Step::Installing) { 45 * 60 } else { 5 * 60 };
+        if heard.elapsed() > Duration::from_secs(limit) {
+            return Step::Failed { why: "the updater of the system stopped answering".into(), retry: true, needs_admin: false };
+        }
+    }
+}
+
+fn msiexec() -> PathBuf {
+    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or("C:\\Windows".into())).join("System32\\msiexec.exe")
+}
+
+fn msi_args(msi: &Path, quiet: bool, log_file: &Path) -> String {
+    let ui = if quiet { "/qn" } else { "/passive" };
+    format!("/i \"{}\" {ui} /norestart /l*v \"{}\"", msi.display(), log_file.display())
+}
+
+fn msi_log(version: &str) -> PathBuf {
+    let dir = paths::logs_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let now = time::utc_now();
+    dir.join(format!("msi-update-{version}-{}{}.log", now.ymd().replace('-', ""), now.hms('-').replace('-', "")))
+}
+
+/// Without the task: this program downloads the installer and Windows asks for an administrator.
+pub fn with_permission(owner: isize, release: &Release, say: &dyn Fn(Step)) -> Step {
+    let net = match network() {
+        Ok(n) => n,
+        Err(e) => return Step::failed(&e),
+    };
+    let staging = paths::updates_dir();
+    update::clean_downloads(&staging);
+    let keys = update::trusted_keys();
+    let d = match update::download(&net, release, Package::Msi, &staging, &keys, &mut progress(say)) {
+        Ok(d) => d,
+        Err(e) => return Step::failed(&e),
+    };
+    say(Step::Installing);
+    guard::begin_maintenance(Duration::from_secs(30 * 60));
+    guard::ask_relaunch();
+    let log_file = msi_log(&release.version);
+    let elevated = proc::is_elevated();
+    let args = msi_args(&d.path, elevated, &log_file);
+    let started = if elevated {
+        proc::start(&msiexec(), &args).map_or(Elevated::Failed("msiexec did not start".into()), Elevated::Started)
+    } else {
+        proc::start_elevated(HWND(owner as _), &msiexec(), &args, true)
+    };
+    let (why, retry) = match started {
+        Elevated::Started(c) => match c.wait(Duration::from_secs(45 * 60)) {
+            // The setup closes this program before it ends, so this line is rarely reached.
+            Some(code) if update::msi_result(code).0 => return Step::Installing,
+            Some(code) => (format!("msiexec {code}"), update::msi_result(code).1),
+            None => ("the setup is still running after 45 minutes".into(), false),
+        },
+        Elevated::Refused => (crate::strings::t(crate::strings::T::UpdateRefused).to_owned(), true),
+        Elevated::Failed(e) => (e, true),
+    };
+    guard::end_maintenance();
+    Step::Failed { why, retry, needs_admin: true }
+}
+
+// ---- Command line and task of the system --------------------------------------------------------------------------
+
+/// Settings that decide for the whole computer. Nothing that a person without rights can write takes part.
+fn machine_settings() -> Settings {
+    Policies::read_machine().resolve(&factory())
+}
+
+fn say_line(ok: bool, s: &str) -> i32 {
+    if ok { println!("{s}") } else { eprintln!("{s}") }
+    !ok as i32
+}
+
+/// `--update`: checks and installs without any window. The answers and their texts are the ones of 1.2.7.
+pub fn command(silent: bool) -> i32 {
+    let elevated = proc::is_elevated();
+    let for_everyone = install::kind() == Installed::Machine;
+    // Two at the same time (the task and a management tool) would fight for the installer of Windows.
+    let _only_one = if elevated {
+        match Lock::acquire("Global\\AtlasScreenShot_Updater", Duration::ZERO) {
+            None => return say_line(true, "Another update is already running."),
+            l => l,
+        }
+    } else {
+        None
+    };
+    let s = if elevated && for_everyone { machine_settings() } else { guard::settings_in_force() };
+    let note = |state: &str, version: &str, message: &str| {
+        if elevated {
+            record(state, version, message, None);
+        }
+    };
+    if is_off(&s) {
+        note("disabled", VERSION, "Updates disabled by policy.");
+        return say_line(true, "Updates disabled by policy.");
+    }
+    note("checking", VERSION, "");
+    let found = network().and_then(|n| check(&n, &s).map(|r| (n, r)));
+    let (net, release) = match found {
+        Err(e) => {
+            note("failed", VERSION, &e.to_string());
+            return say_line(false, &e.to_string());
+        }
+        Ok((_, None)) => {
+            let m = format!("Up to date (v{VERSION}).");
+            note("up-to-date", VERSION, &m);
+            return say_line(true, &m);
+        }
+        Ok((n, Some(r))) => (n, r),
+    };
+    let target = release.version.clone();
+    if elevated && is_blocked(&target) {
+        let m = format!("v{target} failed verification recently; it is not downloaded again before 24 hours.");
+        note("skipped", &target, &m);
+        return say_line(false, &m);
+    }
+    if !for_everyone {
+        return match swap(&net, &release, &proc::this_exe(), &paths::updates_dir(), &update::trusted_keys(), &|_| {}) {
+            Ok(_) => {
+                note("installed", &target, "");
+                restart_running_copy();
+                say_line(true, &format!("Updated to v{target}."))
+            }
+            Err(e) => {
+                note("failed", &target, &e.to_string());
+                say_line(false, &e.to_string())
+            }
+        };
+    }
+    if !elevated {
+        // Whoever has no administrator rights can still ask the task of the installer.
+        return match by_task(&|_| {}) {
+            Step::Failed { needs_admin: true, .. } if !silent => match with_permission(0, &release, &|_| {}) {
+                Step::Failed { why, .. } => say_line(false, &why),
+                _ => say_line(true, &format!("Updated to v{target}.")),
+            },
+            Step::Failed { why, .. } => say_line(false, &why),
+            _ => say_line(true, &format!("Updated to v{target}.")),
+        };
+    }
+    note("downloading", &target, "");
+    let mut last = 0;
+    let mut report = |done: u64, total: Option<u64>| {
+        let p = total.map_or(0, |t| (done * 100 / t.max(1)) as u32);
+        if p >= last + 5 {
+            last = p;
+            record_percent(p);
+        }
+        true
+    };
+    let staging = paths::updates_dir();
+    update::clean_downloads(&staging);
+    let d = match update::download(&net, &release, Package::Msi, &staging, &update::trusted_keys(), &mut report) {
+        Ok(d) => d,
+        Err(e) => {
+            if !e.retryable() {
+                block(&target);
+            }
+            note("failed", &target, &e.to_string());
+            return say_line(false, &e.to_string());
+        }
+    };
+    match hand_to_helper(&d, &target) {
+        Ok(()) => say_line(true, &format!("Installing v{target}.")),
+        // Without the helper this program runs the setup itself, which ends it halfway: the result is not recorded.
+        Err(e) => {
+            log::write("update", &format!("the helper did not start: {e}"));
+            apply(&d.file, &d.path, &target)
+        }
+    }
+}
+
+/// The program in Program Files cannot run while it is replaced, so a copy of it runs the setup from the folder of the
+/// download, where only the system can write.
+fn hand_to_helper(d: &Download, version: &str) -> Result<(), String> {
+    let helper = d.folder.join("AtlasUpdate.exe");
+    std::fs::copy(proc::this_exe(), &helper).map_err(|e| e.to_string())?;
+    let hash = crypto::sha256_reader(&mut (&d.file)).map_err(|e| e.to_string())?;
+    let args = format!("--apply-setup \"{}\" --expect {version} --sha256 {}", d.path.display(), crypto::hex(&hash));
+    let c = proc::start(&helper, &args).ok_or("it could not be created")?;
+    // Long enough to see that it did not die at once (blocked by an application control policy, for example).
+    match c.wait(Duration::from_secs(2)) {
+        Some(code) if code != 0 => Err(format!("it ended with code {code}")),
+        _ => Ok(()),
+    }
+}
+
+/// `--apply-setup`: the helper. Checks the installer again and runs it.
+pub fn apply_setup(msi: &Path, version: &str, sha256: &str) -> i32 {
+    use std::os::windows::fs::OpenOptionsExt;
+    if !proc::is_elevated() {
+        return 1;
+    }
+    let _only_one = Lock::acquire("Global\\AtlasScreenShot_Updater", Duration::from_secs(60));
+    // Others may read it, and nobody may change it from here on.
+    let checked = std::fs::OpenOptions::new().read(true).share_mode(1).open(msi).and_then(|mut f| {
+        let h = crypto::sha256_reader(&mut f)?;
+        Ok((f, crypto::hex(&h).eq_ignore_ascii_case(sha256)))
+    });
+    match checked {
+        Ok((f, true)) => apply(&f, msi, version),
+        Ok(_) => {
+            block(version);
+            record("failed", version, "the installer changed after it was verified", None);
+            1
+        }
+        Err(e) => {
+            record("failed", version, &e.to_string(), None);
+            1
+        }
+    }
+}
+
+/// Runs the installer, records how it went and makes sure that the application comes back.
+fn apply(_held_open: &File, msi: &Path, version: &str) -> i32 {
+    let log_file = msi_log(version);
+    record("installing", version, "msiexec started; the setup closes Atlas ScreenShot and installs the new version.", Some(&log_file));
+    let run = || proc::start(&msiexec(), &msi_args(msi, true, &log_file)).and_then(|c| c.wait(Duration::from_secs(45 * 60)));
+    let mut code = run();
+    // Another installation was in progress: it usually ends soon.
+    for _ in 0..10 {
+        if code != Some(1618) {
+            break;
+        }
+        std::thread::sleep(Duration::from_secs(30));
+        code = run();
+    }
+    let ok = match code {
+        Some(c) => {
+            let (ok, retry) = update::msi_result(c);
+            if !ok && !retry {
+                block(version);
+            }
+            let m = if ok { String::new() } else { format!("msiexec {c}. Log: {}", log_file.display()) };
+            record(if ok { "installed" } else { "failed" }, version, &m, Some(&log_file));
+            ok
+        }
+        None => {
+            record("failed", version, &format!("msiexec did not finish. Log: {}", log_file.display()), Some(&log_file));
+            false
+        }
+    };
+    // After a failure the previous version is back in its place, but the setup had already closed it.
+    if let Some(exe) = install::machine_exe() {
+        let _ = reg::get(Root::Machine, MACHINE_KEY, guard::MAINTENANCE);
+        reg::delete_value(Root::Machine, MACHINE_KEY, guard::MAINTENANCE);
+        proc::start_for_everyone(&exe, "--ensure-running --reopen");
+    }
+    !ok as i32
+}
+
+/// After `--update` on a copy that is open: it closes, and the new file starts in its place.
+fn restart_running_copy() {
+    if !crate::instance::Primary::is_running() {
+        return;
+    }
+    guard::begin_maintenance(Duration::from_secs(60));
+    crate::instance::ask_to_quit();
+    if crate::instance::wait_gone(Duration::from_secs(20)) {
+        proc::start(&proc::this_exe(), "--background --after-update");
+    }
+    guard::end_maintenance();
+}

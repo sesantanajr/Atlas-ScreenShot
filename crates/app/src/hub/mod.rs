@@ -40,9 +40,15 @@ pub enum Tab {
     System,
 }
 
+pub use capture::{mode_action, spoken};
 pub use preferences::{ACCENTS, STROKES};
 
 type Change = Rc<dyn Fn(&mut Settings)>;
+
+/// Capture modes and their names, in the order they are shown.
+pub fn mode_list() -> [(atlas_core::settings::Mode, T); 6] {
+    capture::MODES.map(|x| (x.0, x.1))
+}
 
 /// Name of a capture mode.
 pub fn mode_name(m: atlas_core::settings::Mode) -> T {
@@ -63,6 +69,8 @@ pub enum Msg {
     AskReset,
     Reset,
     CloseDialog,
+    /// Something the application finished.
+    Notice(String, bool),
     Minimize,
     Maximize,
     Close,
@@ -229,6 +237,7 @@ impl View for Hub {
                 self.shared.send(Cmd::ResetAll);
             }
             Msg::CloseDialog => self.confirm_reset = false,
+            Msg::Notice(s, ok) => self.notify(s, ok, host),
             Msg::Minimize => host.run(|h| window::minimize(h)),
             Msg::Maximize => host.run(|h| window::toggle_maximize(h)),
             Msg::Close => host.close(),

@@ -1,0 +1,253 @@
+//! Work that would freeze the interface: compressing, copying and saving captures, reading text and codes.
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use atlas_core::log;
+use atlas_core::settings::{Mode, Settings};
+use atlas_ui::{Image, Pixels, gfx};
+use windows::Win32::Foundation::HWND;
+
+use crate::instance::{Mailbox, Note};
+use crate::session::{self, Kept};
+use crate::{output, overlay, reader, updater};
+
+/// Finished work, on its way back to the interface.
+pub enum Done {
+    Picture(Box<Picture>),
+    Read { window: u64, found: overlay::Found },
+    Update(updater::Step),
+    /// Captures of the version that was replaced.
+    Restored(Vec<(Kept, Pixels)>),
+}
+
+impl std::fmt::Debug for Done {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Done::Picture(_) => "Picture",
+            Done::Read { .. } => "Read",
+            Done::Update(_) => "Update",
+            Done::Restored(_) => "Restored",
+        })
+    }
+}
+
+/// Where the result of a picture is announced.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reply {
+    /// Card in the corner of the screen.
+    Card,
+    Editor(u64),
+    /// Nowhere: something else is already in front of the person.
+    Quiet,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Place {
+    /// Folder and name of the preferences.
+    Auto,
+    File(PathBuf),
+}
+
+/// What to do with a finished picture.
+pub struct Order {
+    pub id: u64,
+    pub mode: Mode,
+    /// Pixels per DIP of the monitor it came from.
+    pub unit: f32,
+    pub source: Source,
+    /// Window that owns the clipboard while it is written.
+    pub copy: Option<isize>,
+    pub save: Option<Place>,
+    pub settings: Settings,
+    pub sequence: u32,
+    /// Goes to the list of recent captures.
+    pub keep: bool,
+    pub reply: Reply,
+}
+
+/// The picture as it is at hand.
+pub enum Source {
+    Pixels(Image),
+    /// From the list of recent captures, which are kept compressed.
+    Png(Arc<Vec<u8>>),
+}
+
+pub struct Picture {
+    pub id: u64,
+    pub mode: Mode,
+    pub unit: f32,
+    pub size: (u32, u32),
+    pub thumb: Option<Pixels>,
+    pub png: Arc<Vec<u8>>,
+    pub copied: Option<bool>,
+    pub saved: Option<Result<PathBuf, String>>,
+    pub sequence: u32,
+    pub keep: bool,
+    pub reply: Reply,
+    /// The picture could not even be compressed.
+    pub failed: Option<String>,
+}
+
+/// Pictures are finished one at a time, in order. Keeps the last `{seq}` used, which the settings may not know yet.
+static LINE: Mutex<u32> = Mutex::new(0);
+
+/// Runs work in the background. Whatever happens, something is posted: a window never waits for ever.
+fn spawn(mail: &Mailbox, name: &str, work: impl FnOnce() -> Done + Send + 'static, failed: impl FnOnce() -> Done + Send + 'static) {
+    let post = mail.clone();
+    let body = move || {
+        gfx::init_com();
+        let done = catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| {
+            log::write("jobs", "a background job failed");
+            failed()
+        });
+        post.post(Note::Job(done));
+    };
+    // Compressing and reading need more than the default stack of a small program.
+    if let Err(e) = std::thread::Builder::new().name(name.into()).stack_size(4 << 20).spawn(body) {
+        log::write("jobs", &format!("could not start: {e}"));
+    }
+}
+
+pub fn picture(mail: &Mailbox, order: Order) {
+    let empty = Picture {
+        id: order.id,
+        mode: order.mode,
+        unit: order.unit,
+        size: (0, 0),
+        thumb: None,
+        png: Arc::default(),
+        copied: order.copy.map(|_| false),
+        saved: None,
+        sequence: order.sequence,
+        keep: order.keep,
+        reply: order.reply,
+        failed: Some("out of memory".into()),
+    };
+    spawn(mail, "atlas-picture", move || Done::Picture(Box::new(finish(order))), move || Done::Picture(Box::new(empty)));
+}
+
+fn finish(o: Order) -> Picture {
+    let mut last = LINE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut p = Picture {
+        id: o.id,
+        mode: o.mode,
+        unit: o.unit,
+        size: (0, 0),
+        thumb: None,
+        png: Arc::default(),
+        copied: None,
+        saved: None,
+        sequence: o.sequence.max(*last),
+        keep: o.keep,
+        reply: o.reply,
+        failed: None,
+    };
+    let ready = match o.source {
+        Source::Pixels(i) => gfx::encode_png(i.px()).map(|b| (i, Arc::new(b))),
+        Source::Png(b) => gfx::decode_image(&b).map(|px| (Image::new(px), b)),
+    };
+    let image = match ready {
+        Ok((i, png)) => {
+            p.png = png;
+            i
+        }
+        Err(e) => {
+            log::write("jobs", &format!("PNG: {e}"));
+            p.failed = Some(e.message());
+            return p;
+        }
+    };
+    let px = image.px();
+    p.size = (px.w, px.h);
+    p.copied = o.copy.map(|h| output::copy_picture(HWND(h as _), px, &p.png));
+    p.saved = o.save.map(|place| {
+        let (path, auto) = match place {
+            Place::File(f) => (f, false),
+            Place::Auto => (output::next_path(&o.settings, p.sequence), true),
+        };
+        output::save(px, Some(&p.png), &path, o.settings.jpeg_quality as u32).map(|()| {
+            p.sequence += auto as u32;
+            path
+        })
+    });
+    *last = p.sequence;
+    if o.keep {
+        p.thumb = Some(reduced(px));
+    }
+    p
+}
+
+/// Small copy for the lists.
+fn reduced(px: &Pixels) -> Pixels {
+    let k = (560.0 / px.w as f32).min(320.0 / px.h as f32).min(1.0);
+    let side = |n: u32| ((n as f32 * k).round() as u32).max(1);
+    if k < 1.0 {
+        if let Ok(s) = gfx::resize(px, side(px.w), side(px.h)) {
+            return s;
+        }
+    }
+    px.clone()
+}
+
+/// Reads the captures that the previous version left.
+pub fn restore(mail: &Mailbox) {
+    let work = || {
+        let list = session::take().into_iter().filter_map(|k| {
+            let px = gfx::decode_image(&k.png).ok()?;
+            let small = reduced(&px);
+            Some((k, small))
+        });
+        Done::Restored(list.collect())
+    };
+    spawn(mail, "atlas-session", work, || Done::Restored(Vec::new()));
+}
+
+/// Reads the text, or the codes, of a picture for a window.
+pub fn read(mail: &Mailbox, codes: bool, source: Source, window: u64) {
+    use overlay::Found;
+    let not_read = move || Done::Read { window, found: Found { codes, text: Err(String::new()) } };
+    spawn(
+        mail,
+        "atlas-read",
+        move || {
+            let image = match source {
+                Source::Pixels(i) => i,
+                Source::Png(b) => match gfx::decode_image(&b) {
+                    Ok(px) => Image::new(px),
+                    Err(e) => return Done::Read { window, found: Found { codes, text: Err(e.message()) } },
+                },
+            };
+            let px = image.px();
+            let text = if codes {
+                match reader::codes(px) {
+                    c if c.is_empty() => Err(crate::strings::t(crate::strings::T::CodeNone).to_owned()),
+                    c => Ok(c.join("\r\n")),
+                }
+            } else {
+                reader::text(px).map_err(|e| {
+                    use crate::strings::{T, t};
+                    t(match e {
+                        reader::Failure::Unavailable => T::TextUnavailable,
+                        reader::Failure::Nothing => T::TextNone,
+                    })
+                    .to_owned()
+                })
+            };
+            Done::Read { window, found: Found { codes, text } }
+        },
+        not_read,
+    );
+}
+
+/// Runs a step of the updater, which reports by itself while it works.
+pub fn update(mail: &Mailbox, work: impl FnOnce(&dyn Fn(updater::Step)) -> updater::Step + Send + 'static) {
+    let news = mail.clone();
+    spawn(
+        mail,
+        "atlas-update",
+        move || Done::Update(work(&|s| news.post(Note::Job(Done::Update(s))))),
+        || Done::Update(updater::Step::Failed { why: "internal error".into(), retry: true, needs_admin: false }),
+    );
+}

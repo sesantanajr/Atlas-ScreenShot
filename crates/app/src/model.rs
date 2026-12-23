@@ -11,6 +11,7 @@ use atlas_core::state::State;
 use atlas_core::time::Date;
 use atlas_ui::{Color, Image, Pixels, Theme};
 
+use crate::hub::Page;
 use crate::render::Document;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -39,6 +40,11 @@ pub enum Cmd {
     CopyReport,
     InstallHere,
     ResetAll,
+    /// Opens the main window.
+    Open(Page),
+    /// The same as pressing its shortcut.
+    Act(Action),
+    Exit,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +106,8 @@ pub struct Shot {
     pub at: Date,
     pub mode: Mode,
     pub path: Option<PathBuf>,
+    /// Pixels per DIP of the monitor it came from.
+    pub unit: f32,
     /// Full picture, compressed: a 4K capture takes about 33 MB when it is not.
     pub png: Arc<Vec<u8>>,
 }

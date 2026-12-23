@@ -16,10 +16,16 @@ path = "src/main.rs"
 atlas-core = { path = "../core" }
 atlas-ui = { path = "../ui" }
 image-webp = "0.2.5"
+miniz_oxide = "0.9.1"
 rxing = { version = "0.9.4", default-features = false, features = ["decoders", "encoding_rs", "full_barcode_format_support", "multi_barcode_readers"] }
 windows.workspace = true
 windows-numerics.workspace = true
+serde_json.workspace = true
+serde.workspace = true
 
 # The encoder is only needed to draw the codes of the tests.
 [dev-dependencies]
 rxing = { version = "0.9.4", default-features = false, features = ["encoders"] }
+
+[build-dependencies]
+embed-resource = "3.0.12"

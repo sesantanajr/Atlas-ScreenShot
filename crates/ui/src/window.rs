@@ -24,7 +24,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, Interface, PCWSTR, Result, w};
 
 use crate::geom::*;
-use crate::gfx::{Driver, Gfx, bitmap_props, composition_swap_chain, window_swap_chain};
+use crate::gfx::{Driver, Gfx, Pixels, bitmap_props, composition_swap_chain, window_swap_chain};
 use crate::node::*;
 use crate::painter::Canvas;
 use crate::ui::{Clipboard, Output, Ui};
@@ -33,6 +33,21 @@ use crate::view::{Effect, Event, Host, Info, View};
 thread_local! {
     static GFX: RefCell<Option<Rc<Gfx>>> = const { RefCell::new(None) };
     static ICONS: Cell<(HICON, HICON)> = const { Cell::new((HICON(std::ptr::null_mut()), HICON(std::ptr::null_mut()))) };
+    static RECORDING: Cell<bool> = const { Cell::new(false) };
+    static ON_RECORDING: RefCell<Option<Rc<dyn Fn(bool)>>> = const { RefCell::new(None) };
+}
+
+/// Tells when a window starts and stops recording a shortcut, so the global ones can step aside.
+pub fn on_recording(f: impl Fn(bool) + 'static) {
+    ON_RECORDING.set(Some(Rc::new(f)));
+}
+
+fn set_recording(on: bool) {
+    if RECORDING.replace(on) != on
+        && let Some(f) = ON_RECORDING.with_borrow(|f| f.clone())
+    {
+        f(on);
+    }
 }
 
 /// Graphics device of the interface thread, created on demand and again after a device loss.
@@ -64,6 +79,20 @@ pub fn release_gfx() {
 /// Icons (big, small) given to new windows.
 pub fn set_window_icons(big: HICON, small: HICON) {
     ICONS.set((big, small));
+}
+
+/// Icon made of a picture. Whoever receives it has to destroy it.
+pub fn icon_from(px: &Pixels) -> Option<HICON> {
+    let straight = crate::gfx::unpremultiply(px);
+    unsafe {
+        let color = CreateBitmap(px.w as i32, px.h as i32, 1, 32, Some(straight.as_ptr() as _));
+        // Ignored by icons with transparency, but it has to exist.
+        let mask = CreateBitmap(px.w as i32, px.h as i32, 1, 1, None);
+        let icon = CreateIconIndirect(&ICONINFO { fIcon: true.into(), hbmMask: mask, hbmColor: color, ..Default::default() });
+        let _ = DeleteObject(color.into());
+        let _ = DeleteObject(mask.into());
+        icon.ok()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -157,6 +186,8 @@ struct Inner<V: View> {
     surrogate: Cell<u16>,
     start: Instant,
     on_closed: RefCell<Option<Box<dyn FnOnce()>>>,
+    /// Position when it closed, in pixels, and if it was maximized.
+    last_place: Cell<Option<(RECT, bool)>>,
 }
 
 trait Proc {
@@ -348,6 +379,7 @@ impl<V: View> Window<V> {
                 surrogate: Cell::new(0),
                 start: Instant::now(),
                 on_closed: RefCell::new(None),
+                last_place: Cell::new(None),
             });
             let proc: Rc<dyn Proc> = inner.clone();
             let user = Box::into_raw(Box::new(proc));
@@ -420,6 +452,14 @@ impl<V: View> Window<V> {
         self.0.push(Item::Msg(m));
     }
 
+    /// Draws again: something that the view reads from outside changed.
+    pub fn refresh(&self) {
+        if let Ok(mut st) = self.0.state.try_borrow_mut() {
+            st.dirty = true;
+        }
+        self.0.redraw();
+    }
+
     /// Reads from the view. Returns nothing when the view is in the middle of an update.
     pub fn peek<R>(&self, f: impl FnOnce(&V) -> R) -> Option<R> {
         self.0.state.try_borrow().ok().map(|s| f(&s.view))
@@ -428,6 +468,11 @@ impl<V: View> Window<V> {
     /// Runs `f` after the window is gone.
     pub fn on_closed(&self, f: impl FnOnce() + 'static) {
         *self.0.on_closed.borrow_mut() = Some(Box::new(f));
+    }
+
+    /// Position the window had when it closed, in pixels, and if it was maximized.
+    pub fn last_place(&self) -> Option<(RECT, bool)> {
+        self.0.last_place.get()
     }
 
     pub fn close(&self) {
@@ -553,8 +598,14 @@ impl<V: View> Inner<V> {
                 self.effect(f);
             }
             if self.hwnd.get().is_invalid() {
+                set_recording(false);
                 return;
             }
+        }
+        if let Ok(st) = self.state.try_borrow() {
+            let on = st.ui.is_recording_hotkey() && self.active.get();
+            drop(st);
+            set_recording(on);
         }
         self.finish();
     }
@@ -562,7 +613,17 @@ impl<V: View> Inner<V> {
     fn finish(self: &Rc<Self>) {
         if self.closing.get() && !self.busy.get() && !self.hwnd.get().is_invalid() {
             unsafe {
-                let _ = DestroyWindow(self.hwnd.get());
+                let h = self.hwnd.get();
+                let mut p = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+                if GetWindowPlacement(h, &mut p).is_ok() {
+                    // Not the restored position of the placement, which ignores the taskbar: the real one.
+                    let mut r = p.rcNormalPosition;
+                    if p.showCmd == SW_SHOWNORMAL.0 as u32 {
+                        let _ = GetWindowRect(h, &mut r);
+                    }
+                    self.last_place.set(Some((r, p.showCmd == SW_SHOWMAXIMIZED.0 as u32)));
+                }
+                let _ = DestroyWindow(h);
             }
         }
     }
@@ -988,6 +1049,10 @@ impl<V: View> Proc for Inner<V> {
                     if msg == WM_SYSKEYDOWN { None } else { done }
                 }
                 WM_KEYUP | WM_SYSKEYUP => {
+                    // Windows only tells applications that Print Screen went up.
+                    if wp.0 as u16 == VK_SNAPSHOT.0 && RECORDING.get() {
+                        self.push(Item::Key(Chord { vk: VK_SNAPSHOT.0, mods: modifiers() }, false));
+                    }
                     self.push(Item::Event(Event::KeyUp(wp.0 as u16)));
                     None
                 }
@@ -1069,6 +1134,7 @@ impl<V: View> Proc for Inner<V> {
                     done
                 }
                 WM_NCDESTROY => {
+                    set_recording(false);
                     self.hwnd.set(HWND::default());
                     self.queue.borrow_mut().clear();
                     if let Ok(mut st) = self.state.try_borrow_mut() {

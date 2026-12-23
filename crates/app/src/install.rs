@@ -1,0 +1,353 @@
+//! How this copy got here, installation for one person and the steps that the installer of Windows (MSI) asks for.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use atlas_core::policy::Policies;
+use atlas_core::reg::{self, Root, Value};
+use atlas_core::settings::{MACHINE_DEFAULTS_KEY, MACHINE_KEY, factory};
+use atlas_core::{log, paths, settings, time};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile};
+use windows::Win32::UI::Shell::*;
+use windows::core::{HSTRING, Interface};
+
+use crate::instance::{self, Primary, sandbox};
+use crate::model::{Installed, VERSION};
+use crate::proc::{self, EXE};
+use crate::tasks::{self, Task};
+use crate::{guard, keys};
+
+const NAME: &str = "Atlas ScreenShot";
+const PAGE: &str = "https://github.com/sesantanajr/Atlas-ScreenShot";
+const UNINSTALL: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AtlasScreenShot";
+
+fn same(a: &Path, b: &Path) -> bool {
+    let norm = |p: &Path| p.to_string_lossy().trim_end_matches('\\').to_lowercase();
+    norm(a) == norm(b)
+}
+
+/// Folder of the installation for the whole computer, if there is one.
+fn machine_folder() -> Option<PathBuf> {
+    reg::get(Root::Machine, MACHINE_DEFAULTS_KEY, "InstalledVersion")?;
+    let chosen = reg::get_text(Root::Machine, MACHINE_KEY, "InstallFolder").filter(|s| !s.trim().is_empty());
+    chosen.map(PathBuf::from).or_else(|| paths::known_folder(&FOLDERID_ProgramFilesX64).map(|p| p.join(NAME)))
+}
+
+pub fn machine_exe() -> Option<PathBuf> {
+    machine_folder().map(|f| f.join(EXE)).filter(|e| e.is_file())
+}
+
+/// Folder of the installation for one person.
+pub fn user_folder() -> PathBuf {
+    paths::known_folder(&FOLDERID_LocalAppData).unwrap_or_default().join("Programs").join(NAME)
+}
+
+/// Decided by where the program is, so a portable copy on a computer that also has the installed one updates itself.
+pub fn kind() -> Installed {
+    kind_of(proc::this_exe().parent().unwrap_or("".as_ref()), machine_folder().as_deref(), &user_folder())
+}
+
+fn kind_of(here: &Path, machine: Option<&Path>, user: &Path) -> Installed {
+    if machine.is_some_and(|m| same(m, here)) {
+        Installed::Machine
+    } else if same(user, here) {
+        Installed::User
+    } else {
+        Installed::Portable
+    }
+}
+
+/// Same words as in 1.x: the scripts of Intune look for them.
+pub fn label(k: Installed) -> &'static str {
+    match k {
+        Installed::Machine => "MSI (Program Files · Sistema)",
+        Installed::User => "Per-User (LocalAppData)",
+        Installed::Portable => "Portable",
+    }
+}
+
+// ---- For one person -----------------------------------------------------------------------------------------------
+
+fn shortcut_files() -> [Option<PathBuf>; 2] {
+    let file = format!("{NAME}.lnk");
+    [paths::known_folder(&FOLDERID_Programs).map(|p| p.join(&file)), paths::known_folder(&FOLDERID_Desktop).map(|p| p.join(&file))]
+}
+
+fn create_shortcut(at: &Path, exe: &Path) -> windows::core::Result<()> {
+    unsafe {
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        link.SetPath(&HSTRING::from(exe.as_os_str()))?;
+        link.SetWorkingDirectory(&HSTRING::from(exe.parent().unwrap_or(exe).as_os_str()))?;
+        link.SetDescription(&HSTRING::from(NAME))?;
+        link.SetIconLocation(&HSTRING::from(exe.as_os_str()), 0)?;
+        link.cast::<IPersistFile>()?.Save(&HSTRING::from(at.as_os_str()), true)
+    }
+}
+
+/// Copies this program to the folder of the person, with shortcuts and an entry in the list of installed programs. No
+/// administrator is needed.
+pub fn install_for_me(desktop: bool) -> Result<PathBuf, String> {
+    install_to(&user_folder(), desktop, !sandbox())
+}
+
+fn install_to(folder: &Path, desktop: bool, integrate: bool) -> Result<PathBuf, String> {
+    let (me, exe) = (proc::this_exe(), folder.join(EXE));
+    std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    if !same(&me, &exe) {
+        if exe.exists() {
+            // It may be running: a file in use can change its name, but not be written.
+            let old = folder.join(format!("{EXE}.{}.old", time::now_ticks()));
+            std::fs::rename(&exe, &old).map_err(|e| e.to_string())?;
+            if let Err(e) = std::fs::copy(&me, &exe) {
+                let _ = std::fs::rename(&old, &exe);
+                return Err(e.to_string());
+            }
+        } else {
+            std::fs::copy(&me, &exe).map_err(|e| e.to_string())?;
+        }
+    }
+    if integrate {
+        atlas_ui::gfx::init_com();
+        for (at, wanted) in shortcut_files().into_iter().zip([true, desktop]) {
+            if let Some(at) = at.filter(|_| wanted)
+                && let Err(e) = create_shortcut(&at, &exe)
+            {
+                log::write("install", &format!("shortcut: {e}"));
+            }
+        }
+        register(&exe);
+    }
+    Ok(exe)
+}
+
+fn register(exe: &Path) {
+    let path = exe.display().to_string();
+    let folder = exe.parent().unwrap_or(exe).display().to_string();
+    for (name, value) in [
+        ("DisplayName", NAME),
+        ("DisplayVersion", VERSION),
+        ("Publisher", "Jornada 365"),
+        ("DisplayIcon", &path),
+        ("InstallLocation", &folder),
+        ("UninstallString", &format!("\"{path}\" --uninstall")),
+        ("QuietUninstallString", &format!("\"{path}\" --uninstall --silent")),
+        ("URLInfoAbout", PAGE),
+    ] {
+        let _ = reg::set_text(Root::User, UNINSTALL, name, value);
+    }
+    let size = std::fs::metadata(exe).map_or(0, |m| (m.len() / 1024) as u32);
+    for (name, value) in [("NoModify", 1), ("NoRepair", 1), ("EstimatedSize", size)] {
+        let _ = reg::set_u32(Root::User, UNINSTALL, name, value);
+    }
+}
+
+/// First steps of a new version on an existing copy of one person: its number in the list of programs, and the
+/// companion program of 1.x, which this version does not need.
+pub fn settle(k: Installed) {
+    if sandbox() || k == Installed::Machine {
+        return;
+    }
+    let exe = proc::this_exe();
+    if k == Installed::User
+        && reg::exists(Root::User, UNINSTALL)
+        && reg::get_text(Root::User, UNINSTALL, "DisplayVersion").as_deref() != Some(VERSION)
+    {
+        register(&exe);
+    }
+    let old = exe.with_file_name("AtlasGuardian.exe");
+    if old.exists() {
+        guard::stop_companion();
+        let gone = old.with_file_name(format!("AtlasGuardian.exe.{}.old", time::now_ticks()));
+        let _ = std::fs::rename(&old, gone);
+    }
+}
+
+/// `--uninstall`: removes the installation of this person. Settings and captures stay.
+pub fn uninstall() -> i32 {
+    let s = guard::settings_in_force();
+    if s.prevent_user_exit && !proc::is_elevated() && !guard::may_close() {
+        eprintln!("Uninstall blocked by policy (PreventUserExit).");
+        return 1;
+    }
+    guard::begin_maintenance(Duration::from_secs(120));
+    if Primary::is_running() {
+        instance::send("GIVEBACK");
+        instance::ask_to_quit();
+        instance::wait_gone(Duration::from_secs(10));
+    }
+    if sandbox() {
+        return 0;
+    }
+    give_key_back();
+    guard::remove_auto_start();
+    tasks::remove(Task::UserGuardian);
+    reg::delete_tree(Root::User, UNINSTALL);
+    for f in shortcut_files().into_iter().flatten() {
+        let _ = std::fs::remove_file(f);
+    }
+    let folder = user_folder();
+    if folder.is_dir() {
+        // This program is in that folder: a command waits for it to end and deletes the rest.
+        let cmd = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or("C:\\Windows".into())).join("System32\\cmd.exe");
+        let line = format!("/c ping -n 3 127.0.0.1 >nul & rmdir /s /q \"{}\"", folder.display());
+        start_hidden(&cmd, &line);
+    }
+    0
+}
+
+fn start_hidden(exe: &Path, args: &str) {
+    use std::os::windows::process::CommandExt;
+    let mut c = std::process::Command::new(exe);
+    // Outside the folder that is about to be deleted.
+    let _ = c.raw_arg(args).current_dir(std::env::temp_dir()).creation_flags(0x0800_0000).spawn();
+}
+
+/// Print Screen goes back to what it did before Atlas.
+fn give_key_back() {
+    let mut l = settings::load();
+    let (previous, _) = keys::give_print_key(false, l.settings.previous_windows_snipping_setting);
+    if previous != l.settings.previous_windows_snipping_setting && !l.first_run {
+        l.settings.previous_windows_snipping_setting = previous;
+        let _ = settings::save(&l.settings);
+    }
+}
+
+/// `--quit`: closes the running copy, whatever its version. With `forget`, because the program is being removed.
+pub fn quit(forget: bool) -> i32 {
+    if proc::is_system() {
+        // The copies of the other sessions only listen to their own person.
+        proc::start_for_everyone(&proc::this_exe(), if forget { "--quit --forget" } else { "--quit" });
+    } else if guard::settings_in_force().prevent_user_exit && !proc::is_elevated() && !guard::may_close() {
+        eprintln!("Quit blocked by policy (PreventUserExit).");
+        return 1;
+    }
+    guard::begin_maintenance(Duration::from_secs(45));
+    if forget {
+        instance::send("GIVEBACK");
+    }
+    instance::ask_to_quit();
+    instance::wait_gone(Duration::from_secs(10));
+    if forget && !sandbox() && !proc::is_system() {
+        give_key_back();
+    }
+    0
+}
+
+// ---- Steps of the MSI ---------------------------------------------------------------------------------------------
+
+/// `--setup-prepare`: before an upgrade, a repair or a removal. Runs as the system.
+pub fn setup_prepare(forget: bool) -> i32 {
+    if !proc::is_elevated() || sandbox() {
+        return 1;
+    }
+    let _ = reg::set_text(Root::Machine, MACHINE_KEY, guard::MAINTENANCE, "1");
+    tasks::remove(Task::Guardian { every_minute: false });
+    quit(forget);
+    if let Some(folder) = proc::this_exe().parent() {
+        let left = proc::end_copies_in(folder, Duration::from_secs(8));
+        if left > 0 {
+            log::write("setup", &format!("{left} copies did not close by themselves"));
+        }
+    }
+    0
+}
+
+/// The administrator of the computer asked for protection when installing or by policy.
+fn protection_required() -> bool {
+    let p = Policies::read_machine().resolve(&factory()).protection();
+    p.prevent_exit || p.watchdog
+}
+
+/// `--setup-finish`: the files are in place. Registers the tasks and brings the application back for whoever had it
+/// open or starts it with Windows.
+pub fn setup_finish(guardian: bool) -> i32 {
+    if !proc::is_elevated() || sandbox() {
+        return 1;
+    }
+    let exe = proc::this_exe();
+    reg::delete_value(Root::Machine, MACHINE_KEY, guard::MAINTENANCE);
+    let _ = reg::set_text(Root::Machine, MACHINE_KEY, "LastSetupUtcTicks", &time::now_ticks().to_string());
+    let guard_task = Task::Guardian { every_minute: protection_required() };
+    let mut wanted = vec![Task::Updater];
+    if guardian {
+        wanted.push(guard_task);
+    }
+    for t in wanted {
+        if let Err(e) = tasks::register(t, &exe) {
+            log::write("setup", &format!("{t:?}: {e}"));
+        }
+    }
+    for session in proc::start_for_everyone(&exe, "--ensure-running --reopen") {
+        if let Err(e) = tasks::run_in_session(guard_task, session) {
+            log::write("setup", &format!("session {session}: {e}"));
+        }
+    }
+    0
+}
+
+/// `--setup-rollback`: the installation failed and Windows is putting everything back.
+pub fn setup_rollback() -> i32 {
+    if !proc::is_elevated() || sandbox() {
+        return 1;
+    }
+    reg::delete_value(Root::Machine, MACHINE_KEY, guard::MAINTENANCE);
+    0
+}
+
+/// `--setup-remove`: only when the program is really being removed.
+pub fn setup_remove() -> i32 {
+    if !proc::is_elevated() || sandbox() {
+        return 1;
+    }
+    tasks::remove(Task::Updater);
+    tasks::remove(Task::Guardian { every_minute: false });
+    reg::delete_tree(Root::Machine, "Software\\AtlasScreenShot\\Updater");
+    for v in ["LastSetupUtcTicks", guard::MAINTENANCE] {
+        reg::delete_value(Root::Machine, MACHINE_KEY, v);
+    }
+    0
+}
+
+/// True when Windows starts the program for everybody and the person can only opt out inside it.
+pub fn starts_for_everyone() -> bool {
+    matches!(reg::get(Root::Machine, "Software\\Microsoft\\Windows\\CurrentVersion\\Run", "AtlasScreenShot"), Some(Value::Str(_)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_folder_decides_how_it_was_installed() {
+        let (m, u) = (Path::new("C:\\Program Files\\Atlas ScreenShot"), Path::new("C:\\Users\\ana\\AppData\\Local\\Programs\\Atlas ScreenShot"));
+        assert_eq!(kind_of(Path::new("c:\\program files\\atlas screenshot\\"), Some(m), u), Installed::Machine);
+        assert_eq!(kind_of(u, Some(m), u), Installed::User);
+        assert_eq!(kind_of(Path::new("D:\\Ferramentas"), Some(m), u), Installed::Portable, "even with the MSI installed");
+        assert_eq!(kind_of(m, None, u), Installed::Portable, "copied by hand: there is no MSI to update it");
+    }
+
+    #[test]
+    fn installs_over_an_older_copy() {
+        let dir = std::env::temp_dir().join(format!("atlas-install-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let exe = install_to(&dir, false, false).unwrap();
+        assert!(exe.is_file());
+        std::fs::write(&exe, b"older").unwrap();
+        install_to(&dir, false, false).unwrap();
+        assert!(std::fs::metadata(&exe).unwrap().len() > 1000);
+        let old = std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".old")).count();
+        assert_eq!(old, 1);
+        crate::updater::clean_leftovers(&exe);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn shortcuts_can_be_created() {
+        atlas_ui::gfx::init_com();
+        let at = std::env::temp_dir().join(format!("atlas-{}.lnk", std::process::id()));
+        create_shortcut(&at, &proc::this_exe()).unwrap();
+        assert!(std::fs::metadata(&at).unwrap().len() > 100);
+        std::fs::remove_file(at).unwrap();
+    }
+}

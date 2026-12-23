@@ -154,6 +154,7 @@ fn with_shots(g: &std::rc::Rc<Gfx>, m: &mut Model) {
             at: atlas_core::time::local_now(),
             mode: [Mode::Window, Mode::Window, Mode::Region, Mode::FullScreen][i],
             path: (i == 2).then(|| "C:\\Users\\Marina\\Pictures\\Atlas\\Vendas por semana.png".into()),
+            unit: 1.0,
             png: Default::default(),
         });
     }

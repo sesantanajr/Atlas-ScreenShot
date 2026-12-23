@@ -265,6 +265,9 @@ strings! {
     UpdateApplying: "Instalando a versão {v}", "Instalando la versión {v}", "Installing version {v}";
     UpdateApplyingText: "O Atlas fecha e volta sozinho para a bandeja em instantes.", "Atlas se cierra y vuelve solo a la bandeja en unos instantes.", "Atlas closes and comes back to the tray by itself in a moment.";
     UpdateFailed: "Não foi possível atualizar", "No fue posible actualizar", "The update did not work";
+    UpdateRefused: "A permissão do Windows foi recusada.", "Se rechazó el permiso de Windows.", "The Windows permission was refused.";
+    UpdateBroken: "A versão {v} não abriu neste computador. A anterior foi mantida.", "La versión {v} no se abrió en este equipo. Se mantuvo la anterior.", "Version {v} did not open on this computer. The previous one was kept.";
+    UpdateNeedsAdmin: "O Windows vai pedir a permissão de um administrador.", "Windows pedirá el permiso de un administrador.", "Windows will ask for an administrator.";
     UpdateCheckFailed: "Não foi possível verificar agora", "No fue posible verificar ahora", "Could not check right now";
     UpdateOff: "As atualizações estão desligadas", "Las actualizaciones están desactivadas", "Updates are turned off";
     UpdateIdle: "Atualizações automáticas ligadas", "Actualizaciones automáticas activadas", "Automatic updates are on";
@@ -418,6 +421,11 @@ strings! {
     ReportCopied: "Relatório copiado", "Informe copiado", "Report copied";
     NoLastRegion: "Ainda não há uma área para repetir", "Todavía no hay un área para repetir", "There is no area to repeat yet";
     CaptureFailed: "O Windows não permitiu capturar a tela agora", "Windows no permitió capturar la pantalla ahora", "Windows did not allow a screen capture right now";
+    FirstRun: "Tudo pronto. Use {key} para capturar quando quiser.", "Todo listo. Use {key} para capturar cuando quiera.", "All set. Press {key} to capture whenever you like.";
+    UpdateCard: "Instale quando quiser: o Atlas fecha e volta sozinho em instantes.", "Instálela cuando quiera: Atlas se cierra y vuelve solo en instantes.", "Install it whenever you like: Atlas closes and comes back by itself in a moment.";
+    ExitBusy: "Há edições abertas que ainda não foram salvas", "Hay ediciones abiertas que aún no se guardaron", "There are open edits that have not been saved yet";
+    InstallFailed: "Não foi possível instalar: {why}", "No fue posible instalar: {why}", "Could not install: {why}";
+    FileGone: "O arquivo não está mais na pasta", "El archivo ya no está en la carpeta", "The file is no longer in the folder";
     OpenFile: "Mostrar na pasta", "Mostrar en la carpeta", "Show in folder";
 
     // Pinned picture, color picker and countdown
@@ -433,6 +441,7 @@ strings! {
     TrayUpdate: "Atualizar para a versão {v}", "Actualizar a la versión {v}", "Update to version {v}";
     TrayExit: "Sair do Atlas", "Salir de Atlas", "Exit Atlas";
     TrayProtected: "Mantido ativo pela sua organização", "Mantenido activo por su organización", "Kept running by your organization";
+    Support: "Suporte", "Soporte", "Support";
     TrayTip: "Atlas ScreenShot — {key} para capturar", "Atlas ScreenShot — {key} para capturar", "Atlas ScreenShot — {key} to capture";
 }
 

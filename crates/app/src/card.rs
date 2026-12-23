@@ -14,7 +14,7 @@ use crate::widgets::*;
 pub enum Content {
     /// Capture of the history, with a title.
     Shot { id: u64, title: String, ok: bool },
-    Note { ok: bool, title: String, body: String, link: Option<(String, String)> },
+    Note { ok: bool, title: String, body: String, link: Option<(String, Cmd)> },
 }
 
 impl Content {
@@ -28,7 +28,6 @@ pub enum Msg {
     Show(Content),
     Over(bool),
     Do(Cmd),
-    Link(String),
     Close,
 }
 
@@ -145,7 +144,7 @@ impl Card {
         )
     }
 
-    fn note(&self, th: &Theme, ok: bool, title: &str, about: &str, link: Option<&(String, String)>) -> Node<Msg> {
+    fn note(&self, th: &Theme, ok: bool, title: &str, about: &str, link: Option<&(String, Cmd)>) -> Node<Msg> {
         let (ic, c) = if ok { (Icon::CircleCheck, th.success) } else { (Icon::CircleAlert, th.warning) };
         row()
             .fill()
@@ -159,9 +158,9 @@ impl Card {
                     .gap(5.0)
                     .child(styled(title, title_style(), th.text))
                     .child_if(!about.is_empty(), || styled(about, body_style(), th.text2))
-                    .child_opt(link.map(|(name, url)| {
+                    .child_opt(link.map(|(name, cmd)| {
                         row().pad_ltrb(0.0, 5.0, 0.0, 0.0).child(
-                            secondary(th, name, Some(Icon::ExternalLink), Msg::Link(url.clone())).h(32.0).no_focus(),
+                            secondary(th, name, None, Msg::Do(cmd.clone())).h(32.0).no_focus(),
                         )
                     })),
             )
@@ -245,10 +244,6 @@ impl View for Card {
                 if !keep {
                     host.close();
                 }
-            }
-            Msg::Link(url) => {
-                self.shared.send(Cmd::Link(url));
-                host.close();
             }
             Msg::Close => host.close(),
         }

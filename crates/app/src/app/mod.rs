@@ -1,0 +1,1245 @@
+//! The application: owns the windows, the icon and the shortcuts, and carries out what they ask for. Everything here
+//! runs on the interface thread; slow work goes to `jobs` and comes back as a note.
+
+mod shots;
+mod updates;
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::sync::mpsc::Receiver;
+use std::time::{Duration, Instant};
+
+use atlas_core::policy::Policies;
+use atlas_core::reg::{self, Root};
+use atlas_core::settings::{self, Action, Mode, Settings, TrayClick};
+use atlas_core::{log, paths, state};
+use atlas_ui::*;
+use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Dwm::{DWMWA_TRANSITIONS_FORCEDISABLED, DwmFlush, DwmSetWindowAttribute};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
+use windows::Win32::System::RemoteDesktop::{
+    NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification, WTSUnRegisterSessionNotification,
+};
+use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{HSTRING, w};
+
+use crate::card::{Card, Content};
+use crate::cli::Start;
+use crate::countdown::Countdown;
+use crate::editor::Editor;
+use crate::flyout::{self, Flyout};
+use crate::hub::{self, Hub, Page};
+use crate::instance::{self, Mailbox, Note, Primary, WM_NOTE, sandbox};
+use crate::keys::Keys;
+use crate::model::*;
+use crate::overlay::{Overlay, Purpose};
+use crate::pin::Pin;
+use crate::strings::{T, t, tf};
+use crate::tray::{self, Tray, WM_TRAY};
+use crate::{card, cli, guard, install, jobs, keys, output, proc, screen, session, tasks, updater};
+
+/// There are commands in the shared model.
+const WM_WAKE: u32 = WM_APP + 3;
+/// A window closed: what depended on it goes on.
+const WM_SWEEP: u32 = WM_APP + 4;
+
+mod timer {
+    pub const SAVE: usize = 1;
+    pub const CLICK: usize = 2;
+    pub const TRAY: usize = 3;
+    pub const KEYS: usize = 4;
+    pub const UPDATE: usize = 5;
+    pub const IDLE: usize = 6;
+    pub const CLEAN: usize = 7;
+    pub const TESTER: usize = 8;
+    pub const CONFIRM: usize = 9;
+    pub const POLICY: usize = 10;
+}
+
+/// Capture about to happen.
+#[derive(Clone, Copy, Debug)]
+struct Plan {
+    mode: Mode,
+    purpose: Purpose,
+    delay: u32,
+    /// Area of the last capture, in pixels of the virtual screen.
+    area: Option<[i32; 4]>,
+    from_hub: bool,
+}
+
+/// Why the application closes.
+enum Leave {
+    /// The person chose to.
+    Person,
+    /// An installer, or another program, asked for it. The captures of the session come back with the application.
+    Setup,
+    Windows,
+}
+
+struct Studio {
+    id: u64,
+    window: Window<Editor>,
+    mode: Mode,
+    unit: f32,
+}
+
+pub struct App {
+    hwnd: HWND,
+    shared: Shared,
+    mail: Mailbox,
+    notes: Receiver<Note>,
+    started: Instant,
+    keys: RefCell<Keys>,
+    tray: RefCell<Tray>,
+    companion: RefCell<guard::Companion>,
+    /// Settings that are applied, to see what changed.
+    applied: RefCell<Settings>,
+    unsaved: Cell<bool>,
+
+    hub: RefCell<Option<Window<Hub>>>,
+    overlay: RefCell<Option<Window<Overlay>>>,
+    countdown: RefCell<Option<Window<Countdown>>>,
+    /// What happens when the countdown closes, and if it goes on.
+    after_countdown: RefCell<Option<(Plan, Rc<Cell<bool>>)>>,
+    card: RefCell<Option<Window<Card>>>,
+    flyout: RefCell<Option<Window<Flyout>>>,
+    studios: RefCell<Vec<Studio>>,
+    pins: RefCell<Vec<Window<Pin>>>,
+
+    next: Cell<u64>,
+    capturing: Cell<bool>,
+    hub_hidden: Cell<bool>,
+    /// Something of ours has just left the screen and Windows has not drawn it yet.
+    unsettled: Cell<bool>,
+    last_capture: Cell<Option<Instant>>,
+    double_click: Cell<Option<Instant>>,
+    key_tries: Cell<u32>,
+    tray_checks: Cell<usize>,
+    confirm: Cell<Option<u32>>,
+    leaving: Cell<bool>,
+    give_back_print: Cell<bool>,
+    updates: RefCell<updates::Updates>,
+}
+
+thread_local! {
+    static APP: RefCell<Option<Rc<App>>> = const { RefCell::new(None) };
+}
+
+fn app() -> Option<Rc<App>> {
+    APP.with_borrow(|a| a.clone())
+}
+
+/// Moments, after the start, to check that the icon is there: Explorer may still be opening.
+const TRAY_CHECKS: [u32; 4] = [700, 1500, 2800, 6000];
+
+/// Opens the application and stays in it until it closes.
+pub fn run(start: Start) -> i32 {
+    let loaded = settings::load();
+    let policies = Policies::read();
+    let user = if loaded.first_run { policies.seed(&loaded.settings) } else { loaded.settings };
+    let now = policies.resolve(&user);
+    // Windows starts the installed copy for everybody. Whoever does not want it sees nothing.
+    if start.at_logon && !now.start_with_windows && !now.protection().auto_start {
+        return 0;
+    }
+    let patience = if start.after_update { Duration::from_secs(20) } else { Duration::ZERO };
+    let Some(mut primary) = Primary::acquire(patience) else { return talk_to_the_other(&start, &now) };
+
+    unsafe {
+        // The manifest already says so; this is for copies without one, such as the tests.
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let _ = OleInitialize(None);
+    }
+    watch_for_crashes();
+    let hwnd = match host_window() {
+        Ok(h) => h,
+        Err(e) => {
+            log::write("app", &format!("the application window could not be created: {e}"));
+            return 1;
+        }
+    };
+    let (mail, notes) = Mailbox::new(hwnd);
+    primary.listen(mail.clone());
+    guard::end_maintenance();
+    window::set_window_icons(tray::app_icon(true), tray::app_icon(false));
+
+    let installed = install::kind();
+    let model = Model {
+        user,
+        policies,
+        state: state::load(),
+        installed,
+        system_dark: system_dark(),
+        contrast: window::high_contrast().then(|| Rc::new(window::contrast_theme())),
+        ..Model::default()
+    };
+    let shared = Shared::new(model);
+    let now = shared.get().now.clone();
+    let app = Rc::new(App {
+        hwnd,
+        keys: RefCell::new(Keys::new(hwnd, mail.clone())),
+        tray: RefCell::new(Tray::new(hwnd)),
+        companion: RefCell::default(),
+        applied: RefCell::new(now),
+        shared,
+        mail,
+        notes,
+        started: Instant::now(),
+        unsaved: Cell::new(loaded.first_run),
+        hub: RefCell::default(),
+        overlay: RefCell::default(),
+        countdown: RefCell::default(),
+        after_countdown: RefCell::default(),
+        card: RefCell::default(),
+        flyout: RefCell::default(),
+        studios: RefCell::default(),
+        pins: RefCell::default(),
+        next: Cell::new(1),
+        capturing: Cell::new(false),
+        hub_hidden: Cell::new(false),
+        unsettled: Cell::new(false),
+        last_capture: Cell::new(None),
+        double_click: Cell::new(None),
+        key_tries: Cell::new(0),
+        tray_checks: Cell::new(0),
+        confirm: Cell::new(start.confirm),
+        leaving: Cell::new(false),
+        give_back_print: Cell::new(true),
+        updates: RefCell::default(),
+    });
+    APP.set(Some(app.clone()));
+    app.open(&start, loaded.first_run);
+
+    let mut msg = MSG::default();
+    unsafe {
+        while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+
+    // From here on another copy can take over.
+    APP.set(None);
+    let swap = app.close_down();
+    drop(app);
+    primary.release();
+    unsafe {
+        let _ = WTSUnRegisterSessionNotification(hwnd);
+        let _ = DestroyWindow(hwnd);
+        window::release_gfx();
+        OleUninitialize();
+    }
+    match swap {
+        // The previous version waits until the new one says that it works, or comes back.
+        Some(s) => !s.hand_over(Duration::from_secs(60)) as i32,
+        None => 0,
+    }
+}
+
+/// Another copy is open: it does what was asked for.
+fn talk_to_the_other(start: &Start, now: &Settings) -> i32 {
+    let command = match start.capture {
+        Some(m) => format!("CAPTURE:{}", m.unwrap_or(now.default_capture_mode).as_str()),
+        None if start.background => return 0,
+        None => "ACTIVATE".to_owned(),
+    };
+    unsafe {
+        // Only the program that the person has just opened may put a window in front.
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+    }
+    !instance::send(&command) as i32
+}
+
+/// Writes down what went wrong and, when it is the interface that stops, opens the application again.
+fn watch_for_crashes() {
+    let (ui, started) = (std::thread::current().id(), Instant::now());
+    std::panic::set_hook(Box::new(move |info| {
+        log::write("crash", &info.to_string());
+        // One that breaks as soon as it opens would do it for ever.
+        if std::thread::current().id() == ui && started.elapsed() > Duration::from_secs(60) && !sandbox() {
+            proc::start(&proc::this_exe(), "--background --after-update");
+        }
+    }));
+}
+
+/// Apps in dark mode, in the settings of Windows.
+fn system_dark() -> bool {
+    const KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+    reg::get(Root::User, KEY, "AppsUseLightTheme").and_then(|v| v.as_int()) == Some(0)
+}
+
+/// Invisible window that receives the messages of Windows, the icon and the other threads. It is a normal window, not a
+/// message-only one, because those do not hear when Windows closes, the theme changes or Explorer restarts.
+fn host_window() -> windows::core::Result<HWND> {
+    unsafe {
+        let module: HINSTANCE = GetModuleHandleW(None)?.into();
+        let class = w!("AtlasScreenShot.Host");
+        let wc = WNDCLASSW { lpfnWndProc: Some(host_proc), hInstance: module, lpszClassName: class, ..Default::default() };
+        RegisterClassW(&wc);
+        let h = CreateWindowExW(WS_EX_TOOLWINDOW, class, w!("Atlas ScreenShot"), WS_POPUP, 0, 0, 0, 0, None, None, Some(module), None)?;
+        let _ = WTSRegisterSessionNotification(h, NOTIFY_FOR_THIS_SESSION);
+        // Explorer runs without elevation: its messages have to reach an elevated copy too.
+        let _ = ChangeWindowMessageFilterEx(h, taskbar_created(), MSGFLT_ALLOW, None);
+        let _ = ChangeWindowMessageFilterEx(h, WM_TRAY, MSGFLT_ALLOW, None);
+        Ok(h)
+    }
+}
+
+fn taskbar_created() -> u32 {
+    thread_local!(static ID: u32 = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) });
+    ID.with(|i| *i)
+}
+
+extern "system" fn host_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    match app().and_then(|a| a.message(msg, wp, lp)) {
+        Some(r) => r,
+        None => unsafe { DefWindowProcW(h, msg, wp, lp) },
+    }
+}
+
+impl App {
+    fn open(self: &Rc<Self>, start: &Start, first_run: bool) {
+        let h = self.hwnd.0 as isize;
+        self.shared.edit().wake = Some(Box::new(move || unsafe {
+            let _ = PostMessageW(Some(HWND(h as _)), WM_WAKE, WPARAM(0), LPARAM(0));
+        }));
+        window::on_recording(|on| {
+            if let Some(a) = app() {
+                a.keys.borrow_mut().pause(on);
+            }
+        });
+        let now = self.now();
+        self.load_logo();
+        self.apply_keys();
+        self.apply_print_key();
+        self.apply_tray();
+        self.protect(&now);
+        self.set_timer(timer::TRAY, TRAY_CHECKS[0]);
+        self.set_timer(timer::CLEAN, 120_000);
+        if self.confirm.get().is_some() {
+            self.set_timer(timer::CONFIRM, 1500);
+        }
+        if !sandbox() {
+            self.set_timer(timer::UPDATE, 8_000);
+            watch_policies(self.mail.clone());
+        }
+        let kind = self.shared.get().installed;
+        self.shared.edit().update = UpdateStatus::Idle;
+        // Registry and task scheduler: nobody waits for them.
+        let _ = std::thread::Builder::new().name("atlas-settle".into()).spawn(move || {
+            gfx::init_com();
+            install::settle(kind);
+            settle_guardian(kind, now.protection().watchdog);
+            output::clean_drag_folder();
+        });
+        if start.after_update {
+            jobs::restore(&self.mail);
+        } else {
+            session::clear();
+        }
+        if first_run {
+            self.save_soon();
+        }
+        let s = self.now();
+        match start.capture {
+            Some(m) => self.capture(Plan {
+                mode: m.unwrap_or(s.default_capture_mode),
+                purpose: Purpose::Capture,
+                delay: 0,
+                area: None,
+                from_hub: false,
+            }),
+            None if start.background || (s.start_minimized_in_tray && !first_run && !start.after_update) => {}
+            None => {
+                self.open_hub(None);
+                if first_run && !s.primary_print_hotkey.is_empty() {
+                    let key = hub::spoken(&s.primary_print_hotkey);
+                    self.tell_hub(tf(T::FirstRun, &[("key", &key)]), true);
+                }
+            }
+        }
+    }
+
+    fn now(&self) -> Settings {
+        self.shared.get().now.clone()
+    }
+
+    fn next_id(&self) -> u64 {
+        let id = self.next.get();
+        self.next.set(id + 1);
+        id
+    }
+
+    fn set_timer(&self, id: usize, ms: u32) {
+        unsafe {
+            SetTimer(Some(self.hwnd), id, ms, None);
+        }
+    }
+
+    fn kill_timer(&self, id: usize) {
+        unsafe {
+            let _ = KillTimer(Some(self.hwnd), id);
+        }
+    }
+
+    /// Closing callback for every window: the rest happens when the messages of its destruction are over.
+    fn sweeper(&self) -> impl FnOnce() + 'static {
+        let h = self.hwnd.0 as isize;
+        move || unsafe {
+            let _ = PostMessageW(Some(HWND(h as _)), WM_SWEEP, WPARAM(0), LPARAM(0));
+        }
+    }
+
+    // ---- Messages ------------------------------------------------------------------------------------------------
+
+    fn message(self: &Rc<Self>, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
+        const DONE: Option<LRESULT> = Some(LRESULT(0));
+        match msg {
+            WM_NOTE => {
+                while let Ok(n) = self.notes.try_recv() {
+                    self.note(n);
+                }
+                DONE
+            }
+            WM_WAKE => {
+                self.drain();
+                DONE
+            }
+            WM_SWEEP => {
+                self.sweep();
+                DONE
+            }
+            WM_TRAY => {
+                if let Some(c) = tray::click(lp) {
+                    self.clicked(c);
+                }
+                DONE
+            }
+            WM_HOTKEY => {
+                let action = self.keys.borrow().registered(wp.0 as i32);
+                if let Some(a) = action {
+                    self.pressed(a);
+                }
+                DONE
+            }
+            WM_TIMER => {
+                self.timer(wp.0);
+                DONE
+            }
+            WM_SETTINGCHANGE | WM_THEMECHANGED | WM_SYSCOLORCHANGE => {
+                self.system_look();
+                None
+            }
+            // The picture of the desktop no longer matches the monitors.
+            WM_DISPLAYCHANGE => {
+                self.cancel_capture();
+                None
+            }
+            WM_POWERBROADCAST if matches!(wp.0 as u32, PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND) => {
+                self.awake();
+                None
+            }
+            WM_WTSSESSION_CHANGE => {
+                match wp.0 as u32 {
+                    WTS_SESSION_LOCK => self.cancel_capture(),
+                    WTS_SESSION_UNLOCK | WTS_CONSOLE_CONNECT | WTS_REMOTE_CONNECT => self.awake(),
+                    _ => {}
+                }
+                None
+            }
+            WM_QUERYENDSESSION => Some(LRESULT(1)),
+            WM_ENDSESSION => {
+                if wp.0 != 0 {
+                    // The process may end as soon as this returns.
+                    let setup = lp.0 as u32 & ENDSESSION_CLOSEAPP != 0;
+                    self.leave(if setup { Leave::Setup } else { Leave::Windows });
+                }
+                DONE
+            }
+            // Sent by `taskkill` and by installers that look for open programs.
+            WM_CLOSE => {
+                self.asked_to_quit();
+                DONE
+            }
+            m if m == taskbar_created() => {
+                self.tray.borrow().ensure();
+                self.tray_checks.set(0);
+                self.set_timer(timer::TRAY, TRAY_CHECKS[0]);
+                DONE
+            }
+            _ => None,
+        }
+    }
+
+    fn note(self: &Rc<Self>, n: Note) {
+        match n {
+            Note::Quit => self.asked_to_quit(),
+            Note::Activate => self.open_hub(None),
+            Note::Capture(mode) => {
+                let mode = mode.unwrap_or(self.shared.get().now.default_capture_mode);
+                self.capture(Plan { mode, purpose: Purpose::Capture, delay: 0, area: None, from_hub: false });
+            }
+            Note::GiveBack => {
+                let previous = self.shared.get().user.previous_windows_snipping_setting;
+                keys::give_print_key(false, previous);
+                self.shared.edit().user.previous_windows_snipping_setting = None;
+                self.unsaved.set(true);
+                self.give_back_print.set(false);
+            }
+            Note::Policy => self.set_timer(timer::POLICY, 500),
+            Note::Hotkey(a) => self.pressed(a),
+            Note::Key(k) => {
+                let mut m = self.shared.edit();
+                if m.key_test.is_some() {
+                    m.key_test = Some(Some(k));
+                    drop(m);
+                    self.refresh();
+                }
+            }
+            Note::Job(done) => self.job(done),
+        }
+    }
+
+    fn timer(self: &Rc<Self>, id: usize) {
+        match id {
+            timer::SAVE => {
+                self.kill_timer(id);
+                self.save();
+            }
+            timer::CLICK => {
+                self.kill_timer(id);
+                let action = self.shared.get().now.tray_click_action;
+                match action {
+                    TrayClick::Capture => self.act(Action::Primary),
+                    TrayClick::Open => self.open_hub(None),
+                    TrayClick::Ocr => self.act(Action::Ocr),
+                    TrayClick::RepeatLast => self.act(Action::RepeatLast),
+                }
+            }
+            timer::TRAY => self.check_tray(),
+            timer::KEYS => {
+                let missing = self.keys.borrow_mut().retry();
+                let tries = self.key_tries.get() + 1;
+                self.key_tries.set(tries);
+                if !missing || tries >= 5 {
+                    self.kill_timer(id);
+                }
+                self.show_taken_keys();
+            }
+            timer::POLICY => {
+                self.kill_timer(id);
+                let fresh = Policies::read();
+                if fresh != self.shared.get().policies {
+                    self.shared.edit().policies = fresh;
+                    self.shared.resolve();
+                    self.apply();
+                }
+            }
+            timer::TESTER => self.test_keys(false),
+            timer::CLEAN => {
+                self.kill_timer(id);
+                let _ = std::thread::spawn(|| updater::clean_leftovers(&proc::this_exe()));
+            }
+            timer::CONFIRM => {
+                self.kill_timer(id);
+                if let Some(pid) = self.confirm.take() {
+                    updater::confirm(pid);
+                }
+            }
+            timer::UPDATE => self.update_time(),
+            timer::IDLE => self.idle_time(),
+            _ => self.kill_timer(id),
+        }
+    }
+
+    /// What the windows asked for since the last time.
+    fn drain(self: &Rc<Self>) {
+        loop {
+            let (commands, asks) = {
+                let mut m = self.shared.edit();
+                (std::mem::take(&mut m.queue), std::mem::take(&mut m.asks))
+            };
+            if commands.is_empty() && asks.is_empty() {
+                return;
+            }
+            asks.into_iter().for_each(|a| self.answer(a));
+            commands.into_iter().for_each(|c| self.command(c));
+        }
+    }
+
+    fn command(self: &Rc<Self>, c: Cmd) {
+        let hub = self.hub_window();
+        match c {
+            Cmd::Apply => self.apply(),
+            Cmd::Capture(mode) => {
+                let delay = self.shared.get().now.default_delay_seconds.max(0) as u32;
+                self.capture(Plan { mode, purpose: Purpose::Capture, delay, area: None, from_hub: true });
+            }
+            Cmd::CaptureDefault => self.start(Action::Primary, true),
+            Cmd::CaptureDelayed => self.start(Action::Delayed, true),
+            Cmd::RepeatLast => self.start(Action::RepeatLast, true),
+            Cmd::ScreenText => self.start(Action::Ocr, true),
+            Cmd::PickColor => self.start(Action::ColorPicker, true),
+            Cmd::Act(a) => self.act(a),
+            Cmd::PasteToEditor => match output::paste_picture(self.hwnd) {
+                Some(px) => self.open_editor(crate::render::Document::plain(Image::new(px)), Mode::Region, false),
+                None => self.tell(Content::note(false, t(T::PasteNone), "")),
+            },
+            Cmd::Shot(id, what) => self.shot(id, what),
+            Cmd::ClearShots => {
+                self.shared.edit().shots.clear();
+                self.refresh();
+            }
+            Cmd::OpenFolder => {
+                let folder = paths::save_folder(&self.shared.get().now.save_folder);
+                output::open_folder(&folder);
+            }
+            Cmd::ChooseFolder => {
+                let now = paths::save_folder(&self.shared.get().now.save_folder);
+                if let Some(p) = output::ask_folder(hub, &now) {
+                    self.shared.set("DefaultSaveFolder", |s| s.save_folder = p.to_string_lossy().into_owned());
+                }
+            }
+            Cmd::ChooseLogo => {
+                if let Some(p) = output::ask_picture(hub) {
+                    self.shared.set("CustomLogoPath", |s| s.custom_logo_path = p.to_string_lossy().into_owned());
+                }
+            }
+            Cmd::Link(l) => {
+                output::open_link(&l);
+            }
+            Cmd::CheckUpdates => self.check_updates(true),
+            Cmd::InstallUpdate => self.install_update(true),
+            Cmd::TestKeys(on) => self.test_keys(on),
+            Cmd::CopyReport => {
+                let ok = output::copy_text(self.hwnd, &self.report());
+                self.tell(Content::note(ok, t(if ok { T::ReportCopied } else { T::CopyFailed }), ""));
+            }
+            Cmd::InstallHere => self.install_here(),
+            Cmd::ResetAll => {
+                {
+                    let mut m = self.shared.edit();
+                    let previous = m.user.previous_windows_snipping_setting;
+                    m.user = settings::factory();
+                    m.user.previous_windows_snipping_setting = previous;
+                }
+                self.shared.resolve();
+                self.apply();
+            }
+            Cmd::Open(page) => self.open_hub(Some(page)),
+            Cmd::Exit => self.exit(),
+        }
+    }
+
+    fn job(self: &Rc<Self>, done: jobs::Done) {
+        match done {
+            jobs::Done::Picture(p) => self.picture_done(*p),
+            jobs::Done::Read { window, found } => self.read_done(window, found),
+            jobs::Done::Update(step) => self.update_step(step),
+            jobs::Done::Restored(list) => self.restored(list),
+        }
+    }
+
+    // ---- Shortcuts and icon --------------------------------------------------------------------------------------
+
+    fn pressed(self: &Rc<Self>, a: Action) {
+        if self.keys.borrow_mut().accept() {
+            self.act(a);
+        }
+    }
+
+    fn act(self: &Rc<Self>, a: Action) {
+        self.start(a, false);
+    }
+
+    fn start(self: &Rc<Self>, a: Action, from_hub: bool) {
+        let (s, last) = {
+            let m = self.shared.get();
+            (m.now.clone(), m.state.last_region)
+        };
+        let delay = s.default_delay_seconds.max(0) as u32;
+        let plan = Plan { mode: s.default_capture_mode, purpose: Purpose::Capture, delay: 0, area: None, from_hub };
+        let plan = match a {
+            Action::Primary => Plan { delay, ..plan },
+            Action::Region => Plan { mode: Mode::Region, ..plan },
+            Action::Window => Plan { mode: Mode::Window, ..plan },
+            Action::Monitor => Plan { mode: Mode::Monitor, ..plan },
+            Action::FullScreen => Plan { mode: Mode::FullScreen, ..plan },
+            Action::Freeform => Plan { mode: Mode::Freeform, ..plan },
+            Action::Circular => Plan { mode: Mode::Circular, ..plan },
+            Action::Delayed => Plan { delay: delay.max(3), ..plan },
+            Action::RepeatLast if last.is_none() => {
+                return self.tell(Content::note(false, t(T::NoLastRegion), ""));
+            }
+            Action::RepeatLast => Plan { mode: Mode::Region, area: last, ..plan },
+            Action::Ocr if s.disable_ocr => return,
+            Action::Ocr => Plan { mode: Mode::Region, purpose: Purpose::Text, ..plan },
+            Action::ColorPicker => Plan { mode: Mode::Region, purpose: Purpose::Color, ..plan },
+            Action::Open => return self.open_hub(None),
+        };
+        self.capture(plan);
+    }
+
+    fn clicked(self: &Rc<Self>, c: tray::Click) {
+        match c {
+            tray::Click::Double => {
+                self.kill_timer(timer::CLICK);
+                self.double_click.set(Some(Instant::now()));
+                self.open_hub(None);
+            }
+            // The second click of a double click also ends as a click.
+            tray::Click::Single if self.double_click.get().is_some_and(|t| t.elapsed() < Duration::from_millis(400)) => {}
+            tray::Click::Single => self.set_timer(timer::CLICK, unsafe { GetDoubleClickTime() }.min(220)),
+            tray::Click::Menu => self.open_flyout(),
+        }
+    }
+
+    fn open_flyout(self: &Rc<Self>) {
+        self.shared.edit().system_dark = system_dark();
+        let menu = Flyout::new(self.shared.clone());
+        let size = menu.window_size();
+        let p = window::cursor_pos();
+        let icon = self.tray.borrow().place().unwrap_or(RECT { left: p.x, top: p.y, right: p.x + 1, bottom: p.y + 1 });
+        let at = POINT { x: (icon.left + icon.right) / 2, y: (icon.top + icon.bottom) / 2 };
+        let (work, k) = (window::work_area_at(at), window::scale_at(at));
+        let px = |v: f32| (v * k).round() as i32;
+        let (x, y) = flyout::place(icon, work, px(size.w), px(size.h), px(flyout::PAD));
+        let opt = Options {
+            title: "Atlas ScreenShot".into(),
+            class: w!("AtlasScreenShot.Menu"),
+            frame: Frame::Popup { activate: true },
+            size,
+            at: At::Px(x, y),
+            ..Options::default()
+        };
+        match Window::open(opt, menu) {
+            Ok(w) => {
+                w.on_closed(self.sweeper());
+                let old = self.flyout.replace(Some(w));
+                if let Some(o) = old {
+                    o.close();
+                }
+            }
+            Err(e) => log::write("app", &format!("menu: {e}")),
+        }
+    }
+
+    fn check_tray(&self) {
+        let n = self.tray_checks.get();
+        self.tray.borrow().ensure();
+        let always = {
+            let m = self.shared.get();
+            m.now.always_show_tray_icon.then(|| (m.policies.locks("AlwaysShowTrayIcon"), m.state.tray_promoted))
+        };
+        // Explorer writes the entry of the icon a moment after showing it for the first time.
+        if let Some((forced, before)) = always
+            && (forced || !before)
+            && tray::promote(forced)
+            && !before
+        {
+            self.shared.edit().state.tray_promoted = true;
+            self.save_soon();
+        }
+        self.tray_checks.set(n + 1);
+        match TRAY_CHECKS.get(n + 1) {
+            Some(ms) => self.set_timer(timer::TRAY, *ms),
+            None => self.kill_timer(timer::TRAY),
+        }
+    }
+
+    /// Back from sleep or from the lock screen.
+    fn awake(&self) {
+        self.tray.borrow().ensure();
+        if self.keys.borrow_mut().restart() {
+            self.key_tries.set(0);
+            self.set_timer(timer::KEYS, 650);
+        }
+    }
+
+    fn test_keys(&self, on: bool) {
+        self.keys.borrow_mut().test(on);
+        self.shared.edit().key_test = on.then_some(None);
+        if on { self.set_timer(timer::TESTER, 120_000) } else { self.kill_timer(timer::TESTER) }
+        self.refresh();
+    }
+
+    // ---- Settings ------------------------------------------------------------------------------------------------
+
+    fn apply_keys(&self) {
+        let (s, policies) = {
+            let m = self.shared.get();
+            (m.now.clone(), m.policies.clone())
+        };
+        let missing = self.keys.borrow_mut().apply(&s, |a| policies.locks(a.policy()));
+        self.key_tries.set(0);
+        if missing {
+            self.set_timer(timer::KEYS, 650);
+        }
+        self.show_taken_keys();
+    }
+
+    fn show_taken_keys(&self) {
+        let taken = self.keys.borrow().taken();
+        if self.shared.get().taken != taken {
+            self.shared.edit().taken = taken;
+            self.refresh();
+        }
+    }
+
+    /// Print Screen belongs to Atlas or to the Snipping Tool of Windows 11.
+    fn apply_print_key(&self) {
+        let (replace, previous) = {
+            let m = self.shared.get();
+            (m.now.replace_print_screen, m.user.previous_windows_snipping_setting)
+        };
+        let (remember, _) = keys::give_print_key(replace, previous);
+        if remember != previous {
+            self.shared.edit().user.previous_windows_snipping_setting = remember;
+            self.save_soon();
+        }
+    }
+
+    fn apply_tray(&self) {
+        let m = self.shared.get();
+        let s = &m.now;
+        let key = hub::spoken(&s.primary_print_hotkey);
+        let mut tip = if key.is_empty() { "Atlas ScreenShot".to_owned() } else { tf(T::TrayTip, &[("key", &key)]) };
+        if !s.company_name.is_empty() {
+            tip = format!("{}\n{tip}", s.company_name);
+        }
+        self.tray.borrow_mut().set(m.logo.as_ref(), tip);
+    }
+
+    fn load_logo(&self) {
+        let path = paths::safe_local_image(&self.shared.get().now.custom_logo_path);
+        let logo = (!path.is_empty())
+            .then(|| gfx::decode_image_file(path.as_ref()).ok())
+            .flatten()
+            .map(|px| {
+                // A photo of many megapixels is not kept to be drawn with 34.
+                let k = 256.0 / px.w.max(px.h) as f32;
+                let side = |n: u32| ((n as f32 * k).round() as u32).max(1);
+                let small = if k < 1.0 { gfx::resize(&px, side(px.w), side(px.h)).ok() } else { None };
+                Image::new(small.unwrap_or(px))
+            });
+        self.shared.edit().logo = logo;
+    }
+
+    /// Protection required by the company, and the start with Windows.
+    fn protect(&self, s: &Settings) {
+        let p = s.protection();
+        guard::sync_auto_start(s.start_with_windows || p.auto_start);
+        self.companion.borrow_mut().set(p.watchdog);
+        if !sandbox() {
+            proc::harden(p.dacl);
+        }
+    }
+
+    /// Puts the changed settings into practice.
+    fn apply(self: &Rc<Self>) {
+        let now = self.now();
+        let before = self.applied.replace(now.clone());
+        self.unsaved.set(true);
+        self.save_soon();
+        if now == before {
+            return self.refresh();
+        }
+        if now.custom_logo_path != before.custom_logo_path {
+            self.load_logo();
+        }
+        if Action::ALL.iter().any(|a| now.hotkey(*a) != before.hotkey(*a))
+            || now.replace_print_screen != before.replace_print_screen
+            || now.allow_print_screen_fallbacks != before.allow_print_screen_fallbacks
+            || now.force_print_screen_key != before.force_print_screen_key
+            || now.intercept_win_shift_s != before.intercept_win_shift_s
+        {
+            self.apply_print_key();
+            self.apply_keys();
+        }
+        if now.protection() != before.protection() || now.start_with_windows != before.start_with_windows {
+            self.protect(&now);
+            let (kind, watchdog) = (self.shared.get().installed, now.protection().watchdog);
+            if watchdog != before.protection().watchdog {
+                let _ = std::thread::spawn(move || {
+                    gfx::init_com();
+                    settle_guardian(kind, watchdog);
+                });
+            }
+        }
+        if now.max_history_items != before.max_history_items {
+            self.trim_shots();
+        }
+        if now.always_show_tray_icon != before.always_show_tray_icon {
+            self.shared.edit().state.tray_promoted = false;
+            self.tray_checks.set(0);
+            self.set_timer(timer::TRAY, TRAY_CHECKS[0]);
+        }
+        if updater::is_off(&now) {
+            self.kill_timer(timer::IDLE);
+        } else if (now.auto_update_mode, now.enable_auto_update) != (before.auto_update_mode, before.enable_auto_update) && !sandbox() {
+            self.set_timer(timer::UPDATE, 3_000);
+        }
+        self.apply_tray();
+        self.refresh();
+    }
+
+    fn save_soon(&self) {
+        self.unsaved.set(true);
+        self.set_timer(timer::SAVE, 300);
+    }
+
+    fn save(&self) {
+        self.kill_timer(timer::SAVE);
+        if !self.unsaved.replace(false) {
+            return;
+        }
+        let m = self.shared.get();
+        if let Err(e) = settings::save(&m.user) {
+            log::write("settings", &format!("could not save: {e}"));
+        }
+        state::save(&m.state);
+    }
+
+    /// Theme of Windows, contrast and accessibility.
+    fn system_look(&self) {
+        let (dark, contrast) = (system_dark(), window::high_contrast());
+        let changed = {
+            let m = self.shared.get();
+            m.system_dark != dark || m.contrast.is_some() || contrast
+        };
+        if changed {
+            let mut m = self.shared.edit();
+            m.system_dark = dark;
+            m.contrast = contrast.then(|| Rc::new(window::contrast_theme()));
+            drop(m);
+            self.refresh();
+        }
+    }
+
+    /// Draws again every window that shows the shared state.
+    fn refresh(&self) {
+        let hub = self.hub.borrow().clone();
+        if let Some(w) = hub.filter(Window::is_open) {
+            w.refresh();
+        }
+        let card = self.card.borrow().clone();
+        if let Some(w) = card.filter(Window::is_open) {
+            w.refresh();
+        }
+        let studios: Vec<_> = self.studios.borrow().iter().map(|s| s.window.clone()).collect();
+        studios.iter().filter(|w| w.is_open()).for_each(Window::refresh);
+    }
+
+    // ---- Main window ---------------------------------------------------------------------------------------------
+
+    /// Handle of the main window, or nothing, to own dialogs.
+    fn hub_window(&self) -> HWND {
+        self.hub.borrow().as_ref().map(|w| w.hwnd()).unwrap_or_default()
+    }
+
+    fn open_hub(self: &Rc<Self>, page: Option<Page>) {
+        let open = self.hub.borrow().clone().filter(Window::is_open);
+        if let Some(w) = open {
+            if let Some(p) = page {
+                w.send(hub::Msg::Go(p));
+            }
+            self.hub_hidden.set(false);
+            return w.bring_to_front();
+        }
+        let (place, maximized, news) = {
+            let mut m = self.shared.edit();
+            m.system_dark = system_dark();
+            let old = std::mem::replace(&mut m.state.version, VERSION.into());
+            (m.state.window, m.state.maximized, (!old.is_empty() && old != VERSION).then_some(old))
+        };
+        let mut view = Hub::new(self.shared.clone());
+        view.page = page.unwrap_or_default();
+        let mut opt = Options {
+            title: "Atlas ScreenShot".into(),
+            size: size(1120.0, 780.0),
+            min_size: size(840.0, 560.0),
+            maximized,
+            ..Options::default()
+        };
+        // Same place as the last time, if there still is a monitor there.
+        if let Some([x, y, w, h]) = place {
+            let r = RECT { left: x, top: y, right: x + w, bottom: y + h };
+            let at = POINT { x: x + w / 2, y: y + 20 };
+            let work = window::work_area_at(at);
+            if at.x > work.left && at.x < work.right && at.y >= work.top && at.y < work.bottom {
+                let k = window::scale_at(at);
+                opt.at = At::Px(r.left, r.top);
+                opt.size = size((w as f32 / k).max(opt.min_size.w), (h as f32 / k).max(opt.min_size.h));
+            }
+        }
+        match Window::open(opt, view) {
+            Ok(w) => {
+                w.on_closed(self.sweeper());
+                self.hub.replace(Some(w));
+                self.save_soon();
+                if news.is_some() {
+                    self.tell_hub(tf(T::Updated, &[("v", VERSION)]), true);
+                }
+            }
+            Err(e) => log::write("app", &format!("main window: {e}")),
+        }
+    }
+
+    fn tell_hub(&self, s: String, ok: bool) {
+        let hub = self.hub.borrow().clone();
+        if let Some(w) = hub.filter(Window::is_open) {
+            w.send(hub::Msg::Notice(s, ok));
+        }
+    }
+
+    /// Short message: inside the main window when it is in front, otherwise in the corner of the screen.
+    fn tell(self: &Rc<Self>, c: Content) {
+        let (ok, line) = match &c {
+            Content::Shot { ok, title, .. } => (*ok, title.clone()),
+            Content::Note { ok, title, .. } => (*ok, title.clone()),
+        };
+        let hub = self.hub_window();
+        if !hub.is_invalid() && unsafe { GetForegroundWindow() } == hub {
+            return self.tell_hub(line, ok);
+        }
+        let quiet = !self.shared.get().now.show_notifications;
+        if (ok && quiet) || screen::full_screen_app() {
+            if !ok {
+                log::write("app", &line);
+            }
+            return;
+        }
+        let open = self.card.borrow().clone().filter(Window::is_open);
+        if let Some(w) = open {
+            return w.send(card::Msg::Show(c));
+        }
+        let view = Card::new(self.shared.clone(), c);
+        let size = view.window_size();
+        let r = screen::corner_of_screen(size);
+        let opt = Options {
+            title: "Atlas ScreenShot".into(),
+            class: w!("AtlasScreenShot.Card"),
+            frame: Frame::Popup { activate: false },
+            size,
+            at: At::Px(r.left, r.top),
+            ..Options::default()
+        };
+        match Window::open(opt, view) {
+            Ok(w) => {
+                w.on_closed(self.sweeper());
+                self.card.replace(Some(w));
+            }
+            Err(e) => log::write("app", &format!("card: {e}")),
+        }
+    }
+
+    fn report(&self) -> String {
+        let keys = self.keys.borrow();
+        let lines: Vec<String> = std::fs::read_to_string(paths::logs_dir().join("atlas.log"))
+            .map(|s| s.lines().rev().take(60).map(str::to_owned).collect())
+            .unwrap_or_default();
+        let log: Vec<String> = lines.into_iter().rev().collect();
+        format!(
+            "Atlas ScreenShot {VERSION} ({})\r\nAtalhos: {}\r\nAberto há {} min\r\n\r\n{}\r\n\r\n{}",
+            install::label(self.shared.get().installed),
+            keys.summary(),
+            self.started.elapsed().as_secs() / 60,
+            cli::status().replace('\n', "\r\n"),
+            log.join("\r\n"),
+        )
+    }
+
+    fn install_here(self: &Rc<Self>) {
+        match install::install_for_me(false) {
+            Ok(exe) => {
+                self.keep_session();
+                proc::start(&exe, "--after-update");
+                self.leave(Leave::Setup);
+            }
+            Err(why) => self.tell(Content::note(false, &tf(T::InstallFailed, &[("why", &why)]), "")),
+        }
+    }
+
+    // ---- Closing -------------------------------------------------------------------------------------------------
+
+    /// A window closed.
+    fn sweep(self: &Rc<Self>) {
+        if self.hub.borrow().as_ref().is_some_and(|w| !w.is_open()) {
+            let w = self.hub.take();
+            if let Some((r, maximized)) = w.and_then(|w| w.last_place()) {
+                let mut m = self.shared.edit();
+                m.state.window = Some([r.left, r.top, r.right - r.left, r.bottom - r.top]);
+                m.state.maximized = maximized;
+            }
+            self.save_soon();
+            if self.shared.get().key_test.is_some() {
+                self.test_keys(false);
+            }
+            if !self.shared.get().now.close_to_tray && !self.leaving.get() {
+                self.exit();
+            }
+        }
+        if self.overlay.borrow().as_ref().is_some_and(|w| !w.is_open()) {
+            self.overlay.take();
+        }
+        if self.card.borrow().as_ref().is_some_and(|w| !w.is_open()) {
+            self.card.take();
+        }
+        if self.flyout.borrow().as_ref().is_some_and(|w| !w.is_open()) {
+            self.flyout.take();
+        }
+        self.pins.borrow_mut().retain(Window::is_open);
+        self.studios.borrow_mut().retain(|s| s.window.is_open());
+        if self.countdown.borrow().as_ref().is_some_and(|w| !w.is_open()) {
+            self.countdown.take();
+            let next = self.after_countdown.take();
+            match next {
+                Some((plan, go)) if go.get() => self.grab(plan),
+                _ => self.finish_capture(true),
+            }
+        }
+        // The overlay is gone without an answer: it could not draw, or Windows closed it.
+        if self.capturing.get() && self.overlay.borrow().is_none() && self.countdown.borrow().is_none() && self.shared.get().asks.is_empty() {
+            self.finish_capture(true);
+        }
+        if self.nothing_open() {
+            window::release_gfx();
+        }
+    }
+
+    /// No window of ours is on the screen.
+    fn nothing_open(&self) -> bool {
+        self.hub.borrow().is_none()
+            && self.overlay.borrow().is_none()
+            && self.countdown.borrow().is_none()
+            && self.card.borrow().is_none()
+            && self.flyout.borrow().is_none()
+            && self.studios.borrow().is_empty()
+            && self.pins.borrow().is_empty()
+    }
+
+    /// "Exit", or the main window closed when the person does not want the icon.
+    fn exit(self: &Rc<Self>) {
+        if self.shared.get().now.prevent_user_exit {
+            return;
+        }
+        let studios: Vec<_> = self.studios.borrow().iter().map(|s| s.window.clone()).collect();
+        // Each one asks what to do with its changes; closing them and choosing "exit" again leaves.
+        let mut waiting = false;
+        for w in studios.iter().filter(|w| w.is_open()) {
+            waiting |= w.peek(Editor::is_dirty).unwrap_or(false);
+            output::post_close(w.hwnd());
+        }
+        if waiting {
+            return self.tell(Content::note(false, t(T::ExitBusy), ""));
+        }
+        self.leave(Leave::Person);
+    }
+
+    fn asked_to_quit(self: &Rc<Self>) {
+        if self.shared.get().now.prevent_user_exit && !guard::may_close() {
+            log::write("app", "a request to close was refused by the policy of the organization");
+            return;
+        }
+        self.leave(Leave::Setup);
+    }
+
+    fn leave(self: &Rc<Self>, why: Leave) {
+        if self.leaving.replace(true) {
+            return;
+        }
+        match why {
+            Leave::Person => {}
+            Leave::Setup => {
+                guard::ask_relaunch();
+                self.give_back_print.set(false);
+                self.keep_session();
+            }
+            Leave::Windows => self.give_back_print.set(false),
+        }
+        self.save();
+        unsafe { PostQuitMessage(0) }
+    }
+
+    /// Last actions, after the messages end. Returns the new version that is waiting to take over.
+    fn close_down(self: &Rc<Self>) -> Option<updater::Swap> {
+        self.leaving.set(true);
+        if self.give_back_print.get() {
+            let previous = self.shared.get().user.previous_windows_snipping_setting;
+            let (remember, _) = keys::give_print_key(false, previous);
+            if remember != previous {
+                self.shared.edit().user.previous_windows_snipping_setting = remember;
+                self.unsaved.set(true);
+            }
+        }
+        self.save();
+        self.companion.take();
+        self.shared.edit().wake = None;
+        // Windows still open: their views may point to this structure.
+        macro_rules! close {
+            ($($f:ident)*) => { $( if let Some(w) = self.$f.take() { w.close(); } )* };
+        }
+        close!(hub overlay countdown card flyout);
+        self.pins.take().iter().for_each(Window::close);
+        self.studios.take().iter().for_each(|s| s.window.close());
+        self.updates.borrow_mut().swap.take()
+    }
+}
+
+/// A task of Windows opens the application again when a policy requires protection. The installer registers the one of
+/// the whole computer; a copy of one person looks after its own.
+fn settle_guardian(kind: Installed, wanted: bool) {
+    if sandbox() || kind == Installed::Machine {
+        return;
+    }
+    let t = tasks::Task::UserGuardian;
+    if !wanted {
+        if tasks::exists(t) {
+            tasks::remove(t);
+        }
+    } else if let Err(e) = tasks::register(t, &proc::this_exe()) {
+        log::write("guard", &format!("the protection task could not be registered: {e}"));
+    }
+}
+
+/// Waits for changes in the policies, without polling.
+fn watch_policies(mail: Mailbox) {
+    use windows::Win32::System::Registry::*;
+    for root in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
+        let (mail, root) = (mail.clone(), root.0 as isize);
+        let body = move || unsafe {
+            let mut key = HKEY::default();
+            let path = HSTRING::from("Software\\Policies");
+            if RegOpenKeyExW(HKEY(root as _), &path, None, KEY_NOTIFY | KEY_WOW64_64KEY, &mut key).is_err() {
+                return;
+            }
+            let what = REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET;
+            while RegNotifyChangeKeyValue(key, true, what, None, false).is_ok() {
+                mail.post(Note::Policy);
+                // An update of the policies writes many values in a row.
+                std::thread::sleep(Duration::from_millis(400));
+            }
+            let _ = RegCloseKey(key);
+        };
+        let _ = std::thread::Builder::new().name("atlas-policies".into()).stack_size(128 << 10).spawn(body);
+    }
+}
+
+/// Waits until what was closed is really off the screen.
+fn settle_screen() {
+    unsafe {
+        let _ = DwmFlush();
+        let _ = DwmFlush();
+    }
+}
+
+/// Without the fading of Windows, a hidden window is gone in the next frame.
+fn hide_at_once(h: HWND, on: bool) {
+    let v = windows::core::BOOL(on as i32);
+    unsafe {
+        let _ = DwmSetWindowAttribute(h, DWMWA_TRANSITIONS_FORCEDISABLED, &v as *const _ as _, 4);
+    }
+}

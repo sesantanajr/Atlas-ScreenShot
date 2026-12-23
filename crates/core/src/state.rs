@@ -19,6 +19,8 @@ pub struct State {
     pub version: String,
     pub last_tool: String,
     pub tray_promoted: bool,
+    /// Version that was installed, did not open and was undone. It is not installed by itself again.
+    pub broken_version: String,
 }
 
 fn path() -> std::path::PathBuf {
