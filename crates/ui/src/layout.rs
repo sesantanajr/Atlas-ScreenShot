@@ -77,13 +77,13 @@ pub fn layout<M>(n: &Node<M>, lim: Limits, text: &mut TextEngine) -> Laid {
         Kind::Slider { .. } => Size { w: 160.0f32.min(inner.max_w), h: 22.0 },
         Kind::Field(f) => Size { w: 180.0f32.min(inner.max_w), h: (f.style.size * 1.5 + 14.0).round() },
         Kind::Hotkey { .. } => Size { w: 190.0f32.min(inner.max_w), h: 34.0 },
-        Kind::Select { options, .. } => {
+        Kind::Select { options, .. } if n.kids.is_empty() => {
             let st = crate::text::TextStyle::new(13.5, 400);
             let widest = options.iter().map(|(l, _)| text.block(l, &st, f32::INFINITY).size.w).fold(0.0, f32::max);
             Size { w: (widest + 46.0).min(inner.max_w), h: 34.0 }
         }
         Kind::Space => Size::default(),
-        Kind::Box | Kind::Segments { .. } => {
+        Kind::Box | Kind::Segments { .. } | Kind::Select { .. } => {
             let (kids, size, content_h) = container(n, inner, text);
             out.kids = kids;
             out.content_h = content_h;

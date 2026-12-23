@@ -290,6 +290,45 @@ fn copies_the_screen() {
     }
 }
 
+/// The setup calls it with the language that was chosen there. Whether the program is open or not, only the language
+/// changes.
+#[test]
+fn the_command_line_changes_the_language() {
+    let _only = alone();
+    let lab = Lab::new("idioma");
+    let settings = lab.folder.join("settings.json");
+    let choice = r#"{"Language":"pt-BR","JpegQuality":71,"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+    std::fs::write(&settings, choice).unwrap();
+    let saved = |key: &str| {
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&settings).ok()?).ok()?;
+        Some(v[key].clone())
+    };
+    let change = |l: &str| lab.start(&exe(), &format!("--language {l}")).ends(SOON);
+
+    assert_eq!(change("es-ES"), Some(0));
+    assert_eq!((saved("Language"), saved("JpegQuality")), (Some("es-ES".into()), Some(71.into())));
+    assert!(!instance::Primary::is_running(), "it only changes the language");
+    assert_eq!(change("xx"), Some(1));
+    assert_eq!(saved("Language"), Some("es-ES".into()));
+
+    let app = lab.start(&exe(), "");
+    let hub = lab.wait_window("Window");
+    std::thread::sleep(Duration::from_millis(400));
+    let before = picture(hub);
+    assert_eq!(change("en-US"), Some(0));
+    wait("the language to be saved", || (saved("Language")? == "en-US").then_some(()));
+    wait("the window to change", || (picture(hub).data != before.data).then_some(()));
+    std::thread::sleep(Duration::from_millis(400));
+    keep("real-idioma", &picture(hub));
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
+
+    // Nobody has used it yet: the choice becomes the one of this person.
+    std::fs::remove_file(&settings).unwrap();
+    assert_eq!(change("es-ES"), Some(0));
+    assert_eq!(saved("Language"), Some("es-ES".into()));
+}
+
 #[test]
 fn background_shows_nothing() {
     let _only = alone();

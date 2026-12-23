@@ -284,6 +284,7 @@ pub enum Kind<M> {
         look: SliderLook,
     },
     Field(FieldSpec<M>),
+    /// Drop-down. With children, they are what the closed control shows, instead of a field with the chosen option.
     Select {
         options: Vec<(String, M)>,
         selected: usize,

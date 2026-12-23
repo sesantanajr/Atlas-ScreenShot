@@ -1458,13 +1458,15 @@ fn paint_kind<M: Clone + 'static>(
             let open = cx.st.open == Some(nid) && !disabled;
             let on = cx.st.anim(nid, VALUE, open as u8 as f32);
             let f = &look.field;
-            p.fill_round(r, 9.0, f.bg.mix(look.hover, ns.hover.max(on)));
-            p.stroke_round(r, 9.0, 1.0, f.line.mix(f.line_focus, on));
-            if let Some((label, _)) = options.get(*selected) {
-                let st = TextStyle { max_lines: 1, ..TextStyle::new(13.5, 400) };
-                p.text(label, &st, rect(r.x + 12.0, r.y, r.w - 40.0, r.h), f.text);
+            if n.kids.is_empty() {
+                p.fill_round(r, 9.0, f.bg.mix(look.hover, ns.hover.max(on)));
+                p.stroke_round(r, 9.0, 1.0, f.line.mix(f.line_focus, on));
+                if let Some((label, _)) = options.get(*selected) {
+                    let st = TextStyle { max_lines: 1, ..TextStyle::new(13.5, 400) };
+                    p.text(label, &st, rect(r.x + 12.0, r.y, r.w - 40.0, r.h), f.text);
+                }
+                p.icon(crate::Icon::ChevronDown, rect(r.right() - 25.0, r.center().y - 7.0, 14.0, 14.0), f.hint, 2.2);
             }
-            p.icon(crate::Icon::ChevronDown, rect(r.right() - 25.0, r.center().y - 7.0, 14.0, 14.0), f.hint, 2.2);
             if open {
                 cx.menu = Some(MenuRequest {
                     owner: nid,
@@ -1570,7 +1572,9 @@ fn paint_menu<M: Clone + 'static>(cx: &mut Cx<'_, M>, p: &mut Painter<'_>, m: Me
     let y = if up { m.anchor.y - h - 5.0 } else { below };
     let a = cx.st.anim_from(m.owner ^ 0x4D45, ENTER, 0.0, 1.0, 24.0, 0.01);
     let slide = (1.0 - a) * if up { 5.0 } else { -5.0 };
-    let r = snap(rect(m.anchor.right() - w, y, w, h).clamp_into(full.inflate(-8.0)).offset(0.0, slide), p.scale);
+    // It opens towards the middle of the window.
+    let x = if m.anchor.center().x < full.center().x { m.anchor.x } else { m.anchor.right() - w };
+    let r = snap(rect(x, y, w, h).clamp_into(full.inflate(-8.0)).offset(0.0, slide), p.scale);
     cx.hits.push(Hit {
         id: m.owner ^ 0x4D,
         rect: r,

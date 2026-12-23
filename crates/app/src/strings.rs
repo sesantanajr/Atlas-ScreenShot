@@ -44,6 +44,16 @@ pub fn language() -> Language {
     [Language::Pt, Language::Es, Language::En][CURRENT.load(Ordering::Relaxed) as usize]
 }
 
+/// Name of a language in itself: whoever is lost in another one looks for it.
+pub fn native_name(l: Language) -> &'static str {
+    match l {
+        Language::Auto => native_name(resolve(l)),
+        Language::Pt => "Português",
+        Language::Es => "Español",
+        Language::En => "English",
+    }
+}
+
 pub fn t(k: T) -> &'static str {
     TABLE[CURRENT.load(Ordering::Relaxed) as usize][k as usize]
 }
@@ -70,6 +80,7 @@ strings! {
     Maximize: "Maximizar", "Maximizar", "Maximize";
     Restore: "Restaurar", "Restaurar", "Restore";
     Close: "Fechar", "Cerrar", "Close";
+    LanguageTip: "Idioma / Language", "Idioma / Language", "Language / Idioma";
     ThemeToggle: "Alternar tema claro e escuro", "Alternar tema claro y oscuro", "Switch between light and dark";
     UpdateReady: "Versão {v} disponível", "Versión {v} disponible", "Version {v} available";
     UpdateInstalling: "Atualizando para a {v}…", "Actualizando a la {v}…", "Updating to {v}…";
@@ -348,6 +359,7 @@ strings! {
     ColorName: "Cor {c}", "Color {c}", "Color {c}";
     MoreColors: "Pegar cor da tela", "Tomar color de la pantalla", "Pick a color from the screen";
     Thickness: "Espessura", "Grosor", "Thickness";
+    Strength: "Intensidade", "Intensidad", "Strength";
     Thin: "Fina", "Fina", "Thin";
     Medium: "Média", "Media", "Medium";
     Thick: "Grossa", "Gruesa", "Thick";
@@ -359,7 +371,6 @@ strings! {
     ClearMarkup: "Limpar anotações", "Borrar anotaciones", "Clear markup";
 
     DuplicateItem: "Duplicar", "Duplicar", "Duplicate";
-    Strength: "Intensidade", "Intensidad", "Strength";
     DeleteItem: "Excluir", "Eliminar", "Delete";
     ToFront: "Trazer para a frente", "Traer al frente", "Bring to front";
     ToBack: "Enviar para trás", "Enviar al fondo", "Send to back";

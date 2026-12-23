@@ -4,10 +4,10 @@
 use std::path::PathBuf;
 
 use atlas_core::policy::{Enforcement, Policies};
-use atlas_core::settings::{self, Mode};
+use atlas_core::settings::{self, Language, Mode};
 
 use crate::model::VERSION;
-use crate::{guard, install, keys, proc, updater};
+use crate::{guard, install, instance, keys, proc, updater};
 
 /// How the application should open.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -29,14 +29,32 @@ enum Order {
     Version,
     Help,
     Status,
-    Quit { forget: bool },
-    EnsureRunning { at_logon: bool, reopen: bool },
+    Quit {
+        forget: bool,
+    },
+    EnsureRunning {
+        at_logon: bool,
+        reopen: bool,
+    },
     Watch(u32),
-    Install { silent: bool, desktop: bool },
+    Install {
+        silent: bool,
+        desktop: bool,
+    },
     Uninstall,
-    Update { silent: bool },
-    ApplySetup { msi: PathBuf, version: String, sha256: String },
-    SetupPrepare { forget: bool },
+    Update {
+        silent: bool,
+    },
+    /// `None` when it is not one of the languages of the application.
+    Language(Option<Language>),
+    ApplySetup {
+        msi: PathBuf,
+        version: String,
+        sha256: String,
+    },
+    SetupPrepare {
+        forget: bool,
+    },
     SetupFinish,
     SetupRollback,
     SetupRemove,
@@ -89,6 +107,10 @@ fn parse(args: &[String]) -> Order {
         Order::Install { silent, desktop: has("--desktop") }
     } else if has("--update") {
         Order::Update { silent }
+    } else if has("--language") {
+        let tag = after("--language").unwrap_or_default();
+        let l = Language::from_tag(&tag);
+        Order::Language((l != Language::Auto || tag.eq_ignore_ascii_case("auto")).then_some(l))
     } else {
         Order::Open(Start {
             background: has("--background") || has("--minimized"),
@@ -137,12 +159,40 @@ pub fn run(args: &[String]) -> Result<Start, i32> {
         },
         Order::Uninstall => install::uninstall(),
         Order::Update { silent } => updater::command(silent),
+        Order::Language(l) => change_language(l),
         Order::ApplySetup { msi, version, sha256 } => updater::apply_setup(&msi, &version, &sha256),
         Order::SetupPrepare { forget } => install::setup_prepare(forget),
         Order::SetupFinish => install::setup_finish(),
         Order::SetupRollback => install::setup_rollback(),
         Order::SetupRemove => install::setup_remove(),
     })
+}
+
+/// Changes the language of this person and nothing else. The last page of the setup uses it.
+fn change_language(l: Option<Language>) -> i32 {
+    let Some(l) = l else {
+        eprintln!("--language: pt-BR, es-ES, en-US, Auto");
+        return 1;
+    };
+    let policies = Policies::read();
+    if policies.locks("AppLanguage") {
+        eprintln!("{}", crate::strings::t(crate::strings::T::Managed));
+        return 1;
+    }
+    // The open copy keeps the settings in memory: it is the one that changes them.
+    if instance::send(&format!("LANGUAGE:{}", l.as_str())) {
+        return 0;
+    }
+    let loaded = settings::load();
+    let mut s = if loaded.first_run { policies.seed(&loaded.settings) } else { loaded.settings };
+    s.language = l;
+    match settings::save(&s) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    }
 }
 
 /// The program has no console of its own. When it is called from one, without redirection, the answer goes there.
@@ -167,6 +217,8 @@ Atlas ScreenShot
   --install [--silent] [--desktop]
                           instala só para você, sem administrador
   --uninstall             remove a instalação feita com --install
+  --language [pt-BR|es-ES|en-US|Auto]
+                          troca o idioma, sem abrir nada
   --status                diagnóstico em JSON
   --version               número da versão";
 
@@ -279,6 +331,12 @@ mod tests {
         let args = ["--apply-setup", "C:\\x y\\a.msi", "--expect", "2.0.1", "--sha256", "ab"].map(str::to_owned);
         let want = Order::ApplySetup { msi: "C:\\x y\\a.msi".into(), version: "2.0.1".into(), sha256: "ab".into() };
         assert_eq!(parse(&args), want);
+        assert_eq!(p("--language en-US"), Order::Language(Some(Language::En)));
+        assert_eq!(p("--language ES"), Order::Language(Some(Language::Es)));
+        assert_eq!(p("--language auto"), Order::Language(Some(Language::Auto)));
+        for wrong in ["--language", "--language fr-FR", "--language --background"] {
+            assert_eq!(p(wrong), Order::Language(None), "{wrong}");
+        }
     }
 
     #[test]

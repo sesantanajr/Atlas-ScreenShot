@@ -260,6 +260,7 @@ pub fn picture(h: HWND) -> atlas_ui::Pixels {
 /// Saves a picture for a person to look at, when `ATLAS_SHOTS` says where.
 pub fn keep(name: &str, px: &atlas_ui::Pixels) {
     if let Some(d) = std::env::var_os("ATLAS_SHOTS") {
+        atlas_ui::gfx::init_com();
         std::fs::write(PathBuf::from(d).join(format!("{name}.png")), atlas_ui::gfx::encode_png(px).unwrap()).unwrap();
     }
 }

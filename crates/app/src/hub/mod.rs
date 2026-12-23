@@ -10,12 +10,12 @@ mod updates;
 
 use std::rc::Rc;
 
-use atlas_core::settings::{Action, Settings};
-use atlas_ui::node::Kind;
+use atlas_core::settings::{Action, Language, Settings};
+use atlas_ui::node::{Dir, Kind};
 use atlas_ui::*;
 
 use crate::model::{Cmd, Model, Shared};
-use crate::strings::{T, t, tf};
+use crate::strings::{T, native_name, t, tf};
 use crate::widgets::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -168,6 +168,42 @@ impl Cx<'_> {
         });
         select(self.t, list.collect(), selected)
     }
+}
+
+/// The languages, for the side bar and for the preferences.
+fn languages(s: &Settings) -> (Vec<(String, Msg)>, usize) {
+    let all = [
+        (Language::Auto, t(T::LanguageAuto)),
+        (Language::Pt, "Português (Brasil)"),
+        (Language::Es, "Español"),
+        (Language::En, "English"),
+    ];
+    let list = all.iter().map(|(l, name)| {
+        let l = *l;
+        ((*name).to_owned(), set("AppLanguage", move |s| s.language = l))
+    });
+    (list.collect(), all.iter().position(|x| x.0 == s.language).unwrap_or(0))
+}
+
+/// Always in sight: whoever does not understand the language of the window does not look for it in the preferences.
+fn language_button(cx: &Cx) -> Node<Msg> {
+    let th = cx.t;
+    let locked = cx.m.policies.locks("AppLanguage");
+    let (options, selected) = languages(cx.s());
+    let mut n = Node::new(Kind::Select { options, selected, look: select_look(th) });
+    n.style.dir = Dir::Row;
+    n.key("language")
+        .h(32.0)
+        .pad_xy(8.0, 0.0)
+        .gap(7.0)
+        .radius(8.0)
+        .bg_states(th.text.with_alpha(0.08), th.text.with_alpha(0.13))
+        .child(icon(if locked { Icon::Lock } else { Icon::Languages }, 16.0, th.text2).hover_color(th.text))
+        .child(text(native_name(cx.s().language), 13.0, th.text2).weight(500).one_line().hover_color(th.text))
+        .child_if(!locked, || icon(Icon::ChevronDown, 12.0, th.text3))
+        .tip(t(if locked { T::Managed } else { T::LanguageTip }))
+        .label(t(T::LanguageTip))
+        .disabled(locked)
 }
 
 fn page_head<M>(t: &Theme, title: &str, about: &str) -> Node<M> {
@@ -404,11 +440,12 @@ fn sidebar(cx: &Cx, page: Page) -> Node<Msg> {
         .child(
             row()
                 .fill_w()
-                .gap(6.0)
+                .gap(2.0)
                 .pad_ltrb(4.0, 6.0, 0.0, 0.0)
                 .child(icon_button(th, if th.dark { Icon::Sun } else { Icon::Moon }, t(T::ThemeToggle), Msg::Theme))
+                .child(language_button(cx))
                 .child(spacer())
-                .child(text(format!("v{}", crate::model::VERSION), 12.0, th.text3).one_line().pad_xy(8.0, 0.0)),
+                .child(text(format!("v{}", crate::model::VERSION), 12.0, th.text3).one_line().pad_xy(4.0, 0.0)),
         )
 }
 

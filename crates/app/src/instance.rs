@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
 use atlas_core::rights::Security;
-use atlas_core::settings::Mode;
+use atlas_core::settings::{Language, Mode};
 use windows::Win32::Foundation::*;
 use windows::Win32::Security::Authorization::*;
 use windows::Win32::Security::*;
@@ -25,6 +25,8 @@ pub enum Note {
     Capture(Option<Mode>),
     /// The program is being removed: Print Screen goes back to Windows.
     GiveBack,
+    /// The setup, or somebody at the command line, chose a language.
+    Language(Language),
     /// A policy changed in the registry.
     Policy,
     Hotkey(atlas_core::settings::Action),
@@ -340,6 +342,10 @@ fn parse(command: &str) -> Option<Note> {
         "ACTIVATE" => Some(Note::Activate),
         "CAPTURE" => Some(Note::Capture(Mode::parse(arg))),
         "GIVEBACK" => Some(Note::GiveBack),
+        "LANGUAGE" => match Language::from_tag(arg) {
+            Language::Auto if !arg.eq_ignore_ascii_case("auto") => None,
+            l => Some(Note::Language(l)),
+        },
         _ => None,
     }
 }
@@ -506,6 +512,8 @@ mod tests {
         assert!(matches!(parse("CAPTURE:Window\n"), Some(Note::Capture(Some(Mode::Window)))));
         assert!(matches!(parse("capture:fullscreen"), Some(Note::Capture(Some(Mode::FullScreen)))));
         assert!(matches!(parse("CAPTURE"), Some(Note::Capture(None))));
+        assert!(matches!(parse("LANGUAGE:es-ES\n"), Some(Note::Language(Language::Es))));
+        assert!(parse("LANGUAGE:xx").is_none());
         assert!(parse("FORMAT C:").is_none());
         assert!(parse("").is_none());
     }

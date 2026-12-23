@@ -358,12 +358,7 @@ fn look(cx: &Cx) -> Vec<Node<Msg>> {
             set("ThemeAccentColor", move |s| s.accent_color = c.into()),
         )
     }));
-    let languages = [
-        (Language::Auto, t(T::LanguageAuto).to_owned()),
-        (Language::Pt, "Português (Brasil)".into()),
-        (Language::Es, "Español".into()),
-        (Language::En, "English".into()),
-    ];
+    let (languages, language) = super::languages(s);
     let accent = cx.guard(&["ThemeAccentPreset", "ThemeAccentColor"], accents);
     let logo = row()
         .gap(8.0)
@@ -384,6 +379,7 @@ fn look(cx: &Cx) -> Vec<Node<Msg>> {
             th,
             "",
             vec![
+                cx.row("AppLanguage", Icon::Languages, T::LanguageLabel, "", select(th, languages, language)),
                 cx.row("AppThemeMode", Icon::SunMoon, T::Theme, "", theme),
                 setting(th, Icon::Palette, t(T::Accent), "", accent),
                 cx.row("ThemeAccentColor", Icon::Pipette, T::AccentCustom, "", {
@@ -391,13 +387,6 @@ fn look(cx: &Cx) -> Vec<Node<Msg>> {
                         s.accent_color = v
                     })
                 }),
-                cx.row(
-                    "AppLanguage",
-                    Icon::Languages,
-                    T::LanguageLabel,
-                    "",
-                    cx.choice("AppLanguage", s.language, &languages, |s, v| s.language = v),
-                ),
             ],
         ),
         group(

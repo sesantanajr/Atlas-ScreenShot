@@ -555,6 +555,7 @@ impl App {
                 self.unsaved.set(true);
                 self.give_back_print.set(false);
             }
+            Note::Language(l) => self.shared.set("AppLanguage", |s| s.language = l),
             Note::Policy => self.set_timer(timer::POLICY, 500),
             Note::Hotkey(a) => self.pressed(a),
             Note::Key(k) => {
