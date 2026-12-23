@@ -7,4 +7,5 @@ description = "Small Direct2D interface toolkit used by Atlas ScreenShot"
 
 [dependencies]
 windows.workspace = true
+windows-core.workspace = true
 windows-numerics.workspace = true

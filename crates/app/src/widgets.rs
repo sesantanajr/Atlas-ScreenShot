@@ -222,7 +222,7 @@ pub fn setting<M>(t: &Theme, ic: Icon, title: &str, about: &str, control: Node<M
                 .child(text(title, 14.0, t.text).weight(550))
                 .child_if(!about.is_empty(), || small(t, about)),
         )
-        .child(control)
+        .child(control.name_controls(title))
 }
 
 /// Setting with an on/off switch. The whole line can be clicked.

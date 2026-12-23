@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use atlas_app::instance;
 use real::*;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const SOON: Duration = Duration::from_secs(12);
@@ -62,6 +63,75 @@ fn opens_captures_and_closes() {
     assert!(saved.contains(&format!("\"version\": \"{}\"", env!("CARGO_PKG_VERSION"))), "{saved}");
 }
 
+/// A screen reader finds the controls by name and uses them.
+#[test]
+fn assistive_technologies_can_use_it() {
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Accessibility::*;
+    let _only = alone();
+    let lab = Lab::new("leitor");
+    std::fs::write(lab.folder.join("settings.json"), r#"{"Language":"pt-BR","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#).unwrap();
+    let app = lab.start(&exe(), "");
+    let hub = lab.wait_window("Window").0 as isize;
+    lab.there(|| unsafe {
+        let uia: IUIAutomation2 = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).unwrap();
+        // A hidden window cannot come to the front, and each action would wait two seconds for it.
+        uia.SetAutoSetFocus(false).unwrap();
+        // Name and type come together with the list: one question for each would take long.
+        let cache = uia.CreateCacheRequest().unwrap();
+        cache.AddProperty(UIA_NamePropertyId).unwrap();
+        cache.AddProperty(UIA_ControlTypePropertyId).unwrap();
+        let list = || {
+            let root = uia.ElementFromHandle(windows::Win32::Foundation::HWND(hub as _)).unwrap();
+            let all = root.FindAllBuildCache(TreeScope_Descendants, &uia.CreateTrueCondition().unwrap(), &cache).unwrap();
+            (0..all.Length().unwrap()).map(|i| all.GetElement(i).unwrap()).collect::<Vec<_>>()
+        };
+        let name = |e: &IUIAutomationElement| String::from_utf16_lossy(&e.CachedName().unwrap());
+        let find = |n: &str, kind: UIA_CONTROLTYPE_ID| {
+            wait(&format!("element {n}"), || list().into_iter().find(|e| name(e) == n && e.CachedControlType().unwrap() == kind))
+        };
+        let all = list();
+        println!("{} elements: {:?}", all.len(), all.iter().map(name).collect::<Vec<_>>());
+        // The title bar is the one that Windows describes for every window.
+        let ours = |e: &&IUIAutomationElement| e.CachedControlType().unwrap() != UIA_TitleBarControlTypeId;
+        let nameless = |page: &str| {
+            let all = list();
+            let v: Vec<_> = all.iter().filter(ours).filter(|e| name(e).trim().is_empty()).map(|e| e.CachedControlType().unwrap().0).collect();
+            assert!(v.is_empty(), "{page}: elements without a name, of types {v:?}");
+        };
+        nameless("Capturar");
+        for page in ["Recentes", "Atalhos", "Atualizações", "Organização", "Sobre"] {
+            let p: IUIAutomationSelectionItemPattern = find(page, UIA_TabItemControlTypeId).GetCurrentPatternAs(UIA_SelectionItemPatternId).unwrap();
+            p.Select().unwrap();
+            wait(page, || p.CurrentIsSelected().unwrap().as_bool().then_some(()));
+            nameless(page);
+        }
+
+        // Opens a page and turns a preference on.
+        let tab = find("Preferências", UIA_TabItemControlTypeId);
+        let r = tab.CurrentBoundingRectangle().unwrap();
+        assert!(r.right > r.left && r.bottom > r.top, "{r:?}");
+        let select: IUIAutomationSelectionItemPattern = tab.GetCurrentPatternAs(UIA_SelectionItemPatternId).unwrap();
+        assert!(!select.CurrentIsSelected().unwrap().as_bool());
+        select.Select().unwrap();
+        wait("the page to open", || select.CurrentIsSelected().unwrap().as_bool().then_some(()));
+        nameless("Preferências");
+        let toggles: Vec<_> = list().into_iter().filter(|e| e.CachedControlType().unwrap() == UIA_CheckBoxControlTypeId).collect();
+        println!("{:?}", toggles.iter().map(name).collect::<Vec<_>>());
+        let one = toggles.iter().find(|e| e.CurrentIsEnabled().unwrap().as_bool()).unwrap();
+        let toggle: IUIAutomationTogglePattern = one.GetCurrentPatternAs(UIA_TogglePatternId).unwrap();
+        let before = toggle.CurrentToggleState().unwrap();
+        toggle.Toggle().unwrap();
+        wait("the preference to change", || (toggle.CurrentToggleState().unwrap() != before).then_some(()));
+
+        // The keyboard focus can be read and moved.
+        one.SetFocus().unwrap();
+        wait("the focus", || one.CurrentHasKeyboardFocus().unwrap().as_bool().then_some(()));
+    });
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
+}
+
 /// Many captures in a row do not leave memory behind.
 #[test]
 fn captures_leave_no_memory_behind() {
@@ -96,6 +166,60 @@ fn captures_leave_no_memory_behind() {
     assert!(after[2] < after[0] + 12.0, "{after:?}");
     assert!(instance::ask_to_quit());
     assert_eq!(app.ends(SOON), Some(0));
+}
+
+/// The main window with the effects of Windows. It opens for a moment behind the windows of whoever is there.
+#[test]
+#[ignore = "opens a window on the desktop"]
+fn looks_right_on_the_desktop() {
+    use windows::Win32::Foundation::*;
+    let _only = alone();
+    atlas_ui::gfx::init_com();
+    unsafe {
+        use windows::Win32::UI::HiDpi::*;
+        // Pixels, not the coordinates that Windows invents for old programs.
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+    for (theme, name) in [("Light", "real-claro"), ("Dark", "real-escuro")] {
+        let lab = Lab::new(name);
+        let s = format!(r#"{{"ThemeMode":"{theme}","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}}"#);
+        std::fs::write(lab.folder.join("settings.json"), s).unwrap();
+        let app = lab.start_on(&exe(), "", false);
+        let id = app.id;
+        let front = unsafe { GetForegroundWindow() };
+        let hub = wait("the main window", || unsafe {
+            let mut h = HWND::default();
+            while let Ok(next) = FindWindowExW(None, Some(h), windows::core::w!("AtlasScreenShot.Window"), None) {
+                let mut owner = 0;
+                GetWindowThreadProcessId(next, Some(&mut owner));
+                if owner == id && IsWindowVisible(next).as_bool() {
+                    return Some(next);
+                }
+                h = next;
+            }
+            None
+        });
+        std::thread::sleep(Duration::from_millis(900));
+        keep(name, &picture(hub));
+        unsafe {
+            assert_ne!(GetForegroundWindow(), hub, "took the place of the window in use");
+            println!("in front before: {front:?}, after: {:?}", GetForegroundWindow());
+            // The buttons of the title bar are the ones of Windows for whoever asks: arranging windows depends on it.
+            let mut r = RECT::default();
+            GetWindowRect(hub, &mut r).unwrap();
+            let k = GetDpiForWindow(hub) as f32 / 96.0;
+            let hit = |right: f32| {
+                let (x, y) = (r.right - (right * k) as i32, r.top + (16.0 * k) as i32);
+                let mut out = 0usize;
+                let lp = LPARAM((y << 16 | (x & 0xFFFF)) as isize);
+                SendMessageTimeoutW(hub, WM_NCHITTEST, WPARAM(0), lp, SMTO_ABORTIFHUNG, 2000, Some(&mut out));
+                out as u32
+            };
+            println!("hit test at the buttons: {:?}", [23.0, 69.0, 115.0, 400.0].map(hit));
+        }
+        assert!(instance::ask_to_quit());
+        assert_eq!(app.ends(SOON), Some(0));
+    }
 }
 
 /// Looks at the real screen, so it only runs when asked for, and says nothing about what is on it.

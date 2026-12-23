@@ -75,6 +75,8 @@ pub struct Accessible {
     pub disabled: bool,
     pub focusable: bool,
     pub clickable: bool,
+    /// Text or drawing inside a control, which already says it.
+    pub inside: bool,
 }
 
 enum What<M> {
@@ -215,6 +217,8 @@ pub struct Ui<M> {
     need_layout: bool,
     hits: Vec<Hit<M>>,
     acc: Vec<Accessible>,
+    /// First element that is not behind a dialog.
+    acc_from: usize,
     st: State,
 }
 
@@ -230,6 +234,7 @@ impl<M: Clone + 'static> Ui<M> {
             need_layout: true,
             hits: Vec::new(),
             acc: Vec::new(),
+            acc_from: 0,
             st: State {
                 mouse: None,
                 hover: Vec::new(),
@@ -303,6 +308,18 @@ impl<M: Clone + 'static> Ui<M> {
         &self.acc
     }
 
+    /// The same, without what is behind an open dialog and without the texts of the controls. Each one appears once.
+    pub fn reachable(&self) -> impl Iterator<Item = &Accessible> {
+        let mut seen = std::collections::HashSet::new();
+        let list = self.acc.get(self.acc_from..).unwrap_or_default();
+        list.iter().filter(move |a| !a.inside && (a.role != Role::Label || !a.label.trim().is_empty()) && seen.insert(a.id))
+    }
+
+    /// The menu of a choice is open.
+    pub fn is_expanded(&self, id: Id) -> bool {
+        self.st.open == Some(id)
+    }
+
     /// Visible element with this exact accessible name.
     pub fn find(&self, label: &str) -> Option<&Accessible> {
         self.acc.iter().rev().find(|a| a.label == label && !a.rect.is_empty())
@@ -335,14 +352,15 @@ impl<M: Clone + 'static> Ui<M> {
         self.acc.clear();
         let full = rect(0.0, 0.0, size.w, size.h);
         let theme = self.theme.clone();
-        let mut cx = Cx { st: &mut self.st, hits: &mut self.hits, acc: &mut self.acc, t: &theme, menu: None, popup: false };
-        paint_node(&mut cx, p, &self.root, &self.laid, pt(0.0, 0.0), id("root"), Inherit { clip: full, group: 0.0, disabled: false, scroller: None });
+        let mut cx = Cx { st: &mut self.st, hits: &mut self.hits, acc: &mut self.acc, acc_from: 0, t: &theme, menu: None, popup: false };
+        paint_node(&mut cx, p, &self.root, &self.laid, pt(0.0, 0.0), id("root"), Inherit { clip: full, group: 0.0, disabled: false, scroller: None, control: false });
 
         if let Some(menu) = cx.menu.take() {
             paint_menu(&mut cx, p, menu, full);
         } else if cx.st.open.is_some() {
             cx.st.open = None;
         }
+        self.acc_from = cx.acc_from;
         self.refresh_hover();
         self.paint_tip(p, full);
 
@@ -951,6 +969,33 @@ impl<M: Clone + 'static> Ui<M> {
     }
 
     /// Runs the default action of an element, as requested by a screen reader.
+    /// Changes a slider, as an assistive technology does.
+    pub fn set_number(&mut self, id: Id, v: f32) -> Output<M> {
+        let mut out = Output::default();
+        if let Some(i) = self.hit_index(id)
+            && !self.hits[i].disabled
+            && let What::Slider { min, max, step, change, .. } = &self.hits[i].what
+        {
+            out.msgs.push(change(quantize(v, *min, *max, *step)));
+            out.handled = true;
+        }
+        out
+    }
+
+    /// Changes the text of a field, as if it had been typed and accepted.
+    pub fn set_text(&mut self, id: Id, text: &str) -> Output<M> {
+        let mut out = Output::default();
+        if let Some(i) = self.hit_index(id)
+            && !self.hits[i].disabled
+            && let What::Field { change, commit, .. } = &self.hits[i].what
+        {
+            out.msgs.push(change(text.to_owned()));
+            out.msgs.extend(commit.as_ref().map(|f| f(text.to_owned())));
+            out.handled = true;
+        }
+        out
+    }
+
     pub fn invoke(&mut self, id: Id) -> Output<M> {
         let mut out = Output::default();
         if let Some(i) = self.hit_index(id)
@@ -996,6 +1041,7 @@ struct Cx<'a, M> {
     st: &'a mut State,
     hits: &'a mut Vec<Hit<M>>,
     acc: &'a mut Vec<Accessible>,
+    acc_from: usize,
     t: &'a Theme,
     menu: Option<MenuRequest<M>>,
     popup: bool,
@@ -1007,6 +1053,8 @@ struct Inherit {
     group: f32,
     disabled: bool,
     scroller: Option<Id>,
+    /// Inside a button or another control with a name.
+    control: bool,
 }
 
 fn paint_node<M: Clone + 'static>(
@@ -1101,7 +1149,12 @@ fn paint_node<M: Clone + 'static>(
             scroller: inh.scroller,
         });
     }
-    describe(cx, n, nid, r.intersect(inh.clip), disabled);
+    if s.block {
+        cx.acc_from = cx.acc.len();
+    }
+    let known = cx.acc.len();
+    describe(cx, n, nid, r.intersect(inh.clip), disabled, inh.control);
+    let control = inh.control || cx.acc.len() > known && !matches!(cx.acc[known].role, Role::Dialog | Role::Image);
 
     let inner = |cx: &mut Cx<'_, M>, p: &mut Painter<'_>| {
         if let Some(sh) = s.shadow {
@@ -1147,7 +1200,7 @@ fn paint_node<M: Clone + 'static>(
         if s.scroll || s.clip {
             clip = clip.intersect(r);
         }
-        let down = Inherit { clip, group, disabled, scroller };
+        let down = Inherit { clip, group, disabled, scroller, control };
         let kids = |cx: &mut Cx<'_, M>, p: &mut Painter<'_>| {
             for (i, (k, kl)) in n.kids.iter().zip(&l.kids).enumerate() {
                 let kr = rect(kid_at.x + kl.pos.x, kid_at.y + kl.pos.y, kl.size.w, kl.size.h);
@@ -1195,7 +1248,7 @@ impl<M> Node<M> {
     }
 }
 
-fn describe<M>(cx: &mut Cx<'_, M>, n: &Node<M>, nid: Id, r: Rect, disabled: bool) {
+fn describe<M>(cx: &mut Cx<'_, M>, n: &Node<M>, nid: Id, r: Rect, disabled: bool, in_control: bool) {
     let role = match (&n.kind, n.role) {
         (_, role) if role != Role::None => role,
         (Kind::Text { .. }, _) => Role::Label,
@@ -1212,6 +1265,8 @@ fn describe<M>(cx: &mut Cx<'_, M>, n: &Node<M>, nid: Id, r: Rect, disabled: bool
         }
         n.kids.iter().find_map(|k| if let Kind::Toggle { on, .. } = k.kind { Some(on) } else { None })
     };
+    let focusable =
+        n.act.focusable || matches!(n.kind, Kind::Slider { .. } | Kind::Field(_) | Kind::Select { .. } | Kind::Hotkey { .. });
     cx.acc.push(Accessible {
         id: nid,
         role,
@@ -1230,8 +1285,9 @@ fn describe<M>(cx: &mut Cx<'_, M>, n: &Node<M>, nid: Id, r: Rect, disabled: bool
         range: if let Kind::Slider { value, min, max, .. } = n.kind { Some((value, min, max)) } else { None },
         rect: r,
         disabled,
-        focusable: n.act.focusable,
+        focusable,
         clickable: n.act.click.is_some(),
+        inside: in_control && !focusable && n.act.click.is_none(),
     });
 }
 
@@ -1481,6 +1537,7 @@ fn paint_menu<M: Clone + 'static>(cx: &mut Cx<'_, M>, p: &mut Painter<'_>, m: Me
                 disabled: false,
                 focusable: true,
                 clickable: true,
+                inside: false,
             });
             cx.hits.push(Hit {
                 id: iid,

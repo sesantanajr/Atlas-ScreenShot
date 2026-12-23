@@ -156,8 +156,7 @@ pub fn run(start: Start) -> i32 {
         let _ = OleInitialize(None);
     }
     watch_for_crashes();
-    // A test must not type into the programs of whoever is using the computer.
-    window::set_input_allowed(!sandbox());
+    window::set_shy(sandbox());
     let hwnd = match host_window() {
         Ok(h) => h,
         Err(e) => {

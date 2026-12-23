@@ -27,20 +27,21 @@ use crate::geom::*;
 use crate::gfx::{Driver, Gfx, Pixels, bitmap_props, composition_swap_chain, window_swap_chain};
 use crate::node::*;
 use crate::painter::Canvas;
-use crate::ui::{Clipboard, Output, Ui};
+use crate::ui::{Accessible, Clipboard, Output, Ui};
+use crate::uia;
 use crate::view::{Effect, Event, Host, Info, View};
 
 thread_local! {
     static GFX: RefCell<Option<Rc<Gfx>>> = const { RefCell::new(None) };
     static ICONS: Cell<(HICON, HICON)> = const { Cell::new((HICON(std::ptr::null_mut()), HICON(std::ptr::null_mut()))) };
     static RECORDING: Cell<bool> = const { Cell::new(false) };
-    static INPUT_ALLOWED: Cell<bool> = const { Cell::new(true) };
+    static SHY: Cell<bool> = const { Cell::new(false) };
     static ON_RECORDING: RefCell<Option<Rc<dyn Fn(bool)>>> = const { RefCell::new(None) };
 }
 
-/// Without it, a window never sends keys to Windows, not even to come to the front.
-pub fn set_input_allowed(on: bool) {
-    INPUT_ALLOWED.set(on);
+/// Windows open behind the others, without taking the keyboard. For tests, on a computer that somebody is using.
+pub fn set_shy(on: bool) {
+    SHY.set(on);
 }
 
 /// Tells when a window starts and stops recording a shortcut, so the global ones can step aside.
@@ -171,7 +172,8 @@ enum Item<M> {
     Pointer(PointerKind, Point, Mods),
     Key(Chord, bool),
     Char(String),
-    Invoke(Id),
+    /// Asked by an assistive technology.
+    Ask(Id, uia::Act),
 }
 
 struct Surface {
@@ -210,6 +212,8 @@ struct Inner<V: View> {
     on_closed: RefCell<Option<Box<dyn FnOnce()>>>,
     /// Position when it closed, in pixels, and if it was maximized.
     last_place: Cell<Option<(RECT, bool)>>,
+    /// Focus and elements that the assistive technologies know about.
+    told: Cell<(Option<Id>, u64)>,
 }
 
 trait Proc {
@@ -402,6 +406,7 @@ impl<V: View> Window<V> {
                 start: Instant::now(),
                 on_closed: RefCell::new(None),
                 last_place: Cell::new(None),
+                told: Cell::new((None, 0)),
             });
             let proc: Rc<dyn Proc> = inner.clone();
             let user = Box::into_raw(Box::new(proc));
@@ -446,7 +451,16 @@ impl<V: View> Window<V> {
                 let _ = DestroyWindow(hwnd);
                 return Err(windows::core::Error::from_hresult(DXGI_ERROR_DEVICE_REMOVED));
             }
+            if matches!(opt.frame, Frame::Popup { .. } | Frame::Screen(_)) {
+                // Without the fading of Windows, they are off the screen in the next frame, before a capture.
+                let off = windows::core::BOOL(1);
+                let _ = DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &off as *const _ as _, 4);
+            }
+            if SHY.get() {
+                let _ = SetWindowPos(hwnd, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
             let cmd = match opt.frame {
+                _ if SHY.get() => SW_SHOWNA,
                 Frame::Popup { activate: false } => SW_SHOWNOACTIVATE,
                 _ if opt.maximized => SW_SHOWMAXIMIZED,
                 _ => SW_SHOW,
@@ -519,8 +533,11 @@ impl<V: View> Window<V> {
 /// Windows only lets the foreground process change the foreground window. An application started by a shortcut key or by
 /// the tray has the right to do it, but it can be lost when the work took long; sending an Alt key gives it back.
 pub fn force_foreground(h: HWND) {
+    if SHY.get() {
+        return;
+    }
     unsafe {
-        if SetForegroundWindow(h).as_bool() && GetForegroundWindow() == h || !INPUT_ALLOWED.get() {
+        if SetForegroundWindow(h).as_bool() && GetForegroundWindow() == h {
             return;
         }
         let key = |flags| INPUT {
@@ -559,6 +576,8 @@ extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT
 }
 
 const WAKE: usize = 0xA71A;
+/// There is something in the queue that came from outside.
+const WM_DRAIN: u32 = WM_USER + 0x51;
 
 impl<V: View> Inner<V> {
     fn now(&self) -> f64 {
@@ -684,9 +703,23 @@ impl<V: View> Inner<V> {
                     st.dirty = true;
                 }
             }
-            Item::Invoke(id) => {
-                let out = st.ui.invoke(id);
+            Item::Ask(id, act) => {
+                let out = match act {
+                    uia::Act::Invoke => st.ui.invoke(id),
+                    uia::Act::Number(v) => st.ui.set_number(id, v),
+                    uia::Act::Text(s) => st.ui.set_text(id, &s),
+                    uia::Act::Focus => {
+                        st.ui.set_focus(Some(id), true);
+                        st.ui.reveal(id);
+                        Default::default()
+                    }
+                    uia::Act::Reveal => {
+                        st.ui.reveal(id);
+                        Default::default()
+                    }
+                };
                 apply(st, out);
+                st.dirty = true;
             }
             Item::Event(ev) => {
                 let close = ev == Event::Close;
@@ -739,7 +772,32 @@ impl<V: View> Inner<V> {
 
     // ---- Drawing -------------------------------------------------------------------------------------------------
 
-    fn render(&self) {
+    fn render(self: &Rc<Self>) {
+        self.draw();
+        if uia::somebody_listens() {
+            self.tell();
+        }
+    }
+
+    /// News for the assistive technologies, after the drawing that shows them.
+    fn tell(self: &Rc<Self>) {
+        use std::hash::{Hash, Hasher};
+        let Ok(st) = self.state.try_borrow() else { return };
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        st.ui.reachable().for_each(|a| (a.id, &a.label).hash(&mut h));
+        let now = (st.ui.focus(), h.finish());
+        drop(st);
+        let before = self.told.replace(now);
+        let me: Rc<dyn uia::Source> = self.clone();
+        if now.1 != before.1 {
+            uia::elements_changed(&me);
+        }
+        if let (Some(id), true) = (now.0, now.0 != before.0) {
+            uia::focus_moved(&me, id);
+        }
+    }
+
+    fn draw(&self) {
         let h = self.hwnd.get();
         if h.is_invalid() || unsafe { IsIconic(h).as_bool() } {
             return;
@@ -1155,7 +1213,15 @@ impl<V: View> Proc for Inner<V> {
                     self.push(Item::Event(Event::Close));
                     done
                 }
+                WM_DRAIN => {
+                    self.drain();
+                    done
+                }
+                WM_GETOBJECT => {
+                    uia::answer(self.clone(), wp, lp)
+                }
                 WM_NCDESTROY => {
+                    uia::goodbye(h);
                     set_recording(false);
                     self.hwnd.set(HWND::default());
                     self.queue.borrow_mut().clear();
@@ -1173,10 +1239,44 @@ impl<V: View> Proc for Inner<V> {
     }
 }
 
+impl<V: View> uia::Source for Inner<V> {
+    fn hwnd(&self) -> HWND {
+        self.hwnd.get()
+    }
+
+    fn scale(&self) -> f32 {
+        self.scale.get()
+    }
+
+    fn elements(&self) -> Vec<Id> {
+        self.state.try_borrow().map_or(Vec::new(), |s| s.ui.reachable().map(|a| a.id).collect())
+    }
+
+    fn element(&self, id: Id) -> Option<Accessible> {
+        self.state.try_borrow().ok()?.ui.accessible().iter().rev().find(|a| a.id == id).cloned()
+    }
+
+    fn focused(&self) -> Option<Id> {
+        self.state.try_borrow().ok()?.ui.focus()
+    }
+
+    fn is_expanded(&self, id: Id) -> bool {
+        self.state.try_borrow().is_ok_and(|s| s.ui.is_expanded(id))
+    }
+
+    fn act(&self, id: Id, a: uia::Act) {
+        self.queue.borrow_mut().push_back(Item::Ask(id, a));
+        // The answer goes first: what is asked may open a dialog and take long.
+        unsafe {
+            let _ = PostMessageW(Some(self.hwnd.get()), WM_DRAIN, WPARAM(0), LPARAM(0));
+        }
+    }
+}
+
 impl<V: View> Window<V> {
     /// Runs the default action of an element, as requested by an assistive technology.
     pub fn invoke(&self, id: Id) {
-        self.0.push(Item::Invoke(id));
+        self.0.push(Item::Ask(id, uia::Act::Invoke));
     }
 }
 

@@ -49,9 +49,15 @@ impl Lab {
     }
 
     pub fn start(&self, exe: &Path, args: &str) -> Running {
+        self.start_on(exe, args, true)
+    }
+
+    /// Hidden or on the desktop of the person, where the windows open behind the others.
+    pub fn start_on(&self, exe: &Path, args: &str, hidden: bool) -> Running {
         let mut line: Vec<u16> = format!("\"{}\" {args}", exe.display()).encode_utf16().chain(Some(0)).collect();
         let mut desk: Vec<u16> = format!("WinSta0\\{}", self.name).encode_utf16().chain(Some(0)).collect();
-        let si = STARTUPINFOW { cb: size_of::<STARTUPINFOW>() as u32, lpDesktop: PWSTR(desk.as_mut_ptr()), ..Default::default() };
+        let si = STARTUPINFOW { cb: size_of::<STARTUPINFOW>() as u32, ..Default::default() };
+        let si = if hidden { STARTUPINFOW { lpDesktop: PWSTR(desk.as_mut_ptr()), ..si } } else { si };
         let mut pi = PROCESS_INFORMATION::default();
         unsafe {
             CreateProcessW(None, Some(PWSTR(line.as_mut_ptr())), None, None, false, Default::default(), None, None, &si, &mut pi).unwrap();
@@ -84,6 +90,20 @@ impl Lab {
 
     pub fn wait_window(&self, class: &str) -> HWND {
         wait(&format!("window {class}"), || self.window(class))
+    }
+
+    /// Runs something that has to see the hidden desktop.
+    pub fn there<R: Send>(&self, f: impl FnOnce() -> R + Send) -> R {
+        let d = self.desktop.0 as isize;
+        std::thread::scope(|s| {
+            let t = s.spawn(move || unsafe {
+                use windows::Win32::System::Com::*;
+                SetThreadDesktop(HDESK(d as _)).unwrap();
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                f()
+            });
+            t.join().unwrap_or_else(|e| std::panic::resume_unwind(e))
+        })
     }
 
     pub fn wait_no_window(&self, class: &str) {
@@ -183,6 +203,42 @@ pub fn wait<R>(what: &str, mut f: impl FnMut() -> Option<R>) -> R {
         }
         assert!(Instant::now() < end, "waited too long for: {what}");
         std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// What a window shows, even when it is behind others.
+pub fn picture(h: HWND) -> atlas_ui::Pixels {
+    use windows::Win32::Graphics::Gdi::*;
+    use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PrintWindow};
+    unsafe {
+        let mut r = RECT::default();
+        GetWindowRect(h, &mut r).unwrap();
+        let (w, t) = (r.right - r.left, r.bottom - r.top);
+        let screen = GetDC(None);
+        let dc = CreateCompatibleDC(Some(screen));
+        let head = BITMAPINFOHEADER { biSize: 40, biWidth: w, biHeight: -t, biPlanes: 1, biBitCount: 32, ..Default::default() };
+        let info = BITMAPINFO { bmiHeader: head, ..Default::default() };
+        let mut bits = std::ptr::null_mut();
+        let bmp = CreateDIBSection(Some(screen), &info, DIB_RGB_COLORS, &mut bits, None, 0).unwrap();
+        let old = SelectObject(dc, bmp.into());
+        const PW_RENDERFULLCONTENT: u32 = 2;
+        assert!(PrintWindow(h, dc, PRINT_WINDOW_FLAGS(PW_RENDERFULLCONTENT)).as_bool());
+        let _ = GdiFlush();
+        let mut px = atlas_ui::Pixels::new(w as u32, t as u32);
+        std::ptr::copy_nonoverlapping(bits as *const u8, px.data.as_mut_ptr(), px.data.len());
+        px.data.chunks_exact_mut(4).for_each(|p| p[3] = 255);
+        SelectObject(dc, old);
+        let _ = DeleteObject(bmp.into());
+        let _ = DeleteDC(dc);
+        ReleaseDC(None, screen);
+        px
+    }
+}
+
+/// Saves a picture for a person to look at, when `ATLAS_SHOTS` says where.
+pub fn keep(name: &str, px: &atlas_ui::Pixels) {
+    if let Some(d) = std::env::var_os("ATLAS_SHOTS") {
+        std::fs::write(PathBuf::from(d).join(format!("{name}.png")), atlas_ui::gfx::encode_png(px).unwrap()).unwrap();
     }
 }
 

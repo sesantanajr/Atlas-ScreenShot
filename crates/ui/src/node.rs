@@ -587,6 +587,16 @@ impl<M> Node<M> {
         self
     }
 
+    /// Gives a name to the fields, sliders and choices inside that have none: usually the text beside them.
+    pub fn name_controls(mut self, s: &str) -> Self {
+        let bare = matches!(self.kind, Kind::Slider { .. } | Kind::Field(_) | Kind::Select { .. } | Kind::Hotkey { .. });
+        if bare && self.label.is_none() {
+            self.label = Some(s.into());
+        }
+        self.kids = self.kids.into_iter().map(|k| k.name_controls(s)).collect();
+        self
+    }
+
     // Text shortcuts (no effect on other nodes)
     fn text_style(mut self, f: impl FnOnce(&mut TextStyle)) -> Self {
         match &mut self.kind {

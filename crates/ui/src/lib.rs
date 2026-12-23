@@ -15,6 +15,7 @@ pub mod painter;
 pub mod text;
 pub mod theme;
 pub mod ui;
+mod uia;
 pub mod view;
 pub mod window;
 
