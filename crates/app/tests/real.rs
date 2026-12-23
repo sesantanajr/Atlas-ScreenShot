@@ -238,6 +238,34 @@ fn assistive_technologies_can_use_it() {
     assert_eq!(app.ends(SOON), Some(0));
 }
 
+/// One key does not close a capture with something drawn. Whoever cannot see the warning has to hear it.
+#[test]
+fn a_warning_is_read_out_loud() {
+    use atlas_app::strings::{T, t};
+    let _only = alone();
+    let lab = Lab::new("aviso");
+    std::fs::write(
+        lab.folder.join("settings.json"),
+        r#"{"PostCaptureWorkflow":"Annotate","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#,
+    )
+    .unwrap();
+    let app = lab.start(&exe(), "--background");
+    wait("the program to be ready", || instance::Primary::is_running().then_some(()));
+    assert!(instance::send("CAPTURE:Region"));
+    let overlay = lab.wait_window("Overlay");
+    std::thread::sleep(Duration::from_millis(300));
+    drag(overlay, (100, 100), (900, 600));
+    key(overlay, b'R' as u16);
+    drag(overlay, (200, 200), (400, 300));
+    // The first one leaves the object.
+    key(overlay, 0x1B);
+    let h = overlay.0 as isize;
+    let said = heard(&lab, overlay, || key(windows::Win32::Foundation::HWND(h as _), 0x1B));
+    assert_eq!(said.as_deref(), Some(t(T::EscAgain)));
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
+}
+
 /// Many captures in a row do not leave memory behind.
 #[test]
 fn captures_leave_no_memory_behind() {

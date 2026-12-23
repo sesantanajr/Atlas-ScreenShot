@@ -95,6 +95,14 @@ pub(crate) fn focus_moved(source: &Rc<dyn Source>, id: Id) {
     }
 }
 
+/// A message came up, far from the focus.
+pub(crate) fn message_came(source: &Rc<dyn Source>, id: Id) {
+    let part: IRawElementProviderSimple = Part { hwnd: know(source), id }.into();
+    unsafe {
+        let _ = UiaRaiseAutomationEvent(&part, UIA_LiveRegionChangedEventId);
+    }
+}
+
 /// Other elements are on the screen: a page opened, a list changed.
 pub(crate) fn elements_changed(source: &Rc<dyn Source>) {
     let root: IRawElementProviderSimple = Root(know(source)).into();
@@ -248,7 +256,7 @@ fn control_type(r: Role) -> UIA_CONTROLTYPE_ID {
         Role::Select => UIA_ComboBoxControlTypeId,
         Role::Tab => UIA_TabItemControlTypeId,
         Role::Image => UIA_ImageControlTypeId,
-        Role::Heading | Role::Label => UIA_TextControlTypeId,
+        Role::Heading | Role::Label | Role::Message => UIA_TextControlTypeId,
         Role::Dialog | Role::None => UIA_GroupControlTypeId,
     }
 }
@@ -291,6 +299,7 @@ impl IRawElementProviderSimple_Impl for Part_Impl {
             UIA_IsControlElementPropertyId | UIA_IsContentElementPropertyId => true.into(),
             UIA_IsDialogPropertyId if e.role == Role::Dialog => true.into(),
             UIA_HeadingLevelPropertyId if e.role == Role::Heading => HeadingLevel2.0.into(),
+            UIA_LiveSettingPropertyId if e.role == Role::Message => Polite.0.into(),
             UIA_FrameworkIdPropertyId => text("Atlas"),
             _ => VARIANT::default(),
         })

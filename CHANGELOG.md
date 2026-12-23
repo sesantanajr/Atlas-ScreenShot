@@ -13,6 +13,7 @@ Fixes and finishing touches, after the first day of 2.0.0. It arrives by itself,
 - In the editor, a crop that was undone could not be redone.
 - Opening, closing or capturing could be ignored while Atlas was opening or being updated.
 - Whoever got Atlas 2 as their first version could be welcomed as somebody who came from version 1.
+- Screen readers did not say the short messages, such as the ones after a capture.
 
 ### New
 - **Choose the language while you install.** The setup has new pages, in English, Portuguese and Spanish. The first one asks for the language, and Atlas opens in it.

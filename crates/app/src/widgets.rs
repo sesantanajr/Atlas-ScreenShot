@@ -366,5 +366,5 @@ pub fn toast<M>(th: &Theme, s: &str, ok: bool) -> Node<M> {
         .shadow(th.shadow_big)
         .enter(14.0)
         .child(icon(ic, 17.0, c))
-        .child(text(s, 13.5, th.text).weight(550))
+        .child(text(s, 13.5, th.text).weight(550).role(Role::Message))
 }

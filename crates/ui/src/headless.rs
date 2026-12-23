@@ -214,7 +214,7 @@ impl<V: View> Stage<V> {
     /// Clicks the element with this accessible name, scrolling to it when needed.
     pub fn press(&mut self, label: &str) {
         self.rest();
-        let a = self.ui.accessible().iter().rev().find(|a| a.label == label && a.role != Role::Label).cloned();
+        let a = self.ui.accessible().iter().rev().find(|a| a.label == label && !is_text(a)).cloned();
         let a = a.unwrap_or_else(|| panic!("no element named \"{label}\" on screen; have: {:?}", self.labels()));
         self.ui.reveal(a.id);
         self.rest();
@@ -223,6 +223,10 @@ impl<V: View> Stage<V> {
     }
 
     pub fn labels(&self) -> Vec<String> {
-        self.ui.accessible().iter().filter(|a| a.role != Role::Label).map(|a| a.label.clone()).collect()
+        self.ui.accessible().iter().filter(|a| !is_text(a)).map(|a| a.label.clone()).collect()
     }
+}
+
+fn is_text(a: &Accessible) -> bool {
+    matches!(a.role, Role::Label | Role::Message)
 }

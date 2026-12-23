@@ -25,6 +25,7 @@ serde.workspace = true
 
 # The encoder is only needed to draw the codes of the tests.
 [dev-dependencies]
+windows-core.workspace = true
 rxing = { version = "0.9.4", default-features = false, features = ["encoders"] }
 
 [build-dependencies]

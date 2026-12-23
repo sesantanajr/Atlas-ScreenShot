@@ -128,7 +128,7 @@ impl Card {
                             col()
                                 .fill_w()
                                 .gap(1.0)
-                                .child(text(title, 13.5, th.text).weight(640).max_lines(2))
+                                .child(text(title, 13.5, th.text).weight(640).max_lines(2).role(Role::Message))
                                 .child(text(about, 12.0, th.text3).one_line()),
                         )
                         .child(tool(th, Icon::X, t(T::Close), false, Msg::Close).size(28.0, 28.0)),
@@ -167,7 +167,7 @@ impl Card {
                 col()
                     .fill_w()
                     .gap(5.0)
-                    .child(styled(title, title_style(), th.text))
+                    .child(styled(title, title_style(), th.text).role(Role::Message))
                     .child_if(!about.is_empty(), || styled(about, body_style(), th.text2))
                     .child_opt(link.map(|(name, cmd)| {
                         row()

@@ -234,6 +234,8 @@ pub enum Role {
     Tab,
     Heading,
     Label,
+    /// Text that comes and goes by itself, and is read out loud when it comes.
+    Message,
     Image,
     Dialog,
 }

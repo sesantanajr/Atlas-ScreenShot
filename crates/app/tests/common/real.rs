@@ -289,6 +289,39 @@ pub fn words(lab: &Lab, window: HWND) -> String {
     })
 }
 
+/// What a screen reader says by itself after `act`, if it says something.
+pub fn heard(lab: &Lab, window: HWND, act: impl FnOnce() + Send) -> Option<String> {
+    use std::sync::mpsc;
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Accessibility::*;
+    #[windows::core::implement(IUIAutomationEventHandler)]
+    struct Ear(mpsc::Sender<String>);
+    impl IUIAutomationEventHandler_Impl for Ear_Impl {
+        fn HandleAutomationEvent(
+            &self,
+            who: windows::core::Ref<IUIAutomationElement>,
+            _: UIA_EVENT_ID,
+        ) -> windows::core::Result<()> {
+            let _ = self.0.send(String::from_utf16_lossy(&unsafe { who.ok()?.CachedName() }?));
+            Ok(())
+        }
+    }
+    let h = window.0 as isize;
+    lab.there(|| unsafe {
+        let (tell, listen) = mpsc::channel();
+        let uia: IUIAutomation = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).unwrap();
+        let cache = uia.CreateCacheRequest().unwrap();
+        cache.AddProperty(UIA_NamePropertyId).unwrap();
+        let root = uia.ElementFromHandle(HWND(h as _)).unwrap();
+        let ear: IUIAutomationEventHandler = Ear(tell).into();
+        uia.AddAutomationEventHandler(UIA_LiveRegionChangedEventId, &root, TreeScope_Subtree, &cache, &ear).unwrap();
+        act();
+        let first = listen.recv_timeout(Duration::from_secs(5)).ok();
+        let _ = uia.RemoveAllEventHandlers();
+        first
+    })
+}
+
 /// Presses a button by its name, as a screen reader does.
 pub fn press(lab: &Lab, window: HWND, name: &str) {
     use windows::Win32::System::Com::*;

@@ -222,6 +222,8 @@ struct Inner<V: View> {
     last_place: Cell<Option<(RECT, bool)>>,
     /// Focus and elements that the assistive technologies know about.
     told: Cell<(Option<Id>, u64)>,
+    /// Messages that they already read out loud and are still there.
+    read_out: RefCell<Vec<(Id, String)>>,
 }
 
 trait Proc {
@@ -422,6 +424,7 @@ impl<V: View> Window<V> {
                 on_closed: RefCell::new(None),
                 last_place: Cell::new(None),
                 told: Cell::new((None, 0)),
+                read_out: RefCell::new(Vec::new()),
             });
             let proc: Rc<dyn Proc> = inner.clone();
             let user = Box::into_raw(Box::new(proc));
@@ -819,11 +822,17 @@ impl<V: View> Inner<V> {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         st.ui.reachable().for_each(|a| (a.id, &a.label).hash(&mut h));
         let now = (st.ui.focus(), h.finish());
+        let messages: Vec<_> =
+            st.ui.reachable().filter(|a| a.role == Role::Message).map(|a| (a.id, a.label.clone())).collect();
         drop(st);
         let before = self.told.replace(now);
+        let known = self.read_out.replace(messages.clone());
         let me: Rc<dyn uia::Source> = self.clone();
         if now.1 != before.1 {
             uia::elements_changed(&me);
+        }
+        for m in messages.iter().filter(|m| !known.contains(m)) {
+            uia::message_came(&me, m.0);
         }
         if let (Some(id), true) = (now.0, now.0 != before.0) {
             uia::focus_moved(&me, id);
