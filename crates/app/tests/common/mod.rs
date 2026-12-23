@@ -1,13 +1,16 @@
 //! Helpers of the picture tests, and an invented desktop: no test ever looks at the real screen.
 #![allow(dead_code)]
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
+use atlas_app::markup::{Markup, Tool};
 use atlas_app::model::*;
-use atlas_app::overlay;
+use atlas_app::overlay::{self, Overlay, Purpose};
 use atlas_app::render::Cut;
 use atlas_app::screen::{Desktop, Monitor, Target};
 use atlas_core::settings::*;
+use atlas_ui::headless::Stage;
 use atlas_ui::*;
 
 /// Keeps a picture when ATLAS_SHOTS names a folder.
@@ -25,6 +28,53 @@ pub fn model(f: impl FnOnce(&mut Model)) -> Shared {
     m.state.last_region = Some([0, 0, 10, 10]);
     f(&mut m);
     Shared::new(m)
+}
+
+/// Pixels per DIP of the invented desktop.
+pub const K: f32 = 1.25;
+
+/// Selection layer over the invented desktop. Its window covers the screen and is opaque.
+pub fn layer(g: &Rc<Gfx>, shared: &Shared, purpose: Purpose, mode: Mode) -> Stage<Overlay> {
+    let d = desktop(g, false);
+    let area = d.area();
+    let mut s = Stage::new(g, Overlay::new(shared.clone(), 7, d, purpose, mode), size(area.w / K, area.h / K), K);
+    s.opaque = true;
+    s.event(Event::Shown);
+    s
+}
+
+/// Finishes the drawing of a tool: the letter that selects it, the mouse from `a` to `b` and, for a text, the words.
+/// Nothing stays selected.
+pub fn use_tool<V: View>(s: &mut Stage<V>, tool: Tool, a: Point, b: Point, markup: impl Fn(&V) -> Rc<RefCell<Markup>>) {
+    s.key(tool.info().2 as u16, Mods::NONE);
+    assert_eq!(markup(&s.view).borrow().tool, tool);
+    s.drag(a, if matches!(tool, Tool::Text | Tool::Step) { a } else { b }, Mods::NONE);
+    if tool == Tool::Text {
+        s.type_text("Atlas");
+    }
+    let m = markup(&s.view);
+    m.borrow_mut().finish_text();
+    m.borrow_mut().selected = None;
+}
+
+/// Compares what was on the screen with what goes to the file. `at` is where the corner of the file is on the screen and
+/// `area` the part of the file to look at. The smoothing of a line changes a little with its place on the screen, so what
+/// counts is the mean.
+pub fn same_picture(screen: &Pixels, file: &Pixels, at: (u32, u32), area: Rect, what: &str) {
+    let mut sum = 0u64;
+    for y in area.y as u32..area.bottom() as u32 {
+        for x in area.x as u32..area.right() as u32 {
+            let (a, b) = (screen.get(x + at.0, y + at.1).unwrap(), file.get(x, y).unwrap());
+            let d = (0..3).map(|i| a[i].abs_diff(b[i])).max().unwrap();
+            sum += if d > 3 { d as u64 } else { 0 };
+        }
+    }
+    let mean = sum as f64 / (area.w * area.h) as f64;
+    if mean > 0.1 {
+        keep(&format!("diferente-{what}-tela"), screen);
+        keep(&format!("diferente-{what}-arquivo"), file);
+        panic!("{what}: the screen is not like the file ({mean:.2} levels apart on average)");
+    }
 }
 
 pub fn software() -> Rc<Gfx> {

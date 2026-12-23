@@ -19,6 +19,8 @@ pub struct Stage<V: View> {
     pub closed: bool,
     /// What is behind the view: transparent windows need something to be seen.
     pub clear: Color,
+    /// Draws like a window that covers the screen, which has no transparency: Windows treats it in another way.
+    pub opaque: bool,
     canvas: Canvas,
     size: Size,
     scale: f32,
@@ -36,6 +38,7 @@ impl<V: View> Stage<V> {
             clip: MemoryClipboard::default(),
             closed: false,
             clear: Color::TRANSPARENT,
+            opaque: false,
             canvas,
             size,
             scale,
@@ -67,7 +70,13 @@ impl<V: View> Stage<V> {
         }
         let (w, h) = ((self.size.w * self.scale).round() as u32, (self.size.h * self.scale).round() as u32);
         let (ui, size, now, clear) = (&mut self.ui, self.size, self.now, self.clear);
-        self.canvas.render(w, h, self.scale, clear, |p| ui.paint(p, size, now)).expect("render")
+        let draw = |p: &mut crate::painter::Painter<'_>| ui.paint(p, size, now);
+        if self.opaque {
+            self.canvas.render_opaque(w, h, self.scale, Color::BLACK, draw)
+        } else {
+            self.canvas.render(w, h, self.scale, clear, draw)
+        }
+        .expect("render")
     }
 
     /// Lets every animation finish and returns the final picture.

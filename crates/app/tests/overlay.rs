@@ -7,13 +7,11 @@ use std::rc::Rc;
 use atlas_app::markup::{Shape, Tool};
 use atlas_app::model::*;
 use atlas_app::overlay::{Found, Msg, Overlay, Purpose};
-use atlas_app::render::Cut;
+use atlas_app::render::{Cut, Finish, flatten_with};
 use atlas_core::settings::*;
 use atlas_ui::headless::Stage;
 use atlas_ui::*;
 use common::*;
-
-const K: f32 = 1.25;
 
 struct Bench {
     s: Stage<Overlay>,
@@ -22,10 +20,7 @@ struct Bench {
 
 fn bench(g: &Rc<Gfx>, purpose: Purpose, mode: Mode, f: impl FnOnce(&mut Model)) -> Bench {
     let shared = model(f);
-    let d = desktop(g, false);
-    let area = d.area();
-    let mut s = Stage::new(g, Overlay::new(shared.clone(), 7, d, purpose, mode), size(area.w / K, area.h / K), K);
-    s.event(Event::Shown);
+    let mut s = layer(g, &shared, purpose, mode);
     s.settle();
     Bench { s, shared }
 }
@@ -81,6 +76,32 @@ fn the_bar_of_modes_hides_what_follows_the_pointer() {
     assert!(b.s.view.target().is_none(), "over the buttons there is nothing to capture");
     b.s.hover(px(1400.0, 600.0));
     assert!(b.s.view.target().is_some());
+}
+
+#[test]
+fn every_tool_shows_on_the_screen_what_goes_to_the_file() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.ui.set_reduced_motion(true);
+    b.s.drag(px(300.0, 100.0), px(779.0, 339.0), Mods::NONE);
+    let sel = b.s.view.sel.unwrap();
+    let away = px(1500.0, 1000.0);
+    b.s.hover(away);
+    let bare = b.s.settle();
+    for tool in Tool::ALL.into_iter().filter(|t| *t != Tool::Select) {
+        use_tool(&mut b.s, tool, px(350.0, 140.0), px(710.0, 290.0), |v| v.markup.clone());
+        b.s.hover(away);
+        let screen = b.s.settle();
+        keep(&format!("captura-{tool:?}"), &screen);
+        let (doc, now) = (b.s.view.document().unwrap(), b.shared.get().now.clone());
+        let file = flatten_with(&g, &doc, &now, &Finish::nothing()).unwrap();
+        let area = rect(16.0, 16.0, sel.w - 32.0, sel.h - 32.0);
+        same_picture(&screen, &file, (sel.x as u32, sel.y as u32), area, &format!("{tool:?}"));
+        let changed = |x: u32, y: u32| screen.get(x, y) != bare.get(x, y);
+        assert!((350..710).any(|x| (140..290).any(|y| changed(x, y))), "{tool:?} draws something");
+        b.s.key(b'Z' as u16, Mods::CTRL);
+        assert!(b.s.view.markup.borrow().items.is_empty());
+    }
 }
 
 #[test]

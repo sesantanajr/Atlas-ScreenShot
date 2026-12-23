@@ -140,6 +140,32 @@ fn what_is_exported_is_what_is_seen() {
 }
 
 #[test]
+fn every_tool_shows_on_the_screen_what_goes_to_the_file() {
+    let g = software();
+    let mut b = bench(&g, Cut::Rect, |_| ());
+    b.s.ui.set_reduced_motion(true);
+    let on = |x, y| b.s.view.on_screen(pt(x, y));
+    let (from, a, z) = (on(0.0, 0.0), on(60.0, 40.0), on(420.0, 260.0));
+    assert_eq!(z.x - a.x, 360.0, "shown in its real size");
+    b.s.hover(pt(4.0, 4.0));
+    let bare = b.s.settle();
+    for tool in Tool::ALL.into_iter().filter(|t| *t != Tool::Select) {
+        use_tool(&mut b.s, tool, a, z, |v| v.markup.clone());
+        b.s.hover(pt(4.0, 4.0));
+        let screen = b.s.settle();
+        keep(&format!("studio-{tool:?}"), &screen);
+        let file = b.s.view.finished().unwrap();
+        let area = rect(4.0, 4.0, 480.0, 300.0);
+        same_picture(&screen, &file, (from.x as u32, from.y as u32), area, &format!("{tool:?}"));
+        let (x0, y0) = (a.x as u32, a.y as u32);
+        let changed = |x: u32, y: u32| screen.get(x, y) != bare.get(x, y);
+        assert!((x0..x0 + 360).any(|x| (y0..y0 + 220).any(|y| changed(x, y))), "{tool:?} draws something");
+        b.s.key(b'Z' as u16, Mods::CTRL);
+        assert!(b.s.view.markup.borrow().items.is_empty());
+    }
+}
+
+#[test]
 fn zoom_keeps_the_point_under_the_pointer() {
     let g = software();
     let mut b = bench(&g, Cut::Rect, |_| ());

@@ -47,16 +47,6 @@ fn hub_pages() {
     }
 }
 
-const K: f32 = 1.25;
-
-fn stage(g: &std::rc::Rc<Gfx>, shared: &Shared, purpose: Purpose, mode: Mode) -> Stage<Overlay> {
-    let d = desktop(g, false);
-    let area = d.area();
-    let mut s = Stage::new(g, Overlay::new(shared.clone(), 7, d, purpose, mode), size(area.w / K, area.h / K), K);
-    s.event(Event::Shown);
-    s
-}
-
 /// Point of the picture, in DIP of the overlay.
 fn at(x: f32, y: f32) -> Point {
     pt(x, y)
@@ -66,7 +56,7 @@ fn at(x: f32, y: f32) -> Point {
 fn overlay_choosing() {
     let g = software();
     let shared = model(|m| m.user.show_magnifier_loupe = true);
-    let mut s = stage(&g, &shared, Purpose::Capture, Mode::Region);
+    let mut s = layer(&g, &shared, Purpose::Capture, Mode::Region);
     s.settle();
     s.hover(at(620.0, 420.0));
     keep("overlay-1-escolher", &s.settle());
@@ -74,11 +64,11 @@ fn overlay_choosing() {
     s.pointer(PointerKind::Move, at(500.0, 300.0), Mods::NONE);
     s.pointer(PointerKind::Move, at(926.0, 640.0), Mods::NONE);
     keep("overlay-2-arrastar", &s.settle());
-    let mut s = stage(&g, &shared, Purpose::Capture, Mode::Window);
+    let mut s = layer(&g, &shared, Purpose::Capture, Mode::Window);
     s.settle();
     s.hover(at(1200.0, 420.0));
     keep("overlay-3-janela", &s.settle());
-    let mut s = stage(&g, &shared, Purpose::Color, Mode::Region);
+    let mut s = layer(&g, &shared, Purpose::Color, Mode::Region);
     s.settle();
     s.hover(at(1048.0, 224.0));
     keep("overlay-4-cor", &s.settle());
@@ -88,7 +78,7 @@ fn overlay_choosing() {
 fn overlay_drawing() {
     let g = software();
     let shared = model(|_| ());
-    let mut s = stage(&g, &shared, Purpose::Capture, Mode::Region);
+    let mut s = layer(&g, &shared, Purpose::Capture, Mode::Region);
     s.settle();
     s.drag(at(262.0, 100.0), at(938.0, 560.0), Mods::NONE);
     assert!(s.view.locked);

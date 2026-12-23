@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use windows::Win32::Foundation::D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT;
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
 use windows::core::{Interface, Result};
@@ -106,7 +107,7 @@ impl Canvas {
             self.dc.SetTransform(&Matrix3x2::identity());
             self.dc.Clear(Some(&d2d_premultiplied(clear)));
         }
-        draw(&mut Painter { c: self, scale, opacity: 1.0 });
+        draw(&mut Painter { c: self, scale, opacity: 1.0, limits: Vec::new() });
         let r = unsafe { self.dc.EndDraw(None, None) };
         unsafe { self.dc.SetTarget(None) };
         let f = self.frame;
@@ -126,33 +127,35 @@ impl Canvas {
         clear: Color,
         draw: impl FnOnce(&mut Painter<'_>),
     ) -> Result<Pixels> {
+        self.render_on(D2D1_ALPHA_MODE_PREMULTIPLIED, w, h, scale, clear, draw)
+    }
+
+    /// [`Canvas::render`] on a surface without transparency, like the one of an opaque window.
+    pub(crate) fn render_opaque(
+        &mut self,
+        w: u32,
+        h: u32,
+        scale: f32,
+        clear: Color,
+        draw: impl FnOnce(&mut Painter<'_>),
+    ) -> Result<Pixels> {
+        self.render_on(D2D1_ALPHA_MODE_IGNORE, w, h, scale, clear, draw)
+    }
+
+    fn render_on(
+        &mut self,
+        alpha: D2D1_ALPHA_MODE,
+        w: u32,
+        h: u32,
+        scale: f32,
+        clear: Color,
+        draw: impl FnOnce(&mut Painter<'_>),
+    ) -> Result<Pixels> {
         unsafe {
             let size = D2D_SIZE_U { width: w.max(1), height: h.max(1) };
-            let target = self.dc.CreateBitmap(
-                size,
-                None,
-                0,
-                &bitmap_props(D2D1_BITMAP_OPTIONS_TARGET, D2D1_ALPHA_MODE_PREMULTIPLIED),
-            )?;
+            let target = self.dc.CreateBitmap(size, None, 0, &bitmap_props(D2D1_BITMAP_OPTIONS_TARGET, alpha))?;
             self.draw(&target, scale, clear, draw)?;
-            let read = self.dc.CreateBitmap(
-                size,
-                None,
-                0,
-                &bitmap_props(
-                    D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
-                    D2D1_ALPHA_MODE_PREMULTIPLIED,
-                ),
-            )?;
-            read.CopyFromBitmap(None, &target, None)?;
-            let map = read.Map(D2D1_MAP_OPTIONS_READ)?;
-            let mut px = Pixels::new(size.width, size.height);
-            let stride = px.stride();
-            for (y, row) in px.data.chunks_exact_mut(stride).enumerate() {
-                std::ptr::copy_nonoverlapping(map.bits.add(y * map.pitch as usize), row.as_mut_ptr(), stride);
-            }
-            read.Unmap()?;
-            Ok(px)
+            read_back(&self.dc, &target)
         }
     }
 }
@@ -184,6 +187,14 @@ pub struct Painter<'a> {
     pub c: &'a mut Canvas,
     pub scale: f32,
     opacity: f32,
+    /// What limits the drawing now, from the outside in.
+    limits: Vec<Limit>,
+}
+
+enum Limit {
+    /// A clip and the transform it was made with.
+    Clip(D2D_RECT_F, Matrix3x2),
+    Layer,
 }
 
 impl Painter<'_> {
@@ -484,8 +495,14 @@ impl Painter<'_> {
     }
 
     pub fn clip_rect(&mut self, r: Rect, f: impl FnOnce(&mut Self)) {
-        unsafe { self.c.dc.PushAxisAlignedClip(&d2d_rect(r), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE) };
+        let (r, mut m) = (d2d_rect(r), Matrix3x2::default());
+        unsafe {
+            self.c.dc.GetTransform(&mut m);
+            self.c.dc.PushAxisAlignedClip(&r, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        }
+        self.limits.push(Limit::Clip(r, m));
         f(self);
+        self.limits.pop();
         unsafe { self.c.dc.PopAxisAlignedClip() };
     }
 
@@ -585,7 +602,9 @@ impl Painter<'_> {
         };
         unsafe {
             self.c.dc.PushLayer(&params, None::<&ID2D1Layer>);
+            self.limits.push(Limit::Layer);
             f(self);
+            self.limits.pop();
             self.c.dc.PopLayer();
             core::mem::ManuallyDrop::drop(&mut params.geometricMask);
         }
@@ -648,137 +667,132 @@ impl Painter<'_> {
     /// Applies an effect to what is already drawn inside `region` (given in untransformed target pixels) and puts the
     /// result back in place. Used by blur and pixelate, which must also cover the annotations underneath.
     pub fn filter_region(&mut self, region: Rect, filter: Filter, mask_radius: f32) {
-        let _ = self.try_filter(region, filter, mask_radius);
-    }
-
-    fn try_filter(&mut self, region: Rect, filter: Filter, mask_radius: f32) -> Result<()> {
+        let dc = self.c.dc.clone();
+        let size = unsafe { dc.GetPixelSize() };
+        let full = rect(0.0, 0.0, size.width as f32, size.height as f32);
+        let region = region.round();
+        let seen = region.intersect(full);
+        if seen.w < 1.0 || seen.h < 1.0 {
+            return;
+        }
+        // Blur needs real neighbours, or the border of the region would fade out.
+        let from = match filter {
+            Filter::Blur(sigma) => seen.inflate((sigma * 3.0).ceil()).intersect(full),
+            Filter::Pixelate(_) => seen,
+        };
+        let copy = self.copy_of(from);
+        let (mut dpi, mut m) = ((0.0, 0.0), Matrix3x2::default());
         unsafe {
-            let dc = self.c.dc.clone();
-            let size = dc.GetPixelSize();
-            let full = rect(0.0, 0.0, size.width as f32, size.height as f32);
-            let whole = region.round();
-            let r = whole.intersect(full);
-            if r.w < 1.0 || r.h < 1.0 {
-                return Ok(());
-            }
-            // Blur needs real neighbours, or the border of the region would fade out.
-            let margin = match filter {
-                Filter::Blur(sigma) => (sigma * 3.0).ceil(),
-                Filter::Pixelate(_) => 0.0,
-            };
-            let mut src = r.inflate(margin).round().intersect(full);
-            if let Filter::Pixelate(block) = filter {
-                // Blocks are counted from the corner of the region even when it starts outside the target, so that they
-                // do not dance while the picture is dragged around.
-                let block = block.max(2.0);
-                let skip = |hidden: f32| (hidden / block).ceil() * block;
-                let (dx, dy) = (skip(r.x - whole.x), skip(r.y - whole.y));
-                src = Rect::from_points(pt(whole.x + dx, whole.y + dy), pt(r.right(), r.bottom())).intersect(full);
-                if src.w < 1.0 || src.h < 1.0 {
-                    return Ok(());
-                }
-            }
-            let to_u = |r: Rect| D2D_RECT_U {
-                left: r.x as u32,
-                top: r.y as u32,
-                right: r.right() as u32,
-                bottom: r.bottom() as u32,
-            };
-            let copy = dc.CreateBitmap(
-                D2D_SIZE_U { width: src.w as u32, height: src.h as u32 },
-                None,
-                0,
-                &bitmap_props(D2D1_BITMAP_OPTIONS_NONE, D2D1_ALPHA_MODE_PREMULTIPLIED),
-            )?;
-            dc.Flush(None, None)?;
-            copy.CopyFromRenderTarget(None, &dc, Some(&to_u(src)))?;
-
-            let (mut old_x, mut old_y) = (0.0, 0.0);
-            dc.GetDpi(&mut old_x, &mut old_y);
-            let mut old = Matrix3x2::default();
-            dc.GetTransform(&mut old);
+            dc.GetDpi(&mut dpi.0, &mut dpi.1);
+            dc.GetTransform(&mut m);
             dc.SetDpi(96.0, 96.0);
             dc.SetTransform(&Matrix3x2::identity());
-            let result = (|| -> Result<()> {
-                match filter {
-                    Filter::Blur(sigma) => {
-                        let fx = dc.CreateEffect(&CLSID_D2D1GaussianBlur)?;
-                        fx.SetInput(0, &copy, true);
-                        fx.SetValue(
-                            D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION.0 as u32,
-                            D2D1_PROPERTY_TYPE_FLOAT,
-                            &sigma.max(0.5).to_le_bytes(),
-                        )?;
-                        fx.SetValue(
-                            D2D1_GAUSSIANBLUR_PROP_BORDER_MODE.0 as u32,
-                            D2D1_PROPERTY_TYPE_ENUM,
-                            &(D2D1_BORDER_MODE_HARD.0 as u32).to_le_bytes(),
-                        )?;
-                        let img = fx.GetOutput()?;
-                        self.clip_round(whole, mask_radius, |p| {
-                            p.c.dc.DrawImage(
-                                &img,
-                                Some(&Vector2 { x: src.x, y: src.y }),
-                                None,
-                                D2D1_INTERPOLATION_MODE_LINEAR,
-                                D2D1_COMPOSITE_MODE_SOURCE_OVER,
-                            )
-                        });
-                        Ok(())
-                    }
-                    Filter::Pixelate(block) => {
-                        let block = block.max(2.0);
-                        let (cols, rows) = ((src.w / block).ceil().max(1.0), (src.h / block).ceil().max(1.0));
-                        // Average every block on the CPU: the GPU filters skip pixels when shrinking this much.
-                        let px = read_back(&dc, &copy)?;
-                        let small = average_blocks(&px, block as usize, cols as usize, rows as usize);
-                        let tiny = upload(&dc, &small)?;
-                        let dst = rect(src.x, src.y, cols * block, rows * block);
-                        self.clip_round(whole, mask_radius, |p| {
-                            // The first row or column may be only partly visible: stretch its neighbour over it.
-                            if src.x > r.x || src.y > r.y {
-                                let edge = Rect::from_points(pt(r.x, r.y), pt(r.right(), r.bottom()));
-                                p.c.dc.DrawBitmap(
-                                    &tiny,
-                                    Some(&d2d_rect(edge)),
-                                    1.0,
-                                    D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
-                                    None,
-                                    None,
-                                );
-                            }
-                            p.c.dc.DrawBitmap(
-                                &tiny,
-                                Some(&d2d_rect(dst)),
-                                1.0,
-                                D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
-                                None,
-                                None,
-                            )
-                        });
-                        Ok(())
-                    }
-                }
-            })();
-            dc.SetDpi(old_x, old_y);
-            dc.SetTransform(&old);
-            result
+        }
+        if copy.and_then(|c| self.draw_filtered(&c, from, region, filter, mask_radius)).is_err() {
+            self.fill_round(region, mask_radius, COVER);
+        }
+        unsafe {
+            dc.SetDpi(dpi.0, dpi.1);
+            dc.SetTransform(&m);
         }
     }
+
+    /// Copy of a piece of what is already drawn, given in pixels of the target.
+    fn copy_of(&mut self, r: Rect) -> Result<ID2D1Bitmap1> {
+        let dc = &self.c.dc;
+        if self.limits.iter().any(|l| matches!(l, Limit::Layer)) {
+            // What is drawn inside a layer only reaches the target when the layer ends.
+            return Err(D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT.into());
+        }
+        unsafe {
+            // The copy has to be of the same kind as the target, and the one of the capture layer has no transparency.
+            let props = bitmap_props(D2D1_BITMAP_OPTIONS_NONE, dc.GetPixelFormat().alphaMode);
+            let copy = dc.CreateBitmap(D2D_SIZE_U { width: r.w as u32, height: r.h as u32 }, None, 0, &props)?;
+            // Windows does not read a target that has a clip: they leave for a moment.
+            for _ in &self.limits {
+                dc.PopAxisAlignedClip();
+            }
+            let from =
+                D2D_RECT_U { left: r.x as u32, top: r.y as u32, right: r.right() as u32, bottom: r.bottom() as u32 };
+            let done = dc.Flush(None, None).and_then(|_| copy.CopyFromRenderTarget(None, dc, Some(&from)));
+            let mut m = Matrix3x2::default();
+            dc.GetTransform(&mut m);
+            for l in &self.limits {
+                if let Limit::Clip(r, of) = l {
+                    dc.SetTransform(of);
+                    dc.PushAxisAlignedClip(r, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                }
+            }
+            dc.SetTransform(&m);
+            done.map(|_| copy)
+        }
+    }
+
+    /// Draws `copy`, taken from `from`, over `region` with the effect. Everything is in pixels of the target.
+    fn draw_filtered(
+        &mut self,
+        copy: &ID2D1Bitmap1,
+        from: Rect,
+        region: Rect,
+        filter: Filter,
+        mask_radius: f32,
+    ) -> Result<()> {
+        let dc = self.c.dc.clone();
+        match filter {
+            Filter::Blur(sigma) => unsafe {
+                let fx = dc.CreateEffect(&CLSID_D2D1GaussianBlur)?;
+                fx.SetInput(0, copy, true);
+                fx.SetValue(
+                    D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION.0 as u32,
+                    D2D1_PROPERTY_TYPE_FLOAT,
+                    &sigma.max(0.5).to_le_bytes(),
+                )?;
+                fx.SetValue(
+                    D2D1_GAUSSIANBLUR_PROP_BORDER_MODE.0 as u32,
+                    D2D1_PROPERTY_TYPE_ENUM,
+                    &(D2D1_BORDER_MODE_HARD.0 as u32).to_le_bytes(),
+                )?;
+                let img = fx.GetOutput()?;
+                self.clip_round(region, mask_radius, |p| {
+                    p.c.dc.DrawImage(
+                        &img,
+                        Some(&v2(from.origin())),
+                        None,
+                        D2D1_INTERPOLATION_MODE_LINEAR,
+                        D2D1_COMPOSITE_MODE_SOURCE_OVER,
+                    )
+                });
+            },
+            Filter::Pixelate(block) => {
+                let block = block.max(2.0);
+                // Blocks are counted from the corner of the region even when it starts outside the target, so that they
+                // do not dance while the picture is dragged around.
+                let gone = pt((from.x - region.x) % block, (from.y - region.y) % block);
+                // The mean is made on the CPU: the filters of the video card skip pixels when shrinking this much.
+                let px = unsafe { read_back(&dc, copy)? };
+                let small = average_blocks(&px, block as usize, (gone.x as usize, gone.y as usize));
+                let to = rect(from.x - gone.x, from.y - gone.y, small.w as f32 * block, small.h as f32 * block);
+                let small = upload(&dc, &small)?;
+                let mode = D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR;
+                self.clip_round(region, mask_radius, |p| unsafe {
+                    p.c.dc.DrawBitmap(&small, Some(&d2d_rect(to)), 1.0, mode, None, None)
+                });
+            }
+        }
+        Ok(())
+    }
 }
+
+/// What covers a region when its effect cannot be made. Whoever uses it is hiding something: better a plain color than
+/// the picture as it was.
+const COVER: Color = Color::rgb(0x8E95A3);
 
 unsafe fn read_back(dc: &ID2D1DeviceContext, bmp: &ID2D1Bitmap1) -> Result<Pixels> {
     unsafe {
         let size = bmp.GetPixelSize();
-        let read = dc.CreateBitmap(
-            size,
-            None,
-            0,
-            &bitmap_props(
-                D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
-                D2D1_ALPHA_MODE_PREMULTIPLIED,
-            ),
-        )?;
+        let alpha = bmp.GetPixelFormat().alphaMode;
+        let props = bitmap_props(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, alpha);
+        let read = dc.CreateBitmap(size, None, 0, &props)?;
         read.CopyFromBitmap(None, bmp, None)?;
         let map = read.Map(D2D1_MAP_OPTIONS_READ)?;
         let mut px = Pixels::new(size.width, size.height);
@@ -787,29 +801,35 @@ unsafe fn read_back(dc: &ID2D1DeviceContext, bmp: &ID2D1Bitmap1) -> Result<Pixel
             std::ptr::copy_nonoverlapping(map.bits.add(y * map.pitch as usize), row.as_mut_ptr(), stride);
         }
         read.Unmap()?;
+        if alpha == D2D1_ALPHA_MODE_IGNORE {
+            // Whatever is there means nothing.
+            px.data.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p[3] = 255);
+        }
         Ok(px)
     }
 }
 
-/// Mean color of each `block`×`block` square.
-pub fn average_blocks(px: &Pixels, block: usize, cols: usize, rows: usize) -> Pixels {
-    let mut out = Pixels::new(cols as u32, rows as u32);
-    for by in 0..rows {
-        for bx in 0..cols {
-            let (mut sum, mut n) = ([0u32; 4], 0u32);
-            for y in (by * block)..((by + 1) * block).min(px.h as usize) {
-                for x in (bx * block)..((bx + 1) * block).min(px.w as usize) {
-                    let i = y * px.stride() + x * 4;
-                    for (s, v) in sum.iter_mut().zip(&px.data[i..i + 4]) {
-                        *s += *v as u32;
-                    }
-                    n += 1;
+/// Mean color of each `block`×`block` square. The first column and the first row may have lost some pixels already.
+fn average_blocks(px: &Pixels, block: usize, gone: (usize, usize)) -> Pixels {
+    let cells = |len: u32, gone: usize| {
+        let len = len as usize;
+        (0..(len + gone).div_ceil(block))
+            .map(move |i| (i * block).saturating_sub(gone)..((i + 1) * block - gone).min(len))
+            .collect::<Vec<_>>()
+    };
+    let (cols, rows) = (cells(px.w, gone.0), cells(px.h, gone.1));
+    let mut out = Pixels::new(cols.len() as u32, rows.len() as u32);
+    let (from, mut to) = (px.stride(), out.data.as_chunks_mut::<4>().0.iter_mut());
+    for ys in &rows {
+        for xs in &cols {
+            let mut sum = [0u32; 4];
+            for y in ys.clone() {
+                for p in px.data[y * from + xs.start * 4..y * from + xs.end * 4].as_chunks::<4>().0 {
+                    sum.iter_mut().zip(p).for_each(|(s, v)| *s += *v as u32);
                 }
             }
-            let o = (by * cols + bx) * 4;
-            for (d, s) in out.data[o..o + 4].iter_mut().zip(sum) {
-                *d = (s + n / 2).checked_div(n).unwrap_or(0) as u8;
-            }
+            let n = (xs.len() * ys.len()) as u32;
+            *to.next().unwrap() = sum.map(|s| ((s + n / 2) / n) as u8);
         }
     }
     out
@@ -842,4 +862,166 @@ fn erf(x: f32) -> f32 {
             * t
             * (-x * x).exp();
     if x < 0.0 { -y } else { y }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gfx::{Driver, init_com};
+    use windows::Win32::Graphics::Direct3D11::*;
+    use windows::Win32::Graphics::Dxgi::Common::*;
+    use windows::Win32::Graphics::Dxgi::IDXGISurface;
+
+    const W: u32 = 240;
+    const H: u32 = 120;
+
+    /// Black and white stripes, thinner than any block: the worst case for hiding something.
+    fn stripes() -> Image {
+        let mut px = Pixels::new(W, H);
+        for (i, p) in px.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let v = if (i % W as usize) / 3 % 2 == 0 { 255 } else { 0 };
+            p.copy_from_slice(&[v, v, v, 255]);
+        }
+        Image::new(px)
+    }
+
+    /// Draws on a surface like the one of a window and reads what the person would see. The capture layer is an opaque
+    /// window, whose surface has no transparency.
+    fn seen(g: &Rc<Gfx>, opaque: bool, draw: impl FnOnce(&mut Painter<'_>)) -> Pixels {
+        unsafe {
+            let desc = D3D11_TEXTURE2D_DESC {
+                Width: W,
+                Height: H,
+                MipLevels: 1,
+                ArraySize: 1,
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                Usage: D3D11_USAGE_DEFAULT,
+                BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32,
+                ..Default::default()
+            };
+            let mut tex = None;
+            g.d3d.CreateTexture2D(&desc, None, Some(&mut tex)).unwrap();
+            let tex: ID3D11Texture2D = tex.unwrap();
+            let alpha = if opaque { D2D1_ALPHA_MODE_IGNORE } else { D2D1_ALPHA_MODE_PREMULTIPLIED };
+            let mut c = Canvas::new(g).unwrap();
+            let props = bitmap_props(D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, alpha);
+            let target = c.dc.CreateBitmapFromDxgiSurface(&tex.cast::<IDXGISurface>().unwrap(), Some(&props)).unwrap();
+            c.draw(&target, 1.0, if opaque { Color::BLACK } else { Color::TRANSPARENT }, draw).unwrap();
+
+            let mut copy = None;
+            let read = D3D11_TEXTURE2D_DESC {
+                Usage: D3D11_USAGE_STAGING,
+                BindFlags: 0,
+                CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+                ..desc
+            };
+            g.d3d.CreateTexture2D(&read, None, Some(&mut copy)).unwrap();
+            let copy: ID3D11Texture2D = copy.unwrap();
+            let ctx = g.d3d.GetImmediateContext().unwrap();
+            ctx.CopyResource(&copy, &tex);
+            let mut map = D3D11_MAPPED_SUBRESOURCE::default();
+            ctx.Map(&copy, 0, D3D11_MAP_READ, 0, Some(&mut map)).unwrap();
+            let mut px = Pixels::new(W, H);
+            let stride = px.stride();
+            for (y, row) in px.data.chunks_exact_mut(stride).enumerate() {
+                let from = (map.pData as *const u8).add(y * map.RowPitch as usize);
+                std::ptr::copy_nonoverlapping(from, row.as_mut_ptr(), stride);
+            }
+            ctx.Unmap(&copy, 0);
+            px
+        }
+    }
+
+    /// Difference between the lightest and the darkest pixel of the middle line, away from the borders.
+    fn contrast(px: &Pixels) -> u8 {
+        let row: Vec<u8> = (60..180).map(|x| px.get(x, 60).unwrap()[0]).collect();
+        row.iter().max().unwrap() - row.iter().min().unwrap()
+    }
+
+    /// What can be around the picture when an effect is drawn.
+    #[derive(Clone, Copy, Debug)]
+    enum Around {
+        Nothing,
+        /// The editor keeps the picture inside its board.
+        Clip,
+        Clips,
+        /// Windows does not let anybody read what is inside a layer.
+        Layer,
+    }
+
+    fn inside(p: &mut Painter<'_>, around: Around, f: impl FnOnce(&mut Painter<'_>)) {
+        let r = rect(10.0, 10.0, 220.0, 100.0);
+        match around {
+            Around::Nothing => f(p),
+            Around::Clip => p.clip_rect(r, f),
+            Around::Clips => p.clip_rect(r, |p| {
+                p.translated(4.0, 2.0, |p| p.clip_rect(r.inflate(-2.0), |p| p.translated(-4.0, -2.0, f)))
+            }),
+            Around::Layer => p.group(0.9, f),
+        }
+    }
+
+    #[test]
+    fn blur_and_pixelate_hide_what_is_under_them_wherever_they_are_drawn() {
+        init_com();
+        let img = stripes();
+        let all = rect(0.0, 0.0, W as f32, H as f32);
+        for driver in [Driver::Software, Driver::Auto] {
+            let g = Gfx::new(driver).unwrap();
+            for opaque in [false, true] {
+                for around in [Around::Nothing, Around::Clip, Around::Clips, Around::Layer] {
+                    let plain = seen(&g, opaque, |p| inside(p, Around::Nothing, |p| p.image(&img, all, None, false)));
+                    assert_eq!(contrast(&plain), 255, "the stripes are there");
+                    for filter in [Filter::Blur(14.0), Filter::Pixelate(14.0)] {
+                        let px = seen(&g, opaque, |p| {
+                            p.image(&img, all, None, false);
+                            inside(p, around, |p| p.filter(rect(30.0, 20.0, 180.0, 80.0), filter, 6.0));
+                        });
+                        let c = contrast(&px);
+                        let case = format!("{filter:?}, {driver:?}, opaque: {opaque}, inside {around:?}");
+                        assert!(c < 60, "{case}: contrast of {c}");
+                        // The effect stays in its place, and the clips are still there after it.
+                        assert_eq!(px.get(2, 60), plain.get(2, 60), "{case}: outside the region");
+                        assert_eq!(px.get(237, 60), plain.get(237, 60), "{case}: outside the region");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_clip_still_holds_after_an_effect() {
+        init_com();
+        let g = Gfx::new(Driver::Software).unwrap();
+        let img = stripes();
+        let all = rect(0.0, 0.0, W as f32, H as f32);
+        let px = seen(&g, true, |p| {
+            p.fill_rect(all, Color::rgb(0x00FF00));
+            p.clip_rect(rect(40.0, 20.0, 100.0, 60.0), |p| {
+                p.image(&img, all, None, false);
+                p.filter(all, Filter::Pixelate(20.0), 0.0);
+                p.fill_rect(rect(60.0, 0.0, 400.0, 400.0), Color::rgb(0x0000FF));
+            });
+        });
+        assert_eq!(px.get(10, 50).unwrap()[..3], [0, 255, 0], "left of the clip");
+        assert_eq!(px.get(180, 50).unwrap()[..3], [0, 255, 0], "right of the clip");
+        assert_eq!(px.get(100, 50).unwrap()[..3], [0, 0, 255], "inside the clip, after the effect");
+        assert_eq!(px.get(100, 100).unwrap()[..3], [0, 255, 0], "below the clip");
+    }
+
+    #[test]
+    fn pixelate_covers_even_a_sliver_of_its_first_block() {
+        init_com();
+        let g = Gfx::new(Driver::Software).unwrap();
+        let img = stripes();
+        let px = seen(&g, false, |p| {
+            p.image(&img, rect(0.0, 0.0, W as f32, H as f32), None, false);
+            // Only five pixels of it are on the picture, less than a block.
+            p.filter(rect(-100.0, 20.0, 105.0, 80.0), Filter::Pixelate(14.0), 0.0);
+        });
+        let line: Vec<u8> = (0..5).map(|x| px.get(x, 60).unwrap()[0]).collect();
+        assert!(line.iter().all(|v| *v == line[0]) && line[0] != 0 && line[0] != 255, "{line:?}");
+        assert_eq!((px.get(6, 60).unwrap()[0], px.get(9, 60).unwrap()[0]), (255, 0), "and nothing else");
+    }
 }
