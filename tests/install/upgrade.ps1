@@ -17,6 +17,9 @@ param(
 )
 . "$PSScriptRoot\common.ps1"
 
+# 1.2.6 does not say that it was open, as 1.2.7 does. What brings it back there is that it starts with Windows.
+$autoStart = [int]($How -eq "Command")
+
 # What the person had in their folder, written by the code of that version.
 function Set-OldChoices {
     $folder = New-Item -ItemType Directory -Path (Join-Path $env:APPDATA "AtlasScreenShot") -Force
@@ -34,7 +37,7 @@ function Update-ByItself {
 }
 
 try {
-    Invoke-Msi "install-$From" @("/i", "`"$((Resolve-Path $OldMsi).Path)`"", "AUTOSTART=0", "DEFAULTLANG=es-ES", "THEME=Dark", "JPEGQUALITY=80", 'COMPANYNAME="CI Corp"')
+    Invoke-Msi "install-$From" @("/i", "`"$((Resolve-Path $OldMsi).Path)`"", "AUTOSTART=$autoStart", "DEFAULTLANG=es-ES", "THEME=Dark", "JPEGQUALITY=80", 'COMPANYNAME="CI Corp"')
     Assert ((Get-Installed).DisplayVersion -eq $From) "$From is installed"
 
     if ($Broken) {
@@ -57,7 +60,10 @@ try {
         if (-not (Test-Path $mark)) { New-Item $mark -Force | Out-Null }
         Set-ItemProperty $mark -Name "RelaunchAfterSetupUtcTicks" -Value "$((Get-Date).ToUniversalTime().Ticks)"
     }
-    if ($How -eq "Msi") { Set-OldChoices }
+    else {
+        if ($How -eq "Command") { $program = Open-Program '{"EnableAutoUpdate":false,"AutoUpdateMode":"ManualOnly"}' }
+        Set-OldChoices
+    }
     Update-ByItself
     Assert-Settled $Version
     Assert-Reopened $program $Version
@@ -65,19 +71,24 @@ try {
         $s = Get-Updater
         Assert ($s.State -eq "installed" -and $s.Version -eq $Version) "the result was written ($($s.State) $($s.Version))"
     }
-    if ($program) { Assert-Choices "en-US Light #10B981 Circular" }
+    if ($How -eq "Task" -and $program) { Assert-Choices "en-US Light #10B981 Circular" }
     else {
-        # 1.2.6 cannot read its own file, and puts the defaults in it each time it opens, "--update" included: so what the
-        # new version reads comes from a file placed afterwards.
+        if ($How -eq "Command") {
+            # It cannot read the file that it writes, and puts the defaults there each time it opens. The installer opens
+            # it to ask it to close. docs/MIGRACAO-1X-PARA-2X.md says so.
+            $found = Get-Choices
+            Assert ($found -like "es-ES Dark * Region") "the old version put the defaults back while it was leaving ($found)"
+            Close-Program
+        }
         if ($How -ne "Msi") { Set-OldChoices }
         Assert-Choices "es-ES Light #10B981 Circular"
         Remove-Item (Join-Path $env:APPDATA "AtlasScreenShot") -Recurse -Force
     }
     $d = Get-ItemProperty "$Key\Defaults"
     $values = "$($d.AutoStart) $($d.DefaultLanguage) $($d.ThemeMode)"
-    Assert ($values -eq "0 es-ES Dark") "the options were kept ($values)"
+    Assert ($values -eq "$autoStart es-ES Dark") "the options were kept ($values)"
     $run = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
-    Assert (-not $run.PSObject.Properties["AtlasScreenShot"]) "AUTOSTART=0 was kept"
+    Assert ([bool]$run.PSObject.Properties["AtlasScreenShot"] -eq [bool]$autoStart) "AUTOSTART=$autoStart was kept"
     # The first versions did not have these.
     if ([version]$From -ge [version]"1.2.6") {
         Assert ("$($d.JpegQuality) $($d.CompanyName)" -eq "80 CI Corp") "the newer options were kept"

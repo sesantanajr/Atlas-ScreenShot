@@ -47,9 +47,13 @@ function Get-Status {
 }
 
 # What the person had chosen, as the installed program reads it. The options of the computer are others.
-function Assert-Choices([string]$expected) {
+function Get-Choices {
     $s = Get-Status
-    $found = "$($s.language) $($s.themeMode) $($s.accentColor) $($s.defaultCaptureMode)"
+    "$($s.language) $($s.themeMode) $($s.accentColor) $($s.defaultCaptureMode)"
+}
+
+function Assert-Choices([string]$expected) {
+    $found = Get-Choices
     Assert ($found -eq $expected) "the choices of the person were kept ($found)"
 }
 
@@ -79,13 +83,19 @@ function Get-Program([int]$except) {
         Select-Object -First 1
 }
 
+# The one that was open takes a moment to leave after it is asked to.
+function Close-Program {
+    Start-Process $Exe -ArgumentList "--quit" -Wait
+    Wait-Process -Name AtlasScreenShot -Timeout 20 -ErrorAction SilentlyContinue
+}
+
 # Opens the program as if this person had never used it. Returns its number, or 0 where nobody is signed in.
 function Open-Program([string]$settings = "{}") {
     if ($Session -eq 0) {
         Write-Host "::notice::Nobody is signed in on this computer, so what happens to an open program was not tested."
         return 0
     }
-    Start-Process $Exe -ArgumentList "--quit" -Wait
+    Close-Program
     $folder = Join-Path $env:APPDATA "AtlasScreenShot"
     Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
