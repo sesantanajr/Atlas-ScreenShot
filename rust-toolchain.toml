@@ -1,0 +1,6 @@
+# The same compiler for everybody. When you change it, run the whole workflow again.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+targets = ["x86_64-pc-windows-msvc"]
+profile = "minimal"

@@ -71,6 +71,10 @@ foreach ($name in $options.Keys) {
 $features = Get-Rows 'SELECT `Feature` FROM `Feature`' 1 | ForEach-Object { $_[0] }
 Assert (-not (Compare-Object $features @("MainFeature", "AutoStartFeature", "DesktopShortcutFeature"))) "features: $features"
 
+# With a lower number, Windows would keep the file of 1.x and then remove it with that version.
+$number = Get-Rows 'SELECT `File`, `Version` FROM `File`' 2 | Where-Object { $_[0] -eq "AtlasScreenShotExe" } | ForEach-Object { $_[1] }
+Assert ($number -eq "$Version.0") "the file AtlasScreenShot.exe has the version $number"
+
 # ---- Order of the steps ---------------------------------------------------------------------------------------------
 
 $at = @{}

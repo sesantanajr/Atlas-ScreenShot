@@ -11,6 +11,8 @@ cargo xtask icon                    draws crates/app/assets/app.ico from the log
 cargo xtask wizard                  draws the pictures of the installer in packaging/msi
 cargo xtask notices                 writes THIRD-PARTY-NOTICES.md: the licences of what is inside the program
 cargo xtask notices --check         fails when that file is out of date
+cargo xtask renumber <exe> <out> <version>
+                                    the same program with another version, for the tests of the update
 cargo xtask zip <out.zip> <file>... packs files, all in the root of the package
 cargo xtask sums <folder>           writes SHA256SUMS.txt with every file in the folder
 cargo xtask keygen <new-file>       creates the key that signs the releases; the public part goes to the source
@@ -26,6 +28,7 @@ fn main() {
         ["wizard"] => wizard(),
         ["notices"] => notices(false),
         ["notices", "--check"] => notices(true),
+        ["renumber", exe, out, version] => renumber(Path::new(exe), Path::new(out), version),
         ["zip", out, ref files @ ..] if !files.is_empty() => pack(Path::new(out), files),
         ["sums", folder] => sums(Path::new(folder)),
         ["keygen", file] => keygen(Path::new(file)),
@@ -167,6 +170,31 @@ fn bmp24(px: &Pixels) -> Vec<u8> {
         b.extend(row);
     }
     b
+}
+
+// ---- Tests of the update --------------------------------------------------------------------------------------------
+
+/// Changes every text with the version of the program. The new one has to have the same length.
+fn renumber(exe: &Path, out: &Path, version: &str) -> Done {
+    const NOW: &str = atlas_app::model::VERSION;
+    if version.len() != NOW.len() {
+        return Err(format!("{version} does not have the length of {NOW}"));
+    }
+    let wide = |s: &str| s.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
+    let mut b = read(exe)?;
+    let mut n = 0;
+    for (from, to) in [(NOW.as_bytes().to_vec(), version.as_bytes().to_vec()), (wide(NOW), wide(version))] {
+        let mut i = 0;
+        while i + from.len() <= b.len() {
+            if b[i..].starts_with(&from) {
+                b[i..i + from.len()].copy_from_slice(&to);
+                n += 1;
+            }
+            i += 1;
+        }
+    }
+    write(out, &b)?;
+    Ok(format!("{} is {version} in {n} places", out.display()))
 }
 
 // ---- Licences -----------------------------------------------------------------------------------------------------

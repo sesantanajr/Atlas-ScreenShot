@@ -107,6 +107,15 @@
     <CustomAction Id="SetupFinish" FileRef="AtlasScreenShotExe" ExeCommand="--setup-finish"
                   Execute="deferred" Impersonate="no" Return="ignore" />
 
+    <?ifdef FailAtTheEnd?>
+      <!-- Only in the packages of tests/install: an installation that breaks at the last moment. -->
+      <CustomAction Id="FailAtTheEnd" Directory="System64Folder" Execute="deferred" Impersonate="no" Return="check"
+                    ExeCommand="&quot;[System64Folder]cmd.exe&quot; /c exit 1" />
+      <InstallExecuteSequence>
+        <Custom Action="FailAtTheEnd" Before="SetupFinish" Condition="NOT (REMOVE~=&quot;ALL&quot;)" />
+      </InstallExecuteSequence>
+    <?endif?>
+
     <CustomAction Id="LaunchApplication" FileRef="AtlasScreenShotExe" ExeCommand="" Impersonate="yes" Return="asyncNoWait" />
 
     <UI>

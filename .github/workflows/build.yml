@@ -1,444 +1,267 @@
-name: Build, Test, MSI and Release
+name: Build, test and release
 
 on:
   push:
-    branches: [ main ]
-    tags: [ 'v*' ]
+    branches: [main]
+    tags: ['v*']
   pull_request:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
 
-# Least privilege: read-only by default. Only the separate "release" job (tags only) can write releases.
+# Read-only by default. Only the job "release" (tags only) can write.
 permissions:
   contents: read
 
+env:
+  CARGO_TERM_COLOR: never
+
 jobs:
-  build-windows:
-    name: Build, Test, Snapshot & Self-Contained MSI (windows-x64)
+  test:
+    name: Code and behavior
+    runs-on: windows-latest
+    env:
+      # The tests never touch the settings of whoever runs them.
+      ATLAS_SCREENSHOT_DATA: ${{ github.workspace }}\target\test-data
+      ATLAS_SHOTS: ${{ github.workspace }}\target\shots
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Rust
+        run: rustup toolchain install    # the one in rust-toolchain.toml
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked
+      - name: Licences of what is inside the program
+        run: cargo xtask notices --check
+      - name: Pictures of the interface
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: interface
+          path: target/shots
+          if-no-files-found: ignore
+
+  package:
+    name: Packages
     runs-on: windows-latest
     permissions:
       contents: read
-      id-token: write       # build provenance attestation (OIDC)
+      id-token: write       # proof of where the files were built
       attestations: write
     env:
       SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
       SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
       SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - name: Setup .NET 8 SDK
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: '8.0.x'
+          fetch-depth: 0    # tests/legacy reads the source of the published versions
 
-      - name: Determine version
-        id: ver
-        shell: pwsh
+      - name: Version
+        id: version
         run: |
-          if ($env:GITHUB_REF -like 'refs/tags/v*') {
-            $v = $env:GITHUB_REF_NAME.TrimStart('v')
-          } else {
-            [xml]$csproj = Get-Content src/AtlasScreenShot/AtlasScreenShot.csproj
-            $v = $csproj.Project.PropertyGroup.Version
-          }
-          "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
-          Write-Host "Resolved build version: $v"
+          rustup toolchain install
+          $v = ((cargo metadata --no-deps --format-version 1 --locked | ConvertFrom-Json).packages | Where-Object name -eq "atlas-screenshot").version
+          if ($env:GITHUB_REF -like "refs/tags/*" -and $env:GITHUB_REF_NAME -ne "v$v") { throw "The tag is $env:GITHUB_REF_NAME and Cargo.toml says $v." }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "VERSION=$v" >> $env:GITHUB_ENV
 
-      - name: Install WiX Toolset v5 + UI Extension
-        shell: pwsh
+      - name: WiX
         run: |
           dotnet tool install --global wix --version 5.0.2
-          wix extension add -g WixToolset.UI.wixext/5.0.2
-          wix --version
+          wix extension add --global WixToolset.UI.wixext/5.0.2
 
-      - name: Run xUnit unit tests (.NET 8)
-        shell: pwsh
-        run: dotnet test tests/AtlasScreenShot.Tests -c Release --logger "console;verbosity=normal"
-
-      - name: Publish Self-Contained .NET 8 + SkiaSharp payload (MSI & Portable)
-        shell: pwsh
+      - name: Compile
         run: |
-          dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/msi
-          dotnet publish src/AtlasGuardian/AtlasGuardian.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/msi
-          dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/portable
-          dotnet publish src/AtlasGuardian/AtlasGuardian.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o publish/portable
+          cargo build --release --locked --package atlas-screenshot --bin AtlasScreenShot
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          New-Item -ItemType Directory program | Out-Null
+          Copy-Item target/release/AtlasScreenShot.exe program/
 
-          $msiDirMb = [math]::Round(((Get-ChildItem -Recurse publish/msi | Measure-Object Length -Sum).Sum / 1MB), 1)
-          $portMb = [math]::Round(((Get-Item publish/portable/AtlasScreenShot.exe).Length / 1MB), 1)
-          Write-Host "Self-contained MSI payload folder: $msiDirMb MB | Single-file Portable EXE: $portMb MB"
-
-      - name: Optional Authenticode signing for EXE (Azure Artifact Signing)
+      - name: Sign the program (when there is a certificate)
         if: env.SIGNING_ACCOUNT != '' && github.event_name != 'pull_request'
-        shell: pwsh
         env:
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-        run: |
-          Install-Module -Name TrustedSigning -RequiredVersion 0.5.8 -Scope CurrentUser -Force -AllowClobber
-          Invoke-TrustedSigning -Endpoint $env:SIGNING_ENDPOINT -CodeSigningAccountName $env:SIGNING_ACCOUNT -CertificateProfileName $env:SIGNING_PROFILE `
-            -Files @(
-              (Resolve-Path publish/msi/AtlasScreenShot.exe).Path,
-              (Resolve-Path publish/msi/AtlasGuardian.exe).Path,
-              (Resolve-Path publish/portable/AtlasScreenShot.exe).Path,
-              (Resolve-Path publish/portable/AtlasGuardian.exe).Path
-            ) -FileDigest SHA256 -TimestampRfc3161 'http://timestamp.acs.microsoft.com' -TimestampDigest SHA256
+        run: ./packaging/sign.ps1 program/AtlasScreenShot.exe
 
-          foreach ($f in 'publish/msi/AtlasScreenShot.exe','publish/msi/AtlasGuardian.exe','publish/portable/AtlasScreenShot.exe','publish/portable/AtlasGuardian.exe') {
-            $sig = Get-AuthenticodeSignature -FilePath $f
-            if ($sig.Status -ne 'Valid') { throw "Signature check failed for ${f}: $($sig.Status) $($sig.StatusMessage)" }
-            Write-Host "Signed OK: $f -> $($sig.SignerCertificate.Subject)"
+      - name: The program answers
+        run: |
+          $env:ATLAS_SCREENSHOT_DATA = "$env:RUNNER_TEMP\smoke"
+          foreach ($option in "--version", "--status") {
+            $p = Start-Process program/AtlasScreenShot.exe -ArgumentList $option -Wait -PassThru -RedirectStandardOutput answer.txt
+            $answer = (Get-Content answer.txt -Raw).Trim()
+            if ($p.ExitCode -ne 0) { throw "$option ended with code $($p.ExitCode)" }
+            if ($option -eq "--status") { $answer = ($answer | ConvertFrom-Json).version }
+            if ($answer -ne $env:VERSION) { throw "$option answered $answer" }
           }
 
-      - name: CLI --version and --status smoke tests
-        shell: pwsh
-        run: |
-          $exe = "publish/msi/AtlasScreenShot.exe"
-          $p = Start-Process -FilePath $exe -ArgumentList '--version' -PassThru -RedirectStandardOutput ver.txt -Wait
-          $out = (Get-Content ver.txt -Raw).Trim()
-          if ($p.ExitCode -ne 0 -or $out -ne $env:VERSION) { throw "Expected version $env:VERSION, got '$out'" }
+      - name: Installer
+        run: ./packaging/build.ps1 -Program program/AtlasScreenShot.exe -Only Msi
 
-          $ps = Start-Process -FilePath $exe -ArgumentList '--status' -PassThru -RedirectStandardOutput status.json -Wait
-          if ($ps.ExitCode -ne 0) { throw "--status failed with exit code $($ps.ExitCode)" }
-          $statusObj = (Get-Content status.json -Raw) | ConvertFrom-Json
-          Write-Host "Status JSON OK: version=$($statusObj.version), autoUpdateMode=$($statusObj.autoUpdateMode)"
-
-      - name: Render real WPF interface screenshots (incl. Pre-Selection Capture HUD & Circular Loupe)
-        shell: pwsh
-        run: |
-          $outDir = Join-Path $env:GITHUB_WORKSPACE "visual-checks"
-          # Own settings folder: building the main window must leave the user's settings as they are
-          $env:ATLAS_SCREENSHOT_DATA = Join-Path $env:RUNNER_TEMP 'snapshot-data'
-          $p = Start-Process -FilePath publish/msi/AtlasScreenShot.exe -ArgumentList @('--snapshot', "`"$outDir`"") -PassThru -WindowStyle Hidden
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Snapshot rendering timed out.' }
-          if ($p.ExitCode -ne 0) {
-            if (Test-Path "$outDir/error.txt") { Get-Content "$outDir/error.txt" -Raw | Write-Error }
-            throw "Snapshot rendering failed with exit code $($p.ExitCode)"
-          }
-          foreach ($f in 'dashboard-dark.png','dashboard-light.png','capture-hud.png','capture-editor.png','studio-editor.png','updates-intune.png','corporate-branding.png','installer-wizard.png','settings-hotkeys.png','settings-capture.png') {
-            if (-not (Test-Path "$outDir/$f")) { throw "Missing snapshot: $f" }
-          }
-          $settingsFile = Join-Path $env:ATLAS_SCREENSHOT_DATA 'settings.json'
-          if (Test-Path $settingsFile) {
-            $s = Get-Content $settingsFile -Raw | ConvertFrom-Json
-            Write-Host "Settings after rendering: JpegQuality=$($s.JpegQuality) StrokeThickness=$($s.StrokeThickness) DimOpacity=$($s.DimOpacity) BlurStrength=$($s.BlurStrength)"
-            if ([int]$s.JpegQuality -ne 94 -or [double]$s.StrokeThickness -ne 3 -or [double]$s.DimOpacity -ne 0.55 -or [int]$s.BlurStrength -ne 14) {
-              throw 'Building the main window changed the user settings'
-            }
-          }
-          Get-ChildItem $outDir | Select-Object Name, Length
-
-      - name: Upload rendered interface captures
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: interface-captures
-          path: visual-checks/
-          if-no-files-found: ignore
-
-      - name: Build Self-Contained x64 MSI installer (WiX v5)
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          $msiOut = "dist/Atlas-ScreenShot-$env:VERSION-x64.msi"
-          $pubFull = (Resolve-Path "publish/msi").Path
-          wix build packaging/msi/AtlasScreenShot.wxs -ext WixToolset.UI.wixext -culture pt-BR -arch x64 -pdbtype none -b "PublishDir=$pubFull" -d Version=$env:VERSION -o $msiOut
-          Remove-Item dist/*.wixpdb -ErrorAction SilentlyContinue
-          $msi = Get-Item $msiOut
-          $mb = [math]::Round($msi.Length / 1MB, 2)
-          Write-Host "Self-contained MSI built: $($msi.Name) ($mb MB)"
-          if ($msi.Length -lt 20MB) { throw "Expected self-contained MSI > 20 MB, got $mb MB" }
-
-      - name: Optional Authenticode signing for MSI (Azure Artifact Signing)
+      - name: Sign the installer (when there is a certificate)
         if: env.SIGNING_ACCOUNT != '' && github.event_name != 'pull_request'
-        shell: pwsh
         env:
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-        run: |
-          Invoke-TrustedSigning -Endpoint $env:SIGNING_ENDPOINT -CodeSigningAccountName $env:SIGNING_ACCOUNT -CertificateProfileName $env:SIGNING_PROFILE `
-            -Files (Resolve-Path "dist/Atlas-ScreenShot-$env:VERSION-x64.msi").Path -FileDigest SHA256 -TimestampRfc3161 'http://timestamp.acs.microsoft.com' -TimestampDigest SHA256
-          $sig = Get-AuthenticodeSignature -FilePath "dist/Atlas-ScreenShot-$env:VERSION-x64.msi"
-          if ($sig.Status -ne 'Valid') { throw "MSI signature check failed: $($sig.Status) $($sig.StatusMessage)" }
+        run: ./packaging/sign.ps1 "dist/Atlas-ScreenShot-$env:VERSION-x64.msi"
 
-      - name: Real MSI silent install, Intune detection, health check & uninstall test
-        shell: pwsh
-        run: |
-          $msiFull = (Resolve-Path "dist/Atlas-ScreenShot-$env:VERSION-x64.msi").Path
-          $instProc = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-install.log', 'AUTOSTART=1', 'REPLACEPRINTSCREEN=1', 'DEFAULTLANG=pt-BR', 'THEME=Dark', 'ACCENT=4F6BF6', 'ENABLEAUTOUPDATE=1', 'AUTOUPDATEMODE=AutoInstall', 'PREVENTEXIT=1', 'ENABLEWATCHDOG=1') -Wait -PassThru
-          if ($instProc.ExitCode -ne 0) {
-            Select-String -Path msi-install.log -Pattern 'Return value 3|Error |Note:' -Context 2,2 | Select-Object -First 40
-            throw "MSI silent install failed with exit code $($instProc.ExitCode)"
-          }
+      - name: Check the installer
+        run: ./packaging/msi/check.ps1 -Msi "dist/Atlas-ScreenShot-$env:VERSION-x64.msi" -Version $env:VERSION -Program program/AtlasScreenShot.exe
 
-          $installedExe = "C:\Program Files\Atlas ScreenShot\AtlasScreenShot.exe"
-          $installedGuardian = "C:\Program Files\Atlas ScreenShot\AtlasGuardian.exe"
-          $installedAdmx = "C:\Program Files\Atlas ScreenShot\Policies\AtlasScreenShot.admx"
-          if (-not (Test-Path $installedExe)) { throw "Installed exe missing: $installedExe" }
-          if (-not (Test-Path $installedGuardian)) { throw "Installed guardian missing: $installedGuardian" }
-          if (-not (Test-Path $installedAdmx)) { throw "Installed ADMX missing: $installedAdmx" }
+      - name: Other files and SHA256SUMS.txt
+        run: ./packaging/build.ps1 -Program program/AtlasScreenShot.exe -Only Rest
 
-          # Test Intune Win32 Detection & Proactive Remediation Health Scripts
-          & packaging/intune/Detect-AtlasScreenShot.ps1 -MinVersion $env:VERSION
-          if ($LASTEXITCODE -ne 0) { throw "Intune detection script failed!" }
-
-          & packaging/intune/Detect-AtlasScreenShotHealth.ps1 -MinVersion $env:VERSION
-          if ($LASTEXITCODE -ne 0) { throw "Intune health detection script failed!" }
-
-          # Verify HKLM Defaults seeded by MSI properties
-          $def = Get-ItemProperty "HKLM:\Software\AtlasScreenShot\Defaults"
-          if ($def.DefaultLanguage -ne 'pt-BR' -or $def.AutoStart -ne '1' -or $def.EnableAutoUpdate -ne '1' -or $def.AutoUpdateMode -ne 'AutoInstall' -or $def.PreventUserExit -ne '1' -or $def.EnableWatchdogGuardian -ne '1') {
-            throw "MSI registry defaults mismatch!"
-          }
-
-          # The setup registers the Guardian task with PowerShell; its exit code is ignored, so check the result
-          if (-not (Get-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Guardian' -ErrorAction SilentlyContinue)) {
-            throw "Guardian scheduled task was not registered by the MSI"
-          }
-
-          # Silent updates (1.2.7): on-demand SYSTEM task that a standard user may start
-          $upd = Get-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Updater' -ErrorAction SilentlyContinue
-          if (-not $upd) { throw 'Updater scheduled task was not registered by the MSI' }
-          if ($upd.Principal.UserId -notin @('SYSTEM', 'S-1-5-18', 'NT AUTHORITY\SYSTEM')) { throw "Updater task runs as '$($upd.Principal.UserId)', not SYSTEM" }
-          if ($upd.Actions[0].Arguments -ne '--update --silent') { throw "Unexpected updater task arguments: $($upd.Actions[0].Arguments)" }
-          $sched = New-Object -ComObject Schedule.Service; $sched.Connect()
-          Write-Host "Updater task DACL: $($sched.GetFolder('\AtlasScreenShot').GetTask('AtlasScreenShot-Updater').GetSecurityDescriptor(4))"
-
-          # Start it the way the app does, from a standard (non-administrator) account: a helper task runs schtasks /run
-          # as a new local user that only gets "Log on as a batch job" (Performance Log Users) to run unattended.
-          $ciUser = 'atlasci'; $ciPass = 'Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 10)
-          net user $ciUser $ciPass /add | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw 'Could not create the standard test user' }
-          $perfLogUsers = (New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-559')).Translate([System.Security.Principal.NTAccount]).Value.Split('\')[-1]
-          $admins = (New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-544')).Translate([System.Security.Principal.NTAccount]).Value.Split('\')[-1]
-          net localgroup "$perfLogUsers" $ciUser /add | Out-Null
-          if ((net localgroup "$admins") -contains $ciUser) { throw 'The test user must not be an administrator' }
-          $beforeRun = Get-Date
-          $runOut = Join-Path $env:PUBLIC 'atlas-ci-schtasks-run.txt'
-          $helper = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\cmd.exe" -Argument "/c `"$env:WINDIR\System32\schtasks.exe /run /tn \AtlasScreenShot\AtlasScreenShot-Updater > `"$runOut`" 2>&1`""
-          Register-ScheduledTask -TaskName 'AtlasCiStandardUserStart' -Action $helper -User "$env:COMPUTERNAME\$ciUser" -Password $ciPass -RunLevel Limited | Out-Null
-          Start-ScheduledTask -TaskName 'AtlasCiStandardUserStart'
-          $deadline = (Get-Date).AddMinutes(2)
-          do { Start-Sleep -Seconds 2; $hi = Get-ScheduledTaskInfo -TaskName 'AtlasCiStandardUserStart' } while ($hi.LastTaskResult -in @(267009, 267011) -and (Get-Date) -lt $deadline)
-          Write-Host "schtasks /run as a standard user returned $($hi.LastTaskResult): $((Get-Content $runOut -ErrorAction SilentlyContinue) -join ' ')"
-          Unregister-ScheduledTask -TaskName 'AtlasCiStandardUserStart' -Confirm:$false
-          net user $ciUser /delete | Out-Null
-          if ($hi.LastTaskResult -ne 0) { throw "A standard user could not start the updater task (result $($hi.LastTaskResult))" }
-
-          # The SYSTEM run checks GitHub; this build is newer than the published release, so it records "up-to-date"
-          $deadline = (Get-Date).AddMinutes(5); $done = $false
-          do {
-            Start-Sleep -Seconds 3
-            $st = Get-ItemProperty 'HKLM:\Software\AtlasScreenShot\Updater' -ErrorAction SilentlyContinue
-            $done = $st -and $st.LastRunUtc -and ([datetime]::Parse($st.LastRunUtc).ToUniversalTime() -ge $beforeRun.ToUniversalTime().AddSeconds(-5))
-          } while (-not $done -and (Get-Date) -lt $deadline)
-          Write-Host "Updater status: $($st.State) $($st.Version) - $($st.Message)"
-          if (-not $done -or $st.State -ne 'up-to-date') { throw 'The SYSTEM updater task did not record an up-to-date check' }
-
-          # Test silent uninstall
-          $uninstProc = Start-Process msiexec.exe -ArgumentList @('/x', "`"$msiFull`"", '/qn', '/norestart', '/l*v', 'msi-uninstall.log') -Wait -PassThru
-          if ($uninstProc.ExitCode -ne 0) {
-            Select-String -Path msi-uninstall.log -Pattern 'Return value 3|Error ' -Context 2,2 | Select-Object -First 30
-            throw "MSI silent uninstall failed with exit code $($uninstProc.ExitCode)"
-          }
-          if (Test-Path $installedExe) { throw "Executable still present after uninstall!" }
-          if (Get-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Updater' -ErrorAction SilentlyContinue) { throw 'Updater task left behind after uninstall' }
-          Write-Host "Self-contained MSI silent install, Intune detection, health script, defaults & clean uninstall PASSED!"
-
-      - name: In-app upgrade from the latest published release
-        shell: pwsh
+      # Once crates/core/update-keys.txt has a key, 2.x refuses a release without this file.
+      - name: Sign the list of files
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
-          GH_TOKEN: ${{ github.token }}
+          ATLAS_SIGNING_KEY: ${{ secrets.ATLAS_SIGNING_KEY }}
         run: |
-          # Installed copies update themselves: a process named AtlasScreenShot.exe starts msiexec and (since 1.2.4)
-          # waits for it. The upgrade has to survive the previous version's own cleanup, which ends AtlasScreenShot.exe.
-          $work = Join-Path $env:RUNNER_TEMP 'upgrade'
-          New-Item -ItemType Directory -Force (Join-Path $work 'waiter') | Out-Null
-          $prev = (gh release view -R $env:GITHUB_REPOSITORY --json tagName --jq .tagName).TrimStart('v')
-          gh release download "v$prev" -R $env:GITHUB_REPOSITORY -p "Atlas-ScreenShot-$prev-x64.msi" -D $work
-          $prevMsi = Join-Path $work "Atlas-ScreenShot-$prev-x64.msi"
-          $newMsi = (Resolve-Path "dist/Atlas-ScreenShot-$env:VERSION-x64.msi").Path
+          if ($env:ATLAS_SIGNING_KEY) { cargo xtask sign dist/SHA256SUMS.txt; if ($LASTEXITCODE -ne 0) { exit 1 } }
+          else { Write-Host "::warning::ATLAS_SIGNING_KEY is not set: this release only has SHA-256. See docs/PUBLICACAO.md." }
+          cargo xtask verify dist/SHA256SUMS.txt
 
-          # Options chosen at install time; the upgrade below passes only THEME, which must win
-          $p = Start-Process msiexec.exe -ArgumentList @('/i', "`"$prevMsi`"", '/qn', '/norestart', '/l*v', 'msi-upgrade-prev.log', 'AUTOSTART=0', 'DEFAULTLANG=es-ES', 'THEME=Dark', 'JPEGQUALITY=80', 'COMPANYNAME="CI Corp"') -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Installing the published $prev failed with exit code $($p.ExitCode)" }
+      - name: The versions 1.x accept this release
+        run: ./tests/legacy/run.ps1 -Release dist
 
-          # Stand-in for the updater: same process name, starts msiexec as its child and waits for it
-          $src = 'using System;using System.Diagnostics;using System.IO;class P{static int Main(){string c=Environment.CommandLine.Trim();int i=c.StartsWith("\"")?c.IndexOf("\"",1,StringComparison.Ordinal)+1:c.IndexOf(" ",StringComparison.Ordinal);string rest=(i>0&&i<c.Length)?c.Substring(i).Trim():"";var psi=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"msiexec.exe"),rest){UseShellExecute=false,CreateNoWindow=true};using(var p=Process.Start(psi)){p.WaitForExit();return p.ExitCode;}}}'
-          Set-Content -Path (Join-Path $work 'waiter.cs') -Value $src
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$work\waiter\AtlasScreenShot.exe" (Join-Path $work 'waiter.cs')
-          if ($LASTEXITCODE -ne 0) { throw 'Could not build the updater stand-in' }
-
-          $log = Join-Path (Get-Location) 'msi-upgrade.log'
-          $t0 = Get-Date
-          $w = Start-Process (Join-Path $work 'waiter\AtlasScreenShot.exe') -ArgumentList "/i `"$newMsi`" /qn /norestart /l*v `"$log`" THEME=Light" -PassThru
-          if (-not $w.WaitForExit(900000)) { throw 'The upgrade did not finish within 15 minutes' }
-          Write-Host "Updater stand-in exited with $($w.ExitCode) (the setup may end it on purpose)"
-
-          # The installation can go on in the Windows Installer service after its client ended: wait for its result
-          $deadline = (Get-Date).AddMinutes(10); $result = $null
-          while (-not $result -and (Get-Date) -lt $deadline) {
-            $result = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'MsiInstaller'; Id = 1033; StartTime = $t0 } -ErrorAction SilentlyContinue |
-              Where-Object { $_.Message -match [regex]::Escape("Product Version: $env:VERSION.") } | Select-Object -First 1
-            if (-not $result) { Start-Sleep -Seconds 3 }
-          }
-          $installed = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'Atlas ScreenShot')
-          Write-Host "MSI result: $(if ($result) { $result.Message -replace '\s+', ' ' } else { 'none' })"
-          Write-Host "Installed: $(($installed | ForEach-Object DisplayVersion) -join ', ')"
-          if (-not $result -or $result.Message -notmatch 'status: 0\.' -or $installed.Count -ne 1 -or $installed[0].DisplayVersion -ne $env:VERSION) {
-            Select-String -Path $log -Pattern 'Return value 3|Error |success or error status' -ErrorAction SilentlyContinue | Select-Object -Last 30 | ForEach-Object Line
-            throw "In-app upgrade from $prev to $env:VERSION failed"
-          }
-
-          $root = Get-ItemProperty 'HKLM:\Software\AtlasScreenShot' -ErrorAction SilentlyContinue
-          if ("$($root.MaintenanceMode)" -eq '1') { throw 'Maintenance flag left set after the upgrade' }
-          if (-not $root.LastSetupUtcTicks) { throw 'Setup marker (LastSetupUtcTicks) missing: the Guardian would not reopen the app' }
-          if (-not (Get-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Guardian' -ErrorAction SilentlyContinue)) { throw 'Guardian scheduled task missing after the upgrade' }
-          if (-not (Get-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Updater' -ErrorAction SilentlyContinue)) { throw 'Updater scheduled task missing after the upgrade' }
-
-          # MSI options survive an upgrade that does not pass them (1.2.7); a value on the command line wins
-          $def = Get-ItemProperty 'HKLM:\Software\AtlasScreenShot\Defaults'
-          Write-Host "Defaults after the upgrade: AutoStart=$($def.AutoStart) DefaultLanguage=$($def.DefaultLanguage) ThemeMode=$($def.ThemeMode) JpegQuality=$($def.JpegQuality) CompanyName=$($def.CompanyName)"
-          if ($def.AutoStart -ne '0' -or $def.DefaultLanguage -ne 'es-ES' -or $def.JpegQuality -ne '80' -or $def.CompanyName -ne 'CI Corp' -or $def.ThemeMode -ne 'Light') { throw 'MSI options were not remembered by the upgrade' }
-          if ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).AtlasScreenShot) { throw 'AUTOSTART=0 was forgotten: the upgrade added the Run entry' }
-
-          $u = Start-Process msiexec.exe -ArgumentList @('/x', "`"$newMsi`"", '/qn', '/norestart', '/l*v', 'msi-upgrade-uninstall.log') -Wait -PassThru
-          if ($u.ExitCode -ne 0) { throw "Uninstall after the upgrade test failed with exit code $($u.ExitCode)" }
-          Write-Host "In-app upgrade from $prev to $env:VERSION PASSED"
-
-      - name: Silent update by the SYSTEM updater task (end to end)
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Packages for the tests of the installation
         run: |
-          # This code built as a version below the published release: its SYSTEM task has to find that release on GitHub,
-          # verify it and install it with msiexec /qn, although the setup ends the updater process on the way.
-          $old = '1.2.0'
-          dotnet publish src/AtlasScreenShot/AtlasScreenShot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$old -p:ContinuousIntegrationBuild=true -o publish/old
-          dotnet publish src/AtlasGuardian/AtlasGuardian.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$old -p:ContinuousIntegrationBuild=true -o publish/old
-          if ($LASTEXITCODE -ne 0) { throw 'Publishing the low-version build failed' }
-          $pubOld = (Resolve-Path 'publish/old').Path
-          $oldMsi = Join-Path $env:RUNNER_TEMP "Atlas-ScreenShot-$old-x64.msi"
-          wix build packaging/msi/AtlasScreenShot.wxs -ext WixToolset.UI.wixext -culture pt-BR -arch x64 -pdbtype none -b "PublishDir=$pubOld" -d Version=$old -o $oldMsi
-          if ($LASTEXITCODE -ne 0) { throw 'Building the low-version MSI failed' }
+          # The next version, one package that works and one that breaks at the end, and this version in one that breaks.
+          $major, $rest = $env:VERSION -split "\.", 2
+          $next = "$([int]$major + 1).$rest"
+          cargo xtask renumber program/AtlasScreenShot.exe "$env:RUNNER_TEMP/AtlasScreenShot.exe" $next
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          ./packaging/build.ps1 -Program "$env:RUNNER_TEMP/AtlasScreenShot.exe" -Version $next -Only Msi -Out test-packages/next
+          ./packaging/build.ps1 -Program "$env:RUNNER_TEMP/AtlasScreenShot.exe" -Version $next -Only Msi -Out test-packages/next-broken -Define FailAtTheEnd=1
+          ./packaging/build.ps1 -Program program/AtlasScreenShot.exe -Only Msi -Out test-packages/broken -Define FailAtTheEnd=1
+          foreach ($f in "next", "next-broken", "broken") { cargo xtask sums "test-packages/$f" }
+          Set-Content test-packages/next.txt $next
 
-          # AUTOSTART=0: nothing but the task may start the app during the test
-          $p = Start-Process msiexec.exe -ArgumentList @('/i', "`"$oldMsi`"", '/qn', '/norestart', '/l*v', 'msi-silent-old.log', 'AUTOSTART=0') -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Installing the $old test build failed with exit code $($p.ExitCode)" }
-
-          $latest = (gh release view -R $env:GITHUB_REPOSITORY --json tagName --jq .tagName).TrimStart('v')
-          $t0 = Get-Date
-          Start-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Updater'
-
-          $deadline = (Get-Date).AddMinutes(15); $result = $null
-          while (-not $result -and (Get-Date) -lt $deadline) {
-            Start-Sleep -Seconds 5
-            $result = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'MsiInstaller'; Id = 1033; StartTime = $t0 } -ErrorAction SilentlyContinue |
-              Where-Object { $_.Message -match [regex]::Escape("Product Version: $latest.") } | Select-Object -First 1
-          }
-          $st = Get-ItemProperty 'HKLM:\Software\AtlasScreenShot\Updater' -ErrorAction SilentlyContinue
-          $installed = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'Atlas ScreenShot')
-          Write-Host "Updater status: $($st.State) $($st.Version) - $($st.Message)"
-          Write-Host "MSI result: $(if ($result) { $result.Message -replace '\s+', ' ' } else { 'none' })"
-          Write-Host "Installed: $(($installed | ForEach-Object DisplayVersion) -join ', ')"
-          if (-not $result -or $result.Message -notmatch 'status: 0\.' -or $installed.Count -ne 1 -or $installed[0].DisplayVersion -ne $latest) {
-            $logDir = Join-Path $env:WINDIR 'System32\config\systemprofile\AppData\Local\AtlasScreenShot\Logs'
-            Get-ChildItem $logDir -Filter 'msi-update-*.log' -ErrorAction SilentlyContinue | ForEach-Object { Select-String -Path $_.FullName -Pattern 'Return value 3|Error |success or error status' | Select-Object -Last 20 | ForEach-Object Line }
-            throw "Silent update from $old to $latest by the SYSTEM task failed"
-          }
-          if ($st.State -notin @('installing', 'installed') -or $st.Version -ne $latest) { throw 'The updater did not record the installation it started' }
-
-          $u = Start-Process msiexec.exe -ArgumentList @('/x', $installed[0].PSChildName, '/qn', '/norestart') -Wait -PassThru
-          if ($u.ExitCode -ne 0) { throw "Uninstall after the silent update test failed with exit code $($u.ExitCode)" }
-          Unregister-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Updater' -Confirm:$false -ErrorAction SilentlyContinue
-          Write-Host "Silent update from $old to $latest by the SYSTEM task PASSED"
-
-      - name: Package release bundles & SHA256SUMS
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force stage-admx/admx, stage-admx/intune | Out-Null
-          Copy-Item -Recurse packaging/admx/* stage-admx/admx/
-          Copy-Item -Recurse packaging/intune/* stage-admx/intune/
-          Copy-Item docs/INTUNE-DEPLOYMENT.md, docs/GROUP-POLICY-ADMX.md stage-admx/
-          Compress-Archive -Path stage-admx/* -DestinationPath "dist/Atlas-ScreenShot-$env:VERSION-admx-policies.zip" -Force
-
-          New-Item -ItemType Directory -Force stage-portable | Out-Null
-          Copy-Item publish/portable/AtlasScreenShot.exe, publish/portable/AtlasGuardian.exe, LICENSE, NOTICE.md, README.md stage-portable/
-          Compress-Archive -Path stage-portable/* -DestinationPath "dist/Atlas-ScreenShot-$env:VERSION-portable-x64.zip" -Force
-
-          git archive --format=zip --prefix="Atlas-ScreenShot-$env:VERSION/" -o "dist/Atlas-ScreenShot-$env:VERSION-source.zip" HEAD
-
-          Get-ChildItem dist/* -Include *.msi,*.zip | Sort-Object Name | ForEach-Object {
-            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Name)"
-          } | Out-File dist/SHA256SUMS.txt -Encoding ascii
-          Get-Content dist/SHA256SUMS.txt
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: atlas-screenshot-dist
+          name: dist
           path: dist/
 
-      - name: Attest build provenance
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-packages
+          path: test-packages/
+
+      - name: Attest where the files were built
         if: github.event_name != 'pull_request'
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
-          subject-path: |
-            dist/Atlas-ScreenShot-*-x64.msi
-            dist/Atlas-ScreenShot-*-admx-policies.zip
-            dist/Atlas-ScreenShot-*-portable-x64.zip
-            dist/Atlas-ScreenShot-*-source.zip
-            dist/SHA256SUMS.txt
+          subject-path: dist/*
+
+  install:
+    name: Install (${{ matrix.name }})
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.package.outputs.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: new
+          - name: silent update of 2.x
+          - name: from 1.2.7 by itself
+            from: 1.2.7
+            how: Task
+          - name: from 1.2.6 by itself
+            from: 1.2.6
+            how: Command
+          - name: from 1.0.0 by hand
+            from: 1.0.0
+            how: Msi
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: test-packages
+          path: test-packages
+
+      - name: Install, check and remove
+        if: matrix.name == 'new'
+        run: ./tests/install/install.ps1 -Release dist -Version $env:VERSION
+
+      - name: Update 2.x in silence
+        if: matrix.name == 'silent update of 2.x'
+        run: ./tests/install/silent.ps1 -Release dist -Version $env:VERSION -Next test-packages/next -Broken test-packages/next-broken -NextVersion (Get-Content test-packages/next.txt)
+
+      - name: Update a published version 1.x
+        if: matrix.from
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ matrix.from }}
+          HOW: ${{ matrix.how }}
+        run: |
+          gh release download "v$env:FROM" --repo sesantanajr/Atlas-ScreenShot --pattern "Atlas-ScreenShot-$env:FROM-x64.msi" --dir old
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $broken = if ($env:HOW -eq "Task") { "test-packages/broken" } else { "" }
+          ./tests/install/upgrade.ps1 -From $env:FROM -OldMsi "old/Atlas-ScreenShot-$env:FROM-x64.msi" -Release dist -Version $env:VERSION -How $env:HOW -Broken $broken
+
+      - name: Logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: logs-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/atlas-install-tests/logs
+          if-no-files-found: ignore
 
   release:
-    name: Publish immutable GitHub Release
-    needs: build-windows
+    name: Publish
+    needs: [test, package, install]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: atlas-screenshot-dist
+          name: dist
           path: dist
-
-      - name: Create release (never replaces an existing one)
+      - name: Create the release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.package.outputs.version }}
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME}"
-          version="${tag#v}"
-
-          # Installed apps update themselves from this release: assets of a published version must never change.
+          tag="$GITHUB_REF_NAME"
+          # The programs that are already installed update themselves from here: what was published never changes.
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "::error::Release $tag already exists. Releases are immutable; publish a new version instead of replacing assets."
+            echo "::error::$tag already exists. Publish a new version instead of changing the files of this one."
             exit 1
           fi
-
-          # Release notes come from the matching CHANGELOG.md section (no more hard-coded text per version).
-          awk -v v="$version" '
+          awk -v v="$VERSION" '
             $0 ~ "^## \\[" v "\\]" { on=1; next }
             on && /^## \[/ { exit }
             on { print }
           ' CHANGELOG.md > notes.md
-          if [ ! -s notes.md ]; then
-            echo "Atlas ScreenShot $version" > notes.md
-          fi
+          [ -s notes.md ] || { echo "::error::CHANGELOG.md has nothing about $VERSION."; exit 1; }
           {
             echo
-            echo "### Verification"
-            echo "- \`SHA256SUMS.txt\` lists the SHA-256 of every asset."
-            echo "- Build provenance: \`gh attestation verify <file> -R ${GITHUB_REPOSITORY}\`"
+            echo "### Verificação / Verification"
+            echo "- \`SHA256SUMS.txt\`: SHA-256 de cada arquivo / SHA-256 of every file."
+            echo "- \`gh attestation verify <arquivo> -R ${GITHUB_REPOSITORY}\`"
           } >> notes.md
-
-          prerelease=()
-          case "$version" in *-*) prerelease=(--prerelease) ;; esac
-
-          gh release create "$tag" dist/* --verify-tag --title "Atlas ScreenShot $version" --notes-file notes.md "${prerelease[@]}"
+          gh release create "$tag" dist/* --verify-tag --title "Atlas ScreenShot $VERSION" --notes-file notes.md

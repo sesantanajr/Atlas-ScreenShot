@@ -16,9 +16,10 @@ use real::*;
 const THIS: &str = env!("CARGO_PKG_VERSION");
 const LIMIT: Duration = Duration::from_secs(30);
 
-/// Number of the next version, with the same length.
+/// Number of a newer version, with the same length.
 fn next() -> String {
-    format!("{}9", &THIS[..THIS.len() - 1])
+    let (major, rest) = THIS.split_once('.').unwrap();
+    format!("{}.{rest}", major.parse::<u32>().unwrap() + 1)
 }
 
 /// The same program with another version number: every text with the number is changed.
