@@ -301,6 +301,8 @@ pub struct Markup {
     pub items: Vec<Item>,
     undo: Vec<Vec<Item>>,
     redo: Vec<Vec<Item>>,
+    /// How many changes were made. Undoing one of them does not take it back.
+    pub changes: u64,
     pub tool: Tool,
     pub style: Style,
     /// The style that the others already know: only what changed since then is remembered.
@@ -326,6 +328,7 @@ impl Markup {
             items: Vec::new(),
             undo: Vec::new(),
             redo: Vec::new(),
+            changes: 0,
             tool: Tool::Select,
             style: Style::default(),
             shared: Style::default(),
@@ -353,17 +356,17 @@ impl Markup {
         }
     }
 
-    /// Goes on with the same tool and style over other objects, without a history.
+    /// Goes on over other objects, without a history.
     pub fn continued(&self, items: Vec<Item>) -> Markup {
-        let mut m = Markup {
-            tool: self.tool,
-            style: self.style,
-            shared: self.shared,
-            first_step: self.first_step,
-            ..Markup::new(self.look)
-        };
+        let mut m = Markup { first_step: self.first_step, ..Markup::new(self.look) };
+        m.take_over(self);
         m.load(items);
         m
+    }
+
+    /// The tool and the style are of the person, and not of what is on the table.
+    pub fn take_over(&mut self, m: &Markup) {
+        (self.tool, self.style, self.shared) = (m.tool, m.style, m.shared);
     }
 
     /// Starts from objects drawn somewhere else.
@@ -394,7 +397,13 @@ impl Markup {
             self.undo.remove(0);
         }
         self.undo.push(before);
+        self.changed();
+    }
+
+    /// From here on, what was undone cannot be redone.
+    pub fn changed(&mut self) {
         self.redo.clear();
+        self.changes += 1;
     }
 
     fn snapshot(&mut self) {

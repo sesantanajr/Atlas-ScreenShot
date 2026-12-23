@@ -86,6 +86,39 @@ fn a_crop_moves_the_markup_and_can_be_undone() {
 }
 
 #[test]
+fn a_crop_that_was_undone_can_be_redone() {
+    let g = software();
+    let mut b = bench(&g, Cut::Rect, |_| ());
+    let (undo, redo) = ("Desfazer  (Ctrl+Z)", "Refazer  (Ctrl+Y)");
+    b.draw((200.0, 150.0), (400.0, 250.0));
+    // What was given up before the crop does not come back in its place.
+    b.draw((500.0, 150.0), (600.0, 250.0));
+    b.s.key(b'Z' as u16, Mods::CTRL);
+    b.s.key(b'C' as u16, Mods::NONE);
+    b.drag((100.0, 50.0), (600.0, 350.0));
+    b.s.key(vk::RETURN, Mods::NONE);
+    b.draw((10.0, 10.0), (60.0, 60.0));
+    let walk = |b: &mut Bench, button: &str| {
+        b.s.settle();
+        b.s.press(button);
+        (b.picture().0, b.boxes().len())
+    };
+    assert_eq!([0; 3].map(|_| walk(&mut b, undo)), [(500.0, 1), (826.0, 1), (826.0, 0)]);
+    assert_eq!([0; 3].map(|_| walk(&mut b, redo)), [(826.0, 1), (500.0, 1), (500.0, 2)]);
+
+    // With the keyboard too. And something new takes the place of what was undone.
+    b.s.key(b'Z' as u16, Mods::CTRL);
+    b.s.key(b'Z' as u16, Mods::CTRL);
+    b.s.key(b'Y' as u16, Mods::CTRL);
+    assert_eq!(b.picture(), (500.0, 300.0));
+    b.s.key(b'Z' as u16, Mods::CTRL);
+    b.draw((10.0, 10.0), (60.0, 60.0));
+    b.s.key(b'Y' as u16, Mods::CTRL);
+    b.s.key(b'Z' as u16, Mods { shift: true, ..Mods::CTRL });
+    assert_eq!((b.picture().0, b.boxes().len()), (826.0, 2));
+}
+
+#[test]
 fn asks_before_losing_changes() {
     let g = software();
     // Nothing changed: closes at once.
@@ -189,8 +222,18 @@ fn a_crop_keeps_the_style_in_hand() {
     b.s.key(b'C' as u16, Mods::NONE);
     b.drag((100.0, 50.0), (600.0, 350.0));
     b.s.key(vk::RETURN, Mods::NONE);
-    let m = b.s.view.markup.borrow();
-    assert_eq!((m.tool, m.current_width()), (Tool::Pixelate, 25.0));
+    let in_hand = |b: &Bench| {
+        let m = b.s.view.markup.borrow();
+        (b.picture().0, m.tool, m.current_width())
+    };
+    assert_eq!(in_hand(&b), (500.0, Tool::Pixelate, 25.0));
+    // Also when it is undone and redone: these are not part of the picture.
+    b.s.send(Msg::Edit(Edit::Width(12.0)));
+    b.s.key(b'Z' as u16, Mods::CTRL);
+    assert_eq!(in_hand(&b), (826.0, Tool::Pixelate, 12.0));
+    b.s.send(Msg::Edit(Edit::Width(9.0)));
+    b.s.key(b'Y' as u16, Mods::CTRL);
+    assert_eq!(in_hand(&b), (500.0, Tool::Pixelate, 9.0));
 }
 
 /// An editor may stay open for hours, and the preferences may change meanwhile in another window.

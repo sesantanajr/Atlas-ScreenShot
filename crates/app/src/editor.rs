@@ -63,6 +63,9 @@ enum CropDrag {
     New(Point),
 }
 
+/// What is on the table: a picture and what was drawn over it.
+type State = (Document, Markup);
+
 /// What decides whether there is something to lose.
 type Stamp = (u64, Vec<Item>, FrameStyle, bool);
 
@@ -73,7 +76,9 @@ pub struct Editor {
     pub doc: Document,
     pub markup: Rc<RefCell<Markup>>,
     /// States before each crop, with their own history.
-    past: Vec<(Document, Markup)>,
+    past: Vec<State>,
+    /// States after each crop that was undone. They are good while nothing else changes in the one before it.
+    ahead: Vec<(u64, State)>,
     pub frame: FrameStyle,
     signed: bool,
     /// DIP per pixel. Nothing means that the picture fits in the window.
@@ -114,6 +119,7 @@ impl Editor {
             doc,
             markup: Rc::new(RefCell::new(mk)),
             past: Vec::new(),
+            ahead: Vec::new(),
             frame,
             signed: now.enable_watermark,
             zoom: None,
@@ -224,15 +230,36 @@ impl Editor {
     pub fn undo(&mut self) {
         if self.markup.borrow().can_undo() {
             self.markup.borrow_mut().undo();
-        } else if let Some((doc, m)) = self.past.pop() {
-            self.doc = doc;
-            *self.markup.borrow_mut() = m;
-            self.fit();
+        } else if let Some(before) = self.past.pop() {
+            let after = self.swap(before);
+            self.ahead.push((self.markup.borrow().changes, after));
         }
     }
 
     fn can_undo(&self) -> bool {
         self.markup.borrow().can_undo() || !self.past.is_empty()
+    }
+
+    pub fn redo(&mut self) {
+        if self.markup.borrow().can_redo() {
+            self.markup.borrow_mut().redo();
+        } else if self.can_redo()
+            && let Some((_, after)) = self.ahead.pop()
+        {
+            let before = self.swap(after);
+            self.past.push(before);
+        }
+    }
+
+    fn can_redo(&self) -> bool {
+        let m = self.markup.borrow();
+        m.can_redo() || self.ahead.last().is_some_and(|a| a.0 == m.changes)
+    }
+
+    fn swap(&mut self, (doc, mut m): State) -> State {
+        m.take_over(&self.markup.borrow());
+        self.fit();
+        (std::mem::replace(&mut self.doc, doc), self.markup.replace(m))
     }
 
     fn start_crop(&mut self) {
@@ -259,6 +286,7 @@ impl Editor {
             let m = self.markup.borrow();
             m.items.iter().map(|i| Item { shape: i.shape.moved(-r.x, -r.y), ..i.clone() }).collect()
         };
+        self.markup.borrow_mut().changed();
         let fresh = self.markup.borrow().continued(items);
         let image = Image::new(self.doc.image.px().crop(r.x as i32, r.y as i32, r.w as i32, r.h as i32));
         let cut = match &self.doc.cut {
@@ -267,10 +295,9 @@ impl Editor {
             Cut::Ellipse | Cut::Rect => Cut::Rect,
         };
         let image = if self.doc.cut == Cut::Ellipse { self.round_pixels(r).unwrap_or(image) } else { image };
-        let old = std::mem::replace(&mut self.doc, Document { image, cut, items: Vec::new(), unit: 0.0 });
-        self.doc.unit = old.unit;
-        let markup = self.markup.replace(fresh);
-        self.past.push((old, markup));
+        let before = self.swap((Document { image, cut, items: Vec::new(), unit: self.doc.unit }, fresh));
+        self.past.push(before);
+        self.ahead.clear();
     }
 
     /// Pixels of a circular capture, already without what is outside the circle.
@@ -474,8 +501,12 @@ impl Editor {
             return true;
         }
         let typing = self.markup.borrow().is_editing_text();
-        if !typing && m == Mods::CTRL && key(b'Z') {
-            self.undo();
+        if !typing && m.ctrl && !m.alt && !m.win && (key(b'Z') || key(b'Y')) {
+            if key(b'Y') || m.shift {
+                self.redo()
+            } else {
+                self.undo()
+            }
             return true;
         }
         let h = host.hwnd;
@@ -600,7 +631,7 @@ impl Editor {
                 )
                 .child(
                     tool(th, Icon::Redo2, &with_key(t(T::Redo), "Ctrl+Y"), false, Msg::Edit(Edit::Redo))
-                        .disabled(!m.can_redo()),
+                        .disabled(!self.can_redo()),
                 )
         };
         hud(th, bar, 15.0)
@@ -889,6 +920,7 @@ impl View for Editor {
         match msg {
             Msg::Pointer(e) => self.pointer(e),
             Msg::Edit(Edit::Undo) => self.undo(),
+            Msg::Edit(Edit::Redo) => self.redo(),
             Msg::Edit(e) => tools::apply(&mut self.markup.borrow_mut(), e),
             Msg::Backdrop(b) => {
                 self.frame.backdrop = b;
