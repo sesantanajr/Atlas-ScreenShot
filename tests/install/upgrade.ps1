@@ -45,7 +45,8 @@ try {
     if ($How -eq "Task") {
         # It is open, and has just asked the task for the update. Whoever is signed in here is always an administrator,
         # and then 1.2.7 would not use the task: so the test asks in its place, with the same mark.
-        $program = Open-Program '{"EnableAutoUpdate":false,"AutoUpdateMode":"ManualOnly"}'
+        $program = Open-Program ('{"EnableAutoUpdate":false,"AutoUpdateMode":"ManualOnly","Language":"en-US",' +
+            '"ThemeMode":"Light","AccentColor":"#10B981","DefaultCaptureMode":"Circular"}')
         $mark = "HKCU:\Software\AtlasScreenShot"
         if (-not (Test-Path $mark)) { New-Item $mark -Force | Out-Null }
         Set-ItemProperty $mark -Name "RelaunchAfterSetupUtcTicks" -Value "$((Get-Date).ToUniversalTime().Ticks)"
@@ -56,6 +57,15 @@ try {
     if ($How -eq "Task") {
         $s = Get-Updater
         Assert ($s.State -eq "installed" -and $s.Version -eq $Version) "the result was written ($($s.State) $($s.Version))"
+    }
+    if ($program) { Assert-Choices "en-US Light #10B981 Circular" }
+    else {
+        # Nobody had it open: what that version leaves in the folder of the person, written by its own code. Up to 1.2.6
+        # it could not read that file itself, and opening it now would put the defaults back.
+        $folder = New-Item -ItemType Directory -Path (Join-Path $env:APPDATA "AtlasScreenShot") -Force
+        Copy-Item "$Repository\crates\core\tests\settings-$From.json" (Join-Path $folder "settings.json") -Force
+        Assert-Choices "es-ES Light #10B981 Circular"
+        Remove-Item $folder -Recurse -Force
     }
     $d = Get-ItemProperty "$Key\Defaults"
     $values = "$($d.AutoStart) $($d.DefaultLanguage) $($d.ThemeMode)"

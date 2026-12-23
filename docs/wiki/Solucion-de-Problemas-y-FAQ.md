@@ -44,6 +44,15 @@ Abre **Actualizaciones**: el motivo aparece allí.
 - **Windows pedirá el permiso de un administrador:** la tarea de actualización no está disponible. Haz clic en **Actualizar ahora** y acepta, o instala el MSI más reciente encima.
 - **¿Sigues en la 1.x?** Consulta [De la versión 1.x a la 2](Actualizaciones-e-Instalacion-Silenciosa#de-la-versión-1x-a-la-2).
 
+### Mis preferencias volvieron a los valores predeterminados
+
+Ocurría en la versión 1: hasta la 1.2.6, cada vez que se abría el programa; en la 1.2.7, una vez, al reemplazar una versión anterior. La versión 2 no tiene ese problema. Si la 1.2.7 guardó una copia de las preferencias anteriores, puedes recuperarlas:
+
+1. Sal de Atlas desde su icono junto al reloj.
+2. Abre la carpeta `%APPDATA%\AtlasScreenShot`.
+3. Borra `settings.json` y cambia el nombre de `settings.unreadable.json` a `settings.json`.
+4. Abre Atlas.
+
 ### La ventana aparece en blanco, parpadea o tiene colores extraños
 
 Puede ser el controlador de vídeo. Para dibujar por software, ejecuta esto, sal de Atlas y ábrelo de nuevo:

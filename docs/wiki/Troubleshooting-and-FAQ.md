@@ -44,6 +44,15 @@ Open **Updates**: the reason is there.
 - **Windows will ask for an administrator:** the update task is not available. Click **Update now** and accept, or install the newest MSI over it.
 - **Still on 1.x?** See [From version 1.x to 2](Updates-and-Silent-Install#from-version-1x-to-2).
 
+### My preferences went back to the defaults
+
+This happened in version 1: up to 1.2.6, each time the program opened; in 1.2.7, once, when it replaced an older version. Version 2 does not have this problem. If 1.2.7 kept a copy of the old preferences, you can get them back:
+
+1. Exit Atlas from its icon beside the clock.
+2. Open the folder `%APPDATA%\AtlasScreenShot`.
+3. Delete `settings.json` and rename `settings.unreadable.json` to `settings.json`.
+4. Open Atlas.
+
 ### The window is blank, flickers or has odd colors
 
 It may be the video driver. To draw with software, run this, exit Atlas and open it again:

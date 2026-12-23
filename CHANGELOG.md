@@ -36,6 +36,7 @@ Atlas ScreenShot was rewritten from scratch as a native Windows program, in Rust
 - Atlas checks who created the names that its copies use to talk to each other: another person on the computer cannot hold its updates or pass for it.
 
 ### Fixed
+- **Preferences.** From 1.0.0 to 1.2.6, every preference went back to the default each time the app opened: the file was written with a byte order mark that the app could not read. 1.2.7 writes it correctly, but still resets the preferences once when it replaces one of those versions. 2.0 reads both files and keeps them.
 - **Updates.** Up to 1.2.6, one unanswered permission prompt made the updater give up on that version forever. A failed MSI update could leave the computer without the app: the old version is now restored by Windows Installer. A clock that had been wrong could stop the update checks.
 - **Portable copies** check that the new version answers and opens; if not, the previous one comes back.
 - Turning off "Start with Windows" had no effect on MSI installs.

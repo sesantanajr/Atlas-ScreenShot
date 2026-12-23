@@ -719,6 +719,56 @@ mod tests {
         assert_eq!(s.custom_update_url, "", "never trusted from the user file");
     }
 
+    /// Written by the original code of these versions, with nearly every option changed. Up to 1.2.6 the file starts
+    /// with a byte order mark that those versions could not read themselves: each start put the defaults back. 1.2.7
+    /// writes without it, but still loses what an older version left.
+    const FILES_OF_1X: [(&str, &str); 3] = [
+        ("1.0.0", include_str!("../tests/settings-1.0.0.json")),
+        ("1.2.6", include_str!("../tests/settings-1.2.6.json")),
+        ("1.2.7", include_str!("../tests/settings-1.2.7.json")),
+    ];
+
+    #[test]
+    fn keeps_every_option_that_1x_wrote() {
+        use serde_json::Value as J;
+        for (version, file) in FILES_OF_1X {
+            assert_eq!(file.starts_with('\u{feff}'), version != "1.2.7", "{version}: not the file as it was written");
+            let before: J = serde_json::from_str(file.trim_start_matches('\u{feff}')).unwrap();
+            let after: J = serde_json::from_str(&Settings::from_json(file).unwrap().to_json()).unwrap();
+            let same = |a: &J, b: &J| a == b || a.is_number() && a.as_f64() == b.as_f64();
+            for (name, v) in before.as_object().unwrap() {
+                assert!(same(v, &after[name]), "{version}, {name}: {v} became {}", after[name]);
+            }
+        }
+    }
+
+    /// Whoever goes back to 1.2.7 finds the options there. It refuses the whole file for one value of another kind, such
+    /// as null where it expects a number, and for a byte order mark.
+    #[test]
+    fn writes_values_that_1x_reads() {
+        use serde_json::Value as J;
+        let kind = |v: &J| match v {
+            J::Number(n) if n.is_f64() => "fraction",
+            J::Number(_) => "whole",
+            J::Bool(_) => "yes or no",
+            J::String(_) => "text",
+            _ => "other",
+        };
+        let theirs: J = serde_json::from_str(FILES_OF_1X[2].1).unwrap();
+        for s in [Settings::default(), Settings::from_json(FILES_OF_1X[1].1).unwrap()] {
+            let text = s.to_json();
+            assert!(text.starts_with('{'));
+            let ours: J = serde_json::from_str(&text).unwrap();
+            for (name, v) in theirs.as_object().unwrap() {
+                // A fraction may be written as a whole number, and this one starts without a value.
+                let ok = kind(&ours[name]) == kind(v)
+                    || kind(v) == "fraction" && kind(&ours[name]) == "whole"
+                    || name == "PreviousWindowsSnippingSetting" && ours[name].is_null();
+                assert!(ok, "{name}: {} where 1.x writes {v}", ours[name]);
+            }
+        }
+    }
+
     #[test]
     fn writes_every_name_that_1x_reads() {
         let names = include_str!("../tests/settings-1x-names.txt");

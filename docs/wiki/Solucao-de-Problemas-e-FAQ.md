@@ -44,6 +44,15 @@ Abra **Atualizações**: o motivo aparece ali.
 - **O Windows vai pedir a permissão de um administrador:** a tarefa de atualização não está disponível. Clique em **Atualizar agora** e aceite, ou instale o MSI mais novo por cima.
 - **Ainda está na 1.x?** Veja [Da versão 1.x para a 2](Atualizacoes-e-Instalacao-Silenciosa#da-versão-1x-para-a-2).
 
+### Minhas preferências voltaram ao padrão
+
+Acontecia na versão 1: até a 1.2.6, sempre que o programa abria; na 1.2.7, uma vez, ao substituir uma versão anterior. A versão 2 não tem esse problema. Se a 1.2.7 guardou uma cópia das preferências antigas, dá para recuperá-las:
+
+1. Saia do Atlas pelo ícone ao lado do relógio.
+2. Abra a pasta `%APPDATA%\AtlasScreenShot`.
+3. Apague `settings.json` e troque o nome de `settings.unreadable.json` para `settings.json`.
+4. Abra o Atlas.
+
 ### A janela aparece em branco, piscando ou com cores estranhas
 
 Pode ser o driver de vídeo. Para usar o desenho por software, execute isto, saia do Atlas e abra-o de novo:

@@ -46,6 +46,13 @@ function Get-Status {
     if ($p.ExitCode -eq 0) { Get-Content $out -Raw | ConvertFrom-Json }
 }
 
+# What the person had chosen, as the installed program reads it. The options of the computer are others.
+function Assert-Choices([string]$expected) {
+    $s = Get-Status
+    $found = "$($s.language) $($s.themeMode) $($s.accentColor) $($s.defaultCaptureMode)"
+    Assert ($found -eq $expected) "the choices of the person were kept ($found)"
+}
+
 function Get-Updater { Get-ItemProperty "$Key\Updater" -ErrorAction SilentlyContinue }
 
 # Windows Installer may still be working after whoever called it is gone.

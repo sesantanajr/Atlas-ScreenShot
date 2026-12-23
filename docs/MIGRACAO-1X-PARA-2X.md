@@ -22,7 +22,8 @@ Da 2.0 em diante, toda atualização é silenciosa.
 
 ## O que é mantido
 
-- Preferências, atalhos e políticas. O `settings.json` é o mesmo arquivo, com os mesmos nomes e valores.
+- Preferências, atalhos e políticas. O `settings.json` é o mesmo arquivo, com os mesmos nomes e valores. Vindo da 1.2.6 ou
+  anterior, veja [As preferências das versões antigas](#as-preferências-das-versões-antigas).
 - Opções da instalação MSI (`HKLM\Software\AtlasScreenShot\Defaults`).
 - Nome e pasta do executável, atalhos do menu Iniciar, entrada em Configurações › Aplicativos e nomes das tarefas.
 - Todas as opções de linha de comando e os campos do `--status`.
@@ -45,6 +46,21 @@ sair. O programa volta a abrir na próxima entrada no Windows, e a tarefa volta 
 
 Para voltar à 1.2.7, desinstale a 2.0 e instale o MSI antigo. As preferências servem nas duas direções. O instalador não
 aceita a versão antiga por cima da nova.
+
+## As preferências das versões antigas
+
+Da 1.0.0 à 1.2.6, o programa gravava o `settings.json` com uma marca no começo (BOM) que ele mesmo não conseguia ler. A
+cada vez que abria, **todas as preferências voltavam ao padrão**, sem aviso. A 1.2.7 grava sem a marca, mas também não lê o
+arquivo de uma versão anterior: ao substituí-la, volta ao padrão mais uma vez e guarda uma cópia em
+`settings.unreadable.json`. A 2.0 lê os dois formatos.
+
+| Caminho até a 2.0 | Preferências que a pessoa encontra |
+|---|---|
+| Da 1.2.7 | Todas |
+| Direto da 1.2.6 ou anterior | As que valiam quando a versão antiga foi fechada |
+| Da 1.2.6 ou anterior, passando pela 1.2.7 | As da 1.2.7. As anteriores estão na cópia: feche o Atlas e troque o nome dela para `settings.json` |
+
+As opções da instalação MSI e as políticas não dependem desse arquivo e não foram afetadas.
 
 ## Recomendações para a TI
 
@@ -74,5 +90,8 @@ A [ADR 0001](adr/0001-reescrita-em-rust.md) registra esse compromisso.
 
 - **`tests/legacy`** compila o código-fonte original do atualizador de cada uma das nove versões 1.x com atualizador, sem
   alterar uma linha, e o faz atualizar para os arquivos da versão nova: 54 cenários, incluindo pacote adulterado.
+- **`crates/core`** lê os arquivos de preferências que o código original da 1.0.0, da 1.2.6 e da 1.2.7 gravou, com quase
+  todas as opções alteradas, e confere cada valor. Também confere que a 1.2.7 aceita o arquivo gravado pela 2.0.
 - **`tests/install`**, na esteira do GitHub, instala a 1.0.0, a 1.2.6 e a 1.2.7 publicadas, deixa cada uma se atualizar e
-  confere o resultado. Também usa um instalador que falha no último passo, para provar que a versão antiga volta inteira.
+  confere o resultado, inclusive as escolhas da pessoa. Também usa um instalador que falha no último passo, para provar que
+  a versão antiga volta inteira.
