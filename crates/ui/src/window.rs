@@ -64,7 +64,9 @@ pub fn gfx() -> Result<Rc<Gfx>> {
         {
             return Ok(g.clone());
         }
-        let new = Gfx::new(Driver::Auto)?;
+        // A way out when the driver of the video card is broken, and a way to compare.
+        let software = std::env::var_os("ATLAS_GRAPHICS").is_some_and(|v| v.eq_ignore_ascii_case("software"));
+        let new = Gfx::new(if software { Driver::Software } else { Driver::Auto })?;
         *g = Some(new.clone());
         Ok(new)
     })
@@ -80,6 +82,20 @@ pub fn release_gfx() {
             *g = None;
         }
     });
+    give_memory_back();
+}
+
+/// Windows keeps the memory of the pictures that were freed, for the next ones. Between two captures there may be hours.
+fn give_memory_back() {
+    use windows::Win32::System::Memory::*;
+    // HEAP_OPTIMIZE_RESOURCES_INFORMATION: version and flags.
+    let how = [1u32, 0];
+    unsafe {
+        let _ = HeapSetInformation(None, HeapOptimizeResources, Some(how.as_ptr() as _), size_of_val(&how));
+        if let Ok(h) = GetProcessHeap() {
+            HeapCompact(h, HEAP_FLAGS(0));
+        }
+    }
 }
 
 /// Icons (big, small) given to new windows.

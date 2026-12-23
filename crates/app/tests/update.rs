@@ -55,7 +55,7 @@ impl Drop for Case {
 fn package() -> &'static [u8] {
     static P: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
     P.get_or_init(|| {
-        let new = renumbered(&std::fs::read(EXE).unwrap(), &next());
+        let new = renumbered(&std::fs::read(real::exe()).unwrap(), &next());
         zip::pack(&[("README.md", b"Atlas"), ("AtlasScreenShot.exe", &new)])
     })
 }
@@ -68,7 +68,7 @@ fn case(tag: &str) -> Case {
         std::fs::create_dir_all(d).unwrap();
     }
     let exe = app.join("AtlasScreenShot.exe");
-    std::fs::copy(EXE, &exe).unwrap();
+    std::fs::copy(real::exe(), &exe).unwrap();
     let name = format!("Atlas-ScreenShot-{}-portable-x64.zip", next());
     std::fs::write(feed.join("SHA256SUMS.txt"), format!("{}  {name}\n", crypto::hex(&crypto::sha256(package())))).unwrap();
     std::fs::write(feed.join(name), package()).unwrap();

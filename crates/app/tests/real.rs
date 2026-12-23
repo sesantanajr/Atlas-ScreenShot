@@ -3,7 +3,6 @@
 #[path = "common/real.rs"]
 mod real;
 
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 use atlas_app::instance;
@@ -18,13 +17,13 @@ fn opens_captures_and_closes() {
     let lab = Lab::new("abrir");
     std::fs::write(lab.folder.join("settings.json"), r#"{"PostCaptureWorkflow":"Annotate","AutoUpdateMode":"Off","EnableAutoUpdate":false}"#).unwrap();
     let start = Instant::now();
-    let app = lab.start(Path::new(EXE), "");
+    let app = lab.start(&exe(), "");
     let hub = lab.wait_window("Window");
     println!("main window after {} ms", start.elapsed().as_millis());
     assert!(instance::Primary::is_running());
 
     // A second copy only asks the first one to show itself.
-    let second = lab.start(Path::new(EXE), "");
+    let second = lab.start(&exe(), "");
     assert_eq!(second.ends(SOON), Some(0));
     assert!(app.is_running());
 
@@ -51,11 +50,11 @@ fn opens_captures_and_closes() {
         key(overlay, 0x1B);
     }
     lab.wait_no_window("Overlay");
-    std::thread::sleep(Duration::from_millis(500));
+    std::thread::sleep(Duration::from_millis(3000));
     println!("idle again: {:.1} MB private, {:.1} MB in use", app.memory().0, app.memory().1);
 
     // The command line closes it.
-    let quit = lab.start(Path::new(EXE), "--quit");
+    let quit = lab.start(&exe(), "--quit");
     assert_eq!(quit.ends(SOON), Some(0));
     assert_eq!(app.ends(SOON), Some(0));
     assert!(!instance::Primary::is_running());
@@ -69,12 +68,12 @@ fn captures_leave_no_memory_behind() {
     let _only = alone();
     let lab = Lab::new("memoria");
     std::fs::write(lab.folder.join("settings.json"), r#"{"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#).unwrap();
-    let app = lab.start(Path::new(EXE), "--background");
+    let app = lab.start(&exe(), "--background");
     wait("the program to be ready", || instance::Primary::is_running().then_some(()));
     std::thread::sleep(Duration::from_millis(500));
     println!("before: {:.1} MB private, {:.1} MB in use", app.memory().0, app.memory().1);
     let mut after = Vec::new();
-    for _ in 0..8 {
+    for i in 0..9 {
         assert!(instance::send("CAPTURE:Region"));
         let overlay = lab.wait_window("Overlay");
         std::thread::sleep(Duration::from_millis(200));
@@ -87,11 +86,14 @@ fn captures_leave_no_memory_behind() {
             key(overlay, 0x1B);
             std::thread::sleep(Duration::from_millis(80));
         }
-        std::thread::sleep(Duration::from_millis(300));
-        after.push(app.memory().0);
+        // The graphics rest a while after the last window closes.
+        if i % 3 == 2 {
+            std::thread::sleep(Duration::from_millis(3000));
+            after.push(app.memory().0);
+        }
     }
-    println!("after each capture: {after:.1?} MB private, {:.1} MB in use", app.memory().1);
-    assert!(after[7] < after[2] + 12.0, "{after:?}");
+    println!("after every three captures: {after:.1?} MB private, {:.1} MB in use", app.memory().1);
+    assert!(after[2] < after[0] + 12.0, "{after:?}");
     assert!(instance::ask_to_quit());
     assert_eq!(app.ends(SOON), Some(0));
 }
@@ -121,10 +123,10 @@ fn background_shows_nothing() {
     let lab = Lab::new("fundo");
     std::fs::write(lab.folder.join("settings.json"), r#"{"StartWithWindows":false,"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#).unwrap();
     // The entry of the installer, for somebody who turned the start with Windows off.
-    let not_wanted = lab.start(Path::new(EXE), "--background --at-logon");
+    let not_wanted = lab.start(&exe(), "--background --at-logon");
     assert_eq!(not_wanted.ends(SOON), Some(0));
 
-    let app = lab.start(Path::new(EXE), "--background");
+    let app = lab.start(&exe(), "--background");
     wait("the program to be ready", || instance::Primary::is_running().then_some(()));
     std::thread::sleep(Duration::from_millis(1500));
     assert!(lab.windows().is_empty(), "{:?}", lab.windows());

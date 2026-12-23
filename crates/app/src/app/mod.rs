@@ -56,6 +56,7 @@ mod timer {
     pub const TESTER: usize = 8;
     pub const CONFIRM: usize = 9;
     pub const POLICY: usize = 10;
+    pub const REST: usize = 11;
 }
 
 /// Capture about to happen.
@@ -555,6 +556,13 @@ impl App {
                     updater::confirm(pid);
                     // The previous program is about to end, and its file can go.
                     self.set_timer(timer::CLEAN, 4_000);
+                }
+            }
+            // Windows lets go of the last frames a little after the window closes. Two captures in a row share the device.
+            timer::REST => {
+                self.kill_timer(id);
+                if self.nothing_open() {
+                    window::release_gfx();
                 }
             }
             timer::UPDATE => self.update_time(),
@@ -1114,7 +1122,7 @@ impl App {
             self.finish_capture(true);
         }
         if self.nothing_open() {
-            window::release_gfx();
+            self.set_timer(timer::REST, 2_000);
         }
     }
 

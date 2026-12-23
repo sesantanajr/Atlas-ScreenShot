@@ -229,15 +229,36 @@ impl Gfx {
         }
     }
 
+    unsafe fn wait_for_card(&self, ctx: &ID3D11DeviceContext) {
+        unsafe {
+            let mut q = None;
+            let desc = D3D11_QUERY_DESC { Query: D3D11_QUERY_EVENT, MiscFlags: 0 };
+            let _ = self.d3d.CreateQuery(&desc, Some(&mut q));
+            let Some(q) = q else { return ctx.Flush() };
+            ctx.End(&q);
+            ctx.Flush();
+            for _ in 0..50 {
+                let mut done = windows::core::BOOL(0);
+                // An answer that is not ready comes as S_FALSE, and the flag stays as it is.
+                let r = ctx.GetData(&q, Some(&mut done as *mut _ as _), 4, 0);
+                if r.is_err() || done.as_bool() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+        }
+    }
+
     /// Frees GPU memory kept for reuse. Called after the last window closes.
     pub fn trim(&self) {
         unsafe {
-            if let Ok(ctx) = self.d3d.GetImmediateContext() {
+            let _ = self.d2d.ClearResources(0);
+            let (Ok(ctx), Ok(dxgi)) = (self.d3d.GetImmediateContext(), self.d3d.cast::<IDXGIDevice3>()) else { return };
+            // What was deleted is only freed when the video card finishes with it, and the driver frees it in steps.
+            for _ in 0..3 {
                 ctx.ClearState();
-                ctx.Flush();
-            }
-            if let Ok(d) = self.d3d.cast::<IDXGIDevice3>() {
-                d.Trim();
+                self.wait_for_card(&ctx);
+                dxgi.Trim();
             }
         }
     }

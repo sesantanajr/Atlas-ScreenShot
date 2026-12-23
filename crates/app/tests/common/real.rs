@@ -10,7 +10,10 @@ use windows::Win32::System::Threading::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, HSTRING, PCWSTR, PWSTR};
 
-pub const EXE: &str = env!("CARGO_BIN_EXE_AtlasScreenShot");
+/// The program of this build, or another one, to compare them.
+pub fn exe() -> PathBuf {
+    std::env::var_os("ATLAS_TEST_EXE").map_or(env!("CARGO_BIN_EXE_AtlasScreenShot").into(), PathBuf::from)
+}
 
 /// Desktop, folder and names of one test. Everything goes away with it.
 pub struct Lab {
@@ -41,7 +44,7 @@ impl Lab {
             std::env::set_var("ATLAS_SCREENSHOT_DATA", &folder);
             std::env::set_var("ATLAS_TEST_SCREEN", folder.join("screen.bmp"));
         }
-        std::fs::write(folder.join("screen.bmp"), bitmap(1920, 1080)).unwrap();
+        std::fs::write(folder.join("screen.bmp"), bitmap(side("ATLAS_TEST_W", 1920), side("ATLAS_TEST_H", 1080))).unwrap();
         Lab { desktop, name, folder }
     }
 
@@ -86,6 +89,10 @@ impl Lab {
     pub fn wait_no_window(&self, class: &str) {
         wait(&format!("window {class} to close"), || self.window(class).is_none().then_some(()))
     }
+}
+
+fn side(name: &str, usual: u32) -> u32 {
+    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(usual)
 }
 
 /// Colorful picture that stands for the screen.
