@@ -15,8 +15,9 @@ param(
 
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
-# No compiler stays running after the test.
+# No compiler stays running after the test, and .NET does not look for updates of its own.
 $env:MSBUILDDISABLENODEREUSE = "1"
+$env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = "true"
 $Release = (Resolve-Path $Release).Path
 if (-not $Version) {
     $msi = Get-ChildItem $Release -Filter "Atlas-ScreenShot-*-x64.msi" | Select-Object -First 1
@@ -25,27 +26,35 @@ if (-not $Version) {
 }
 
 $work = Join-Path ([System.IO.Path]::GetTempPath()) "atlas-legacy-build-$PID"
-$answers = $From | ForEach-Object -ThrottleLimit 4 -Parallel {
-    $old = $_
-    $folder = Join-Path $using:work $old
-    New-Item -ItemType Directory -Path $folder -Force | Out-Null
-    Copy-Item (Join-Path $using:here "LegacyUpdate.csproj"), (Join-Path $using:here "*.cs") $folder
-    foreach ($file in "UpdateService.cs", "UpdateRules.cs") {
-        $path = "src/AtlasScreenShot/Core/$file"
-        if (git -C $using:here ls-tree -r --name-only "v$old" --full-tree $path) {
-            $text = git -C $using:here show "v${old}:$path"
-            Set-Content -Path (Join-Path $folder $file) -Value $text -Encoding utf8
+$temp = $env:TEMP, $env:TMP
+try {
+    # What .NET forgets there goes away with the rest.
+    $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Path (Join-Path $work "temp") -Force).FullName
+    $answers = $From | ForEach-Object -ThrottleLimit 4 -Parallel {
+        $old = $_
+        $folder = Join-Path $using:work $old
+        New-Item -ItemType Directory -Path $folder -Force | Out-Null
+        Copy-Item (Join-Path $using:here "LegacyUpdate.csproj"), (Join-Path $using:here "*.cs") $folder
+        foreach ($file in "UpdateService.cs", "UpdateRules.cs") {
+            $path = "src/AtlasScreenShot/Core/$file"
+            if (git -C $using:here ls-tree -r --name-only "v$old" --full-tree $path) {
+                $text = git -C $using:here show "v${old}:$path"
+                Set-Content -Path (Join-Path $folder $file) -Value $text -Encoding utf8
+            }
         }
+        $build = dotnet build $folder -c Release -o (Join-Path $folder "out") --nologo -v quiet -p:UseSharedCompilation=false 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            [pscustomobject]@{ Version = $old; Code = 99; Text = ($build | Select-String "error" | Select-Object -First 5) -join "`n" }
+            return
+        }
+        $text = & (Join-Path $folder "out\LegacyUpdate.exe") $old $using:Release $using:Version 2>&1
+        [pscustomobject]@{ Version = $old; Code = $LASTEXITCODE; Text = $text -join "`n" }
     }
-    $build = dotnet build $folder -c Release -o (Join-Path $folder "out") --nologo -v quiet -p:UseSharedCompilation=false 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        [pscustomobject]@{ Version = $old; Code = 99; Text = ($build | Select-String "error" | Select-Object -First 5) -join "`n" }
-        return
-    }
-    $text = & (Join-Path $folder "out\LegacyUpdate.exe") $old $using:Release $using:Version 2>&1
-    [pscustomobject]@{ Version = $old; Code = $LASTEXITCODE; Text = $text -join "`n" }
 }
-Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+finally {
+    $env:TEMP, $env:TMP = $temp
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 $answers | Sort-Object { [version]$_.Version } | ForEach-Object { $_.Text }
 $bad = @($answers | Where-Object Code -ne 0)

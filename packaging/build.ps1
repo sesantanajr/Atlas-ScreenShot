@@ -54,7 +54,8 @@ try {
     if ($Only -ne "Rest") {
         Copy-Item $Program (Join-Path $stage "AtlasScreenShot.exe")
         $arguments = @("build", "packaging/msi/AtlasScreenShot.wxs", "-ext", $WixUi, "-culture", "pt-BR", "-arch", "x64",
-            "-pdbtype", "none", "-b", "Program=$stage", "-d", "Version=$Version", "-o", "$name-x64.msi")
+            "-pdbtype", "none", "-intermediatefolder", (Join-Path $stage "wix"), "-b", "Program=$stage", "-d", "Version=$Version",
+            "-o", "$name-x64.msi")
         foreach ($d in $Define) { $arguments += @("-d", $d) }
         Invoke-Tool $Wix $arguments
     }

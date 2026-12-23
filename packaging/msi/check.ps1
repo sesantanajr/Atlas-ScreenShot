@@ -2,6 +2,9 @@
 .SYNOPSIS
     Checks an MSI before anybody receives it: what the versions 1.x and Intune expect to find in it, the order of its
     steps and its files. Installs nothing.
+.NOTES
+    The files are taken out with "msiexec /a". The event log of Windows calls that an installation, but it is only a copy
+    to a temporary folder.
 #>
 [CmdletBinding()]
 param(
