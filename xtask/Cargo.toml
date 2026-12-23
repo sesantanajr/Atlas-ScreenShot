@@ -10,3 +10,4 @@ atlas-core = { path = "../crates/core" }
 atlas-ui = { path = "../crates/ui" }
 atlas-screenshot = { path = "../crates/app" }
 miniz_oxide = "0.9.1"
+serde_json.workspace = true

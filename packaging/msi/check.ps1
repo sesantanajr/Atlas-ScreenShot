@@ -98,7 +98,7 @@ $exe = Get-ChildItem $image -Recurse -Filter "AtlasScreenShot.exe" -ErrorAction 
 if ($exe) {
     $files = Get-ChildItem $exe.Directory -Recurse -File | ForEach-Object { $_.FullName.Substring($exe.DirectoryName.Length + 1) } | Sort-Object
     $expected = "AtlasScreenShot.exe", "LICENSE", "NOTICE.md", "Policies\AtlasScreenShot.admx", "Policies\en-US\AtlasScreenShot.adml",
-        "Policies\es-ES\AtlasScreenShot.adml", "Policies\pt-BR\AtlasScreenShot.adml"
+        "Policies\es-ES\AtlasScreenShot.adml", "Policies\pt-BR\AtlasScreenShot.adml", "THIRD-PARTY-NOTICES.md"
     Assert (-not (Compare-Object $files $expected)) "files: $files"
     Assert ($exe.VersionInfo.ProductVersion -eq $Version) "the program inside is $($exe.VersionInfo.ProductVersion)"
     if ($Program) {

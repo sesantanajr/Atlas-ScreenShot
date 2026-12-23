@@ -157,6 +157,7 @@
       <Component Id="LicenseDocs" Guid="8A365F40-7C91-4E2B-9A15-365A71A50102">
         <File Id="LicenseFile" Source="LICENSE" KeyPath="yes" />
         <File Id="NoticeFile" Source="NOTICE.md" />
+        <File Id="ThirdPartyFile" Source="THIRD-PARTY-NOTICES.md" />
       </Component>
 
       <Component Id="MachineDefaults" Guid="8A365F40-7C91-4E2B-9A15-365A71A50103">
