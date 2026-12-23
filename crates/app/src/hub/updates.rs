@@ -105,19 +105,17 @@ fn status(cx: &Cx) -> Node<Msg> {
     };
     let spin = look.0 == Icon::RefreshCw;
     let (glyph, color) = look;
-    let mut emblem = canvas(move |p, r, s| {
+    let emblem = canvas(move |p, r, s| {
         p.fill_ellipse(r, color.with_alpha(0.14));
         let q = rect(r.center().x - 13.0, r.center().y - 13.0, 26.0, 26.0);
         if spin {
             p.rotated((s.time * 220.0 % 360.0) as f32, q.center(), |p| p.icon(glyph, q, color, 1.9));
+            p.again = true;
         } else {
             p.icon(glyph, q, color, 1.9);
         }
     })
     .size(56.0, 56.0);
-    if let Kind::Canvas { animated, .. } = &mut emblem.kind {
-        *animated = spin;
-    }
     let bar = progress.map(|f| {
         let (track, a, b) = (th.text.with_alpha(0.1), th.accent, th.accent2);
         canvas(move |p, r, _| {

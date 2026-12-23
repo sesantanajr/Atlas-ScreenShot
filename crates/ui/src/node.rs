@@ -213,6 +213,8 @@ pub struct NodeState {
     pub focus: bool,
     /// Seconds, always growing.
     pub time: f64,
+    /// The person asked Windows for no animations.
+    pub still: bool,
 }
 
 pub type PaintFn = Rc<dyn Fn(&mut Painter<'_>, Rect, NodeState)>;
@@ -261,7 +263,6 @@ pub enum Kind<M> {
     Canvas {
         paint: PaintFn,
         pointer: Option<CanvasFn<M>>,
-        animated: bool,
     },
     Toggle {
         on: bool,
@@ -741,5 +742,5 @@ pub fn picture<M>(image: Image) -> Node<M> {
 }
 
 pub fn canvas<M>(paint: impl Fn(&mut Painter<'_>, Rect, NodeState) + 'static) -> Node<M> {
-    Node::new(Kind::Canvas { paint: Rc::new(paint), pointer: None, animated: false })
+    Node::new(Kind::Canvas { paint: Rc::new(paint), pointer: None })
 }

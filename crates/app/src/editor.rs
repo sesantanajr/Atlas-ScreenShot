@@ -8,11 +8,11 @@ use atlas_core::settings::Backdrop;
 use atlas_ui::node::Kind;
 use atlas_ui::*;
 
-use crate::markup::{self, Item, Markup, Tool, box_handles, resize_box, resize_cursor};
+use crate::markup::{self, Item, Markup, box_handles, resize_box, resize_cursor};
 use crate::model::{Act, Ask, Cmd, Shared};
 use crate::output;
 use crate::overlay::{Found, found_card, hud};
-use crate::render::{self, Cut, Document, Finish, FrameStyle, Outside, Scene, look, sheet};
+use crate::render::{self, Cut, Document, Finish, FrameStyle, Outside, Scene, sheet};
 use crate::strings::{T, t, tf};
 use crate::tools::{self, Edit, TOOL, labelled, option, tool, with_key};
 use crate::widgets::*;
@@ -82,6 +82,8 @@ pub struct Editor {
     size: Size,
     scale: f32,
     at: Point,
+    /// The pointer is over the picture and its table, not over a panel.
+    over: bool,
     mods: Mods,
     space: bool,
     panning: Option<Point>,
@@ -101,12 +103,8 @@ impl Editor {
             let m = shared.get();
             (m.now.clone(), m.state.last_tool.clone())
         };
-        let mut mk = Markup::new(look(&now, doc.unit));
+        let mut mk = Markup::from_settings(&now, &last_tool, doc.unit);
         mk.load(doc.items.clone());
-        mk.color = Color::parse_hex(&now.stroke_color).unwrap_or(mk.color);
-        mk.width = now.stroke_thickness as f32;
-        mk.first_step = now.default_step_start_number.max(1) as u32;
-        mk.tool = Tool::from_name(&last_tool).unwrap_or(Tool::Select);
         let base = Finish::from(&now, true).frame.unwrap();
         let on = framed || now.beauty_frame_by_default || now.default_studio_backdrop != Backdrop::None;
         let frame = if on { base } else { FrameStyle { backdrop: Backdrop::None, ..base } };
@@ -123,6 +121,7 @@ impl Editor {
             size: size(1180.0, 760.0),
             scale: 1.0,
             at: pt(0.0, 0.0),
+            over: false,
             mods: Mods::NONE,
             space: false,
             panning: None,
@@ -260,13 +259,7 @@ impl Editor {
             let m = self.markup.borrow();
             m.items.iter().map(|i| Item { shape: i.shape.moved(-r.x, -r.y), ..i.clone() }).collect()
         };
-        let mut fresh = Markup::new(self.markup.borrow().look);
-        {
-            let m = self.markup.borrow();
-            (fresh.tool, fresh.color, fresh.width, fresh.filled, fresh.first_step) =
-                (m.tool, m.color, m.width, m.filled, m.first_step);
-        }
-        fresh.load(items);
+        let fresh = self.markup.borrow().continued(items);
         let image = Image::new(self.doc.image.px().crop(r.x as i32, r.y as i32, r.w as i32, r.h as i32));
         let cut = match &self.doc.cut {
             Cut::Free(v) => Cut::Free(Rc::new(v.iter().map(|p| p.offset(-r.x, -r.y)).collect())),
@@ -357,7 +350,8 @@ impl Editor {
     // ---- Input ---------------------------------------------------------------------------------------------------
 
     fn pointer(&mut self, ev: CanvasEvent) {
-        if ev.kind == PointerKind::Leave {
+        self.over = ev.kind != PointerKind::Leave;
+        if !self.over {
             return;
         }
         let moved = pt(ev.pos.x - self.at.x, ev.pos.y - self.at.y);
@@ -526,6 +520,16 @@ impl Editor {
     }
 
     // ---- Interface -----------------------------------------------------------------------------------------------
+
+    /// Where a click would put the next number, in pixels of the picture.
+    fn next_number(&self) -> Option<Point> {
+        let (at, s) = (self.to_picture(self.at), self.doc.image.size());
+        let busy = self.panning.is_some() || self.space || self.crop.is_some() || self.asking;
+        if busy || !self.over || !rect(0.0, 0.0, s.w, s.h).contains(at) {
+            return None;
+        }
+        self.markup.borrow().next_at(at, 7.0 / self.place().0)
+    }
 
     fn cursor(&self) -> Cursor {
         if self.panning.is_some() || self.space {
@@ -782,8 +786,10 @@ impl View for Editor {
         let (markup, crop, scale) = (self.markup.clone(), self.crop, info.scale);
         let template = atlas_core::settings::Settings { enable_watermark: true, ..self.shared.get().now.clone() };
         let watermark = if self.signed && crop.is_none() { render::watermark(&template) } else { None };
-        let mut picture = canvas(move |p, r, _| {
+        let next = self.next_number();
+        let mut picture = canvas(move |p, r, s| {
             let m = markup.borrow();
+            p.again = m.advance(s);
             let scene = Scene { image: &image, cut: &cut, markup: &m, frame, watermark: watermark.as_deref(), unit };
             let s = scene.sheet();
             let at = at.offset(r.x, r.y);
@@ -798,7 +804,12 @@ impl View for Editor {
                 }
             });
             let o = pt(at.x + origin.x * k, at.y + origin.y * k);
-            p.scaled(k, o.x, o.y, |p| m.paint_selection(p, 1.0 / k, accent));
+            p.scaled(k, o.x, o.y, |p| {
+                m.paint_selection(p, 1.0 / k, accent);
+                if let Some(at) = next {
+                    m.paint_next(p, at);
+                }
+            });
             if let Some(c) = crop {
                 let c = rect(o.x + c.x * k, o.y + c.y * k, c.w * k, c.h * k);
                 p.clip_outside(paper, &[Hole::Rect(c, 0.0)], |p| p.fill_rect(paper, Color::rgba(0x05060A, 0.58)));

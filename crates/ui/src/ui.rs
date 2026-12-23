@@ -1233,7 +1233,8 @@ fn paint_node<M: Clone + 'static>(
                 }
             }
         }
-        paint_kind(cx, p, n, l, nid, r, NodeState { hover, press, focus: focused, time: cx.st.now }, group, disabled);
+        let ns = NodeState { hover, press, focus: focused, time: cx.st.now, still: cx.st.reduced_motion };
+        paint_kind(cx, p, n, l, nid, r, ns, group, disabled);
 
         let (mut kid_at, mut clip) = (pt(full.x, full.y), inh.clip);
         let mut scroller = inh.scroller;
@@ -1394,9 +1395,9 @@ fn paint_kind<M: Clone + 'static>(
                 p.image_contain(image, inner, *radius);
             }
         }
-        Kind::Canvas { paint, animated, .. } => {
+        Kind::Canvas { paint, .. } => {
             paint(p, inner, ns);
-            if *animated && !cx.st.reduced_motion {
+            if std::mem::take(&mut p.again) && !ns.still {
                 cx.st.animating = true;
             }
         }

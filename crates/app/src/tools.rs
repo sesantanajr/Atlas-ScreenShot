@@ -121,51 +121,85 @@ pub fn has_style(m: &Markup) -> bool {
 /// Options of the current tool, or of the selected object.
 pub fn style<M: Message>(th: &Theme, m: &Markup, wrap: impl Fn(Edit) -> M + Clone + 'static) -> Node<M> {
     let x = m.context();
-    let mut r = row().gap(4.0).h(TOOL);
+    // Groups of options, with a line between them.
+    let mut groups: Vec<Node<M>> = Vec::new();
+    let group = || row().gap(4.0).h(TOOL);
     if x.has_color() {
         let now = m.current_color();
-        r = r.children(STROKES.iter().chain(&["#111318"]).map(|c| {
+        groups.push(group().children(STROKES.iter().chain(&["#111318"]).map(|c| {
             let c = Color::parse_hex(c).unwrap();
             let on = c.to_hex() == now.to_hex();
             swatch(th, c, on, &tf(T::ColorName, &[("c", &c.to_hex())]), wrap(Edit::Color(c)))
                 .size(28.0, 30.0)
                 .no_focus()
-        }));
+        })));
     }
-    if x.has_width() {
+    if let Some((min, max, step)) = x.sizes() {
         let w = m.current_width();
-        let c = m.current_color();
+        let (c, name) = (if x.is_effect() { th.text2 } else { m.current_color() }, t(size_name(x)));
         let wrap = wrap.clone();
-        r = r
-            .child(separator(th))
-            .child(
-                canvas(move |p, r, _| {
-                    let d = (3.0 + w * 0.95).min(20.0);
-                    let m = r.center();
-                    p.fill_ellipse(rect(m.x - d / 2.0, m.y - d / 2.0, d, d), c);
-                })
-                .size(24.0, 24.0)
-                .tip(t(T::Thickness)),
-            )
-            .child(slider(th, (w, 1.0, 18.0, 0.5), move |v| wrap(Edit::Width(v))).w(112.0).label(t(T::Thickness)));
+        groups.push(
+            group()
+                .child(canvas(move |p, r, _| size_sample(p, r, x, w, c)).size(24.0, 24.0).tip(name))
+                .child(slider(th, (w, min, max, step), move |v| wrap(Edit::Width(v))).w(112.0).label(name)),
+        );
     }
     if x.has_fill() {
         let on = m.current_fill();
         let name = t(if x == Tool::Text { T::FillText } else { T::Fill });
-        r = r.child(separator(th)).child(chip(th, name, on, wrap(Edit::Fill(!on))));
+        groups.push(group().child(chip(th, name, on, wrap(Edit::Fill(!on)))));
     }
     if x == Tool::Step {
         let n = first_step(m);
-        r = r
-            .child(separator(th))
-            .child(text(t(T::StartAt), 12.5, th.text2).one_line())
-            .child(
-                tool(th, Icon::Minus, "−1", false, wrap(Edit::FirstStep(n.saturating_sub(1).max(1)))).size(26.0, 28.0),
-            )
-            .child(text(n.to_string(), 13.5, th.text).weight(650).align(Align::Center).w(26.0))
-            .child(tool(th, Icon::Plus, "+1", false, wrap(Edit::FirstStep(n + 1))).size(26.0, 28.0));
+        groups.push(
+            group()
+                .child(text(t(T::StartAt), 12.5, th.text2).one_line())
+                .child(
+                    tool(th, Icon::Minus, "−1", false, wrap(Edit::FirstStep(n.saturating_sub(1).max(1))))
+                        .size(26.0, 28.0),
+                )
+                .child(text(n.to_string(), 13.5, th.text).weight(650).align(Align::Center).w(26.0))
+                .child(tool(th, Icon::Plus, "+1", false, wrap(Edit::FirstStep(n + 1))).size(26.0, 28.0)),
+        );
+    }
+    let mut r = row().gap(4.0).h(TOOL);
+    for (i, g) in groups.into_iter().enumerate() {
+        r = r.child_if(i > 0, || separator(th)).child(g);
     }
     r
+}
+
+/// What the size of a tool is called.
+fn size_name(x: Tool) -> T {
+    if x.is_effect() { T::Strength } else { T::Thickness }
+}
+
+/// Shows how big a size is: a dot as thick as the line, a mosaic with blocks as big as the ones of the picture or a spot
+/// as soft as the blur.
+fn size_sample(p: &mut Painter<'_>, r: Rect, x: Tool, w: f32, c: Color) {
+    let m = r.center();
+    match x {
+        Tool::Pixelate => {
+            let q = rect(m.x - 10.0, m.y - 10.0, 20.0, 20.0);
+            let side = 2.5 + w * 0.27;
+            p.clip_round(q, 5.0, |p| {
+                p.fill_rect(q, c.fade(0.3));
+                let n = (20.0 / side).ceil() as i32;
+                for (i, j) in (0..n).flat_map(|i| (0..n).map(move |j| (i, j))).filter(|(i, j)| (i + j) % 2 == 0) {
+                    p.fill_rect(rect(q.x + i as f32 * side, q.y + j as f32 * side, side, side), c);
+                }
+            });
+        }
+        Tool::Blur => {
+            let (edge, d) = ((w / 28.0).min(1.0), 20.0);
+            let soft = vec![(0.0, c), (1.0 - edge * 0.95, c), (1.0, c.with_alpha(0.0))];
+            p.fill_ellipse(rect(m.x - d / 2.0, m.y - d / 2.0, d, d), Fill::Radial(pt(0.5, 0.5), 0.5, soft));
+        }
+        _ => {
+            let d = (3.0 + w * 0.95).min(20.0);
+            p.fill_ellipse(rect(m.x - d / 2.0, m.y - d / 2.0, d, d), c);
+        }
+    }
 }
 
 const OBJECT_BAR: Size = Size { w: 4.0 * TOOL + 3.0 * GAP + 8.0, h: TOOL + 8.0 };
@@ -214,14 +248,14 @@ pub fn style_panel<M: Message>(th: &Theme, m: &Markup, wrap: impl Fn(Edit) -> M 
                 .no_focus()
         })));
     }
-    if x.has_width() {
+    if let Some((min, max, step)) = x.sizes() {
         let w = m.current_width();
         let wrap = wrap.clone();
         c = c.child(labelled(
             th,
-            t(T::Thickness),
+            t(size_name(x)),
             &format!("{w:.0}"),
-            slider(th, (w, 1.0, 18.0, 0.5), move |v| wrap(Edit::Width(v))),
+            slider(th, (w, min, max, step), move |v| wrap(Edit::Width(v))),
         ));
     }
     if x.has_fill() {

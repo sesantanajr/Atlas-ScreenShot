@@ -105,6 +105,107 @@ fn every_tool_shows_on_the_screen_what_goes_to_the_file() {
 }
 
 #[test]
+fn the_region_of_an_effect_is_outlined_while_it_is_drawn() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.ui.set_reduced_motion(true);
+    b.s.drag(px(300.0, 100.0), px(779.0, 339.0), Mods::NONE);
+    let accent = b.s.view.theme().accent_text;
+    let near = |p: [u8; 4]| {
+        [accent.r, accent.g, accent.b].iter().zip(p).all(|(a, v)| ((a * 255.0) as i32 - v as i32).abs() < 40)
+    };
+    for tool in [Tool::Blur, Tool::Pixelate, Tool::Redact, Tool::Spot] {
+        b.s.key(tool.info().2 as u16, Mods::NONE);
+        b.s.pointer(PointerKind::Down(Button::Left), px(350.0, 140.0), Mods::NONE);
+        b.s.pointer(PointerKind::Move, px(500.0, 200.0), Mods::NONE);
+        b.s.pointer(PointerKind::Move, px(710.0, 290.0), Mods::NONE);
+        let screen = b.s.settle();
+        keep(&format!("captura-arrastando-{tool:?}"), &screen);
+        assert!((134..=144).any(|y| near(screen.get(530, y).unwrap())), "{tool:?}: the top side");
+        assert!((284..=294).any(|y| near(screen.get(530, y).unwrap())), "{tool:?}: the bottom side");
+        b.s.pointer(PointerKind::Up(Button::Left), px(710.0, 290.0), Mods::NONE);
+        b.s.key(b'Z' as u16, Mods::CTRL);
+    }
+}
+
+#[test]
+fn the_strength_of_an_effect_is_changed_where_it_is_used() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |m| m.user.blur_strength = 10);
+    b.s.ui.set_reduced_motion(true);
+    b.s.drag(px(300.0, 100.0), px(779.0, 339.0), Mods::NONE);
+    b.s.key(Tool::Pixelate.info().2 as u16, Mods::NONE);
+    assert!(b.s.find("Intensidade").is_some(), "before drawing: {:?}", b.s.labels());
+    b.s.drag(px(350.0, 140.0), px(710.0, 290.0), Mods::NONE);
+    assert!(b.s.find("Intensidade").is_some(), "for the region just drawn");
+    let strength = |b: &Bench| b.s.view.markup.borrow().items[0].width;
+    assert_eq!(strength(&b), 10.0);
+    let thin = b.s.settle();
+    for _ in 0..12 {
+        b.s.wheel(px(530.0, 200.0), 1.0, Mods::NONE);
+    }
+    assert_eq!(strength(&b), 22.0);
+    assert!(b.s.settle() != thin);
+}
+
+/// Whether two screens are different around a pixel.
+fn differ(a: &Pixels, b: &Pixels, x: u32, y: u32) -> bool {
+    (x - 12..x + 12).any(|x| (y - 12..y + 12).any(|y| a.get(x, y) != b.get(x, y)))
+}
+
+#[test]
+fn the_next_number_is_seen_before_it_is_placed() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.ui.set_reduced_motion(true);
+    b.s.drag(px(300.0, 100.0), px(779.0, 339.0), Mods::NONE);
+    let away = px(1500.0, 1000.0);
+    b.s.hover(away);
+    b.s.key(Tool::Step.info().2 as u16, Mods::NONE);
+    let bare = b.s.settle();
+    b.s.hover(px(400.0, 200.0));
+    let seen = b.s.settle();
+    keep("captura-proximo-numero", &seen);
+    assert!(differ(&seen, &bare, 400, 200));
+    assert!(b.s.view.markup.borrow().items.is_empty() && !b.s.view.markup.borrow().can_undo(), "nothing drawn yet");
+    let (doc, now) = (b.s.view.document().unwrap(), b.shared.get().now.clone());
+    let file = flatten_with(&g, &doc, &now, &Finish::nothing()).unwrap();
+    assert_eq!(file.get(100, 100), bare.get(400, 200), "nor in the file");
+
+    b.s.hover(away);
+    assert!(!differ(&b.s.settle(), &bare, 400, 200), "it does not stay behind");
+    b.s.click(px(400.0, 200.0));
+    let placed = b.s.settle();
+    b.s.hover(px(404.0, 202.0));
+    assert!(!differ(&b.s.settle(), &placed, 400, 200), "over a number the pointer moves it: there is no next one");
+    b.s.key(Tool::Arrow.info().2 as u16, Mods::NONE);
+    b.s.hover(px(600.0, 200.0));
+    assert!(!differ(&b.s.settle(), &bare, 600, 200), "the other tools show nothing");
+}
+
+#[test]
+fn a_new_number_appears_with_a_pulse_and_rests() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.drag(px(300.0, 100.0), px(779.0, 339.0), Mods::NONE);
+    b.s.key(Tool::Step.info().2 as u16, Mods::NONE);
+    b.s.hover(px(400.0, 200.0));
+    b.s.pointer(PointerKind::Down(Button::Left), px(400.0, 200.0), Mods::NONE);
+    b.s.frame(0.016);
+    let first = b.s.frame(0.033);
+    b.s.pointer(PointerKind::Up(Button::Left), px(400.0, 200.0), Mods::NONE);
+    let rest = b.s.settle();
+    assert!(differ(&first, &rest, 400, 200));
+    assert!(!b.s.ui.animating(), "it does not move for ever");
+    // Who asked Windows for less movement sees the number at once.
+    b.s.ui.set_reduced_motion(true);
+    b.s.pointer(PointerKind::Down(Button::Left), px(500.0, 200.0), Mods::NONE);
+    let first = b.s.frame(0.016);
+    assert!(!b.s.ui.animating());
+    assert!(!differ(&first, &b.s.frame(0.1), 500, 200));
+}
+
+#[test]
 fn quick_flows_finish_on_release() {
     let g = software();
     for (flow, act) in

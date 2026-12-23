@@ -10,9 +10,9 @@ use std::rc::Rc;
 use atlas_core::settings::{Mode, Workflow};
 use atlas_ui::*;
 
-use crate::markup::{self, Item, Markup, Tool, box_handles, drag_rect, resize_box, resize_cursor};
+use crate::markup::{self, Item, Markup, box_handles, drag_rect, resize_box, resize_cursor};
 use crate::model::{Act, Ask, Cmd, Shared, Taken};
-use crate::render::{Cut, Document, look};
+use crate::render::{Cut, Document};
 use crate::screen::Desktop;
 use crate::strings::{T, t, tf};
 use crate::tools::{self, Edit, TOOL, tool, with_key};
@@ -74,6 +74,8 @@ pub struct Overlay {
     at: Point,
     mods: Mods,
     over_bar: bool,
+    /// The pointer is over the picture, not over a panel nor outside.
+    over: bool,
     drag: Option<Drag>,
     free: Vec<Point>,
     space: bool,
@@ -112,11 +114,7 @@ impl Overlay {
             (theme, m.now.clone(), m.state.last_tool.clone())
         };
         let monitor = desk.monitor_at(desk.pointer);
-        let mut mk = Markup::new(look(&now, desk.monitor(monitor).scale));
-        mk.color = Color::parse_hex(&now.stroke_color).unwrap_or(mk.color);
-        mk.width = now.stroke_thickness as f32;
-        mk.first_step = now.default_step_start_number.max(1) as u32;
-        mk.tool = Tool::from_name(&last_tool).unwrap_or(Tool::Select);
+        let mk = Markup::from_settings(&now, &last_tool, desk.monitor(monitor).scale);
         let at = desk.pointer;
         let mut o = Overlay {
             shared,
@@ -129,6 +127,7 @@ impl Overlay {
             at,
             mods: Mods::NONE,
             over_bar: false,
+            over: false,
             drag: None,
             free: Vec::new(),
             space: false,
@@ -327,7 +326,8 @@ impl Overlay {
     // ---- Mouse ---------------------------------------------------------------------------------------------------
 
     fn pointer(&mut self, ev: CanvasEvent, host: &mut Host) {
-        if ev.kind == PointerKind::Leave {
+        self.over = ev.kind != PointerKind::Leave;
+        if !self.over {
             return;
         }
         let area = self.desk.area();
@@ -525,13 +525,7 @@ impl Overlay {
                     self.reselect();
                 }
             }
-            PointerKind::Wheel(d) => {
-                let mut m = self.markup.borrow_mut();
-                if m.context().has_width() {
-                    let w = (m.current_width() + d.signum()).clamp(1.0, 18.0);
-                    m.set_width(w);
-                }
-            }
+            PointerKind::Wheel(d) => self.markup.borrow_mut().grow(d.signum()),
             _ => {
                 self.markup.borrow_mut().pointer(kind, p, mods, tol);
             }
@@ -733,6 +727,15 @@ impl Overlay {
     }
 
     // ---- Interface -----------------------------------------------------------------------------------------------
+
+    /// Where a click would put the next number.
+    fn next_number(&self) -> Option<Point> {
+        let inside = self.locked && self.over && self.sel.is_some_and(|r| r.contains(self.at));
+        if !inside || self.mods.alt || self.drag.is_some() || self.handle_at(self.at).is_some() {
+            return None;
+        }
+        self.markup.borrow().next_at(self.at, 7.0 * self.scale())
+    }
 
     fn cursor(&self) -> Cursor {
         if !self.locked {
@@ -1094,8 +1097,9 @@ impl View for Overlay {
             free: if matches!(self.drag, Some(Drag::Free)) { self.free.clone() } else { Vec::new() },
             handles: if matches!(self.drag, Some(Drag::Shift { .. })) { Vec::new() } else { self.handles() },
             hint: self.purpose != Purpose::Color,
+            next: self.next_number(),
         };
-        let mut picture = canvas(move |p, _, _| still.paint(p)).fill().cursor(self.cursor());
+        let mut picture = canvas(move |p, _, s| still.paint(p, s)).fill().cursor(self.cursor());
         if let Kind::Canvas { pointer, .. } = &mut picture.kind {
             *pointer = Some(Rc::new(|e| Some(Msg::Pointer(e))));
         }
@@ -1241,6 +1245,7 @@ struct Still {
     free: Vec<Point>,
     handles: Vec<(usize, Point)>,
     hint: bool,
+    next: Option<Point>,
 }
 
 impl Still {
@@ -1249,7 +1254,8 @@ impl Still {
         rect(r.x / k, r.y / k, r.w / k, r.h / k)
     }
 
-    fn paint(&self, p: &mut Painter<'_>) {
+    fn paint(&self, p: &mut Painter<'_>, s: NodeState) {
+        p.again = self.markup.borrow().advance(s);
         let (area, veil) = (self.desk.area(), Color::rgba(0x05060A, self.veil));
         let accent = self.theme.accent_text;
         let line = 1.0 / self.scale;
@@ -1258,7 +1264,7 @@ impl Still {
             let mk = self.markup.borrow();
             let drawn = self.locked && !mk.items.is_empty();
             if let (true, Some(r)) = (drawn, self.sel) {
-                mk.paint(p, r);
+                mk.paint(p, r, &self.desk.image);
             }
             if self.veil > 0.0 {
                 let hole = match (self.sel, &self.cut, &self.target) {
@@ -1280,6 +1286,9 @@ impl Still {
             }
             if self.locked {
                 mk.paint_selection(p, self.scale, accent);
+            }
+            if let Some(at) = self.next {
+                mk.paint_next(p, at);
             }
         });
         if let Some((r, title)) = &self.target {

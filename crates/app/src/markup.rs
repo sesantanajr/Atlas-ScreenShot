@@ -3,10 +3,12 @@
 //!
 //! All coordinates are pixels of the picture.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
+use atlas_core::settings::Settings;
 use atlas_ui::edit::{Move, TextEdit};
 use atlas_ui::*;
 
@@ -61,7 +63,7 @@ impl Tool {
             Tool::Text => (Icon::Type, T::ToolTextTool, 'T'),
             Tool::Step => (Icon::ListOrdered, T::ToolStep, 'S'),
             Tool::Blur => (Icon::Droplets, T::ToolBlur, 'B'),
-            Tool::Pixelate => (Icon::Grid3x3, T::ToolPixelate, 'X'),
+            Tool::Pixelate => (Icon::Mosaic, T::ToolPixelate, 'X'),
             Tool::Redact => (Icon::RectangleEllipsis, T::ToolRedact, 'K'),
             Tool::Spot => (Icon::Lightbulb, T::ToolSpot, 'D'),
             Tool::Ruler => (Icon::Ruler, T::ToolRuler, 'M'),
@@ -80,8 +82,23 @@ impl Tool {
         !matches!(self, Tool::Select | Tool::Blur | Tool::Pixelate | Tool::Spot)
     }
 
+    /// Tools that change what is under them instead of drawing something.
+    pub fn is_effect(self) -> bool {
+        matches!(self, Tool::Blur | Tool::Pixelate)
+    }
+
+    /// Smallest size, largest size and the step between two of them, in DIP: the thickness of a line or the strength of
+    /// an effect.
+    pub fn sizes(self) -> Option<(f32, f32, f32)> {
+        match self {
+            Tool::Select | Tool::Spot | Tool::Redact => None,
+            t if t.is_effect() => Some((4.0, 28.0, 1.0)),
+            _ => Some((1.0, 18.0, 0.5)),
+        }
+    }
+
     pub fn has_width(self) -> bool {
-        !matches!(self, Tool::Select | Tool::Blur | Tool::Pixelate | Tool::Spot | Tool::Redact)
+        self.sizes().is_some()
     }
 
     pub fn has_fill(self) -> bool {
@@ -111,9 +128,42 @@ pub struct Item {
     pub id: u32,
     pub shape: Shape,
     pub color: Color,
-    /// Thickness, in DIP.
+    /// Thickness of a line or strength of an effect, in DIP.
     pub width: f32,
     pub filled: bool,
+}
+
+/// Sums up what was painted, to know when an effect over it has to be made again.
+struct Trace(DefaultHasher);
+
+impl Trace {
+    fn add(&mut self, numbers: &[f32]) {
+        numbers.iter().for_each(|n| n.to_bits().hash(&mut self.0));
+    }
+
+    fn rect(&mut self, r: Rect) {
+        self.add(&[r.x, r.y, r.w, r.h]);
+    }
+
+    fn item(&mut self, i: &Item) {
+        std::mem::discriminant(&i.shape).hash(&mut self.0);
+        self.add(&[i.color.r, i.color.g, i.color.b, i.color.a, i.width, i.filled as u8 as f32]);
+        match &i.shape {
+            Shape::Arrow(a, b) | Shape::Line(a, b) | Shape::Ruler(a, b) => self.add(&[a.x, a.y, b.x, b.y]),
+            Shape::Pen(v) | Shape::Marker(v) => v.iter().for_each(|p| self.add(&[p.x, p.y])),
+            Shape::Text(p, s) => {
+                self.add(&[p.x, p.y]);
+                s.hash(&mut self.0);
+            }
+            Shape::Step(p, n) => self.add(&[p.x, p.y, *n as f32]),
+            Shape::Rect(r)
+            | Shape::Ellipse(r)
+            | Shape::Blur(r)
+            | Shape::Pixelate(r)
+            | Shape::Redact(r)
+            | Shape::Spot(r) => self.rect(*r),
+        }
+    }
 }
 
 impl Shape {
@@ -194,6 +244,26 @@ fn bounds_of(points: &[Point]) -> Rect {
     rect(l, t, r - l, b - t)
 }
 
+/// Radius of the disc of a number, in DIP.
+pub fn step_radius(width: f32) -> f32 {
+    (9.6 + 1.6 * width).max(11.5)
+}
+
+/// A veil of the same color goes this much further than the disc.
+const VEIL: f32 = 1.3;
+
+/// A number that was just placed appears with a pulse, only on the screen.
+#[derive(Clone, Copy)]
+struct Pulse {
+    id: u32,
+    /// Time of the first frame with it.
+    since: Option<f64>,
+    /// From 0, just placed, to 1, at rest.
+    t: f32,
+}
+
+const PULSE: f64 = 0.42;
+
 #[derive(Clone, Debug)]
 enum Drag {
     Create { id: u32, start: Point },
@@ -210,13 +280,19 @@ struct Editing {
     before: Vec<Item>,
 }
 
-/// Values taken from the preferences.
+/// What the picture needs to draw any object.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
-    pub blur: f32,
+    /// How dark it gets around a spotlight.
     pub dim: f32,
     /// Pixels of the picture per DIP: 1.5 for a capture made at 150%.
     pub unit: f32,
+}
+
+impl Look {
+    pub fn of(s: &Settings, unit: f32) -> Look {
+        Look { dim: s.dim_opacity as f32, unit }
+    }
 }
 
 pub struct Markup {
@@ -226,6 +302,8 @@ pub struct Markup {
     pub tool: Tool,
     pub color: Color,
     pub width: f32,
+    /// The size of the effects is not the one of the lines.
+    pub strength: f32,
     pub filled: bool,
     pub first_step: u32,
     pub look: Look,
@@ -237,6 +315,7 @@ pub struct Markup {
     merging: Option<(u32, u8)>,
     /// Size of each text, measured when it is drawn.
     sizes: RefCell<HashMap<u32, Size>>,
+    pulse: Cell<Option<Pulse>>,
 }
 
 const MAX_UNDO: usize = 200;
@@ -250,6 +329,7 @@ impl Markup {
             tool: Tool::Select,
             color: Color::rgb(0xEF4444),
             width: 3.0,
+            strength: 14.0,
             filled: false,
             first_step: 1,
             look,
@@ -259,7 +339,36 @@ impl Markup {
             next_id: 1,
             merging: None,
             sizes: RefCell::new(HashMap::new()),
+            pulse: Cell::new(None),
         }
+    }
+
+    /// Starts with the style of the preferences and the tool used last time.
+    pub fn from_settings(s: &Settings, last_tool: &str, unit: f32) -> Markup {
+        let new = Markup::new(Look::of(s, unit));
+        Markup {
+            tool: Tool::from_name(last_tool).unwrap_or(Tool::Select),
+            color: Color::parse_hex(&s.stroke_color).unwrap_or(new.color),
+            width: s.stroke_thickness as f32,
+            strength: s.blur_strength as f32,
+            first_step: s.default_step_start_number.max(1) as u32,
+            ..new
+        }
+    }
+
+    /// Goes on with the same tool and style over other objects, without a history.
+    pub fn continued(&self, items: Vec<Item>) -> Markup {
+        let mut m = Markup {
+            tool: self.tool,
+            color: self.color,
+            width: self.width,
+            strength: self.strength,
+            filled: self.filled,
+            first_step: self.first_step,
+            ..Markup::new(self.look)
+        };
+        m.load(items);
+        m
     }
 
     /// Starts from objects drawn somewhere else.
@@ -362,8 +471,14 @@ impl Markup {
         self.selected_item().filter(|i| i.shape.tool().has_color()).map_or(self.color, |i| i.color)
     }
 
+    /// Thickness or strength, whatever the current tool has.
     pub fn current_width(&self) -> f32 {
-        self.selected_item().filter(|i| i.shape.tool().has_width()).map_or(self.width, |i| i.width)
+        let next = self.next_width(self.context());
+        self.selected_item().filter(|i| i.shape.tool().has_width()).map_or(next, |i| i.width)
+    }
+
+    fn next_width(&self, t: Tool) -> f32 {
+        if t.is_effect() { self.strength } else { self.width }
     }
 
     pub fn current_fill(&self) -> bool {
@@ -393,8 +508,21 @@ impl Markup {
         });
     }
 
+    /// Thicker or thinner, stronger or weaker: one step for each notch of the wheel.
+    pub fn grow(&mut self, steps: f32) {
+        let now = self.current_width();
+        if let Some((min, max, _)) = self.context().sizes() {
+            // A text made bigger by its handle may be over the limit already.
+            self.set_width((now + steps).clamp(min, max.max(now)));
+        }
+    }
+
     pub fn set_width(&mut self, w: f32) {
-        self.width = w;
+        if self.context().is_effect() {
+            self.strength = w;
+        } else {
+            self.width = w;
+        }
         self.restyle(1, |i| {
             if i.shape.tool().has_width() {
                 i.width = w;
@@ -490,8 +618,9 @@ impl Markup {
         self.next_id - 1
     }
 
-    fn step_radius(&self, i: &Item) -> f32 {
-        (11.0 + 1.6 * i.width).max(13.0) * self.look.unit
+    /// Radius of a number with its veil.
+    fn reach(&self, i: &Item) -> f32 {
+        step_radius(i.width) * VEIL * self.look.unit
     }
 
     fn text_style(&self, i: &Item) -> TextStyle {
@@ -508,7 +637,7 @@ impl Markup {
                 rect(p.x, p.y, s.w, s.h)
             }
             Shape::Step(p, _) => {
-                let r = self.step_radius(i);
+                let r = self.reach(i);
                 rect(p.x - r, p.y - r, 2.0 * r, 2.0 * r)
             }
             s => s.rect().unwrap(),
@@ -539,7 +668,7 @@ impl Markup {
                 };
                 inside(r.inflate(near)) && (i.filled || !inside(r.inflate(-near)))
             }
-            Shape::Step(c, _) => p.distance(*c) <= self.step_radius(i) + tol * 0.4,
+            Shape::Step(c, _) => p.distance(*c) <= self.reach(i),
             _ => self.bounds(i).inflate(tol * 0.6).contains(p),
         }
     }
@@ -598,6 +727,23 @@ impl Markup {
         true
     }
 
+    /// The selected object can always be moved, without going back to the selection tool. And a number never goes over
+    /// another one.
+    fn own(&self, p: Point, tol: f32) -> Option<u32> {
+        let selected = self.selected_item().filter(|i| self.hits(i, p, tol, false));
+        let number = || {
+            let mut all = self.items.iter().rev().filter(|i| matches!(i.shape, Shape::Step(..)));
+            all.find(|i| self.tool == Tool::Step && self.hits(i, p, tol, false))
+        };
+        selected.or_else(number).map(|i| i.id)
+    }
+
+    /// Where a click would put a new number.
+    pub fn next_at(&self, p: Point, tol: f32) -> Option<Point> {
+        let free = self.drag.is_none() && self.editing.is_none() && self.handle_at(p, tol).is_none();
+        (self.tool == Tool::Step && free && self.own(p, tol).is_none()).then_some(p)
+    }
+
     fn down(&mut self, p: Point, mods: Mods, tol: f32) -> bool {
         self.merging = None;
         if let Some(id) = self.editing.as_ref().map(|e| e.id) {
@@ -618,9 +764,7 @@ impl Markup {
             self.drag = Some(Drag::Handle { id: orig.id, handle, start: p, orig, moved: false });
             return true;
         }
-        // The selected object can always be moved, without going back to the selection tool.
-        let own = self.selected_item().filter(|i| self.hits(i, p, tol, false)).map(|i| i.id);
-        let target = if self.tool == Tool::Select { self.hit(p, tol) } else { own };
+        let target = if self.tool == Tool::Select { self.hit(p, tol) } else { self.own(p, tol) };
         if self.tool == Tool::Text
             && let Some(id) = self.hit(p, tol).filter(|id| matches!(self.item(*id).unwrap().shape, Shape::Text(..)))
         {
@@ -656,7 +800,8 @@ impl Markup {
         let before = self.items.clone();
         let id = self.take_id();
         let orig = shape.clone();
-        self.items.push(Item { id, shape, color: self.color, width: self.width, filled: self.filled });
+        let width = self.next_width(self.tool);
+        self.items.push(Item { id, shape, color: self.color, width, filled: self.filled });
         self.selected = Some(id);
         match self.tool {
             Tool::Text => {
@@ -665,6 +810,7 @@ impl Markup {
             }
             Tool::Step => {
                 self.checkpoint(before);
+                self.pulse.set(Some(Pulse { id, since: None, t: 0.0 }));
                 self.drag = Some(Drag::Move { id, start: p, orig, moved: true });
             }
             _ => {
@@ -843,7 +989,7 @@ impl Markup {
         if let Some(h) = self.handle_at(p, tol) {
             return handle_cursor(self.selected_item().unwrap(), h);
         }
-        if self.selected_item().is_some_and(|i| self.hits(i, p, tol, false)) && self.editing.is_none() {
+        if self.own(p, tol).is_some() && self.editing.is_none() {
             return Cursor::Move;
         }
         match self.tool {
@@ -1016,7 +1162,11 @@ impl Markup {
     // ---- Drawing -------------------------------------------------------------------------------------------------
 
     /// Draws every object, in order. `area` is the visible part of the picture: the spotlight darkens only inside it.
-    pub fn paint(&self, p: &mut Painter<'_>, area: Rect) {
+    pub fn paint(&self, p: &mut Painter<'_>, area: Rect, picture: &Image) {
+        let (u, mut trace) = (self.look.unit, Trace(DefaultHasher::new()));
+        picture.id().hash(&mut trace.0);
+        trace.rect(area);
+        trace.add(&[u, self.look.dim]);
         let spots: Vec<Hole> = self
             .items
             .iter()
@@ -1024,13 +1174,26 @@ impl Markup {
             .collect();
         let mut dimmed = false;
         for i in &self.items {
-            if matches!(i.shape, Shape::Spot(_)) {
-                if !std::mem::replace(&mut dimmed, true) {
-                    let c = Color::rgba(0x05060A, self.look.dim);
-                    p.clip_outside(area, &spots, |p| p.fill_rect(area, c));
+            let under = Under { area, id: trace.0.finish() };
+            match i.shape {
+                Shape::Blur(r) => p.filter(r, Filter::Blur(i.width * u), 6.0 * u, under),
+                Shape::Pixelate(r) => p.filter(r, Filter::Pixelate(i.width * u), 6.0 * u, under),
+                Shape::Spot(_) => {
+                    // The first one makes everything darker, except for all of them.
+                    if !std::mem::replace(&mut dimmed, true) {
+                        let c = Color::rgba(0x05060A, self.look.dim);
+                        p.clip_outside(area, &spots, |p| p.fill_rect(area, c));
+                        self.items.iter().filter(|i| matches!(i.shape, Shape::Spot(_))).for_each(|i| trace.item(i));
+                    }
                 }
-            } else {
-                self.paint_item(p, i);
+                _ => self.paint_item(p, i),
+            }
+            trace.item(i);
+            if let Some(x) = self.pulse.get().filter(|x| x.id == i.id) {
+                trace.add(&[x.t]);
+            }
+            if let Some(e) = self.editing.as_ref().filter(|e| e.id == i.id) {
+                (e.edit.selection(), e.edit.caret).hash(&mut trace.0);
             }
         }
     }
@@ -1059,25 +1222,12 @@ impl Markup {
             }
             Shape::Pen(v) => p.curve(v, w, c, false),
             Shape::Marker(v) => p.curve(v, w * 5.0, c.with_alpha(0.38), true),
-            Shape::Blur(r) => p.filter(*r, Filter::Blur(self.look.blur * u), 6.0 * u),
-            Shape::Pixelate(r) => p.filter(*r, Filter::Pixelate((self.look.blur * u).clamp(4.0, 48.0)), 6.0 * u),
             Shape::Redact(r) => p.fill_round(*r, 3.0 * u, c),
-            Shape::Spot(_) => {}
+            // They need to know what is under them: see `paint`.
+            Shape::Blur(_) | Shape::Pixelate(_) | Shape::Spot(_) => {}
             Shape::Step(at, n) => {
-                let r = self.step_radius(i);
-                let q = rect(at.x - r, at.y - r, 2.0 * r, 2.0 * r);
-                p.shadow(q, r, Shadow { blur: 7.0 * u, dy: 2.0 * u, color: Color::rgba(0x05060A, 0.32) });
-                p.fill_ellipse(q, c);
-                p.stroke_ellipse(q.inflate(-0.9 * u), 1.8 * u, Color::WHITE);
-                let size = r * if *n < 10 {
-                    1.12
-                } else if *n < 100 {
-                    0.95
-                } else {
-                    0.72
-                };
-                let style = TextStyle { align: Align::Center, ..TextStyle::new(size, 700) };
-                p.text(&n.to_string(), &style, q, c.readable_text());
+                let t = self.pulse.get().filter(|x| x.id == i.id).map_or(1.0, |x| x.t);
+                paint_step(p, *at, *n, step_radius(i.width) * u, c, t, u);
             }
             Shape::Text(at, s) => self.paint_text(p, i, *at, s),
         }
@@ -1093,7 +1243,7 @@ impl Markup {
         if i.filled {
             p.fill_round(rect(at.x, at.y, full.w, full.h), style.size * 0.32, i.color);
         }
-        let ink = if i.filled { i.color.readable_text() } else { i.color };
+        let ink = if i.filled { i.color.tinted_text() } else { i.color };
         if let Some(e) = self.editing.as_ref().filter(|e| e.id == i.id) {
             let (a, z) = e.edit.selection();
             for r in b.range(a as u32, z as u32) {
@@ -1150,16 +1300,36 @@ impl Markup {
             k.size.h + 6.0 * u,
         );
         p.fill_round(q, q.h / 2.0, c);
-        p.text_block(&k, pt(q.x + 7.0 * u, q.y + 3.0 * u), c.readable_text());
+        p.text_block(&k, pt(q.x + 7.0 * u, q.y + 3.0 * u), c.tinted_text());
+    }
+
+    /// Moves what appears little by little to its place at this moment. The picture has to be painted again while this is
+    /// true.
+    pub fn advance(&self, s: NodeState) -> bool {
+        let Some(mut x) = self.pulse.get() else { return false };
+        x.t = ((s.time - *x.since.get_or_insert(s.time)) / PULSE) as f32;
+        let moving = x.t < 1.0 && !s.still;
+        self.pulse.set(moving.then_some(x));
+        moving
+    }
+
+    /// The next number, seen through, where a click would put it.
+    pub fn paint_next(&self, p: &mut Painter<'_>, at: Point) {
+        let u = self.look.unit;
+        p.group(0.55, |p| paint_step(p, at, self.next_step(), step_radius(self.width) * u, self.color, 1.0, u));
     }
 
     /// Outline and handles of the selected object. `d` is the size of a DIP in pixels of the picture.
     pub fn paint_selection(&self, p: &mut Painter<'_>, d: f32, accent: Color) {
         let Some(i) = self.selected_item() else { return };
+        let b = self.bounds(i);
         if matches!(self.drag, Some(Drag::Create { .. })) {
+            // A line is seen while it is drawn. An effect over a flat color is not.
+            if matches!(i.shape, Shape::Blur(_) | Shape::Pixelate(_) | Shape::Redact(_) | Shape::Spot(_)) {
+                p.stroke_round(b, 4.0 * d, 1.4 * d, accent);
+            }
             return;
         }
-        let b = self.bounds(i);
         let lines = matches!(i.shape, Shape::Arrow(..) | Shape::Line(..) | Shape::Ruler(..));
         if !lines {
             let grow = match i.shape {
@@ -1182,6 +1352,32 @@ pub fn paint_handle(p: &mut Painter<'_>, h: Point, d: f32, accent: Color) {
     p.fill_ellipse(q.inflate(1.0 * d), Color::rgba(0x05060A, 0.25));
     p.fill_ellipse(q, Color::WHITE);
     p.stroke_ellipse(q.inflate(-0.9 * d), 1.8 * d, accent);
+}
+
+/// A flat disc inside a veil of its own color. `t` is the progress of its pulse and `u` the size of a DIP.
+fn paint_step(p: &mut Painter<'_>, at: Point, n: u32, r: f32, c: Color, t: f32, u: f32) {
+    let disc = |r: f32| rect(at.x - r, at.y - r, 2.0 * r, 2.0 * r);
+    let mut r = r;
+    if t < 1.0 {
+        let left = 1.0 - t;
+        // A wave goes away while the disc springs from a little under its size to a little over it.
+        p.fill_ellipse(disc(r * VEIL * (1.0 + 0.7 * (1.0 - left.powi(3)))), c.with_alpha(0.3 * left * left));
+        let b = (1.0 - t * 1.6).max(0.0);
+        r *= 1.0 + 0.18 * (3.5 * b * b - 4.5 * b * b * b);
+    }
+    p.fill_ellipse(disc(r * VEIL), c.with_alpha(0.24));
+    p.fill_ellipse(disc(r), c);
+    // White over white and black over black need an edge.
+    match c.luminance() {
+        l if l > 0.8 => p.stroke_ellipse(disc(r - 0.5 * u), u, Color::rgba(0x05060A, 0.2)),
+        l if l < 0.02 => p.stroke_ellipse(disc(r - 0.5 * u), u, Color::WHITE.with_alpha(0.24)),
+        _ => {}
+    }
+    let s = n.to_string();
+    let size = r * [1.16, 1.04, 0.8][s.len().clamp(1, 3) - 1];
+    let b = p.block(&s, &TextStyle::new(size, 600), f32::INFINITY);
+    let ink = b.ink().center();
+    p.text_block(&b, pt(at.x - ink.x, at.y - ink.y), c.tinted_text());
 }
 
 /// Arrow with a body that gets thicker towards the head.
@@ -1306,7 +1502,7 @@ mod tests {
     const U: PointerKind = PointerKind::Up(Button::Left);
 
     fn new(tool: Tool) -> Markup {
-        let mut m = Markup::new(Look { blur: 12.0, dim: 0.55, unit: 1.0 });
+        let mut m = Markup::new(Look { dim: 0.55, unit: 1.0 });
         m.choose(tool);
         m
     }
@@ -1400,6 +1596,21 @@ mod tests {
     }
 
     #[test]
+    fn a_number_is_moved_instead_of_covered_by_another() {
+        let mut m = new(Tool::Step);
+        click(&mut m, 50.0, 50.0);
+        click(&mut m, 150.0, 50.0);
+        assert_eq!(m.next_at(pt(54.0, 52.0), 7.0), None);
+        assert_eq!(m.cursor(pt(54.0, 52.0), 7.0), Cursor::Move);
+        drag(&mut m, (54.0, 52.0), (54.0, 92.0), Mods::NONE);
+        assert_eq!(m.items.len(), 2);
+        assert_eq!(m.items[0].shape, Shape::Step(pt(50.0, 90.0), 1));
+        assert_eq!(m.next_at(pt(250.0, 50.0), 7.0), Some(pt(250.0, 50.0)));
+        m.choose(Tool::Line);
+        assert_eq!(m.next_at(pt(250.0, 50.0), 7.0), None);
+    }
+
+    #[test]
     fn steps_count_and_renumber() {
         let mut m = new(Tool::Step);
         m.set_first_step(4);
@@ -1431,6 +1642,39 @@ mod tests {
         m.undo();
         assert_eq!(m.items[0].width, 3.0);
         assert_eq!(m.items.len(), 1);
+    }
+
+    #[test]
+    fn an_effect_has_its_own_strength() {
+        let mut m = new(Tool::Pixelate);
+        m.strength = 12.0;
+        drag(&mut m, (10.0, 10.0), (110.0, 90.0), Mods::NONE);
+        assert_eq!((m.current_width(), m.items[0].width), (12.0, 12.0));
+        m.set_width(20.0);
+        assert_eq!(m.items[0].width, 20.0);
+        m.choose(Tool::Blur);
+        assert_eq!(m.current_width(), 20.0, "blur and pixelate share it");
+        m.choose(Tool::Rect);
+        assert_eq!(m.current_width(), 3.0, "the lines keep their thickness");
+        m.undo();
+        assert_eq!(m.items[0].width, 12.0);
+    }
+
+    #[test]
+    fn the_wheel_stays_inside_the_limits_of_the_tool() {
+        let mut m = new(Tool::Line);
+        m.grow(-9.0);
+        assert_eq!(m.width, 1.0);
+        m.grow(40.0);
+        assert_eq!(m.width, 18.0);
+        m.choose(Tool::Pixelate);
+        m.grow(-40.0);
+        assert_eq!((m.strength, m.width), (4.0, 18.0));
+        m.grow(40.0);
+        assert_eq!(m.strength, 28.0);
+        m.choose(Tool::Redact);
+        m.grow(-1.0);
+        assert_eq!((m.strength, m.width), (28.0, 18.0), "nothing to change in a bar");
     }
 
     #[test]

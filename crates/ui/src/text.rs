@@ -112,6 +112,15 @@ impl TextBlock {
         read.is_ok() && (n > self.lines || lines[..n as usize].iter().any(|l| l.isTrimmed.as_bool()))
     }
 
+    /// What the letters really cover, without the space that a line keeps for accents and descenders.
+    pub fn ink(&self) -> Rect {
+        unsafe {
+            let Ok(o) = self.layout.GetOverhangMetrics() else { return rect(0.0, 0.0, self.size.w, self.size.h) };
+            let (w, h) = (self.layout.GetMaxWidth(), self.layout.GetMaxHeight());
+            rect(-o.left, -o.top, w + o.right + o.left, h + o.bottom + o.top)
+        }
+    }
+
     pub fn origin_for(&self, r: Rect) -> Point {
         pt(r.x, r.y + (r.h - self.size.h) / 2.0)
     }

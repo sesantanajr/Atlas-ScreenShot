@@ -24,7 +24,7 @@ pub use geom::*;
 pub use gfx::{Driver, Gfx, Image, Pixels};
 pub use icons::Icon;
 pub use node::*;
-pub use painter::{Canvas, Fill, Filter, Hole, Painter, Shadow};
+pub use painter::{Canvas, Fill, Filter, Hole, Painter, Shadow, Under};
 pub use text::{Align, Face, TextBlock, TextStyle};
 pub use theme::Theme;
 pub use ui::{Accessible, Clipboard, MemoryClipboard, Output, Ui, vk};

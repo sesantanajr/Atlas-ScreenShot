@@ -1,6 +1,7 @@
 //! Drawing surface: a thin, safe layer over a Direct2D device context.
 
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
 use windows::Win32::Foundation::D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT;
@@ -73,6 +74,14 @@ struct Bitmap {
     used: u32,
 }
 
+/// Blur or pixelate already made.
+struct Made {
+    bmp: ID2D1Bitmap1,
+    /// Where it goes, in pixels from the corner of its region.
+    to: Rect,
+    used: u32,
+}
+
 /// Per-target drawing resources. Survives between frames.
 pub struct Canvas {
     pub gfx: Rc<Gfx>,
@@ -80,6 +89,11 @@ pub struct Canvas {
     brush: ID2D1SolidColorBrush,
     stops: HashMap<Vec<u32>, ID2D1GradientStopCollection>,
     bitmaps: HashMap<u64, Bitmap>,
+    effects: HashMap<u64, Made>,
+    /// Draws apart from the target.
+    side: Option<ID2D1DeviceContext>,
+    /// How many effects were made until now.
+    made: u32,
     frame: u32,
 }
 
@@ -87,7 +101,17 @@ impl Canvas {
     pub fn new(gfx: &Rc<Gfx>) -> Result<Canvas> {
         let dc = gfx.context()?;
         let brush = unsafe { dc.CreateSolidColorBrush(&d2d_color(Color::BLACK), None)? };
-        Ok(Canvas { gfx: gfx.clone(), dc, brush, stops: HashMap::new(), bitmaps: HashMap::new(), frame: 0 })
+        Ok(Canvas {
+            gfx: gfx.clone(),
+            dc,
+            brush,
+            stops: HashMap::new(),
+            bitmaps: HashMap::new(),
+            effects: HashMap::new(),
+            side: None,
+            made: 0,
+            frame: 0,
+        })
     }
 
     /// Runs `draw` against `target`, in DIP units for the given scale.
@@ -107,11 +131,12 @@ impl Canvas {
             self.dc.SetTransform(&Matrix3x2::identity());
             self.dc.Clear(Some(&d2d_premultiplied(clear)));
         }
-        draw(&mut Painter { c: self, scale, opacity: 1.0, limits: Vec::new() });
+        draw(&mut Painter { c: self, scale, again: false, opacity: 1.0, limits: Vec::new() });
         let r = unsafe { self.dc.EndDraw(None, None) };
         unsafe { self.dc.SetTarget(None) };
         let f = self.frame;
         self.bitmaps.retain(|_, b| f.wrapping_sub(b.used) < 120);
+        self.effects.retain(|_, e| f.wrapping_sub(e.used) < 2);
         if r.is_err() {
             self.gfx.mark_lost();
         }
@@ -186,6 +211,8 @@ fn rounded(r: Rect, radius: f32) -> D2D1_ROUNDED_RECT {
 pub struct Painter<'a> {
     pub c: &'a mut Canvas,
     pub scale: f32,
+    /// Set by a drawing that is still moving: it wants to be painted again in the next frame.
+    pub again: bool,
     opacity: f32,
     /// What limits the drawing now, from the outside in.
     limits: Vec<Limit>,
@@ -650,50 +677,101 @@ impl Painter<'_> {
         self.transformed(m, f);
     }
 
-    /// [`Painter::filter_region`] for a rectangle in the current coordinates. The effect grows with the zoom, so that it
-    /// looks the same on screen and in the exported file.
-    pub fn filter(&mut self, r: Rect, filter: Filter, radius: f32) {
-        let mut m = Matrix3x2::default();
-        unsafe { self.c.dc.GetTransform(&mut m) };
-        let k = m.m11 * self.scale;
-        let q = rect((r.x * m.m11 + m.m31) * self.scale, (r.y * m.m22 + m.m32) * self.scale, r.w * k, r.h * k);
-        let f = match filter {
-            Filter::Blur(s) => Filter::Blur(s * k),
-            Filter::Pixelate(b) => Filter::Pixelate((b * k).round()),
-        };
-        self.filter_region(q, f, radius * k);
-    }
-
-    /// Applies an effect to what is already drawn inside `region` (given in untransformed target pixels) and puts the
-    /// result back in place. Used by blur and pixelate, which must also cover the annotations underneath.
-    pub fn filter_region(&mut self, region: Rect, filter: Filter, mask_radius: f32) {
+    /// Applies an effect to what is already drawn inside `r` and puts the result back in place. Used by blur and pixelate,
+    /// which must also cover the annotations underneath. The effect grows with the zoom, so that it looks the same on screen
+    /// and in the exported file.
+    pub fn filter(&mut self, r: Rect, filter: Filter, radius: f32, under: Under) {
         let dc = self.c.dc.clone();
-        let size = unsafe { dc.GetPixelSize() };
-        let full = rect(0.0, 0.0, size.width as f32, size.height as f32);
-        let region = region.round();
-        let seen = region.intersect(full);
+        let (mut dpi, mut m) = ((0.0, 0.0), Matrix3x2::default());
+        let size = unsafe {
+            dc.GetDpi(&mut dpi.0, &mut dpi.1);
+            dc.GetTransform(&mut m);
+            dc.GetPixelSize()
+        };
+        let (k, at) = (m.m11 * self.scale, pt(m.m31 * self.scale, m.m32 * self.scale));
+        // From here on, everything is in pixels of the target.
+        let px = |r: Rect| rect(r.x * k + at.x, r.y * k + at.y, r.w * k, r.h * k).round();
+        let filter = match filter {
+            Filter::Blur(sigma) => Filter::Blur((sigma * k).max(0.5)),
+            Filter::Pixelate(block) => Filter::Pixelate((block * k).round().max(2.0)),
+        };
+        let region = px(r);
+        let picture = px(under.area).intersect(rect(0.0, 0.0, size.width as f32, size.height as f32));
+        let seen = region.intersect(picture);
         if seen.w < 1.0 || seen.h < 1.0 {
             return;
         }
         // Blur needs real neighbours, or the border of the region would fade out.
         let from = match filter {
-            Filter::Blur(sigma) => seen.inflate((sigma * 3.0).ceil()).intersect(full),
+            Filter::Blur(sigma) => seen.inflate((sigma * 3.0).ceil()).intersect(picture),
             Filter::Pixelate(_) => seen,
         };
-        let copy = self.copy_of(from);
-        let (mut dpi, mut m) = ((0.0, 0.0), Matrix3x2::default());
+        let key = {
+            let (kind, strength) = match filter {
+                Filter::Blur(v) => (0, v),
+                Filter::Pixelate(v) => (1, v),
+            };
+            // A drag that moves the picture by whole pixels changes nothing.
+            let part = from.offset(-region.x, -region.y);
+            let numbers = [strength, k, at.x - at.x.floor(), at.y - at.y.floor()];
+            let rects = [r, part, seen.offset(-region.x, -region.y)];
+            let mut h = DefaultHasher::new();
+            (under.id, kind, unsafe { dc.GetPixelFormat().alphaMode.0 }).hash(&mut h);
+            numbers.iter().for_each(|v| v.to_bits().hash(&mut h));
+            rects.iter().flat_map(|r| [r.x, r.y, r.w, r.h]).for_each(|v| v.to_bits().hash(&mut h));
+            h.finish()
+        };
+        let frame = self.c.frame;
+        let made = match self.c.effects.get_mut(&key) {
+            Some(e) => {
+                e.used = frame;
+                Ok((e.bmp.clone(), e.to))
+            }
+            None => self.make_effect(from, region, seen, filter).inspect(|(bmp, to)| {
+                self.c.effects.insert(key, Made { bmp: bmp.clone(), to: *to, used: frame });
+            }),
+        };
         unsafe {
-            dc.GetDpi(&mut dpi.0, &mut dpi.1);
-            dc.GetTransform(&mut m);
             dc.SetDpi(96.0, 96.0);
             dc.SetTransform(&Matrix3x2::identity());
         }
-        if copy.and_then(|c| self.draw_filtered(&c, from, region, filter, mask_radius)).is_err() {
-            self.fill_round(region, mask_radius, COVER);
-        }
+        let radius = radius * k;
+        self.clip_rect(seen, |p| match made {
+            Ok((bmp, to)) => p.clip_round(region, radius, |p| {
+                let (to, mode) = (d2d_rect(to.offset(region.x, region.y)), D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+                unsafe { p.c.dc.DrawBitmap(&bmp, Some(&to), 1.0, mode, None, None) }
+            }),
+            Err(_) => p.fill_round(region, radius, COVER),
+        });
         unsafe {
             dc.SetDpi(dpi.0, dpi.1);
             dc.SetTransform(&m);
+        }
+    }
+
+    /// Makes the effect with what is drawn in `from`. The answer is the picture and where it goes, from the corner of
+    /// `region`. Everything is in pixels of the target.
+    fn make_effect(&mut self, from: Rect, region: Rect, seen: Rect, filter: Filter) -> Result<(ID2D1Bitmap1, Rect)> {
+        let copy = self.copy_of(from)?;
+        self.c.made = self.c.made.wrapping_add(1);
+        match filter {
+            Filter::Blur(sigma) => {
+                let side = match &self.c.side {
+                    Some(s) => s.clone(),
+                    None => self.c.side.insert(self.c.gfx.context()?).clone(),
+                };
+                Ok((unsafe { blurred(&side, &copy, from, seen, sigma)? }, seen.offset(-region.x, -region.y)))
+            }
+            Filter::Pixelate(block) => {
+                // Blocks are counted from the corner of the region even when it starts outside the target, so that they
+                // do not dance while the picture is dragged around.
+                let gone = pt((from.x - region.x) % block, (from.y - region.y) % block);
+                // The mean is made on the CPU: the filters of the video card skip pixels when shrinking this much.
+                let px = unsafe { read_back(&self.c.dc, &copy)? };
+                let small = average_blocks(&px, block as usize, (gone.x as usize, gone.y as usize));
+                let at = pt(from.x - gone.x - region.x, from.y - gone.y - region.y);
+                Ok((upload(&self.c.dc, &small)?, rect(at.x, at.y, small.w as f32 * block, small.h as f32 * block)))
+            }
         }
     }
 
@@ -727,59 +805,46 @@ impl Painter<'_> {
             done.map(|_| copy)
         }
     }
+}
 
-    /// Draws `copy`, taken from `from`, over `region` with the effect. Everything is in pixels of the target.
-    fn draw_filtered(
-        &mut self,
-        copy: &ID2D1Bitmap1,
-        from: Rect,
-        region: Rect,
-        filter: Filter,
-        mask_radius: f32,
-    ) -> Result<()> {
-        let dc = self.c.dc.clone();
-        match filter {
-            Filter::Blur(sigma) => unsafe {
-                let fx = dc.CreateEffect(&CLSID_D2D1GaussianBlur)?;
-                fx.SetInput(0, copy, true);
-                fx.SetValue(
-                    D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION.0 as u32,
-                    D2D1_PROPERTY_TYPE_FLOAT,
-                    &sigma.max(0.5).to_le_bytes(),
-                )?;
-                fx.SetValue(
-                    D2D1_GAUSSIANBLUR_PROP_BORDER_MODE.0 as u32,
-                    D2D1_PROPERTY_TYPE_ENUM,
-                    &(D2D1_BORDER_MODE_HARD.0 as u32).to_le_bytes(),
-                )?;
-                let img = fx.GetOutput()?;
-                self.clip_round(region, mask_radius, |p| {
-                    p.c.dc.DrawImage(
-                        &img,
-                        Some(&v2(from.origin())),
-                        None,
-                        D2D1_INTERPOLATION_MODE_LINEAR,
-                        D2D1_COMPOSITE_MODE_SOURCE_OVER,
-                    )
-                });
-            },
-            Filter::Pixelate(block) => {
-                let block = block.max(2.0);
-                // Blocks are counted from the corner of the region even when it starts outside the target, so that they
-                // do not dance while the picture is dragged around.
-                let gone = pt((from.x - region.x) % block, (from.y - region.y) % block);
-                // The mean is made on the CPU: the filters of the video card skip pixels when shrinking this much.
-                let px = unsafe { read_back(&dc, copy)? };
-                let small = average_blocks(&px, block as usize, (gone.x as usize, gone.y as usize));
-                let to = rect(from.x - gone.x, from.y - gone.y, small.w as f32 * block, small.h as f32 * block);
-                let small = upload(&dc, &small)?;
-                let mode = D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR;
-                self.clip_round(region, mask_radius, |p| unsafe {
-                    p.c.dc.DrawBitmap(&small, Some(&d2d_rect(to)), 1.0, mode, None, None)
-                });
-            }
-        }
-        Ok(())
+/// The part `seen` of `copy`, taken from `from`, out of focus.
+unsafe fn blurred(
+    dc: &ID2D1DeviceContext,
+    copy: &ID2D1Bitmap1,
+    from: Rect,
+    seen: Rect,
+    sigma: f32,
+) -> Result<ID2D1Bitmap1> {
+    unsafe {
+        let size = D2D_SIZE_U { width: seen.w as u32, height: seen.h as u32 };
+        let props = bitmap_props(D2D1_BITMAP_OPTIONS_TARGET, copy.GetPixelFormat().alphaMode);
+        let out = dc.CreateBitmap(size, None, 0, &props)?;
+        let fx = dc.CreateEffect(&CLSID_D2D1GaussianBlur)?;
+        fx.SetInput(0, copy, true);
+        fx.SetValue(
+            D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION.0 as u32,
+            D2D1_PROPERTY_TYPE_FLOAT,
+            &sigma.to_le_bytes(),
+        )?;
+        fx.SetValue(
+            D2D1_GAUSSIANBLUR_PROP_BORDER_MODE.0 as u32,
+            D2D1_PROPERTY_TYPE_ENUM,
+            &(D2D1_BORDER_MODE_HARD.0 as u32).to_le_bytes(),
+        )?;
+        let img = fx.GetOutput()?;
+        dc.SetTarget(&out);
+        dc.SetDpi(96.0, 96.0);
+        dc.BeginDraw();
+        dc.DrawImage(
+            &img,
+            Some(&v2(pt(from.x - seen.x, from.y - seen.y))),
+            None,
+            D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+            D2D1_COMPOSITE_MODE_SOURCE_COPY,
+        );
+        let done = dc.EndDraw(None, None);
+        dc.SetTarget(None);
+        done.map(|_| out)
     }
 }
 
@@ -843,6 +908,15 @@ pub enum Filter {
     Pixelate(f32),
 }
 
+/// What an effect works on: the picture drawn until then.
+#[derive(Clone, Copy, Debug)]
+pub struct Under {
+    /// Where the picture is, in the current coordinates. The effect neither reads nor covers anything outside of it.
+    pub area: Rect,
+    /// Has to change with anything that is drawn there: while it is the same, the effect is not made again.
+    pub id: u64,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Hole {
     Rect(Rect, f32),
@@ -879,7 +953,7 @@ mod tests {
     fn stripes() -> Image {
         let mut px = Pixels::new(W, H);
         for (i, p) in px.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            let v = if (i % W as usize) / 3 % 2 == 0 { 255 } else { 0 };
+            let v = if (i % W as usize / 3).is_multiple_of(2) { 255 } else { 0 };
             p.copy_from_slice(&[v, v, v, 255]);
         }
         Image::new(px)
@@ -976,7 +1050,8 @@ mod tests {
                     for filter in [Filter::Blur(14.0), Filter::Pixelate(14.0)] {
                         let px = seen(&g, opaque, |p| {
                             p.image(&img, all, None, false);
-                            inside(p, around, |p| p.filter(rect(30.0, 20.0, 180.0, 80.0), filter, 6.0));
+                            let under = Under { area: all, id: 1 };
+                            inside(p, around, |p| p.filter(rect(30.0, 20.0, 180.0, 80.0), filter, 6.0, under));
                         });
                         let c = contrast(&px);
                         let case = format!("{filter:?}, {driver:?}, opaque: {opaque}, inside {around:?}");
@@ -990,6 +1065,64 @@ mod tests {
         }
     }
 
+    /// Reading the screen back takes time: with a few regions, a drag would not follow the mouse.
+    #[test]
+    fn an_effect_is_not_made_again_until_something_changes_under_it() {
+        init_com();
+        let img = stripes();
+        let all = rect(0.0, 0.0, W as f32, H as f32);
+        for driver in [Driver::Software, Driver::Auto] {
+            let g = Gfx::new(driver).unwrap();
+            for filter in [Filter::Blur(5.0), Filter::Pixelate(14.0)] {
+                let draw = |c: &mut Canvas, x: f32, spot: bool| {
+                    let done = c.render_opaque(W, H, 1.0, Color::BLACK, |p| {
+                        p.translated(x, 0.0, |p| {
+                            p.image(&img, all, None, false);
+                            if spot {
+                                p.fill_rect(rect(60.0, 40.0, 30.0, 20.0), Color::rgb(0xFF0000));
+                            }
+                            p.filter(rect(40.0, 30.0, 90.0, 50.0), filter, 6.0, Under { area: all, id: spot as u64 });
+                        })
+                    });
+                    done.unwrap()
+                };
+                let fresh = |x: f32, spot: bool| draw(&mut Canvas::new(&g).unwrap(), x, spot);
+                let mut c = Canvas::new(&g).unwrap();
+                let case = format!("{filter:?}, {driver:?}");
+                let first = draw(&mut c, 0.0, false);
+                assert!(first == draw(&mut c, 0.0, false) && first == fresh(0.0, false), "{case}: the same picture");
+                assert!(draw(&mut c, 20.0, false) == fresh(20.0, false), "{case}: it goes along with the picture");
+                assert_eq!(c.made, 1, "{case}");
+                assert!(draw(&mut c, 20.0, true) == fresh(20.0, true), "{case}: something new under it");
+                assert_eq!(c.made, 2, "{case}");
+                assert!(draw(&mut c, -70.0, true) == fresh(-70.0, true), "{case}: half of it is out of the window");
+                draw(&mut c, 0.0, false);
+                draw(&mut c, 0.0, false);
+                assert_eq!(c.effects.len(), 1, "{case}: the old ones are gone");
+            }
+        }
+    }
+
+    #[test]
+    fn an_effect_stays_inside_the_picture() {
+        init_com();
+        let g = Gfx::new(Driver::Software).unwrap();
+        let green = Color::rgb(0x00FF00);
+        let all = rect(0.0, 0.0, W as f32, H as f32);
+        for filter in [Filter::Blur(8.0), Filter::Pixelate(20.0)] {
+            let px = seen(&g, true, |p| {
+                p.fill_rect(all, green);
+                let area = rect(0.0, 0.0, 100.0, 80.0);
+                p.fill_rect(area, Color::rgb(0x0000FF));
+                p.filter(rect(30.0, 30.0, 190.0, 80.0), filter, 0.0, Under { area, id: 1 });
+            });
+            assert_eq!(px.get(99, 50).unwrap()[..3], [0, 0, 255], "{filter:?}: nothing of what is around comes in");
+            assert_eq!(px.get(50, 79).unwrap()[..3], [0, 0, 255], "{filter:?}");
+            assert_eq!(px.get(101, 50).unwrap()[..3], [0, 255, 0], "{filter:?}: nor is it covered");
+            assert_eq!(px.get(50, 81).unwrap()[..3], [0, 255, 0], "{filter:?}");
+        }
+    }
+
     #[test]
     fn a_clip_still_holds_after_an_effect() {
         init_com();
@@ -1000,7 +1133,7 @@ mod tests {
             p.fill_rect(all, Color::rgb(0x00FF00));
             p.clip_rect(rect(40.0, 20.0, 100.0, 60.0), |p| {
                 p.image(&img, all, None, false);
-                p.filter(all, Filter::Pixelate(20.0), 0.0);
+                p.filter(all, Filter::Pixelate(20.0), 0.0, Under { area: all, id: 1 });
                 p.fill_rect(rect(60.0, 0.0, 400.0, 400.0), Color::rgb(0x0000FF));
             });
         });
@@ -1016,9 +1149,11 @@ mod tests {
         let g = Gfx::new(Driver::Software).unwrap();
         let img = stripes();
         let px = seen(&g, false, |p| {
-            p.image(&img, rect(0.0, 0.0, W as f32, H as f32), None, false);
+            let all = rect(0.0, 0.0, W as f32, H as f32);
+            p.image(&img, all, None, false);
             // Only five pixels of it are on the picture, less than a block.
-            p.filter(rect(-100.0, 20.0, 105.0, 80.0), Filter::Pixelate(14.0), 0.0);
+            let under = Under { area: all, id: 1 };
+            p.filter(rect(-100.0, 20.0, 105.0, 80.0), Filter::Pixelate(14.0), 0.0, under);
         });
         let line: Vec<u8> = (0..5).map(|x| px.get(x, 60).unwrap()[0]).collect();
         assert!(line.iter().all(|v| *v == line[0]) && line[0] != 0 && line[0] != 255, "{line:?}");

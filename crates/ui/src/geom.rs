@@ -225,6 +225,16 @@ impl Color {
         if self.contrast(Color::WHITE) >= 3.0 { Color::WHITE } else { Color::rgb(0x10131A) }
     }
 
+    /// [`Color::readable_text`] with the darkest tone of this same color instead of black.
+    pub fn tinted_text(self) -> Color {
+        let text = self.readable_text();
+        if text == Color::WHITE {
+            return text;
+        }
+        let (h, s, _) = self.to_hsl();
+        Color::from_hsl(h, s * 0.9, 0.12)
+    }
+
     pub fn to_hsl(self) -> (f32, f32, f32) {
         let (max, min) = (self.r.max(self.g).max(self.b), self.r.min(self.g).min(self.b));
         let l = (max + min) / 2.0;
@@ -284,6 +294,17 @@ mod tests {
             let (h, s, l) = c.to_hsl();
             assert_eq!(Color::from_hsl(h, s, l).to_hex(), c.to_hex());
         }
+    }
+
+    #[test]
+    fn the_text_over_a_color_can_be_read() {
+        for hex in [0xEF4444, 0xF59E0B, 0xFDE047, 0x10B981, 0x3B82F6, 0x8B5CF6, 0x111318, 0xFFFFFF, 0x808080] {
+            let c = Color::rgb(hex);
+            assert!(c.contrast(c.readable_text()) >= 3.0, "{hex:06X}");
+            assert!(c.contrast(c.tinted_text()) >= 3.0, "{hex:06X}");
+        }
+        let (amber, ink) = (Color::rgb(0xF59E0B), Color::rgb(0xF59E0B).tinted_text());
+        assert!((amber.to_hsl().0 - ink.to_hsl().0).abs() < 2.0, "the same hue");
     }
 
     #[test]

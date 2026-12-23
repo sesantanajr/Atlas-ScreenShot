@@ -341,7 +341,7 @@ strings! {
     ToolTextTool: "Texto", "Texto", "Text";
     ToolStep: "Passos numerados", "Pasos numerados", "Numbered steps";
     ToolBlur: "Desfocar", "Desenfocar", "Blur";
-    ToolPixelate: "Pixelizar", "Pixelar", "Pixelate";
+    ToolPixelate: "Pixelar", "Pixelar", "Pixelate";
     ToolRedact: "Tarja (esconder)", "Franja (ocultar)", "Redact";
     ToolSpot: "Foco de luz", "Foco de luz", "Spotlight";
     ToolRuler: "Régua", "Regla", "Ruler";
@@ -359,6 +359,7 @@ strings! {
     ClearMarkup: "Limpar anotações", "Borrar anotaciones", "Clear markup";
 
     DuplicateItem: "Duplicar", "Duplicar", "Duplicate";
+    Strength: "Intensidade", "Intensidad", "Strength";
     DeleteItem: "Excluir", "Eliminar", "Delete";
     ToFront: "Trazer para a frente", "Traer al frente", "Bring to front";
     ToBack: "Enviar para trás", "Enviar al fondo", "Send to back";

@@ -146,7 +146,7 @@ impl Scene<'_> {
         let whole = 1.0 - (k * p.scale).fract().abs() < 0.001 || (k * p.scale).fract().abs() < 0.001;
         p.scaled(k, at.x + s.content.x * k, at.y + s.content.y * k, |p| {
             p.image(self.image, content, None, !whole);
-            self.markup.paint(p, content);
+            self.markup.paint(p, content, self.image);
             if let Some(w) = self.watermark {
                 self.paint_watermark(p, content, w);
             }
@@ -252,10 +252,6 @@ pub fn watermark(s: &Settings) -> Option<String> {
         .filter(|w| !w.is_empty())
 }
 
-pub fn look(s: &Settings, unit: f32) -> Look {
-    Look { blur: s.blur_strength as f32, dim: s.dim_opacity as f32, unit }
-}
-
 /// Pixels of a finished picture.
 pub fn flatten(doc: &Document, s: &Settings, f: &Finish) -> Result<Pixels> {
     let once = || flatten_with(&window::gfx()?, doc, s, f);
@@ -267,7 +263,7 @@ pub fn flatten_with(g: &Rc<Gfx>, doc: &Document, s: &Settings, f: &Finish) -> Re
     if doc.is_plain() && f.frame.is_none() && f.watermark.is_none() {
         return Ok(doc.image.px().clone());
     }
-    let mut markup = Markup::new(look(s, doc.unit));
+    let mut markup = Markup::new(Look::of(s, doc.unit));
     markup.load(doc.items.clone());
     let scene = Scene {
         image: &doc.image,
@@ -304,7 +300,7 @@ pub fn thumbnail(g: &Rc<Gfx>, px: &Image, max: Size) -> Result<Image> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::markup::Shape;
+    use crate::markup::{self, Shape};
 
     fn solid(w: u32, h: u32, c: [u8; 4]) -> Image {
         let mut px = Pixels::new(w, h);
@@ -370,7 +366,7 @@ mod tests {
         let img = Image::new(px);
         let s = Settings::default();
         let contrast = |shape: Shape| {
-            let item = Item { id: 1, shape, color: Color::rgb(0x111111), width: 3.0, filled: false };
+            let item = Item { id: 1, shape, color: Color::rgb(0x111111), width: 14.0, filled: false };
             let d = Document { image: img.clone(), cut: Cut::Rect, items: vec![item], unit: 1.0 };
             let out = flatten_with(&gfx(), &d, &s, &Finish::nothing()).unwrap();
             let row: Vec<u8> = (70..130).map(|x| out.get(x, 60).unwrap()[0]).collect();
@@ -380,6 +376,84 @@ mod tests {
         assert_eq!(contrast(Shape::Redact(r)), 0);
         assert!(contrast(Shape::Blur(r)) < 12);
         assert!(contrast(Shape::Pixelate(r)) < 60);
+    }
+
+    #[test]
+    fn each_effect_is_drawn_with_its_own_strength() {
+        let mut px = Pixels::new(240, 60);
+        for (i, p) in px.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let v = (i % 240) as u8;
+            p.copy_from_slice(&[v, v, v, 255]);
+        }
+        let img = Image::new(px);
+        // Columns of the mosaic that are different from the previous one.
+        let blocks = |width: f32| {
+            let shape = Shape::Pixelate(rect(0.0, 0.0, 240.0, 60.0));
+            let item = Item { id: 1, shape, color: Color::BLACK, width, filled: false };
+            let d = Document { image: img.clone(), cut: Cut::Rect, items: vec![item], unit: 1.0 };
+            let out = flatten_with(&gfx(), &d, &Settings::default(), &Finish::nothing()).unwrap();
+            1 + (1..240).filter(|x| out.get(*x, 30) != out.get(x - 1, 30)).count()
+        };
+        assert_eq!((blocks(8.0), blocks(24.0)), (30, 10));
+    }
+
+    /// A number in the middle of a flat picture.
+    fn number(n: u32, c: Color, back: Color, unit: f32) -> Pixels {
+        let byte = |v: f32| (v * 255.0).round() as u8;
+        let shape = Shape::Step(pt(80.0, 80.0), n);
+        let item = Item { id: 1, shape, color: c, width: 3.0, filled: false };
+        let image = solid(160, 160, [byte(back.b), byte(back.g), byte(back.r), 255]);
+        let d = Document { image, cut: Cut::Rect, items: vec![item], unit };
+        flatten_with(&gfx(), &d, &Settings::default(), &Finish::nothing()).unwrap()
+    }
+
+    #[test]
+    fn numbers_are_in_the_middle_of_their_disc() {
+        for unit in [1.0, 1.25, 1.5, 2.0] {
+            for n in [1, 4, 7, 10, 24, 118] {
+                let px = number(n, Color::rgb(0x8B5CF6), Color::rgb(0x14141E), unit);
+                let white = |x: &u32, y: &u32| px.get(*x, *y).unwrap()[..3].iter().all(|v| *v > 190);
+                let (mut l, mut t, mut r, mut b) = (u32::MAX, u32::MAX, 0, 0);
+                for (x, y) in (0..160).flat_map(|x| (0..160).map(move |y| (x, y))).filter(|(x, y)| white(x, y)) {
+                    (l, t, r, b) = (l.min(x), t.min(y), r.max(x + 1), b.max(y + 1));
+                }
+                let (dx, dy) = ((l + r) as f32 / 2.0 - 80.0, (t + b) as f32 / 2.0 - 80.0);
+                assert!(dx.abs() <= 1.0 && dy.abs() <= 1.0, "{n} at {unit}: {dx} {dy} from the middle");
+            }
+        }
+    }
+
+    #[test]
+    fn a_number_is_a_flat_disc_inside_a_veil_of_its_color() {
+        let (red, back) = (Color::rgb(0xEF4444), Color::rgb(0x14141E));
+        let px = number(1, red, back, 1.0);
+        let r = markup::step_radius(3.0);
+        let seen = |d: f32| {
+            let p = px.get((80.0 + d) as u32, 80).unwrap();
+            Color { r: p[0] as f32 / 255.0, g: p[1] as f32 / 255.0, b: p[2] as f32 / 255.0, a: 1.0 }
+        };
+        let close = |a: Color, b: Color| (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs() < 0.05;
+        assert!(close(seen(r * 0.88), red), "{:?}", seen(r * 0.88));
+        assert!(close(seen(r * 1.15), red.with_alpha(0.24).over(back)), "{:?}", seen(r * 1.15));
+        assert!(close(seen(r * 1.45), back), "{:?}", seen(r * 1.45));
+    }
+
+    #[test]
+    fn a_number_is_seen_over_its_own_color() {
+        for c in [Color::WHITE, Color::rgb(0x111318)] {
+            let px = number(8, c, c, 1.0);
+            let r = markup::step_radius(3.0);
+            let other = |a: f32| {
+                let (s, k) = a.to_radians().sin_cos();
+                (-2..=2).any(|i| {
+                    let d = r + i as f32 * 0.5;
+                    let p = px.get((80.0 + d * k) as u32, (80.0 + d * s) as u32).unwrap();
+                    p[0].abs_diff((c.r * 255.0) as u8) > 12
+                })
+            };
+            let around = (0..36).filter(|i| other(*i as f32 * 10.0)).count();
+            assert!(around >= 34, "{}: only {around} of 36 points of the edge can be seen", c.to_hex());
+        }
     }
 
     #[test]

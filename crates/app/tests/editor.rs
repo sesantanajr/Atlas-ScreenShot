@@ -166,6 +166,19 @@ fn every_tool_shows_on_the_screen_what_goes_to_the_file() {
 }
 
 #[test]
+fn a_crop_keeps_the_style_in_hand() {
+    let g = software();
+    let mut b = bench(&g, Cut::Rect, |_| ());
+    b.s.key(Tool::Pixelate.info().2 as u16, Mods::NONE);
+    b.s.send(Msg::Edit(Edit::Width(25.0)));
+    b.s.key(b'C' as u16, Mods::NONE);
+    b.drag((100.0, 50.0), (600.0, 350.0));
+    b.s.key(vk::RETURN, Mods::NONE);
+    let m = b.s.view.markup.borrow();
+    assert_eq!((m.tool, m.current_width()), (Tool::Pixelate, 25.0));
+}
+
+#[test]
 fn zoom_keeps_the_point_under_the_pointer() {
     let g = software();
     let mut b = bench(&g, Cut::Rect, |_| ());

@@ -56,7 +56,7 @@ impl View for Countdown {
         let (start, total) = (self.start, self.total);
         let (track, a, b, ink) = (th.field, th.accent, th.accent2, th.text);
         let left = total.saturating_sub(start.elapsed());
-        let mut ring = canvas(move |p, r, _| {
+        let ring = canvas(move |p, r, _| {
             let left = total.saturating_sub(start.elapsed()).as_secs_f32();
             let f = (left / total.as_secs_f32().max(0.1)).clamp(0.0, 1.0);
             let c = r.center();
@@ -74,11 +74,9 @@ impl View for Countdown {
             }
             let s = TextStyle { align: Align::Center, max_lines: 1, face: Face::Display, ..TextStyle::new(24.0, 650) };
             p.text(&format!("{}", left.ceil() as u32), &s, rect(r.x, c.y - 17.0, r.w, 34.0), ink);
+            p.again = true;
         })
         .size(60.0, 60.0);
-        if let Kind::Canvas { animated, .. } = &mut ring.kind {
-            *animated = true;
-        }
         let said = format!("{} {}", t(T::CountdownTitle), left.as_secs_f32().ceil() as u32);
         let card = row()
             .fill()
