@@ -51,6 +51,8 @@ impl Lab {
         }
         std::fs::write(folder.join("screen.bmp"), bitmap(side("ATLAS_TEST_W", 1920), side("ATLAS_TEST_H", 1080)))
             .unwrap();
+        // Whoever looks for a text has to speak like the program, which starts in the language of Windows.
+        atlas_app::strings::set_language(atlas_core::settings::Language::Auto);
         Lab { desktop, name, folder }
     }
 
@@ -281,8 +283,9 @@ pub fn words(lab: &Lab, window: HWND) -> String {
         cache.AddProperty(UIA_NamePropertyId).unwrap();
         let root = uia.ElementFromHandle(HWND(h as _)).unwrap();
         let all = root.FindAllBuildCache(TreeScope_Descendants, &uia.CreateTrueCondition().unwrap(), &cache).unwrap();
-        let name = |i| String::from_utf16_lossy(&all.GetElement(i).unwrap().CachedName().unwrap());
-        (0..all.Length().unwrap()).map(name).collect::<Vec<_>>().join("\n")
+        // A message that goes away in the middle of the reading is not there any more.
+        let name = |i| Some(String::from_utf16_lossy(&all.GetElement(i).ok()?.CachedName().ok()?));
+        (0..all.Length().unwrap()).filter_map(name).collect::<Vec<_>>().join("\n")
     })
 }
 
