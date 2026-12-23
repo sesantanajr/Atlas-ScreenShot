@@ -1,11 +1,13 @@
-name: Feature Request
-description: Suggest an improvement, annotation tool, or ADMX policy
+name: Sugestão / Feature request / Sugerencia
+description: Uma ideia para o Atlas. An idea for Atlas. Una idea para Atlas.
 labels: ["enhancement"]
 body:
   - type: textarea
-    id: idea
+    id: need
     attributes:
-      label: Feature description
-      description: Explain what you would like to add and how it helps your workflow or Intune management.
+      label: O que você quer conseguir fazer? / What do you want to be able to do? / ¿Qué quieres poder hacer?
+      description: |
+        Conte a situação, não só a solução: em que momento isso faz falta e como você faz hoje.
+        Tell the situation, not only the solution: when you miss it and how you do it today.
     validations:
       required: true

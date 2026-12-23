@@ -14,6 +14,7 @@ A linha 1.x é C#/WPF sobre .NET 8 *self-contained*. Medições e fatos levantad
 | Tamanho do MSI baixado a cada atualização (1.2.7) | 62,2 MB |
 | Tamanho do ZIP portátil (1.2.7) | 139,2 MB |
 | Fim do suporte do .NET 8, que vai embutido no pacote | 10/11/2026 |
+| Arquivos instalados (1.2.6) | 478, 197 MB |
 | Processos .NET iniciados só para vigiar o app (tarefa AtlasGuardian a cada minuto) | 1.440 por dia |
 
 Um utilitário de captura fica residente o dia todo e precisa abrir a seleção no instante em que a tecla é
@@ -40,8 +41,8 @@ WIC, WinHTTP, CNG e Windows.Media.Ocr). Não há runtime para embutir nem para c
 
 **Ganhos**
 
-- Um executável sem dependências e atualização de poucos MB.
-- Memória parada na casa de poucos MB e captura sem pausa de coletor de lixo.
+- Um executável de 3,4 MB sem dependências. O MSI caiu de 62,2 MB para 2,3 MB e o ZIP portátil, de 139,2 MB para 1,7 MB.
+- Memória privada parada na bandeja: de 395 MB para 2,4 MB, no mesmo computador. Sem pausa de coletor de lixo.
 - Renderização por GPU com recuo automático para software (WARP) em RDP/VDI.
 - Segurança de memória garantida pelo compilador fora dos blocos `unsafe`, que ficam concentrados nas chamadas ao Windows.
 

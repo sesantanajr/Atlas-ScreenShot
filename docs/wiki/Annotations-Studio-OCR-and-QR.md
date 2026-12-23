@@ -2,93 +2,90 @@
   <strong>🇺🇸 English</strong> · <a href="Anotacoes-Editor-Studio-OCR-e-QR">🇧🇷 Português (Brasil)</a> · <a href="Anotaciones-Editor-Studio-OCR-y-QR">🇪🇸 Español</a>
 </p>
 
-> [Wiki Home](Home) › **Annotations, Studio, OCR and QR**
+> [Manual](Home) › **Mark up, edit and copy text**
 
-# Annotations, Studio, OCR and QR
+# Mark up, edit and copy text
 
-Mark up a capture, hide private data, give it a polished frame, copy text out of it and read QR codes. OCR and QR scanning work offline: no image leaves your PC.
+The same tools are in the capture and in the editor. Each one has a letter.
 
-## Annotation bar
+## Tools
 
-After you select an area, the annotation bar floats next to it (when your [post-capture workflow](Capture-Modes-and-HUD#what-happens-when-you-release-the-mouse) is *Annotate*, the default). Press the letter shown below to pick a tool. The same keys work in the Studio editor.
-
-![Annotation bar](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/capture-editor.png)
-
-| Key | Tool | Notes |
+| Key | Tool | Good for |
 | --- | --- | --- |
-| `V` | Select / Move | Click an item to move or resize it. `Delete` or `Backspace` removes it |
-| `A` | Arrow | |
-| `R` | Rectangle | |
-| `E` | Ellipse | |
-| `L` | Line | |
-| `P` | Freehand pen | |
-| `H` | Highlighter | Translucent marker |
-| `T` | Text | |
-| `S` | Step markers 1, 2, 3... | Auto-numbered badges. Set the start number in the toolbar (**Start #**). The reset button restarts the count |
-| `M` | Ruler | Drag between two edges to show the distance in pixels |
-| `D` | Dim (spotlight) | Dims everything outside the areas you draw |
-| `B` | Blur | Gaussian blur to hide tokens, passwords and personal data |
-| `X` | Pixelate | Blocky mosaic for the same purpose |
-| `O` | OCR | Copies the text found in the image |
-| `Q` | QR / barcode | Decodes the code and copies the result |
+| `V` | **Select** | Moving, resizing or editing what you already did |
+| `A` | **Arrow** | Pointing |
+| `R` | **Rectangle** | Highlighting a field |
+| `E` | **Ellipse** | Circling a detail |
+| `L` | **Line** | Connecting or separating |
+| `P` | **Pen** | Drawing by hand |
+| `H` | **Highlighter** | Stressing a passage |
+| `T` | **Text** | Explaining. `Shift+Enter` starts another line and `Enter` ends |
+| `S` | **Numbered steps** | Writing a how-to: each click places the next number |
+| `K` | **Redact** | Really removing passwords, names and documents |
+| `B` | **Blur** | Softening a background that distracts |
+| `X` | **Pixelate** | The same, in blocks |
+| `D` | **Spotlight** | Darkening everything except one part |
+| `M` | **Ruler** | Measuring in pixels |
 
-Colors and thickness: pick one of the swatches, and the thickness `S`, `M` or `L`. Defaults (color, thickness, blur strength, dim opacity, first step number) are in **Settings › Capture & Style**. Blur strength goes from 4 to 28 (default 14). Dim opacity goes from 20% to 85% (default 55%).
+> [!IMPORTANT]
+> To hide sensitive data, use **Redact**. Blur and pixelation can be reversed with common programs; the redaction bar replaces the pixels and leaves nothing underneath.
 
-| Action | Keys |
+### Change what you already did
+
+Press `V` and click the item. Drag to move it, use the handles to resize it, and pick another color or thickness in the bar. Double-click a text to edit it.
+
+| Key | What it does |
 | --- | --- |
-| Undo / redo | `Ctrl+Z` / `Ctrl+Y` |
-| Copy to clipboard | `Enter` (or `Ctrl+C`) |
-| Save | `Ctrl+S`. Formats: PNG, WebP, JPEG, BMP |
-| Select a new area | `Ctrl+R` |
-| Cancel | `Esc` |
+| `Ctrl+Z` and `Ctrl+Y` | Undo and redo |
+| `Ctrl+D` | Duplicate |
+| `Delete` | Delete |
+| Arrow keys | Move 1 pixel. With `Shift`, 10 |
+| `Page Up` and `Page Down` | Bring to front and send to back |
 
-The bar also has **Pin to screen**, **Open in editor** and two chips: **Studio Frame** (a presentation frame with a shadow) and **Watermark**.
+## Editor
 
-## Studio editor
+Use the editor when the picture needs more care. Open it with `Ctrl+E` during the capture, from **Recent › Edit** or from **Capture › Edit copied image**.
 
-The Studio editor is a full window for one image. Open it from the annotation bar, from the *Studio* workflow, from **Edit** on a recent capture, or with `Ctrl+V` on the Capture tab to edit an image you already copied (**Paste & Edit**).
+![Editor with a frame](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/en-US/editor.png)
 
-![Studio editor](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/studio-editor.png)
+- **Crop** (`C`): adjust the edges and press `Enter`.
+- **Frame:** puts the capture on one of six backgrounds. Set margin, corners and shadow, and add a window bar or the watermark.
+- **Zoom:** `Ctrl` with the mouse wheel. `Ctrl+0` fits the window and `Ctrl+1` shows 100%. Hold `Space` and drag to move around the picture.
+- **Save** and **Copy** are at the bottom of the panel, on the right. If something was neither copied nor saved, Atlas asks before it closes.
 
-| Option | Choices |
+To use the frame in every new capture, turn on **Preferences › Markup › Presentation frame**.
+
+## Copy text from the screen
+
+Press `Ctrl+Shift+O` and drag over the text. It goes straight to the clipboard, even if it is in a video, in a picture or in a program that does not let you copy.
+
+During a capture, `O` does the same with the selected area. In the editor the text shows up next to the picture, and you can copy only a part of it.
+
+The recognition is the one of Windows, in the language of your Windows, and works without the internet.
+
+## Read QR codes and barcodes
+
+Select the area with the code and press `Q`. The content is shown and copied. Atlas only opens an address if you click **Open address**. It reads QR Code, Data Matrix, Aztec, PDF417 and the most common barcodes.
+
+## Pin to the screen
+
+`Ctrl+P` turns the capture into a window that stays above the others. Handy to look at a value while you type somewhere else.
+
+| Action | How |
 | --- | --- |
-| Backdrop | None, Obsidian, Aurora, Oceanic, Emerald, Sunset, Slate. The default can be set in Settings or by policy |
-| Padding | 0, 24, 44 or 68 px |
-| Window header | Adds window-style dots at the top |
-| Watermark | Stamps text from a template. Tokens: `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`. Default template: `{user} · {machine} · {date} {time}`. A policy can force it |
-| Zoom | `Ctrl` + mouse wheel, or the `-`, `100%` and `+` buttons |
-| Stroke | `S`, `M`, `L` and the color swatches in the toolbar |
+| Move | Drag |
+| Transparency | Mouse wheel |
+| Size | `Ctrl` with the mouse wheel. `Ctrl+0` goes back to the original |
+| Copy the picture or save it | `Ctrl+C` or `Ctrl+S` |
+| Copy the text | `O` |
+| Close | `Esc` or double-click |
 
-Press `O` or `Q` in Studio to open the **inspector drawer** at the side. It shows the text or the code result without blocking your work. `Esc` closes it.
+## Color picker
 
-## OCR and QR
-
-| | OCR | QR and barcodes |
-| --- | --- | --- |
-| Engine | Windows built-in OCR (`Windows.Media.Ocr`) | ZXing.Net |
-| Where | `Ctrl+Shift+O` on the screen, the **Screen OCR** button on the Capture tab, `O` on a capture, in Studio or on a pinned image | `Q` on a capture or in Studio |
-| Result | The text is copied to the clipboard | The decoded content is copied to the clipboard |
-| Needs | A Windows OCR language pack ([check](Troubleshooting-and-FAQ#ocr-finds-no-text)) | Nothing |
-| Can be disabled by policy | `DisableOcr` | `DisableQrScanner` |
-
-To copy text from anything on screen, press `Ctrl+Shift+O` and drag over it. No annotation step is involved.
-
-## Pin to screen
-
-Pins a capture as a small always-on-top card, handy as a reference.
-
-| To... | Do this |
-| --- | --- |
-| Move it | Drag |
-| Change opacity (25% to 100%) | Mouse wheel |
-| Zoom (50% to 250%) | `Ctrl` + mouse wheel |
-| Copy the text on it | `O`, or the right-click menu |
-| Close it | `Esc`, or double-click |
-
-The right-click menu also copies or saves the image. *Save* is hidden when a policy blocks saving to disk. Pinning can be disabled with `DisablePinToScreen`.
+`Ctrl+Shift+P` opens a loupe. Click to copy the color as `#4F6BF6`; right-click to copy it as RGB.
 
 ---
 
 | Previous | Home | Next |
 | :--- | :---: | ---: |
-| [← Capture modes and HUD](Capture-Modes-and-HUD) | [Wiki Home](Home) | [Shortcuts and settings →](Shortcuts-Settings-and-Updates) |
+| [← Capture the screen](Capture-Modes-and-HUD) | [Manual](Home) | [Shortcuts and preferences →](Shortcuts-Settings-and-Updates) |

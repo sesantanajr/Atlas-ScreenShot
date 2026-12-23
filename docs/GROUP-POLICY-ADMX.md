@@ -1,97 +1,147 @@
-# ADMX / Group Policy Reference — Atlas ScreenShot
+# Policy reference (ADMX, Group Policy and Intune)
 
-All policies support both **Computer Configuration** (`HKLM\Software\Policies\AtlasScreenShot`) and **User Configuration** (`HKCU\Software\Policies\AtlasScreenShot`).
+49 policies, 67 registry values, template revision 2.0. The templates are in [`packaging/admx`](../packaging/admx), in the `-admx-policies.zip` package of each release and in `C:\Program Files\Atlas ScreenShot\Policies`, with texts in English, Portuguese and Spanish.
 
-## Precedence Order
-1. **HKLM Policy** (`HKLM\Software\Policies\AtlasScreenShot`) — highest priority (Device Intune / Computer GPO)
-2. **HKCU Policy** (`HKCU\Software\Policies\AtlasScreenShot`) — User Intune / User GPO. Used only for values the device policy does not set.
-3. **User Settings** (`%AppData%\AtlasScreenShot\settings.json`) — what the user changes in the app.
-4. **MSI Machine Defaults** (`HKLM\Software\AtlasScreenShot\Defaults`) — written by the MSI properties. They are only the starting point of a user who has no `settings.json` yet; after that the user's own settings win. To force a value, use a policy.
-5. **Built-in defaults.**
+- **Computer:** `HKLM\Software\Policies\AtlasScreenShot`
+- **User:** `HKCU\Software\Policies\AtlasScreenShot`
 
-The primary shortcut preset (`PrimaryPrintHotkeyPreset`) and the custom primary shortcut (`PrimaryPrintHotkey`) count as one setting: a device value for either one replaces both user values. Since 1.2.7, MSI properties given at install time are remembered under `Defaults` and kept on upgrades and silent updates.
+Every policy exists on both sides. A change applies at once, without restarting the program. How to import the templates: [INTUNE-DEPLOYMENT.md](INTUNE-DEPLOYMENT.md#policies).
 
-## Enforcement Modes (`PolicyEnforcementMode`)
-- **`0` (`Enforced`, default):** Policy values override user configuration at runtime and lock the corresponding controls in the UI with a *"Managed by your organization (Intune / GPO)"* indicator.
-- **`1` (`SeedDefaults`):** Policy values pre-populate initial settings on first launch, while allowing users to personalize settings later. Exception: configured shortcut policies and exit/Guardian protection policies (`ProtectionProfile`, `PreventUserExit`, `EnableWatchdogGuardian`, `ProtectProcessDacl`) are always enforced.
-- **`2` (`EnforcedLockedUi` — Concise Enterprise Kiosk):** Enforces all policies and hides the navigation bar, so users see only the Home page of the Capture Hub. The tray menu loses *Settings* and *Check for updates*. It applies only while at least one policy is active.
+## Which value wins
 
-> **Since v1.2.6:** the `UpdateChannel` policy was removed (stable releases only; template revision `1.26`, 49 policies). Remove it from Intune configuration profiles before replacing the imported ADMX, or replace the files in the GPO central store. Old values are ignored. See [ENTERPRISE-HARDENING.md](ENTERPRISE-HARDENING.md).
+| Order | Source | Where |
+| --- | --- | --- |
+| 1 | Computer policy | `HKLM\Software\Policies\AtlasScreenShot` |
+| 2 | User policy | `HKCU\Software\Policies\AtlasScreenShot`, only for what the computer does not define |
+| 3 | Choice of the person | `%APPDATA%\AtlasScreenShot\settings.json` |
+| 4 | Installer options | `HKLM\Software\AtlasScreenShot\Defaults`. Starting values for people without a `settings.json` |
+| 5 | Default of the program | |
 
-## Policy Catalog (`Software\Policies\AtlasScreenShot` — 49 Policies, 67 registry values, template revision `1.26`, Live-Reloaded Every 5s)
+`PrimaryPrintHotkeyPreset` and `PrimaryPrintHotkey` count as one setting: a computer value for either one replaces both user values.
 
-| Registry Value | Type | Valid Values | Purpose |
-|---|---|---|---|
-| `PolicyEnforcementMode` | `DWORD` | `0` (Enforced), `1` (SeedDefaults), `2` (EnforcedLockedUi) | Controls whether policies lock managed controls, seed defaults, or lock UI in concise kiosk mode |
-| `ProtectionProfile` | `DWORD` | `0` (Standard), `1` (ManagedTray), `2` (MaximumResilience) | 1-dropdown persistence profile. `1` = no exit for the user, autostart and an always-visible tray icon. `2` = `1` plus the detached `AtlasGuardian.exe` watchdog and the process DACL (higher profiles include the lower ones) |
-| `ReplacePrintScreen` | `DWORD` | `1` (Enabled), `0` (Disabled) | Replaces Windows PrintScreen via Hybrid `RegisterHotKey` + Dedicated `WH_KEYBOARD_LL` + `WM_SETTINGCHANGE` |
-| `ForcePrintScreenKey` | `DWORD` | `1` (Enabled), `0` (Disabled) | Forces `PrintScreen` and `Fn+Print` to always capture, even when a custom `PrimaryPrintHotkey` is also configured |
-| `InterceptWinShiftS` | `DWORD` | `1` (Enabled), `0` (Disabled) | Captures `Fn+Print` on modern Windows 11 laptops whose EC firmware emits `Win+Shift+S` |
-| `LockHotkeys` | `DWORD` | `1` (Locked), `0` (Editable) | Locks all shortcut fields in the Shortcuts tab from user modification |
-| `PrimaryPrintHotkeyPreset` | `SZ` | `PrintScreen`, `Fn+PrintScreen`, `Ctrl+Shift+S`, `Ctrl+Shift+P`, `F12`, `F10`, `Alt+PrintScreen`, `Ctrl+PrintScreen`, `Shift+PrintScreen`, `Custom` | Verified primary capture hotkey dropdown preset (`Fn+PrintScreen` auto-enables `ReplacePrintScreen`, `AllowPrintScreenFallbacks` & `InterceptWinShiftS`) |
-| `PrimaryPrintHotkey` | `SZ` | e.g. `PrintScreen`, `Fn+Print`, `Ctrl+Shift+S`, `F12` | Optional custom primary capture shortcut override (accepts `PrintScreen`, `Print Screen`, `Print`, `PrtScn`, `SysRq`, `Fn+Print`) |
-| `AllowPrintScreenFallbacks` | `DWORD` | `1` (Enabled, default), `0` (Disabled) | Enables laptop `Fn+Print` (`WM_KEYUP` / `VK_PRINT`), `Win+PrintScreen` and `Shift+PrintScreen` resilience |
-| `PostCaptureWorkflow` | `SZ` | `Annotate`, `QuickCopy`, `QuickSaveAndCopy`, `OpenStudio` | Default action immediately after dragging a selection |
-| `RegionHotkey` | `SZ` | e.g. `Ctrl+Shift+S` | Rectangular area capture shortcut |
-| `CircularHotkey` | `SZ` | e.g. `Ctrl+Shift+C` | Circular area capture shortcut |
-| `FreeformHotkey` | `SZ` | e.g. `Ctrl+Shift+L` | Freeform lasso capture shortcut |
-| `RepeatLastRegionHotkey` | `SZ` | e.g. `Ctrl+Shift+R` | Repeat last captured region coordinates shortcut |
-| `WindowHotkey` | `SZ` | e.g. `Alt+PrintScreen` | Window capture shortcut |
-| `MonitorHotkey` | `SZ` | e.g. `Ctrl+Alt+PrintScreen` | Single monitor capture shortcut |
-| `FullScreenHotkey` | `SZ` | e.g. `Ctrl+PrintScreen` | All screens capture shortcut |
-| `DelayedCaptureHotkey` | `SZ` | e.g. `Ctrl+Shift+D` | Delayed timer capture shortcut |
-| `QuickOcrHotkey` | `SZ` | e.g. `Ctrl+Shift+O` | Direct screen-to-clipboard offline OCR capture shortcut |
-| `ColorPickerHotkey` | `SZ` | e.g. `Ctrl+Shift+P` | Global shortcut for circular color picker loupe |
-| `OpenAppHotkey` | `SZ` | e.g. `Ctrl+Shift+A` | Global shortcut to open the Minimalist Command Hub |
-| `DefaultCaptureMode` | `SZ` | `Region`, `Circular`, `Window`, `Monitor`, `FullScreen`, `Freeform` | Default mode on primary shortcut |
-| `DefaultDelaySeconds` | `DWORD` | `0` – `30` | Countdown delay before screen freeze |
-| `AppThemeMode` | `SZ` | `System`, `Dark`, `Light` | Application theme mode |
-| `ThemeAccentPreset` | `SZ` | `#3B82F6`, `#06B6D4`, `#D99B26`, `#10B981`, `#8B5CF6`, `#EF4444`, `#F43F5E`, `#6366F1`, `#F97316`, `#64748B` | Corporate accent color preset |
-| `ThemeAccentColor` | `SZ` | `#RRGGBB` | Custom corporate HEX accent color override |
-| `DefaultStudioBackdrop` | `SZ` | `None`, `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset`, `Slate` | Default presentation gradient backdrop in Atlas Studio |
-| `AppLanguage` | `SZ` | `Auto`, `pt-BR`, `es-ES`, `en-US` | UI language |
-| `StartWithWindows` | `DWORD` | `1` (Enabled), `0` (Disabled) | Auto-start minimized in system tray |
-| `AutoCopyToClipboard` | `DWORD` | `1` (Enabled), `0` (Disabled) | Auto-copy finished captures to clipboard |
-| `AutoSaveCaptures` | `DWORD` | `1` (Enabled), `0` (Disabled) | Auto-save every capture to disk |
-| `DefaultSaveFolder` | `SZ` | Path with env vars (`%USERPROFILE%`, `%OneDriveCommercial%`) | Default capture storage folder |
-| `DefaultFileNamePattern` | `SZ` | Tokens: `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`, `{seq}` | Corporate standard filename pattern |
-| `DefaultImageFormat` | `SZ` | `PNG`, `WEBP`, `JPEG`, `BMP` | Default saved image format |
-| `JpegQuality` | `DWORD` | `50` – `100` | Encoder compression quality for `WEBP` and `JPEG` (default `94`) |
-| `DefaultStepStartNumber` | `DWORD` | `1` – `999` | Default starting number for `1, 2, 3...` markers |
-| `DefaultStrokeColor` | `SZ` | `#RRGGBB` (e.g. `#F43F5E`, `#3B82F6`) | Corporate default annotation stroke color (`Pol_DefaultAnnotationStyle`) |
-| `DefaultStrokeThickness` | `DWORD` | `1` – `12` | Corporate default annotation stroke thickness in px (`Pol_DefaultAnnotationStyle`) |
-| `BeautyFrameByDefault` | `DWORD` | `1` (Enabled), `0` (Disabled) | Enables Studio presentation frame by default (`Pol_DefaultAnnotationStyle`) |
-| `BlurStrength` | `DWORD` | `4` – `28` | Minimum/default SkiaSharp Gaussian Blur & Mosaic redaction strength (`Pol_PrivacyRedactionDefaults`) |
-| `DimOpacityPercent` | `DWORD` | `20` – `85` | Default Spotlight Dim focus opacity percentage (`Pol_PrivacyRedactionDefaults`) |
-| `DisableOcr` | `DWORD` | `1` (Disabled), `0` (Allowed) | Hide and disable offline OCR features |
-| `DisableQrScanner` | `DWORD` | `1` (Disabled), `0` (Allowed) | Hide and disable offline QR & barcode URL decoder (`Pol_DisableQrScanner`) |
-| `DisablePinToScreen` | `DWORD` | `1` (Disabled), `0` (Allowed) | Hide and disable Pin-to-Screen floating windows |
-| `DisableSaveToDisk` | `DWORD` | `1` (Clipboard-Only DLP), `0` (Allowed) | DLP compliance: blocks local file saves & file drag-and-drop while allowing clipboard copy |
-| `EnforceWatermark` | `DWORD` | `1` (Enabled), `0` (Disabled) | Automatically stamp compliance watermark on captures |
-| `WatermarkTemplate` | `SZ` | Tokens: `{company}`, `{user}`, `{machine}`, `{date}`, `{time}` | Format string for corporate watermark |
-| `MaxHistoryItems` | `DWORD` | `0` – `100` | Maximum recent captures listed in the Hub (default `24`) |
-| `EnableAutoUpdate` | `DWORD` | `1` (Enabled), `0` (Disabled) | Enable or disable GitHub automatic update checks. Disabled also forces `AutoUpdateMode` to `Disabled` |
-| `AutoUpdateMode` | `SZ` | `AutoInstall`, `NotifyOnly`, `ManualOnly`, `Disabled` | `AutoInstall` installs in the background (MSI installs: through the SYSTEM updater task, no UAC), `NotifyOnly` only notifies, `ManualOnly` never checks by itself, `Disabled` is for PCs updated by Intune |
-| `UpdateCheckIntervalHours` | `DWORD` | `1` – `720` | Hours between automatic GitHub release checks |
-| `CustomUpdateUrl` | `SZ` | `owner/repo` or `https://...` | Optional custom GitHub repo or internal HTTPS mirror URL |
-| `PreventUserExit` | `DWORD` | `1` (Enabled), `0` (Disabled) | Unified anti-termination lock: replaces Tray Exit with "Protected by corporate policy", sends window close to the tray, blocks unprivileged `--quit` / `--uninstall`, enforces `StartWithWindows` and `AlwaysShowTrayIcon`, and also activates `EnableWatchdogGuardian` and `ProtectProcessDacl` unless `ProtectionProfile` is `1`. A separate `EnableWatchdogGuardian` or `ProtectProcessDacl` policy always wins |
-| `AlwaysShowTrayIcon` | `DWORD` | `1` (Enabled), `0` (Disabled) | Prevents tray icon from disappearing into Windows 11/10 Hidden Icons (`IsPromoted=1` + Explorer `TaskbarCreated` self-healing) |
-| `EnableWatchdogGuardian` | `DWORD` | `1` (Enabled), `0` (Disabled) | Runs tamper-resistant companion watchdog (`--watchdog`) that restarts the app in under a second if it is killed in Task Manager (at most 8 restarts in 5 minutes, then a growing pause) |
-| `ProtectProcessDacl` | `DWORD` | `1` (Enabled), `0` (Disabled) | Hardens process DACL to omit `PROCESS_TERMINATE` for standard users while preserving `SYSTEM` and `Administrators` |
-| `TrayClickAction` | `SZ` | `StartCapture`, `OpenHub`, `QuickOcr`, `RepeatLastRegion` | Single-click behavior on the system tray icon |
-| `ShowMagnifierLoupe` | `DWORD` | `1` (Shown), `0` (Hidden) | Shows/hides circular optical magnifier loupe (`#HEX`) during PrintScreen capture |
-| `ShowCrosshairGuides` | `DWORD` | `1` (Shown), `0` (Hidden) | Shows/hides alignment crosshair lines during PrintScreen capture |
-| `PlayCaptureSound` | `DWORD` | `1` (Enabled), `0` (Muted) | Plays subtle audio confirmation when capture finishes |
-| `CompanyName` | `SZ` | e.g. `Contoso Enterprise` | Displays corporate brand badge in header/tray and populates `{company}` token |
-| `CustomAppSubtitle` | `SZ` | e.g. `Corporate IT Standard` | Custom subtitle under the app title |
-| `CustomLogoPath` | `SZ` | e.g. `%ProgramData%\Company\logo.png` | Optional corporate logo (PNG, ICO or JPG) in the header and tray. Local path only: UNC paths, `http:` and `file:` are ignored; the file must exist and be under 5 MB. Deploy it to a read-only local folder |
-| `CustomSupportLabel` | `SZ` | e.g. `IT Support` | Label for the 1-click helpdesk button in header and tray |
-| `CustomSupportUrl` | `SZ` | `https://...`, `http://...`, or `mailto:...` | Validated helpdesk URL opened when clicking Support |
-| `HideUpdateSettings` | `DWORD` | `1` (Hidden), `0` (Visible) | Replaces GitHub update controls with an IT-managed notice |
-| `HideAboutSection` | `DWORD` | `1` (Hidden), `0` (Visible) | Hides the About tab for minimal kiosk/enterprise UX |
+## What a policy means
 
-## Updates and the SYSTEM updater (1.2.7)
+`PolicyEnforcementMode` (`DWORD`), at the top of the tree:
 
-On MSI installs the app starts the on-demand scheduled task `\AtlasScreenShot\AtlasScreenShot-Updater` (SYSTEM, `AtlasScreenShot.exe --update --silent`) when a new stable release is found and no window of the app is open. The task reads its settings **only from HKLM** (policies and MSI defaults), never from the HKCU of the user who started it. Configure the update policies (`EnableAutoUpdate`, `AutoUpdateMode`, `UpdateCheckIntervalHours`, `CustomUpdateUrl`) as **Computer** policies. A value set only under HKCU does not reach the SYSTEM task.
+| Value | Meaning |
+| --- | --- |
+| `0` (default) | Policies win over the person, and their controls are locked |
+| `1` | Policies are only starting values. The shortcut policies, `ProtectionProfile`, `PreventUserExit`, `EnableWatchdogGuardian` and `ProtectProcessDacl` are still enforced |
+| `2` | As `0`, and people only see the capture page (kiosk). Applies while at least one other policy is defined |
 
-The last result is in `HKLM\Software\AtlasScreenShot\Updater` (`State`, `Version`, `Message`, `LogPath`, `LastRunUtc`) and its logs are in `C:\Windows\System32\config\systemprofile\AppData\Local\AtlasScreenShot\Logs`. See the [wiki](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Updates-and-Silent-Install).
+In the tables below, a `DWORD` without values is `1` (enabled) or `0` (disabled).
+
+## Capture and shortcuts
+
+| Registry value | Type | Values | Effect |
+| --- | --- | --- | --- |
+| `ReplacePrintScreen` | `DWORD` | | Captures with Print Screen, instead of the Windows Snipping Tool |
+| `ForcePrintScreenKey` | `DWORD` | | Print Screen always captures, even when the main shortcut is another combination |
+| `AllowPrintScreenFallbacks` | `DWORD` | | Understands `Fn+Print` and keyboards that only report the key when it is released. Default `1` |
+| `InterceptWinShiftS` | `DWORD` | | Also captures with `Win+Shift+S`, for laptops where `Fn+Print` sends it |
+| `LockHotkeys` | `DWORD` | | Nobody can change the shortcuts |
+| `PrimaryPrintHotkeyPreset` | `SZ` | `PrintScreen`, `Fn+PrintScreen`, `Ctrl+Shift+S`, `Ctrl+Shift+P`, `F12`, `F10`, `Alt+PrintScreen`, `Ctrl+PrintScreen`, `Shift+PrintScreen`, `Custom` | Main shortcut. `Fn+PrintScreen` also turns on the three laptop options above that are not defined |
+| `PrimaryPrintHotkey` | `SZ` | For example `Ctrl+Alt+K` | Main shortcut when the preset is `Custom` or not defined |
+| `RegionHotkey` | `SZ` | Default `Ctrl+Shift+S` | Capture an area |
+| `CircularHotkey` | `SZ` | Default `Ctrl+Shift+C` | Capture a circle |
+| `FreeformHotkey` | `SZ` | Default `Ctrl+Shift+L` | Capture a freeform area |
+| `RepeatLastRegionHotkey` | `SZ` | Default `Ctrl+Shift+R` | Repeat the last area |
+| `WindowHotkey` | `SZ` | Default `Alt+PrintScreen` | Capture a window |
+| `MonitorHotkey` | `SZ` | Default `Ctrl+Alt+PrintScreen` | Capture one screen |
+| `FullScreenHotkey` | `SZ` | Default `Ctrl+PrintScreen` | Capture all screens |
+| `DelayedCaptureHotkey` | `SZ` | Default `Ctrl+Shift+D` | Capture with a delay |
+| `QuickOcrHotkey` | `SZ` | Default `Ctrl+Shift+O` | Copy text from the screen |
+| `ColorPickerHotkey` | `SZ` | Default `Ctrl+Shift+P` | Color picker |
+| `OpenAppHotkey` | `SZ` | Default `Ctrl+Shift+A` | Open the main window |
+| `DefaultCaptureMode` | `SZ` | `Region`, `Circular`, `Window`, `Monitor`, `FullScreen`, `Freeform` | Mode of the main shortcut |
+| `DefaultDelaySeconds` | `DWORD` | `0` to `30` | Delay before a capture |
+| `PostCaptureWorkflow` | `SZ` | `Annotate`, `QuickCopy`, `QuickSaveAndCopy`, `OpenStudio` | What happens after the selection: show the tools, copy, save and copy, open the editor |
+
+If a policy shortcut and a personal one are the same combination, the policy wins. Two policies with the same combination are a mistake in the configuration; the first one wins. The page **Shortcuts** marks the conflict.
+
+## Appearance and language
+
+| Registry value | Type | Values | Effect |
+| --- | --- | --- | --- |
+| `AppThemeMode` | `SZ` | `System`, `Dark`, `Light` | Theme |
+| `ThemeAccentPreset` | `SZ` | `#3B82F6`, `#06B6D4`, `#D99B26`, `#10B981`, `#8B5CF6`, `#EF4444`, `#F43F5E`, `#6366F1`, `#F97316`, `#64748B` | Accent color, from a list |
+| `ThemeAccentColor` | `SZ` | `#RRGGBB` | Any accent color. Wins over the list |
+| `AppLanguage` | `SZ` | `Auto`, `en-US`, `pt-BR`, `es-ES` | Language |
+| `DefaultStudioBackdrop` | `SZ` | `None`, `Obsidian`, `Aurora`, `Oceanic`, `Emerald`, `Sunset`, `Slate` | Background of the frame in the editor |
+| `ShowMagnifierLoupe` | `DWORD` | | Loupe during the selection |
+| `ShowCrosshairGuides` | `DWORD` | | Guide lines during the selection |
+| `PlayCaptureSound` | `DWORD` | | Sound when a capture is done |
+
+## Startup and files
+
+| Registry value | Type | Values | Effect |
+| --- | --- | --- | --- |
+| `StartWithWindows` | `DWORD` | | Starts with Windows, in the tray |
+| `AutoCopyToClipboard` | `DWORD` | | Every capture goes to the clipboard |
+| `AutoSaveCaptures` | `DWORD` | | Every capture is saved |
+| `DefaultSaveFolder` | `SZ` | Path, with variables such as `%OneDriveCommercial%` | Folder of the captures |
+| `DefaultFileNamePattern` | `SZ` | `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`, `{seq}` | Name of the files |
+| `DefaultImageFormat` | `SZ` | `PNG`, `WEBP`, `JPEG`, `BMP` | Format of the files. WebP is lossless |
+| `JpegQuality` | `DWORD` | `50` to `100` | Quality of JPEG files. Default `94` |
+
+## Markup and data protection
+
+| Registry value | Type | Values | Effect |
+| --- | --- | --- | --- |
+| `DisableSaveToDisk` | `DWORD` | | Clipboard only: no saving, no folder and no dragging to other programs |
+| `DisableOcr` | `DWORD` | | No copying of text from the screen |
+| `DisableQrScanner` | `DWORD` | | No reading of QR codes and barcodes |
+| `DisablePinToScreen` | `DWORD` | | No pinned pictures |
+| `EnforceWatermark` | `DWORD` | | Watermark on every capture |
+| `WatermarkTemplate` | `SZ` | `{company}`, `{user}`, `{machine}`, `{date}`, `{time}` | Text of the watermark. Default `{user} · {machine} · {date} {time}` |
+| `MaxHistoryItems` | `DWORD` | `0` to `100` | Recent captures kept in memory. Default `24` |
+| `DefaultStepStartNumber` | `DWORD` | `1` to `999` | First number of the numbered steps |
+| `DefaultStrokeColor` | `SZ` | `#RRGGBB` | Starting color of the tools |
+| `DefaultStrokeThickness` | `DWORD` | `1` to `12` | Starting thickness of the tools |
+| `BeautyFrameByDefault` | `DWORD` | | Uses the frame in every new capture in the editor |
+| `BlurStrength` | `DWORD` | `4` to `28` | Strength of blur and pixelation |
+| `DimOpacityPercent` | `DWORD` | `20` to `85` | Darkness around the spotlight |
+
+> Blur and pixelation are not a protection: they can be reversed. Tell people to use the redaction tool (`K`), which removes the pixels.
+
+## Updates
+
+| Registry value | Type | Values | Effect |
+| --- | --- | --- | --- |
+| `EnableAutoUpdate` | `DWORD` | | `0` turns every check off |
+| `AutoUpdateMode` | `SZ` | `AutoInstall`, `NotifyOnly`, `ManualOnly`, `Disabled` | Installs silently, only tells, only when asked, never. Default `AutoInstall` |
+| `UpdateCheckIntervalHours` | `DWORD` | `1` to `720` | Hours between checks. Default `24` |
+| `CustomUpdateUrl` | `SZ` | `owner/repository` or `https://…` | Another source: a fork on GitHub or [your own server](INTUNE-DEPLOYMENT.md#your-own-update-server) |
+
+Set them for the **computer**. In MSI installations a task of the system does the update, and it reads only `HKLM`: user policies cannot change what it installs or where it comes from.
+
+## Protection of the program
+
+| Registry value | Type | Values | Effect |
+| --- | --- | --- | --- |
+| `ProtectionProfile` | `DWORD` | `0`, `1`, `2` | `0`: none. `1`: no way to exit, starts with Windows, icon always visible. `2`: the same, plus the two items below |
+| `PreventUserExit` | `DWORD` | | No way to exit. Without profile `1`, it also turns on the next two |
+| `EnableWatchdogGuardian` | `DWORD` | | A second process reopens the program when it is ended |
+| `ProtectProcessDacl` | `DWORD` | | People without administrator rights cannot end the task |
+| `AlwaysShowTrayIcon` | `DWORD` | | Keeps the icon out of the hidden icons menu |
+
+A value for a single item wins over the profile. What this does and does not prevent: [ENTERPRISE-HARDENING.md](ENTERPRISE-HARDENING.md).
+
+## Your brand
+
+| Registry value | Type | Values | Effect |
+| --- | --- | --- | --- |
+| `CompanyName` | `SZ` | | Name at the top of the window and in the tray, and the `{company}` token |
+| `CustomAppSubtitle` | `SZ` | | Line below the name |
+| `CustomLogoPath` | `SZ` | Local path, with variables | Logo in PNG, JPEG or ICO, up to 5 MB. Network paths are ignored. Keep it in a folder that only administrators can change |
+| `CustomSupportLabel` | `SZ` | | Text of the support button |
+| `CustomSupportUrl` | `SZ` | `https:`, `http:` or `mailto:` | Address of the support button |
+| `TrayClickAction` | `SZ` | `StartCapture`, `OpenHub`, `QuickOcr`, `RepeatLastRegion` | Click on the tray icon: capture, open the window, copy text, repeat the last area |
+| `HideUpdateSettings` | `DWORD` | | Hides the update options |
+| `HideAboutSection` | `DWORD` | | Hides the About page |
+
+## Coming from the 1.x templates
+
+Nothing has to change. Revision 2.0 keeps every policy, value and category of revision 1.26; only the texts are clearer. In Intune, an imported ADMX with profiles in use cannot be replaced: keep the old one, or import the new one after removing the profiles.
+
+`UpdateChannel`, removed in 1.2.6, is still ignored.

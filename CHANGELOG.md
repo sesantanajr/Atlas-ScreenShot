@@ -2,6 +2,60 @@
 
 All notable changes to **Atlas ScreenShot** will be documented in this file.
 
+## [2.0.0] - 2026-12-22
+Atlas ScreenShot was rewritten from scratch as a native Windows program, in Rust. It is the same product for Windows, for Intune and for the versions already installed: 1.x updates itself to 2.0 and keeps settings, shortcuts and policies.
+
+| | 1.2.7 | 2.0.0 |
+| --- | --- | --- |
+| Installer (MSI) | 62.2 MB | 2.3 MB |
+| Portable ZIP | 139.2 MB | 1.7 MB |
+| Private memory while idle in the tray (1.2.6 on the same PC) | 395 MB | 2.4 MB |
+| Installed files | 478 (1.2.6) | 8 |
+| Embedded runtime | .NET 8, out of support since November 10, 2026 | none |
+
+### New interface
+- New design, light and dark, with one main window: Capture, Recent, Shortcuts, Preferences, Updates, Organization and About. Every option has a short explanation, and changes apply at once.
+- The selection highlights the window under the pointer: click to take the window, or drag to take an area.
+- One compact toolbar for markup, the same in the capture and in the editor.
+- After a capture, a small card in the corner lets you edit, pin, drag it into another program, or open the folder.
+- Screen reader support (UI Automation), full keyboard use, Windows contrast themes and reduced motion.
+
+### Added
+- **Redact** tool: a solid bar that really removes what is under it. Blur can be reversed; the app now says so.
+- Text annotations can be edited again after they are placed, have several lines and an optional background.
+- Move, resize, duplicate and reorder every annotation, with full undo and redo.
+- Crop in the editor. The presentation frame has adjustable margin, corners and shadow, and an optional window bar.
+- The Updates page shows the download, the result and, when something fails, the reason.
+- Updates can require a signature made with the project's own key, besides SHA-256 (see `docs/PUBLICACAO.md`).
+
+### Fixed
+- **Updates.** Up to 1.2.6, one unanswered permission prompt made the updater give up on that version forever. A failed MSI update could leave the computer without the app: the old version is now restored by Windows Installer. A clock that had been wrong could stop the update checks.
+- **Portable copies** check that the new version answers and opens; if not, the previous one comes back.
+- Turning off "Start with Windows" had no effect on MSI installs.
+- Uninstalling did not give the Print Screen key back to Windows.
+- A picture that could not be saved failed silently. The reason is now shown.
+- The freeform cutout was misplaced on screens with a scale other than 100%.
+- Moving or resizing the selection after drawing no longer moves the drawing away from what it marks, and no longer fills the undo history.
+- The number in `{seq}` continues after the app is restarted.
+- Hard-coded Portuguese texts in the installer steps and in the diagnostics.
+
+### Changed
+- `AtlasGuardian.exe` is gone: `AtlasScreenShot.exe` does its work. The scheduled task no longer starts a process every minute unless a policy asks for protection.
+- WebP pictures are now lossless. The quality option applies to JPEG only.
+- The log moved to `%LOCALAPPDATA%\AtlasScreenShot\Logs\atlas.log`.
+- The installer uses no PowerShell: its steps are done by the program itself.
+- ADMX template revision 2.0: same 49 policies and values, clearer texts. Importing it again is optional.
+
+### For administrators
+- Coming from 1.2.7, the update is silent. From 1.2.1 to 1.2.6, the old version asks for an administrator once: deploy the MSI with Intune to avoid it. Details for every version: `docs/MIGRACAO-1X-PARA-2X.md`.
+- Update application control and antivirus rules that name `AtlasGuardian.exe` or the hash of `AtlasScreenShot.exe`.
+- The Intune install script passes only the options you write. It used to overwrite the stored options with its own defaults in every upgrade.
+- `Uninstall-AtlasScreenShot.ps1` no longer deletes the whole `HKLM\Software\AtlasScreenShot` key.
+
+### Known limits
+- HDR screens are captured with standard colors and may look washed out.
+- Undoing a crop cannot be redone.
+
 ## [1.2.7] - 2026-12-14
 ### Added — Silent updates and installs
 - **Updates install silently.** The MSI now registers an on-demand scheduled task, `\AtlasScreenShot\AtlasScreenShot-Updater`, that runs `AtlasScreenShot.exe --update --silent` as SYSTEM. In the default mode (automatic install), the app starts this task once none of its windows is open: there is no UAC prompt, no installer window and no notification. The setup closes the app and `AtlasGuardian.exe` reopens it in the tray. **Update now** on the System page uses the same task, and asks for administrator approval only when the task is missing.

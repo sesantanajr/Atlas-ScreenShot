@@ -35,6 +35,8 @@ jobs:
         run: cargo test --workspace --locked
       - name: Licences of what is inside the program
         run: cargo xtask notices --check
+      - name: Links of the documentation
+        run: node tools/check_docs.mjs
       - name: Pictures of the interface
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

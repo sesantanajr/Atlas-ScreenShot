@@ -2,119 +2,97 @@
   <a href="Getting-Started-and-Installation">🇺🇸 English</a> · <a href="Instalacao-e-Primeiros-Passos">🇧🇷 Português (Brasil)</a> · <strong>🇪🇸 Español</strong>
 </p>
 
-> [Inicio de la wiki](Inicio-ES) › **Primeros pasos e instalación**
+> [Manual](Inicio-ES) › **Primeros pasos**
 
-# Primeros pasos e instalación
+# Primeros pasos
 
-Instala Atlas ScreenShot, haz tu primera captura y descubre dónde guarda sus archivos.
+Atlas funciona en Windows 10 (versión 1809 o posterior) y en Windows 11, de 64 bits. No hace falta instalar nada más.
 
-## Requisitos
+## Elige cómo usarlo
 
-| | |
-| --- | --- |
-| Windows | Windows 10 versión 1809 o posterior, o Windows 11. Solo de 64 bits (x64) |
-| Entorno de ejecución | No hay nada que instalar. .NET 8 viene incluido |
-| Internet | Opcional. Solo se usa para buscar actualizaciones en GitHub |
-| OCR | Usa el motor OCR de Windows. Debe haber instalado al menos un idioma OCR de Windows ([cómo comprobarlo](Solucion-de-Problemas-y-FAQ#el-ocr-no-encuentra-texto)) |
-| Permisos | Portable: basta un usuario estándar. MSI: administrador (aviso de UAC) |
-
-## Elige un tipo de instalación
-
-| | MSI (recomendado) | ZIP portable | Instalación por usuario |
+| Opción | Administrador | Actualizaciones | Indicada para |
 | --- | --- | --- | --- |
-| Dónde | `C:\Program Files\Atlas ScreenShot`, para todos los usuarios | La carpeta que elijas | `%LOCALAPPDATA%\Programs\Atlas ScreenShot`, solo para ti |
-| Permisos de administrador | Sí | No | No |
-| Archivo | `Atlas-ScreenShot-1.2.7-x64.msi` | `Atlas-ScreenShot-1.2.7-portable-x64.zip` | Se crea desde el ZIP portable con `--install` |
-| Actualizaciones | Silenciosas, sin aviso de UAC (desde 1.2.7) | En el mismo lugar, en silencio | En el mismo lugar, en silencio |
-| Plantillas ADMX | Se instalan en `Policies\` | [ZIP de ADMX](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-admx-policies.zip) aparte | ZIP de ADMX aparte |
-| Se quita con | Configuración › Aplicaciones, o `msiexec /x` | Borrando la carpeta | Configuración › Aplicaciones, o `--uninstall` |
+| [Instalador](#instalar) | Solo para instalar | Silenciosas | La mayoría de las personas y las empresas |
+| [Copia portátil](#copia-portátil) | No | Silenciosas | Quien no puede instalar programas |
 
-¿No sabes cuál elegir? Usa el MSI en tu propio equipo. Usa el ZIP portable cuando no puedas instalar software.
+## Instalar
 
-## Instalar con el MSI
+1. En la [página de la última versión](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest), descarga el archivo que termina en `-x64.msi`.
+2. Ábrelo y sigue el asistente (en portugués). Permite elegir si Atlas se abre con Windows y si crea un acceso directo en el escritorio.
+3. Windows pide el permiso de un administrador una sola vez.
 
-<p>
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-es.svg" alt="Descargar Atlas ScreenShot 1.2.7 MSI" width="290"></a>
-</p>
-
-1. Descarga `Atlas-ScreenShot-1.2.7-x64.msi` (unos 65 MB) desde la [página de versiones](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest).
-2. Haz doble clic y acepta el aviso de UAC.
-3. En el asistente, acepta la licencia y elige las funciones. **El asistente del MSI está en portugués**, sea cual sea el idioma de tu Windows. La aplicación no.
-
-   | Función (como aparece) | Significado | Predeterminado |
-   | --- | --- | --- |
-   | Atlas ScreenShot | La aplicación y las plantillas ADMX. Obligatoria | Activada |
-   | Iniciar automaticamente com o Windows | Inicia la aplicación oculta en la bandeja cuando inicias sesión | Activada |
-   | Atalho na Área de Trabalho | Acceso directo en el escritorio | Activada |
-
-4. Termina el asistente. Deja marcada la casilla **Abrir e executar o Atlas ScreenShot agora** para abrir la aplicación.
-
-Para instalar sin ningún asistente, consulta [Actualizaciones e instalación silenciosa](Actualizaciones-e-Instalacion-Silenciosa#instalación-silenciosa).
-
-> [!TIP]
-> **¿Actualizas, por ejemplo de `1.2.6` a `1.2.7`?** Ejecuta el MSI nuevo sobre el anterior, o usa `msiexec /i Atlas-ScreenShot-1.2.7-x64.msi /passive`. Tus ajustes se conservan. Si la versión anterior se actualiza sola a 1.2.7, ese último paso puede mostrar todavía el aviso de UAC y una ventana del instalador. Consulta [Actualizaciones e instalación silenciosa](Actualizaciones-e-Instalacion-Silenciosa#el-primer-salto-a-127).
-
-### Comprobar la descarga (opcional)
-
-Cada versión incluye un `SHA256SUMS.txt`. Compara el hash de tu archivo con la línea que le corresponde:
-
-```powershell
-Get-FileHash .\Atlas-ScreenShot-1.2.7-x64.msi -Algorithm SHA256
-```
-
-También puedes comprobar el origen de la compilación en GitHub con `gh attestation verify <archivo> -R sesantanajr/Atlas-ScreenShot`.
-
-## ZIP portable
-
-1. Descarga `Atlas-ScreenShot-1.2.7-portable-x64.zip` y extráelo donde quieras.
-2. Ejecuta `AtlasScreenShot.exe`. No hacen falta permisos de administrador. Deja `AtlasGuardian.exe` a su lado: solo lo usan los [perfiles de protección](Despliegue-Corporativo-Intune-y-ADMX#perfiles-de-protección).
-3. Opcional: instálalo solo para tu usuario.
-
-   ```powershell
-   AtlasScreenShot.exe --install            # ventana de instalación pequeña
-   AtlasScreenShot.exe --install --silent   # sin ventana
-   ```
-
-   Esto copia los dos programas a `%LOCALAPPDATA%\Programs\Atlas ScreenShot`, agrega un acceso directo en el menú Inicio y una entrada en Configuración › Aplicaciones, y activa el inicio con Windows, el reemplazo de PrintScreen y las actualizaciones automáticas (salvo que una directiva los bloquee). La ventana de instalación también ofrece un acceso directo en el escritorio. La forma silenciosa no muestra ventana ni agrega acceso directo en el escritorio. Para deshacerlo, consulta [Actualizaciones e instalación silenciosa](Actualizaciones-e-Instalacion-Silenciosa#instalación-y-desinstalación-por-usuario).
-
-## Primer inicio
-
-Atlas ScreenShot vive en la **bandeja del sistema**. Cerrar la ventana no lo cierra.
-
-| Acción en la bandeja | Resultado |
-| --- | --- |
-| Un clic en el icono | Inicia una captura. En Ajustes › Identidad, Bandeja y HUD puedes cambiarlo para abrir el panel principal, usar OCR o repetir la última área |
-| Doble clic | Abre la ventana principal (el panel principal) |
-| Clic derecho | Menú: todos los modos de captura, repetir la última área, captura con retraso (2, 3, 5 o 10 s), OCR de pantalla, cuentagotas de color, abrir, configuración, buscar actualizaciones, salir |
-| `PrintScreen` | Congela la pantalla e inicia el [HUD de captura](Modos-de-Captura-y-HUD) |
-
-La ventana principal tiene cinco pestañas: **Capturar**, **Ajustes**, **Atajos**, **Sistema** y **Acerca de**.
-
-De forma predeterminada, el icono de la bandeja se mantiene fuera del menú de iconos ocultos de Windows. Puedes desactivarlo en Ajustes › Identidad, Bandeja y HUD.
+Al terminar, Atlas queda junto al reloj, listo para usar, en el idioma de tu Windows.
 
 > [!NOTE]
-> Para quedarse con la tecla `PrintScreen`, Atlas desactiva el ajuste de Windows que abre con esa tecla la herramienta de Recortes. Restaura tu valor anterior cuando desactivas "Reemplazar PrintScreen de Windows".
+> Si Windows muestra "Windows protegió su PC", el instalador aún no tiene una firma digital reconocida. [Comprueba la descarga](#comprobar-la-descarga) y, si es correcta, elige **Más información › Ejecutar de todas formas**.
 
-## Dónde guarda Atlas sus archivos
+### Comprobar la descarga
+
+Compara el resultado de este comando con la línea del archivo en `SHA256SUMS.txt`, en la página de la versión:
+
+```powershell
+Get-FileHash .\Atlas-ScreenShot-2.0.0-x64.msi
+```
+
+## Copia portátil
+
+1. Descarga el archivo que termina en `-portable-x64.zip`.
+2. Extrae el contenido en una carpeta tuya, por ejemplo en Documentos.
+3. Abre `AtlasScreenShot.exe`.
+
+Para tener un acceso en el menú Inicio y la entrada en Configuración › Aplicaciones, sin pedir administrador, usa **Organización › Instalar en este equipo**.
+
+## ¿Ya usas Atlas 1.x?
+
+Se actualiza a la versión 2 solo y conserva preferencias y atajos. Según la versión, Windows puede pedir el permiso de un administrador una última vez. Consulta [qué esperar de cada versión](Actualizaciones-e-Instalacion-Silenciosa#de-la-versión-1x-a-la-2).
+
+## Primera captura
+
+Pulsa `Impr Pant`. La pantalla se oscurece y la ventana bajo el puntero queda resaltada:
+
+- **haz clic** para capturar la ventana resaltada;
+- **arrastra** para capturar un área.
+
+Las herramientas de anotación aparecen junto a la selección. `Entrar` copia la imagen, y basta con pegarla donde quieras.
+
+![Captura con anotaciones](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/es-ES/capture.png)
+
+> [!TIP]
+> Si `Impr Pant` abre la Herramienta Recortes de Windows o no hace nada, consulta [Impr Pant no abre Atlas](Solucion-de-Problemas-y-FAQ#impr-pant-no-abre-atlas).
+
+## Conoce la ventana principal
+
+Haz clic con el botón derecho en el icono junto al reloj y elige **Abrir esta ventana**, o pulsa `Ctrl+Mayús+A`.
+
+![Ventana principal](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/es-ES/home-dark.png)
+
+| Página | Para qué |
+| --- | --- |
+| **Capturar** | Empezar una captura en cualquier modo y decidir qué ocurre después |
+| **Recientes** | Editar, copiar, guardar, fijar o arrastrar las capturas de esta sesión |
+| **Atajos** | Cambiar las teclas y probar el teclado |
+| **Preferencias** | Archivos, anotaciones, apariencia e inicio con Windows |
+| **Actualizaciones** | Versión instalada y cómo actualizar |
+| **Organización** | Directivas de la empresa y diagnóstico |
+
+Cerrar la ventana no cierra Atlas: los atajos siguen funcionando. Para cerrarlo, usa **Salir de Atlas** en el menú del icono.
+
+## Dónde están los archivos
 
 | Qué | Dónde |
 | --- | --- |
-| Tus ajustes | `%APPDATA%\AtlasScreenShot\settings.json`. Define la variable de entorno `ATLAS_SCREENSHOT_DATA` para usar otra carpeta |
-| Registro de errores | `%APPDATA%\AtlasScreenShot\error.log` |
-| Capturas guardadas | `%USERPROFILE%\Pictures\Atlas ScreenShot` de forma predeterminada, cuando el guardado está activado |
-| Registro del Guardian | `%LOCALAPPDATA%\AtlasScreenShot\Logs\resilience.log` |
-| Descargas de actualizaciones (portable y por usuario) | `%LOCALAPPDATA%\AtlasScreenShot\Updates` |
-| Valores predeterminados del equipo (MSI) | `HKLM\Software\AtlasScreenShot\Defaults` |
-| Directivas | `HKLM` o `HKCU`, en `Software\Policies\AtlasScreenShot` |
+| Imágenes guardadas | `Imágenes\Atlas ScreenShot`, o la carpeta que elijas |
+| Preferencias | `%APPDATA%\AtlasScreenShot\settings.json` |
+| Registro de errores | `%LOCALAPPDATA%\AtlasScreenShot\Logs\atlas.log` |
+
+Las **capturas recientes solo están en la memoria** y desaparecen al cerrar Atlas, a menos que las guardes.
 
 ## Desinstalar
 
-- **MSI:** Configuración › Aplicaciones › Atlas ScreenShot › Desinstalar, o `msiexec /x`. Tu `settings.json` se queda en el disco.
-- **Portable:** elige **Salir** en el menú de la bandeja y borra la carpeta.
-- **Instalación por usuario:** Configuración › Aplicaciones, o `AtlasScreenShot.exe --uninstall`.
+En **Configuración › Aplicaciones › Aplicaciones instaladas**, busca Atlas ScreenShot y elige **Desinstalar**. La tecla `Impr Pant` vuelve a Windows. Tus imágenes y preferencias se conservan; para borrar también las preferencias, elimina la carpeta `%APPDATA%\AtlasScreenShot`.
 
 ---
 
 | Anterior | Inicio | Siguiente |
 | :--- | :---: | ---: |
-| — | [Inicio de la wiki](Inicio-ES) | [Modos de captura y HUD →](Modos-de-Captura-y-HUD) |
+| [← Inicio](Inicio-ES) | [Manual](Inicio-ES) | [Capturar la pantalla →](Modos-de-Captura-y-HUD) |

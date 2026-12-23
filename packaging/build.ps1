@@ -41,9 +41,8 @@ try {
         $Version = ($packages | Where-Object name -eq "atlas-screenshot").version
     }
     if (-not $Program) {
-        Invoke-Tool cargo @("build", "--release", "--locked", "--package", "atlas-screenshot", "--bin", "AtlasScreenShot")
-        $target = (cargo metadata --no-deps --format-version 1 --locked | ConvertFrom-Json).target_directory
-        $Program = Join-Path $target "release\AtlasScreenShot.exe"
+        & "$PSScriptRoot\compile.ps1" -Out "program"
+        $Program = "program\AtlasScreenShot.exe"
     }
     $Program = (Resolve-Path $Program).Path
     New-Item -ItemType Directory -Path $Out -Force | Out-Null

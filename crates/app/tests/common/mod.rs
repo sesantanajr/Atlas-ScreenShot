@@ -36,6 +36,15 @@ fn c(v: u32) -> Color {
     Color::rgb(v)
 }
 
+/// The invented desktop speaks the language of the interface.
+fn l<'a>(pt: &'a str, es: &'a str, en: &'a str) -> &'a str {
+    match atlas_app::strings::language() {
+        Language::Es => es,
+        Language::En => en,
+        _ => pt,
+    }
+}
+
 fn say(p: &mut Painter<'_>, s: &str, size: f32, weight: u16, x: f32, y: f32, color: u32) {
     p.text(s, &TextStyle { max_lines: 1, ..TextStyle::new(size, weight) }, rect(x, y, 600.0, size * 1.6), c(color));
 }
@@ -52,10 +61,18 @@ fn window(p: &mut Painter<'_>, r: Rect, title: &str, bar: u32, ink: u32, body: u
 }
 
 fn sales(p: &mut Painter<'_>, r: Rect) {
-    window(p, r, "Painel de vendas — Contoso", 0xE9EDF5, 0x3A4256, 0xF7F9FC);
+    let title = l("Painel de vendas — Contoso", "Panel de ventas — Contoso", "Sales dashboard — Contoso");
+    window(p, r, title, 0xE9EDF5, 0x3A4256, 0xF7F9FC);
     let side = rect(r.x, r.y + 38.0, 170.0, r.h - 38.0);
     p.clip_round(r, 10.0, |p| p.fill_rect(side, c(0x18213A)));
-    for (i, s) in ["Visão geral", "Pedidos", "Clientes", "Produtos", "Relatórios"].iter().enumerate() {
+    let menu = [
+        l("Visão geral", "Resumen", "Overview"),
+        l("Pedidos", "Pedidos", "Orders"),
+        l("Clientes", "Clientes", "Customers"),
+        l("Produtos", "Productos", "Products"),
+        l("Relatórios", "Informes", "Reports"),
+    ];
+    for (i, s) in menu.iter().enumerate() {
         let y = side.y + 22.0 + i as f32 * 38.0;
         if i == 0 {
             p.fill_round(rect(side.x + 10.0, y - 7.0, 150.0, 32.0), 8.0, c(0x2B3860));
@@ -63,14 +80,25 @@ fn sales(p: &mut Painter<'_>, r: Rect) {
         say(p, s, 13.0, if i == 0 { 600 } else { 400 }, side.x + 24.0, y, if i == 0 { 0xFFFFFF } else { 0xA9B4D0 });
     }
     let x = side.right() + 26.0;
-    say(p, "Resultados de dezembro", 21.0, 650, x, r.y + 58.0, 0x1B2233);
-    say(p, "Atualizado há 5 minutos", 12.5, 400, x, r.y + 90.0, 0x7A849A);
+    let head = l("Resultados de dezembro", "Resultados de diciembre", "December results");
+    say(p, head, 21.0, 650, x, r.y + 58.0, 0x1B2233);
+    let line = l("Atualizado há 5 minutos", "Actualizado hace 5 minutos", "Updated 5 minutes ago");
+    say(p, line, 12.5, 400, x, r.y + 90.0, 0x7A849A);
     let w = (r.right() - x - 26.0 - 32.0) / 3.0;
-    for (i, (name, value, up)) in
-        [("Receita", "R$ 482.350", "+12,4%"), ("Pedidos", "1.284", "+8,1%"), ("Ticket médio", "R$ 375,66", "+3,9%")]
-            .iter()
-            .enumerate()
-    {
+    let cards = [
+        (
+            l("Receita", "Ingresos", "Revenue"),
+            l("R$ 482.350", "482.350 €", "$482,350"),
+            l("+12,4%", "+12,4 %", "+12.4%"),
+        ),
+        (l("Pedidos", "Pedidos", "Orders"), l("1.284", "1.284", "1,284"), l("+8,1%", "+8,1 %", "+8.1%")),
+        (
+            l("Ticket médio", "Ticket medio", "Average order"),
+            l("R$ 375,66", "375,66 €", "$375.66"),
+            l("+3,9%", "+3,9 %", "+3.9%"),
+        ),
+    ];
+    for (i, (name, value, up)) in cards.iter().enumerate() {
         let q = rect(x + i as f32 * (w + 16.0), r.y + 122.0, w, 92.0);
         p.fill_round(q, 10.0, c(0xFFFFFF));
         p.stroke_round(q, 10.0, 1.0, c(0xE3E8F1));
@@ -81,7 +109,15 @@ fn sales(p: &mut Painter<'_>, r: Rect) {
     let chart = rect(x, r.y + 232.0, r.right() - x - 26.0, r.bottom() - r.y - 232.0 - 24.0);
     p.fill_round(chart, 10.0, c(0xFFFFFF));
     p.stroke_round(chart, 10.0, 1.0, c(0xE3E8F1));
-    say(p, "Vendas por semana", 14.0, 600, chart.x + 18.0, chart.y + 16.0, 0x1B2233);
+    say(
+        p,
+        l("Vendas por semana", "Ventas por semana", "Sales per week"),
+        14.0,
+        600,
+        chart.x + 18.0,
+        chart.y + 16.0,
+        0x1B2233,
+    );
     let base = chart.bottom() - 34.0;
     let n = 12;
     let step = (chart.w - 40.0) / n as f32;
@@ -95,12 +131,44 @@ fn sales(p: &mut Painter<'_>, r: Rect) {
 }
 
 fn chat(p: &mut Painter<'_>, r: Rect) {
-    window(p, r, "Equipe de Suporte", 0x20232E, 0xD9DDEA, 0x171A23);
+    window(p, r, l("Equipe de Suporte", "Equipo de Soporte", "Support team"), 0x20232E, 0xD9DDEA, 0x171A23);
     let lines = [
-        ("Marina", "O cliente mandou o print do erro, alguém consegue ver?", 0xE879A6),
-        ("Rafael", "Vi sim. É o certificado vencido do proxy.", 0x5EB1F7),
-        ("Marina", "Perfeito! Vou anotar na tela e responder.", 0xE879A6),
-        ("Rafael", "Manda o recorte com o código também :)", 0x5EB1F7),
+        (
+            "Marina",
+            l(
+                "O cliente mandou o print do erro, alguém consegue ver?",
+                "El cliente envió la captura del error, ¿alguien puede verla?",
+                "The customer sent a screenshot of the error, can anybody look?",
+            ),
+            0xE879A6,
+        ),
+        (
+            "Rafael",
+            l(
+                "Vi sim. É o certificado vencido do proxy.",
+                "Sí. Es el certificado vencido del proxy.",
+                "Yes. It is the expired certificate of the proxy.",
+            ),
+            0x5EB1F7,
+        ),
+        (
+            "Marina",
+            l(
+                "Perfeito! Vou anotar na tela e responder.",
+                "¡Perfecto! Lo marco en la captura y respondo.",
+                "Great! I will mark it up and answer.",
+            ),
+            0xE879A6,
+        ),
+        (
+            "Rafael",
+            l(
+                "Manda o recorte com o código também :)",
+                "Manda también el recorte con el código :)",
+                "Send the one with the code too :)",
+            ),
+            0x5EB1F7,
+        ),
     ];
     for (i, (who, what, tone)) in lines.iter().enumerate() {
         let y = r.y + 58.0 + i as f32 * 82.0;
@@ -118,7 +186,15 @@ fn chat(p: &mut Painter<'_>, r: Rect) {
     }
     let q = rect(r.x + 18.0, r.bottom() - 54.0, r.w - 36.0, 38.0);
     p.fill_round(q, 9.0, c(0x232735));
-    say(p, "Escreva uma mensagem", 12.5, 400, q.x + 14.0, q.y + 10.0, 0x7D859C);
+    say(
+        p,
+        l("Escreva uma mensagem", "Escriba un mensaje", "Write a message"),
+        12.5,
+        400,
+        q.x + 14.0,
+        q.y + 10.0,
+        0x7D859C,
+    );
 }
 
 /// Desktop with two windows, on one monitor or on two with different scales.

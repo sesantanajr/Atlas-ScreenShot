@@ -1,34 +1,56 @@
-# Enterprise policy and update notes
+# Protection: what it does and what it does not
 
-## What changed in 1.2.7
+For administrators who want Atlas always available on managed computers, and for whoever reviews its security. The values are in the [policy reference](GROUP-POLICY-ADMX.md#protection-of-the-program).
 
-- **Silent updates for MSI installs.** The MSI registers the on-demand scheduled task `\AtlasScreenShot\AtlasScreenShot-Updater`, which runs `AtlasScreenShot.exe --update --silent` as SYSTEM. When the app finds a new stable release and nothing is open (no capture, editor or main window) it starts that task: no UAC prompt, no installer window, no notification. Setup closes the app, installs with `msiexec /qn`, and the app returns in the tray within about a minute. The task is removed when the product is uninstalled, not during an upgrade.
-- **Who may start the task, and what it trusts.** Any signed-in user may start it, but it installs only the latest stable release from the configured source after checking SHA-256 against `SHA256SUMS.txt`. It reads its settings only from HKLM (policies and MSI defaults), never from the user who started it. `EnableAutoUpdate`, `AutoUpdateMode`, `UpdateCheckIntervalHours` and `CustomUpdateUrl` still apply, so set them as device policies.
-- **Result and logs.** The last result is written to `HKLM\Software\AtlasScreenShot\Updater` and shown on the app's System tab. A SYSTEM or elevated update logs in that account's own profile (`C:\Windows\System32\config\systemprofile\AppData\Local\AtlasScreenShot\Logs` for SYSTEM), not in ProgramData.
-- **MSI options are remembered.** Properties given at install time (`AUTOSTART`, `COMPANYNAME`, `PREVENTEXIT`, `DEFAULTLANG`, `THEME` and the others) are stored under `HKLM\Software\AtlasScreenShot\Defaults`. An upgrade or reinstall that does not pass them keeps them, and a value on the command line still wins. Before 1.2.7 an update reset them to the defaults.
-- **Portable copies** still update themselves in place, silently.
-- **The first jump to 1.2.7** is done by the old version, so from 1.2.6 or older the old updater may still show UAC and the installer progress window once. Every update after 1.2.7 is silent.
+## Keeping the program running
 
-## What changed in 1.2.6
+| | Profile 0 | Profile 1 | Profile 2 |
+| --- | --- | --- | --- |
+| Exit in the tray menu | Yes | No | No |
+| `--quit` and `--uninstall` without administrator rights | Yes | Refused | Refused |
+| Starts with Windows, whatever the person chose | No | Yes | Yes |
+| Reopened when it is ended | No | No | Yes, by a companion process |
+| Can be ended in Task Manager without administrator rights | Yes | Yes | No |
+| Scheduled task checks every minute | No | Yes | Yes |
 
+- **Companion.** The same `AtlasScreenShot.exe`, started with `--watchdog`. It only waits; it does not read the screen or the keyboard. If the program keeps failing, it opens it at most 8 times in 5 minutes and then makes longer and longer pauses, up to 5 minutes.
+- **Process permissions.** People without administrator rights lose the right to end or suspend the process. The system and the administrators keep full access, so management tools still work.
+- **Allowed ways to close.** Shutting down, signing out, installing, updating and uninstalling are never blocked.
+- **Several people on one computer.** Each session has its own program and its own companion, and they do not interfere with each other.
 
-- **Stable releases only.** There is no update channel any more: the app installs only the stable GitHub release marked *latest* (no drafts, no pre-releases, no tags with a pre-release suffix such as `-beta` or `-rc`). Saved `Preview`/`Beta` values and the old `UpdateChannel` policy are read as `Stable`. The `UpdateChannel` policy was removed from the ADMX (49 policies, template revision `1.26`): in Intune, remove it from configuration profiles before replacing the imported ADMX; with GPO, replace the ADMX/ADML files in the central store.
-- **HKLM wins, primary shortcut included.** Device (HKLM) policies take precedence over user (HKCU) policies. The primary shortcut preset and the custom primary shortcut count as one setting, so a user policy cannot replace the device's PrintScreen shortcut.
-- **Always enforced.** Shortcut policies and exit/Guardian protection policies (`ProtectionProfile`, `PreventUserExit`, `EnableWatchdogGuardian`, `ProtectProcessDacl`) stay enforced in `SeedDefaults` mode; the other policies keep seed semantics. `AtlasGuardian.exe` follows the same rule.
-- **Conflicting shortcuts.** When two actions use the same key combination, a shortcut managed by policy wins over a local one and the conflict is shown in the shortcut engine status (`Conflicts: n`). Two managed shortcuts sharing a combination are a configuration error: the first one wins.
-- **Shortcut engine status.** `RegisterHotKey` and low-level keyboard hook availability are reported, not proven end to end with a physical keyboard. Reserved Windows shortcuts, the secure desktop, firmware-only Fn keys and conflicting software cannot be guaranteed. A shortcut registered with Windows fires once per key press, not again while the keys are held.
-- **Exit protection.** `PreventUserExit` controls ordinary exit in the application. Guardian recovery is separate, and administrative maintenance (install, update, uninstall), Windows shutdown and logoff remain available. This is not tamper-proof security.
-- **Corporate branding.** Company name, subtitle, local logo, support label and support URL (Settings → Identity, Tray & HUD). Managed fields are locked and never overwrite the user's own values. Deploy the logo to a read-only local folder first, e.g. `%ProgramData%\Company\Atlas\logo.png`; UNC paths are rejected and the file must be up to 5 MB. `CustomAppSubtitle` and `CustomLogoPath` can also be seeded from `HKLM\Software\AtlasScreenShot\Defaults`.
-- **Shared PCs.** The app and `AtlasGuardian.exe` only consider the copy running in their own Windows session (fast user switching, Remote Desktop).
+**This is not a security boundary.** It stops somebody who closes the program by habit, not somebody who wants to defeat it: an administrator can always end it, and a person can always photograph the screen. Print Screen is also not reserved: another capture program can be used unless you block it.
 
-## Acceptance checklist before release
+## Data that leaves the computer
 
-CI covers the first item and the upgrade from the latest published release; the others need a pilot device.
+- Captures, recognized text and codes are never sent anywhere.
+- Atlas goes online only to look for updates: `github.com`, `api.github.com` (when the first does not answer) and the download servers of GitHub, or only your server with `CustomUpdateUrl`. The request carries the version of Atlas and nothing about the person or the computer.
+- Recent captures are kept in memory. While an update replaces the program they go through a file that only that person can read, deleted as soon as the new version opens.
+- The log has no file names, window titles, captured text or keys.
 
-- Build and run tests on Windows; validate all three ADML resources and import to a pilot Intune tenant.
-- Standard user on Windows 10/11: test each physical shortcut, a conflicting shortcut, policy removal, restart, lock/unlock, RDP and multiple sessions.
-- Test ordinary closing, tray exit, allowed administrative uninstall/update, shutdown and logoff; verify Guardian recovery independently.
-- Test the upgrade with legacy Preview settings, confirm only the stable release is offered, and that pre-release/draft metadata is rejected. Verify corporate mirror behavior and SHA-256 validation.
-- Deploy a valid and an invalid corporate logo; test all three locales, theme, policy lock and removal; verify user preferences remain unchanged.
-- Silent update (1.2.7): on a PC with the previous MSI, start a release with a user signed in and the app open, then closed. Check that no UAC prompt or installer window appears, that the app returns in the tray, and read `HKLM\Software\AtlasScreenShot\Updater`. Check that options chosen at install time survive the update.
-- Validate SYSTEM detection vs. interactive functional health; no production deployment or release until the pilot passes.
+## How an update is trusted
+
+1. The version is read from the redirect of `/releases/latest`. Drafts, pre-releases and tags with a suffix are ignored.
+2. `SHA256SUMS.txt` and the package come over HTTPS, with the certificate checked by Windows.
+3. When the program has public keys inside ([how to create them](PUBLICACAO.md), in Portuguese), the list of sums needs a valid ECDSA P-256 signature. Without it, nothing is installed.
+4. The package needs the right SHA-256 when it is downloaded and again, with the file locked, right before Windows Installer opens it.
+5. Only a version greater than the installed one is accepted.
+
+In MSI installations this is done by the task `\AtlasScreenShot\AtlasScreenShot-Updater`, as the system. People without administrator rights can start it, but not change what it does: it takes no parameters, reads its settings only from `HKLM` and works in a folder that only the system and administrators can write to.
+
+The program runs with the rights of the person, never as an administrator.
+
+## Shortcuts that Windows does not hand over
+
+No program without administrator rights receives keys while the active window runs as an administrator, on the lock screen, or on the permission screen (UAC). Some laptops handle `Fn` keys in the firmware, and Windows never sees them. Test each model with **Shortcuts › Test your key**.
+
+## Before you deploy it widely
+
+The [automatic tests](../.github/workflows/build.yml) of each release install it, upgrade it from published 1.x versions, make an installation fail on purpose and uninstall it. They do not replace a pilot on your computers:
+
+- [ ] Each shortcut works on each laptop model, as a person without administrator rights
+- [ ] With profile 1 or 2: the program comes back after it is ended, and shutting down and signing out are normal
+- [ ] The update from your current version arrives, and the installer options are still there
+- [ ] The antivirus and the application control accept the new `AtlasScreenShot.exe`
+- [ ] The logo, the support button and the three languages look right
+- [ ] Removing a policy gives the choice back to the person
+- [ ] Remote Desktop, two people signed in, two monitors with different scales

@@ -2,114 +2,86 @@
   <strong>🇺🇸 English</strong> · <a href="Atalhos-Configuracoes-e-Atualizacoes">🇧🇷 Português (Brasil)</a> · <a href="Atajos-Configuracion-y-Actualizaciones">🇪🇸 Español</a>
 </p>
 
-> [Wiki Home](Home) › **Shortcuts and settings**
+> [Manual](Home) › **Shortcuts and preferences**
 
-# Shortcuts and settings
+# Shortcuts and preferences
 
-Change the global shortcuts, the default behavior and the look of Atlas ScreenShot. Changes take effect at once. There is no restart.
+Open the Atlas window with `Ctrl+Shift+A`. Every change applies at once; there is no save button.
 
 ## Shortcuts
 
-Open the **Shortcuts** tab. There are 12 global shortcuts.
-
-![Shortcuts tab](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/settings-hotkeys.png)
-
 | Action | Default |
 | --- | --- |
-| Primary capture (uses your default capture mode) | `PrintScreen`. Laptops: also `Fn+Print` and `Shift+Print` |
-| Direct OCR (copy text from the screen) | `Ctrl+Shift+O` |
-| Rectangular area | `Ctrl+Shift+S` |
-| Circular area | `Ctrl+Shift+C` |
-| Freeform lasso | `Ctrl+Shift+L` |
-| Repeat last area | `Ctrl+Shift+R` |
-| Window | `Alt+PrintScreen` |
-| One monitor | `Ctrl+Alt+PrintScreen` |
-| All monitors | `Ctrl+PrintScreen` |
-| Delayed capture | `Ctrl+Shift+D` |
+| Main shortcut: capture in the default mode | `Print Screen` |
+| Capture an area | `Ctrl+Shift+S` |
+| Capture a window | `Alt+Print Screen` |
+| Capture one screen | `Ctrl+Alt+Print Screen` |
+| Capture all screens | `Ctrl+Print Screen` |
+| Capture a freeform area | `Ctrl+Shift+L` |
+| Capture a circle | `Ctrl+Shift+C` |
+| Repeat the last area | `Ctrl+Shift+R` |
+| Capture with a delay | `Ctrl+Shift+D` |
+| Copy text from the screen | `Ctrl+Shift+O` |
 | Color picker | `Ctrl+Shift+P` |
-| Open Atlas ScreenShot | `Ctrl+Shift+A` |
+| Open this window | `Ctrl+Shift+A` |
 
-**To change one:** click its box and press the new combination. Press `Backspace` to clear it. A warning appears if two actions use the same combination.
+**To change one**, click the field and press the new combination. `Backspace` leaves the action without a shortcut. Atlas tells you when a combination is repeated or belongs to another program.
 
-**Quick profiles** (buttons above the list):
+![Shortcuts page](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/en-US/shortcuts.png)
 
-| Profile | What it does |
+### Print Screen key
+
+| Option | When to turn it on |
 | --- | --- |
-| Desktop (PrintScreen) | Puts every shortcut back to its default. For a full keyboard |
-| Laptop (Fn+Print Hybrid) | Keeps `PrintScreen` as the primary shortcut and turns on the four switches below, including the `Win+Shift+S` interception. Use it when `Fn+Print` opens the Windows snipping tool or does nothing |
-| Laptop (Ctrl+Shift+S / F12) | Turns on the same four switches, makes `Ctrl+Shift+S` the primary shortcut, `F12` the rectangular area, and `Ctrl+Shift+W`, `Ctrl+Shift+M`, `Ctrl+Shift+F` window, monitor and all monitors. For keyboards without a usable `PrintScreen` key |
+| **Capture with the Print Screen key** | To use Atlas instead of the Windows Snipping Tool. When you turn it off or uninstall Atlas, the key goes back to Windows |
+| **Laptop compatibility** | The keyboard needs `Fn+Print`, or only reports the key when it is released |
+| **Print Screen always captures** | The main shortcut is another combination, but you want `Print Screen` to work too |
+| **Also capture with Win + Shift + S** | The `Fn+Print` of your laptop sends that combination |
 
-**Switches:**
+In **Test your key**, click **Test** and press the key: Atlas shows what Windows received. **Keyboard profile** applies a ready-made set for a full keyboard, a laptop with `Fn+Print` or a laptop without `Print`.
 
-| Switch | What it does |
+## Preferences
+
+### Capture
+
+What the main shortcut does, what happens after the capture, the countdown of the delayed shortcut, the loupe, the guide lines, the sound and the thumbnail in the corner of the screen.
+
+### Files
+
+| Option | Default | Notes |
+| --- | --- | --- |
+| **Copy automatically** | On | Every capture goes to the clipboard |
+| **Save automatically** | Off | Keeps a copy of every capture in the folder |
+| **Folder** | `Pictures\Atlas ScreenShot` | Accepts variables, such as `%OneDrive%\Captures` |
+| **File name** | `Atlas_{date}_{time}_{seq}` | Also accepts `{user}`, `{machine}` and `{company}` |
+| **Format** | PNG | PNG opens anywhere. WebP is also lossless and smaller. JPEG is the smallest, with some loss |
+| **Quality** | 94 | JPEG only |
+
+### Markup
+
+Starting color and thickness, first step number, blur strength, spotlight dimming, frame and watermark. The text of the watermark accepts `{user}`, `{machine}`, `{date}`, `{time}` and `{company}`.
+
+### Appearance
+
+Language, light or dark theme, accent color and your identity: name, line below it, logo and help button. Atlas also follows the contrast themes and the animation setting of Windows.
+
+### System
+
+| Option | Default |
 | --- | --- |
-| Replace default Windows PrintScreen key | Atlas takes the key from Windows (default: on) |
-| Force PrintScreen always active | `PrintScreen` and `Fn+Print` capture even when you set another primary shortcut |
-| Extended laptop compatibility | Also accepts `Fn+Print`, `Shift+Print` and key-up events (default: on) |
-| Modern laptop (intercept Win+Shift+S) | Some laptops send `Win+Shift+S` for `Fn+Print`. Atlas captures that instead (default: off) |
+| **Start with Windows** | On |
+| **Start in the tray only** | On |
+| **Keep running when this window closes** | On |
+| **Icon always visible** | On |
+| **Click on the tray icon** | Take a capture |
 
-The **Test Key / Fn+Print** button shows exactly which keys Windows receives, which helps when a laptop key does nothing. **Restore defaults** resets the shortcuts only.
+**Restore everything** puts every option back to its default. Saved pictures are not touched.
 
-Atlas registers shortcuts with Windows (`RegisterHotKey`) and also watches the keyboard with a low-level hook. It cannot override shortcuts that Windows reserves, the secure desktop (UAC prompts, sign-in screen) or keys that only the laptop firmware handles. See [Troubleshooting](Troubleshooting-and-FAQ#fnprint-opens-the-snipping-tool-or-does-nothing).
-
-In a capture, the annotation keys and the HUD keys are listed in [Capture modes and HUD](Capture-Modes-and-HUD#precision-tips) and [Annotations, Studio, OCR and QR](Annotations-Studio-OCR-and-QR#annotation-bar).
-
-## Settings
-
-The **Settings** tab has two sub-tabs.
-
-![Settings tab](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/settings-capture.png)
-
-### Capture & Style
-
-| Setting | Default |
-| --- | --- |
-| Default capture mode for the primary shortcut | Region |
-| Delay before capture | 0 s (range 0 to 30 s) |
-| Include the mouse pointer | Off |
-| After capture: Annotate, Copy, Save or Studio | Annotate |
-| Copy every capture to the clipboard | On |
-| Save every capture to the save folder | Off |
-| Save folder | `%USERPROFILE%\Pictures\Atlas ScreenShot`. Environment variables such as `%OneDriveCommercial%` work |
-| File name pattern | `Atlas_{date}_{time}_{seq}`. Tokens: `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`, `{seq}` |
-| Image format | PNG. Others: WebP, JPEG, BMP |
-| WebP and JPEG quality | 94 (range 50 to 100) |
-| Annotation defaults | Color, thickness, first step number, dim opacity, blur strength, Studio backdrop, presentation frame |
-| Watermark | Off. Template and tokens are described in [Studio editor](Annotations-Studio-OCR-and-QR#studio-editor) |
-| Language | Automatic (follows Windows). Also English, Português, Español. The **PT / ES / EN** buttons in the top bar switch it at any time |
-| Theme | Follow Windows. Also Dark or Light. The sun button in the top bar toggles it |
-| Accent color | `#4F6BF6`. Nine presets or any `#RRGGBB` |
-| Start with Windows | On |
-| Start minimized in the tray | On |
-| Keep running in the tray when the window is closed | On |
-| Notifications when copying or saving | On |
-
-### Identity, Tray & HUD
-
-| Setting | Default |
-| --- | --- |
-| Brand name, subtitle and logo (PNG, ICO or JPG) | Empty |
-| Quick-link button (label and URL: `https:`, `http:` or `mailto:`) | Empty |
-| Single click on the tray icon | Start capture. Others: open the Hub, direct OCR, repeat last area |
-| Keep the tray icon always visible | On |
-| Show the magnifier loupe, show the alignment guides | On |
-| Play a sound after capture | Off |
-
-Settings locked by your organization show a "Managed by your organization" banner and cannot be edited. See [Enterprise](Enterprise-Intune-and-ADMX-Policies).
-
-## System tab
-
-| Card | What it has |
-| --- | --- |
-| GitHub Automatic Updates | Current version, on/off switch, update mode, check interval and **Check for updates now**. See [Updates and silent install](Updates-and-Silent-Install) |
-| Security & Persistence | Resilience profile and switches. See [Protection profiles](Enterprise-Intune-and-ADMX-Policies#protection-profiles) |
-| Setup & Diagnostics | **Setup Wizard** (the small setup window) and **Copy Diagnostics** (the same JSON as `--status`) |
-| Administrative Policies | The policies active on this PC, their source and value |
-
-![System tab](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/updates-intune.png)
+> [!NOTE]
+> An option with a padlock was set by your company. **Organization** shows which ones.
 
 ---
 
 | Previous | Home | Next |
 | :--- | :---: | ---: |
-| [← Annotations, Studio, OCR and QR](Annotations-Studio-OCR-and-QR) | [Wiki Home](Home) | [Updates and silent install →](Updates-and-Silent-Install) |
+| [← Mark up, edit and copy text](Annotations-Studio-OCR-and-QR) | [Manual](Home) | [Updates and silent install →](Updates-and-Silent-Install) |

@@ -3,52 +3,46 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/wiki-hero-es.svg" alt="Wiki de Atlas ScreenShot, versión 1.2.7" width="100%">
+  <img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/cover-es-ES.png" alt="Atlas ScreenShot: captura, marca y comparte" width="100%">
 </p>
+
+# Manual de Atlas ScreenShot
+
+Atlas captura la pantalla, anota la imagen, copia textos y lee códigos QR. Es gratuito, de código abierto y todo sucede en tu equipo. Este manual corresponde a la versión 2. La página **Actualizaciones** muestra cuál tienes.
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-x64.msi"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-es.svg" alt="Descargar Atlas ScreenShot 1.2.7 MSI" width="320"></a>
-  &nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-admx-policies.zip"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-admx-es.svg" alt="Descargar directivas ADMX/ADML 1.2.7 (49 directivas)" width="312"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest"><img src="https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/assets/download-msi-es.svg" alt="Descargar para Windows 10 y 11" width="280"></a>
 </p>
 
-# Wiki de Atlas ScreenShot
+## Empieza en un minuto
 
-Atlas ScreenShot es una herramienta gratuita y de código abierto para Windows 10 y 11. Captura la pantalla, anota la imagen, lee texto (OCR) y escanea códigos QR. Todo se ejecuta en tu equipo. Esta wiki cubre la versión **1.2.7**.
+1. Instala Atlas o abre la [copia portátil](Instalacion-y-Primeros-Pasos#copia-portátil).
+2. Pulsa `Impr Pant`.
+3. Haz clic en una ventana o arrastra un área.
+4. Anota, si quieres. `Entrar` copia y `Ctrl+Mayús+S` guarda.
+
+Para copiar un texto de la pantalla, pulsa `Ctrl+Mayús+O` y arrastra sobre él.
 
 ## Encuentra lo que necesitas
 
-| Quiero... | Lee |
+| Quiero | Lee |
 | --- | --- |
-| Instalar la aplicación | [Primeros pasos e instalación](Instalacion-y-Primeros-Pasos) |
-| Hacer una captura de pantalla | [Modos de captura y HUD](Modos-de-Captura-y-HUD) |
-| Dibujar flechas, ocultar datos secretos, copiar texto de una imagen | [Anotaciones, Studio, OCR y QR](Anotaciones-Editor-Studio-OCR-y-QR) |
-| Cambiar atajos, tema o carpeta de guardado | [Atajos y configuración](Atajos-Configuracion-y-Actualizaciones) |
-| Instalar sin asistente o entender las actualizaciones | [Actualizaciones e instalación silenciosa](Actualizaciones-e-Instalacion-Silenciosa) |
-| Desplegarla con Intune o directivas de grupo | [Empresas: Intune y ADMX](Despliegue-Corporativo-Intune-y-ADMX) |
+| Instalarlo, o usarlo sin instalar | [Primeros pasos](Instalacion-y-Primeros-Pasos) |
+| Capturar un área, una ventana, una pantalla o una forma libre | [Capturar la pantalla](Modos-de-Captura-y-HUD) |
+| Dibujar, ocultar datos, copiar texto, leer códigos QR, usar marcos | [Anotar, editar y copiar texto](Anotaciones-Editor-Studio-OCR-y-QR) |
+| Cambiar atajos, tema, carpeta o formato | [Atajos y preferencias](Atajos-Configuracion-y-Actualizaciones) |
+| Entender las actualizaciones, o instalar por línea de comandos | [Actualizaciones e instalación silenciosa](Actualizaciones-e-Instalacion-Silenciosa) |
+| Implantarlo y controlarlo en una empresa | [Corporativo: Intune y ADMX](Despliegue-Corporativo-Intune-y-ADMX) |
 | Resolver un problema | [Problemas y preguntas frecuentes](Solucion-de-Problemas-y-FAQ) |
 
-## Inicio rápido
-
-1. Instala el [MSI](https://github.com/sesantanajr/Atlas-ScreenShot/releases/download/v1.2.7/Atlas-ScreenShot-1.2.7-x64.msi) o ejecuta el ZIP portable.
-2. Pulsa **`PrintScreen`** y arrastra sobre el área que quieras.
-3. Anota si lo deseas y pulsa **`Enter`** para copiar o **`Ctrl+S`** para guardar.
-
-Para copiar texto de la pantalla, pulsa **`Ctrl+Shift+O`** y arrastra sobre él.
-
-## De un vistazo
+## En resumen
 
 | | |
 | --- | --- |
-| Versión | 1.2.7 |
-| Funciona en | Windows 10 (1809 o posterior) y Windows 11, x64 |
-| Requisitos | Ninguno más. .NET 8 viene incluido |
-| Idiomas | English, Português (Brasil), Español. La aplicación sigue a Windows o a tu elección |
-| Uso de red | Solo para buscar actualizaciones en GitHub. Sin telemetría ni subidas |
-| Licencia | MIT |
+| Funciona en | Windows 10 (versión 1809 o posterior) y Windows 11, de 64 bits |
+| Necesita | Nada además del propio programa |
+| Idiomas | Español, inglés y portugués |
+| Internet | Solo para buscar actualizaciones. Sin cuenta, sin telemetría, sin envío de imágenes |
+| Licencia | [MIT](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/LICENSE) |
 
-## Enlaces
-
-- [Última versión](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest) · [Registro de cambios](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/CHANGELOG.md) · [Código fuente](https://github.com/sesantanajr/Atlas-ScreenShot)
-- [Referencia de directivas ADMX](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/docs/GROUP-POLICY-ADMX.md) · [Guía de despliegue con Intune](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/docs/INTUNE-DEPLOYMENT.md) · [Notas de refuerzo empresarial](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/docs/ENTERPRISE-HARDENING.md)
-- [Informar de un problema](https://github.com/sesantanajr/Atlas-ScreenShot/issues) · [Política de seguridad](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/SECURITY.md)
+[Qué cambió en cada versión](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/CHANGELOG.md) · [Código fuente](https://github.com/sesantanajr/Atlas-ScreenShot) · [Informar de un problema](https://github.com/sesantanajr/Atlas-ScreenShot/issues)

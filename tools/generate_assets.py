@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pure-Pillow generator for Atlas ScreenShot cover art (1774x887 & 1280x640) and Windows icon (app.ico & app-256.png)."""
+"""Pure-Pillow generator for Atlas ScreenShot cover art (1774x887 and 1280x640). The icon of the program is drawn by `cargo xtask icon`."""
 from __future__ import annotations
 
 import argparse
@@ -259,97 +259,10 @@ def generate_cover(raw_path: Path) -> None:
     print(f"Generated social: {social_out} ({social_out.stat().st_size} bytes)")
 
 
-def generate_app_icon() -> None:
-    """Create crisp sapphire-navy squircle icon with cyan crop brackets, golden lens reticle, and step badge."""
-    size = 512
-    bg = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    px = bg.load()
-    for y in range(size):
-        v = y / size
-        for x in range(size):
-            u = x / size
-            r = 10 + 18 * u + 16 * v
-            g = 22 + 38 * u + 44 * v
-            b = 58 + 98 * u + 112 * v
-            glow = math.exp(-(((u - 0.25) / 0.42) ** 2 + ((v - 0.20) / 0.42) ** 2))
-            r += 24 * glow
-            g += 110 * glow
-            b += 140 * glow
-            gg = math.exp(-(((u - 0.78) / 0.35) ** 2 + ((v - 0.78) / 0.35) ** 2))
-            r += 72 * gg
-            g += 46 * gg
-            b += 10 * gg
-            px[x, y] = (min(255, int(r)), min(255, int(g)), min(255, int(b)), 255)
-
-    mask = Image.new("L", (size, size), 0)
-    pad = 24
-    ImageDraw.Draw(mask).rounded_rectangle([pad, pad, size - pad, size - pad], radius=112, fill=255)
-    bg.putalpha(mask)
-
-    rim = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    ImageDraw.Draw(rim).rounded_rectangle([pad + 3, pad + 3, size - pad - 3, size - pad - 3],
-                                          radius=110, outline=(125, 211, 252, 95), width=5)
-    bg = Image.alpha_composite(bg, rim)
-
-    fg = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(fg)
-    d.rounded_rectangle([122, 132, 382, 360], radius=24, fill=(11, 21, 46, 160),
-                        outline=(56, 210, 245, 165), width=4)
-
-    bw, bl = 16, 58
-    c_cyan = (125, 226, 255, 255)
-    x0, y0, x1, y1 = 98, 106, 408, 390
-    d.line([(x0, y0 + bl), (x0, y0), (x0 + bl, y0)], fill=c_cyan, width=bw)
-    d.line([(x1 - bl, y0), (x1, y0), (x1, y0 + bl)], fill=c_cyan, width=bw)
-    d.line([(x0, y1 - bl), (x0, y1), (x0 + bl, y1)], fill=c_cyan, width=bw)
-    d.line([(x1 - bl, y1), (x1, y1), (x1, y1 - bl)], fill=c_cyan, width=bw)
-    for px_c, py_c in [(x0, y0 + bl), (x0 + bl, y0), (x1 - bl, y0), (x1, y0 + bl),
-                       (x0, y1 - bl), (x0 + bl, y1), (x1 - bl, y1), (x1, y1 - bl),
-                       (x0, y0), (x1, y0), (x0, y1), (x1, y1)]:
-        d.ellipse([px_c - bw // 2, py_c - bw // 2, px_c + bw // 2, py_c + bw // 2], fill=c_cyan)
-
-    cx, cy = 252, 246
-    r_out, r_in = 76, 42
-    d.ellipse([cx - r_out, cy - r_out, cx + r_out, cy + r_out], outline=(245, 200, 108, 255), width=11)
-    d.ellipse([cx - r_in, cy - r_in, cx + r_in, cy + r_in], fill=(56, 189, 248, 55),
-              outline=(255, 234, 174, 240), width=6)
-    for dx, dy in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
-        d.line([(cx + dx * (r_out - 13), cy + dy * (r_out - 13)),
-                (cx + dx * (r_out + 18), cy + dy * (r_out + 18))],
-               fill=(255, 232, 168, 255), width=8)
-    d.ellipse([cx - 11, cy - 11, cx + 11, cy + 11], fill=(255, 245, 212, 255))
-
-    # Golden numbered step badge "1"
-    bx, by, br = 372, 138, 34
-    d.ellipse([bx - br - 4, by - br - 4, bx + br + 4, by + br + 4], fill=(10, 18, 38, 225))
-    d.ellipse([bx - br, by - br, bx + br, by + br], fill=(232, 174, 58, 255), outline=(255, 244, 210, 255), width=5)
-    d.line([(bx, by - 16), (bx, by + 16)], fill=(18, 24, 38, 255), width=9)
-    d.line([(bx - 10, by - 8), (bx, by - 16)], fill=(18, 24, 38, 255), width=7)
-    d.line([(bx - 11, by + 16), (bx + 11, by + 16)], fill=(18, 24, 38, 255), width=7)
-
-    out = Image.alpha_composite(bg, fg.filter(ImageFilter.GaussianBlur(7)))
-    out = Image.alpha_composite(out, fg)
-
-    png256 = out.resize((256, 256), Image.LANCZOS)
-    assets_dir = REPO / "src" / "AtlasScreenShot" / "Assets"
-    docs_assets = REPO / "docs" / "assets"
-    assets_dir.mkdir(parents=True, exist_ok=True)
-    docs_assets.mkdir(parents=True, exist_ok=True)
-    png256.save(assets_dir / "app-256.png", "PNG", optimize=True)
-    png256.save(docs_assets / "app-256.png", "PNG", optimize=True)
-
-    ico_path = assets_dir / "app.ico"
-    out.save(ico_path, format="ICO", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-    print(f"Generated icon: {ico_path} ({ico_path.stat().st_size} bytes)")
-
-
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--icon", action="store_true")
     ap.add_argument("--cover", type=Path)
     args = ap.parse_args()
-    if args.icon:
-        generate_app_icon()
     if args.cover:
         generate_cover(args.cover)
     return 0

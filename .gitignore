@@ -15,3 +15,7 @@ docs/assets/capa-base-raw.*
 
 # Rust
 /target/
+
+# Output of packaging/
+/program/
+/test-packages/

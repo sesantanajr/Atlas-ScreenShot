@@ -1,18 +1,29 @@
-name: Bug Report
-description: Report a bug in Atlas ScreenShot, MSI installer, or ADMX policies
+name: Problema / Bug report / Problema
+description: Algo não funciona como deveria. Something does not work as it should. Algo no funciona como debería.
 labels: ["bug"]
 body:
   - type: textarea
     id: description
     attributes:
-      label: What happened?
-      description: Describe the issue clearly (Windows version, multi-monitor DPI setup, Intune/GPO policy if applicable).
+      label: O que aconteceu? / What happened? / ¿Qué pasó?
+      description: |
+        O que você fez, o que esperava e o que viu. Uma imagem ajuda.
+        What you did, what you expected and what you saw. A picture helps.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Relatório / Report / Informe
+      description: |
+        Atlas › Organização › Copiar relatório. Não contém dados pessoais.
+        Atlas › Organization › Copy report. It has no personal data.
+      render: text
     validations:
       required: true
   - type: input
-    id: version
+    id: computer
     attributes:
-      label: Atlas ScreenShot Version
-      placeholder: "1.0.0"
-    validations:
-      required: true
+      label: Computador / Computer / Equipo
+      description: Modelo, monitores e escala, se tiver a ver com teclas ou telas. Model, monitors and scale, if it is about keys or screens.
+      placeholder: "ThinkPad T14, 2 monitores (100% e 150%)"

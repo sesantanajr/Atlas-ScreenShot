@@ -2,93 +2,90 @@
   <a href="Annotations-Studio-OCR-and-QR">🇺🇸 English</a> · <a href="Anotacoes-Editor-Studio-OCR-e-QR">🇧🇷 Português (Brasil)</a> · <strong>🇪🇸 Español</strong>
 </p>
 
-> [Inicio de la wiki](Inicio-ES) › **Anotaciones, Studio, OCR y QR**
+> [Manual](Inicio-ES) › **Anotar, editar y copiar texto**
 
-# Anotaciones, Studio, OCR y QR
+# Anotar, editar y copiar texto
 
-Marca una captura, oculta datos privados, dale un marco cuidado, copia el texto que contiene y lee códigos QR. El OCR y el escaneo de QR funcionan sin conexión: ninguna imagen sale de tu equipo.
+Las mismas herramientas están en la captura y en el editor. Cada una tiene una letra.
 
-## Barra de anotaciones
+## Herramientas
 
-Tras seleccionar un área, la barra de anotaciones aparece flotando junto a ella (cuando tu [flujo posterior a la captura](Modos-de-Captura-y-HUD#qué-pasa-al-soltar-el-ratón) es *Anotar*, el predeterminado). Pulsa la letra indicada para elegir una herramienta. Las mismas teclas funcionan en el editor Studio.
-
-![Barra de anotaciones](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/capture-editor.png)
-
-| Tecla | Herramienta | Notas |
+| Tecla | Herramienta | Útil para |
 | --- | --- | --- |
-| `V` | Seleccionar / Mover | Haz clic en un elemento para moverlo o cambiar su tamaño. `Delete` o `Backspace` lo elimina |
-| `A` | Flecha | |
-| `R` | Rectángulo | |
-| `E` | Elipse | |
-| `L` | Línea | |
-| `P` | Lápiz libre | |
-| `H` | Resaltador | Marcador translúcido |
-| `T` | Texto | |
-| `S` | Marcadores de pasos 1, 2, 3... | Insignias con numeración automática. Define el número inicial en la barra (**Inicio #:**). El botón de reinicio vuelve a empezar la cuenta |
-| `M` | Regla | Arrastra entre dos bordes para ver la distancia en píxeles |
-| `D` | Atenuar (foco) | Atenúa todo lo que queda fuera de las áreas que dibujes |
-| `B` | Desenfocar | Desenfoque gaussiano para ocultar tokens, contraseñas y datos personales |
-| `X` | Pixelar | Mosaico de bloques con el mismo fin |
-| `O` | OCR | Copia el texto que encuentra en la imagen |
-| `Q` | QR / código de barras | Decodifica el código y copia el resultado |
+| `V` | **Seleccionar** | Mover, cambiar el tamaño o editar lo que ya hiciste |
+| `A` | **Flecha** | Señalar |
+| `R` | **Rectángulo** | Destacar un campo |
+| `E` | **Elipse** | Rodear un detalle |
+| `L` | **Línea** | Unir o separar |
+| `P` | **Lápiz** | Dibujar a mano |
+| `H` | **Resaltador** | Resaltar un fragmento |
+| `T` | **Texto** | Explicar. `Mayús+Entrar` crea otra línea y `Entrar` termina |
+| `S` | **Pasos numerados** | Hacer una guía paso a paso: cada clic coloca el número siguiente |
+| `K` | **Franja (ocultar)** | Borrar de verdad contraseñas, nombres y documentos |
+| `B` | **Desenfocar** | Suavizar un fondo que distrae |
+| `X` | **Pixelar** | Lo mismo, en bloques |
+| `D` | **Foco de luz** | Oscurecer todo menos una parte |
+| `M` | **Regla** | Medir en píxeles |
 
-Colores y grosor: elige una de las muestras de color y el grosor `S`, `M` o `L`. Los valores predeterminados (color, grosor, intensidad del desenfoque, opacidad del atenuado, primer número de paso) están en **Ajustes › Captura y Estilo**. La intensidad del desenfoque va de 4 a 28 (14 de forma predeterminada). La opacidad del atenuado va del 20 % al 85 % (55 % de forma predeterminada).
+> [!IMPORTANT]
+> Para ocultar datos sensibles, usa la **franja**. El desenfoque y el pixelado pueden revertirse con programas comunes; la franja sustituye los píxeles y no deja nada debajo.
 
-| Acción | Teclas |
+### Cambiar lo que ya hiciste
+
+Pulsa `V` y haz clic en la anotación. Arrastra para moverla, usa los tiradores para cambiar el tamaño y elige otro color o grosor en la barra. Haz doble clic en un texto para editarlo.
+
+| Tecla | Qué hace |
 | --- | --- |
-| Deshacer / rehacer | `Ctrl+Z` / `Ctrl+Y` |
-| Copiar al portapapeles | `Enter` (o `Ctrl+C`) |
-| Guardar | `Ctrl+S`. Formatos: PNG, WebP, JPEG, BMP |
-| Seleccionar un área nueva | `Ctrl+R` |
-| Cancelar | `Esc` |
+| `Ctrl+Z` y `Ctrl+Y` | Deshace y rehace |
+| `Ctrl+D` | Duplica |
+| `Supr` | Elimina |
+| Flechas | Mueven 1 píxel. Con `Mayús`, 10 |
+| `Re Pág` y `Av Pág` | Traen al frente y envían al fondo |
 
-La barra también tiene **Fijar en pantalla**, **Abrir en editor** y dos chips: **Marco Studio** (un marco de presentación con sombra) y **Marca de agua**.
+## Editor
 
-## Editor Studio
+Usa el editor cuando la imagen necesita más cuidado. Ábrelo con `Ctrl+E` durante la captura, desde **Recientes › Editar** o desde **Capturar › Editar imagen copiada**.
 
-El editor Studio es una ventana completa para una sola imagen. Ábrelo desde la barra de anotaciones, desde el flujo *Studio*, con **Editar** en una captura reciente, o con `Ctrl+V` en la pestaña Capturar para editar una imagen que ya copiaste (**Pegar y Editar**).
+![Editor con marco](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/es-ES/editor.png)
 
-![Editor Studio](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/studio-editor.png)
+- **Recortar** (`C`): ajusta los bordes y pulsa `Entrar`.
+- **Marco:** coloca la captura sobre uno de los seis fondos. Ajusta margen, esquinas y sombra, y añade una barra de ventana o la marca de agua.
+- **Zoom:** `Ctrl` con la rueda del ratón. `Ctrl+0` ajusta a la ventana y `Ctrl+1` muestra al 100%. Mantén `Espacio` y arrastra para recorrer la imagen.
+- **Guardar** y **Copiar** están abajo en el panel, a la derecha. Si hay cambios que no se copiaron ni guardaron, Atlas pregunta antes de cerrar.
 
-| Opción | Posibilidades |
+Para usar el marco en todas las capturas nuevas, activa **Preferencias › Anotaciones › Marco de presentación**.
+
+## Copiar texto de la pantalla
+
+Pulsa `Ctrl+Mayús+O` y arrastra sobre el texto. Va directo al portapapeles, aunque esté en un vídeo, en una imagen o en un programa que no permite copiar.
+
+Durante una captura, `O` hace lo mismo con el área seleccionada. En el editor, el texto encontrado aparece junto a la imagen, y puedes copiar solo una parte.
+
+El reconocimiento es el del propio Windows, en el idioma de Windows, y funciona sin internet.
+
+## Leer códigos QR y de barras
+
+Selecciona el área con el código y pulsa `Q`. El contenido se muestra y se copia. Atlas solo abre una dirección si haces clic en **Abrir dirección**. Lee QR, Data Matrix, Aztec, PDF417 y los códigos de barras más usados.
+
+## Fijar en la pantalla
+
+`Ctrl+P` convierte la captura en una ventana que queda sobre las demás. Útil para consultar un dato mientras escribes en otro sitio.
+
+| Acción | Cómo |
 | --- | --- |
-| Fondo Studio | Ninguno, Obsidian, Aurora, Oceanic, Emerald, Sunset, Slate. El valor predeterminado se puede definir en Ajustes o por directiva |
-| Margen | 0, 24, 44 o 68 px |
-| Barra de ventana | Agrega en la parte superior los puntos propios de una ventana |
-| Marca de agua | Estampa texto a partir de una plantilla. Tokens: `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`. Plantilla predeterminada: `{user} · {machine} · {date} {time}`. Una directiva puede imponerla |
-| Zoom | `Ctrl` + rueda del ratón, o los botones `-`, `100%` y `+` |
-| Trazo | `S`, `M`, `L` y las muestras de color de la barra de herramientas |
+| Mover | Arrastra |
+| Transparencia | Rueda del ratón |
+| Tamaño | `Ctrl` con la rueda del ratón. `Ctrl+0` vuelve al original |
+| Copiar la imagen o guardarla | `Ctrl+C` o `Ctrl+S` |
+| Copiar el texto | `O` |
+| Cerrar | `Esc` o doble clic |
 
-Pulsa `O` o `Q` en Studio para abrir el **panel del inspector** a un lado. Muestra el texto o el resultado del código sin interrumpir tu trabajo. `Esc` lo cierra.
+## Cuentagotas de color
 
-## OCR y QR
-
-| | OCR | QR y códigos de barras |
-| --- | --- | --- |
-| Motor | OCR integrado de Windows (`Windows.Media.Ocr`) | ZXing.Net |
-| Dónde | `Ctrl+Shift+O` sobre la pantalla, el botón **OCR Pantalla** de la pestaña Capturar, `O` sobre una captura, en Studio o sobre una imagen fijada | `Q` sobre una captura o en Studio |
-| Resultado | El texto se copia al portapapeles | El contenido decodificado se copia al portapapeles |
-| Requisitos | Un paquete de idioma OCR de Windows ([comprobar](Solucion-de-Problemas-y-FAQ#el-ocr-no-encuentra-texto)) | Ninguno |
-| Se puede desactivar por directiva | `DisableOcr` | `DisableQrScanner` |
-
-Para copiar el texto de cualquier cosa que haya en la pantalla, pulsa `Ctrl+Shift+O` y arrastra sobre él. No hay paso de anotación.
-
-## Fijar en pantalla
-
-Fija una captura como una tarjeta pequeña siempre visible, útil como referencia.
-
-| Para... | Haz esto |
-| --- | --- |
-| Moverla | Arrastra |
-| Cambiar la opacidad (del 25 % al 100 %) | Rueda del ratón |
-| Hacer zoom (del 50 % al 250 %) | `Ctrl` + rueda del ratón |
-| Copiar el texto que contiene | `O`, o el menú de clic derecho |
-| Cerrarla | `Esc`, o doble clic |
-
-El menú de clic derecho también copia o guarda la imagen. *Guardar* se oculta cuando una directiva impide guardar en disco. Se puede desactivar fijar con `DisablePinToScreen`.
+`Ctrl+Mayús+P` abre una lupa. Haz clic para copiar el color como `#4F6BF6`; con el botón derecho, como RGB.
 
 ---
 
 | Anterior | Inicio | Siguiente |
 | :--- | :---: | ---: |
-| [← Modos de captura y HUD](Modos-de-Captura-y-HUD) | [Inicio de la wiki](Inicio-ES) | [Atajos y configuración →](Atajos-Configuracion-y-Actualizaciones) |
+| [← Capturar la pantalla](Modos-de-Captura-y-HUD) | [Manual](Inicio-ES) | [Atajos y preferencias →](Atajos-Configuracion-y-Actualizaciones) |

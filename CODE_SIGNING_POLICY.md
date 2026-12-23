@@ -1,17 +1,45 @@
-# Code Signing Policy
+# Code signing policy
 
-## Why Windows SmartScreen warns on unsigned MSI installers
-Windows SmartScreen and Microsoft Edge display an *"uncommonly downloaded / verify you trust..."* warning when an `.msi` or `.exe` does not carry an Authenticode code-signing signature backed by a trusted CA or established reputation.
+Atlas uses two independent signatures. They answer different questions.
 
-## Supported Signing Backends in GitHub Actions
-The release pipeline (`.github/workflows/build.yml`) supports automatic SHA-256 RFC-3161 timestamped Authenticode signing for **both** `AtlasScreenShot.exe` and `Atlas-ScreenShot-<version>-x64.msi` when repository variables and secrets are configured:
+| Signature | Who checks it | What it proves |
+| --- | --- | --- |
+| **Authenticode**, on `AtlasScreenShot.exe` and on the MSI | Windows, SmartScreen, antivirus and application control | Who published the file |
+| **Release signature**, in `SHA256SUMS.txt.sig` | Atlas itself, before it installs an update | That the release came from the holder of the project's key, even if the GitHub account were taken over |
 
-1. **Azure Artifact Signing (Trusted Signing):**
-   - Repository variables: `SIGNING_ENDPOINT`, `SIGNING_ACCOUNT`, `SIGNING_PROFILE`
-   - Repository secrets: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`
-2. **SignPath Foundation (free for open-source projects):**
-   - Repository variables: `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIGURATION`
-   - Repository secret: `SIGNPATH_API_TOKEN`
+## Authenticode
 
-## Enterprise Intune Deployment (Zero SmartScreen Prompts)
-When deployed via **Microsoft Intune** (Line-of-Business MSI or Win32 app in `System` context), installations run silently via `msiexec /qn` with zero interactive SmartScreen prompts for end users. You can also verify every download using `SHA256SUMS.txt` and GitHub build provenance attestations (`gh attestation verify`).
+The [release workflow](.github/workflows/build.yml) signs the program and the installer with **Azure Artifact Signing** (formerly Trusted Signing), with a SHA-256 timestamp, and stops if Windows does not consider the signature valid. It does so when the repository has these secrets:
+
+- `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_PROFILE`
+- `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`
+
+Without them, the release goes out unsigned, and Windows may show "Windows protected your PC" when somebody opens a file downloaded with the browser. Installations made by Intune, by Group Policy or by the updater of Atlas do not show that message.
+
+[SignPath Foundation](https://signpath.org) signs open-source projects for free and is an alternative. It would need its own step in the workflow.
+
+## Release signature
+
+ECDSA P-256 over the exact bytes of `SHA256SUMS.txt`. The public keys are in [`crates/core/update-keys.txt`](crates/core/update-keys.txt); the private one is known only to the maintainer and to the `ATLAS_SIGNING_KEY` secret. Once a version with a public key is installed, it refuses any release without a valid signature. How to create and replace the key is in [docs/PUBLICACAO.md](docs/PUBLICACAO.md) (in Portuguese).
+
+## Check a download yourself
+
+The hash, against the line of the file in `SHA256SUMS.txt`:
+
+```powershell
+Get-FileHash .\Atlas-ScreenShot-2.0.0-x64.msi
+```
+
+The origin: which commit and which workflow of this repository built the file, with the [GitHub CLI](https://cli.github.com):
+
+```powershell
+gh attestation verify .\Atlas-ScreenShot-2.0.0-x64.msi -R sesantanajr/Atlas-ScreenShot
+```
+
+## Roles
+
+| Role | Who |
+| --- | --- |
+| Author, reviewer and approver of releases | Sergio Sant'Ana Júnior, [Jornada 365](https://jornada365.cloud) |
+
+Only the workflow of this repository, started by a version tag, builds what is published.

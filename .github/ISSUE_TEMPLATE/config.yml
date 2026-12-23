@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Falha de segurança / Security problem / Fallo de seguridad
+    url: https://github.com/sesantanajr/Atlas-ScreenShot/security/advisories/new
+    about: Relate em particular. Report it in private. Comunícalo en privado.
+  - name: Manual
+    url: https://github.com/sesantanajr/Atlas-ScreenShot/wiki
+    about: Atalhos, atualizações, Intune e problemas comuns. Shortcuts, updates, Intune and common problems.

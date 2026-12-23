@@ -2,132 +2,112 @@
   <a href="Troubleshooting-and-FAQ">🇺🇸 English</a> · <strong>🇧🇷 Português (Brasil)</strong> · <a href="Solucion-de-Problemas-y-FAQ">🇪🇸 Español</a>
 </p>
 
-> [Início da wiki](Inicio-PT) › **Problemas e perguntas frequentes**
+> [Manual](Inicio-PT) › **Problemas e perguntas frequentes**
 
 # Problemas e perguntas frequentes
 
-Encontre o seu sintoma e siga a correção.
+## Problemas
 
-| Sintoma | Vá para |
-| --- | --- |
-| O `Fn+Print` abre a Ferramenta de Captura ou não faz nada | [Fn+Print](#fnprint-abre-a-ferramenta-de-captura-ou-não-faz-nada) |
-| O `PrintScreen` ainda faz outra coisa | [PrintScreen](#o-printscreen-ainda-faz-outra-coisa) |
-| Um atalho não faz nada em algumas janelas | [Atalhos em algumas janelas](#um-atalho-não-faz-nada-em-algumas-janelas) |
-| O OCR mostra "Nenhum texto legível" | [OCR](#ocr-não-encontra-texto) |
-| O ícone da bandeja sumiu | [Ícone da bandeja](#o-ícone-da-bandeja-sumiu) |
-| Nada é salvo em disco | [Salvamento](#as-capturas-não-são-salvas) |
-| As configurações estão bloqueadas ou o app não fecha | [PCs gerenciados](#as-configurações-estão-bloqueadas-ou-o-app-não-fecha) |
-| Uma atualização não instala | [Atualizações](#uma-atualização-não-instala) |
-| O Windows avisa antes de executar o instalador | [SmartScreen](#o-windows-avisa-antes-de-executar-o-instalador) |
-| Quero recomeçar dos padrões | [Redefinir](#voltar-aos-padrões) |
+### O Print Screen não abre o Atlas
 
-## Correções
+1. Confira se o ícone do Atlas está ao lado do relógio. Se não estiver, abra o Atlas pelo menu Iniciar.
+2. Em **Atalhos**, ligue **Capturar com a tecla Print Screen**.
+3. Clique em **Testar** e pressione a tecla.
+   - Se aparecer `Win+Shift+S`, ligue **Capturar também com Win + Shift + S**.
+   - Se aparecer outra tecla, use-a como atalho principal.
+   - Se nada aparecer, a tecla é tratada pelo próprio notebook. Use `Ctrl+Shift+S` ou escolha **Notebook sem Print** em **Perfil do teclado**.
 
-### Fn+Print abre a Ferramenta de Captura ou não faz nada
+O OneDrive e outros programas de captura também disputam essa tecla. Desligue neles a opção de salvar capturas.
 
-Muitos notebooks enviam `Win+Shift+S` quando você pressiona `Fn+Print`, então o Windows recebe a tecla antes do Atlas.
+### O atalho não funciona em uma janela específica
 
-1. Abra **Atalhos** e clique no perfil **Notebook (Fn+Print Híbrido)**. Isso ativa **Notebook moderno (interceptar Win+Shift+S)**.
-2. Ainda nada? Clique em **Testar Tecla / Fn+Print** e pressione as teclas. Ele mostra exatamente o que o Windows recebe. Se não mostrar nada, o firmware do teclado trata essa tecla e nenhum app consegue vê-la. Use o perfil **Notebook (Ctrl+Shift+S / F12)**.
-3. Para muitos PCs, defina a política `InterceptWinShiftS` ou a propriedade do MSI `INTERCEPTWINSHIFTS=1`. Veja [Corporativo](Implantacao-Corporativa-Intune-e-ADMX#catálogo-de-políticas).
+O Windows não entrega teclas a programas comuns quando a janela ativa roda como administrador, nem na tela de permissão (UAC) ou de bloqueio. Clique em outra janela ou no ícone do Atlas e tente de novo.
 
-### O PrintScreen ainda faz outra coisa
+### Nenhum texto é encontrado
 
-- Confira **Substituir PrintScreen do Windows** em Atalhos. Quando está ativado, o Atlas desativa a opção do Windows que abre a Ferramenta de Captura com o `PrintScreen`, e restaura essa opção se você desativar a substituição.
-- Se o **OneDrive** estiver com a opção de salvar no OneDrive os prints que você captura ativada, ele pode tomar a tecla. Desative essa opção nas configurações do OneDrive.
-- Outro programa pode estar usando o mesmo atalho (gravadores de tela, ferramentas de área de transferência). Feche-o, ou escolha outro atalho no Atlas.
-- Ative **Forçar PrintScreen sempre ativo** se você definiu outro atalho principal e ainda quer que o `PrintScreen` capture.
+- Selecione só o texto, com uma pequena margem, e amplie a página se as letras forem muito pequenas.
+- O reconhecimento usa os idiomas do Windows. Em **Configurações › Hora e idioma › Idioma e região**, acrescente o idioma do texto.
 
-### Um atalho não faz nada em algumas janelas
+### Não encontro as imagens
 
-O Windows não repassa algumas teclas a nenhum app na área de trabalho segura (prompts do UAC, telas de entrada e de bloqueio). Os atalhos reservados do Windows e as teclas tratadas pelo firmware do notebook estão no mesmo grupo. O Atlas registra os atalhos no Windows (`RegisterHotKey`) e também observa o teclado com um gancho, então eles funcionam sobre quase todos os apps. Se um falhar só em um programa específico, esse programa pode estar capturando as teclas: tente outra combinação.
+Por padrão, as capturas são copiadas, não salvas. Use `Ctrl+S` na captura, ou ligue **Preferências › Arquivos › Salvar automaticamente**. **Recentes › Abrir pasta** mostra onde ficam.
 
-### OCR não encontra texto
+### Uma opção está bloqueada ou não consigo sair
 
-O OCR usa o reconhecimento de texto do Windows. A mensagem é "Nenhum texto legível foi encontrado na imagem capturada."
+Sua empresa definiu essa regra. A página **Organização** mostra quais são. Fale com o suporte de TI.
 
-1. Capture uma área maior, com texto mais nítido e de maior contraste.
-2. Confirme que o Windows tem um idioma de OCR para o seu texto. O Atlas usa primeiro os idiomas do seu Windows e, depois, qualquer reconhecedor instalado. Liste os instalados no PowerShell:
-   ```powershell
-   Get-WindowsCapability -Online | Where-Object { $_.Name -like 'Language.OCR*' }
-   ```
-3. Adicione o idioma que falta em **Configurações › Hora e idioma › Idioma e região**. Escolha o idioma e os recursos opcionais dele (reconhecimento de texto), ou execute `Add-WindowsCapability -Online -Name <nome>` como administrador, com um nome da lista acima.
+### A atualização não funciona
 
-### O ícone da bandeja sumiu
+Abra **Atualizações**: o motivo aparece ali.
 
-O Windows pode mover ícones novos para a área de ícones ocultos. Arraste o ícone para a barra de tarefas. O Atlas pede ao Windows que o mantenha visível, e o `AlwaysShowTrayIcon` (ativado por padrão) e a política de mesmo nome fazem o mesmo em PCs gerenciados. Se você fechou o app na bandeja por engano, abra-o pelo menu Iniciar.
+- **Não foi possível verificar agora:** falta internet, ou o acesso ao GitHub está bloqueado.
+- **O Windows vai pedir a permissão de um administrador:** a tarefa de atualização não está disponível. Clique em **Atualizar agora** e aceite, ou instale o MSI mais novo por cima.
+- **Ainda está na 1.x?** Veja [Da versão 1.x para a 2](Atualizacoes-e-Instalacao-Silenciosa#da-versão-1x-para-a-2).
 
-### As capturas não são salvas
+### A janela aparece em branco, piscando ou com cores estranhas
 
-Por padrão, o Atlas **copia** para a área de transferência e **não salva** em disco. Escolha **Salvar** na barra de captura ou no editor, ou ative **Salvar cada captura** em Ajustes. Se o botão Salvar não aparece, a sua organização pode ter ativado o modo somente área de transferência (`DisableSaveToDisk`).
+Pode ser o driver de vídeo. Para usar o desenho por software, execute isto, saia do Atlas e abra-o de novo:
 
-### As configurações estão bloqueadas ou o app não fecha
+```powershell
+setx ATLAS_GRAPHICS software
+```
 
-O aviso "Gerenciado pela sua organização" significa que uma política controla aquela configuração. Fale com a equipe de TI. Para ver quais políticas estão ativas, abra **Sistema › Políticas Administrativas (ADMX / GPO)**. Se **Sair** foi trocado por "Protegido por política corporativa", um administrador ativou a proteção contra saída (veja [Perfis de proteção](Implantacao-Corporativa-Intune-e-ADMX#perfis-de-proteção)).
+Para voltar ao normal:
 
-### Uma atualização não instala
+```powershell
+[Environment]::SetEnvironmentVariable("ATLAS_GRAPHICS", $null, "User")
+```
 
-1. Abra **Sistema** e leia a linha de status de **Atualização Automática pelo GitHub**. Em uma instalação MSI, ela também mostra o resultado da última atualização em segundo plano: quando funcionou, ou o motivo da falha.
-2. Confira o modo de atualização. `NotifyOnly` e `ManualOnly` nunca instalam sozinhos, e `Disabled` (ou `EnableAutoUpdate` desligado) desativa as atualizações. Políticas podem definir isso. Veja [Atualizações e instalação silenciosa](Atualizacoes-e-Instalacao-Silenciosa#configurações-de-atualização).
-3. O PC precisa de acesso HTTPS a `github.com` (ou ao seu `CustomUpdateUrl`). Confira o proxy e o firewall.
-4. Uma atualização MSI em segundo plano só começa quando nenhuma janela do Atlas está aberta. Feche a janela principal, o editor e qualquer captura, e espere um minuto. Ou clique em **Atualizar agora**.
-5. Depois da 1.2.7, o app volta à bandeja em cerca de um minuto. Se não voltar, abra-o pelo menu Iniciar e leia o resultado em `HKLM\Software\AtlasScreenShot\Updater` e os logs em `C:\Windows\System32\config\systemprofile\AppData\Local\AtlasScreenShot\Logs`.
-6. Se o download falhou na conferência do SHA-256, o Atlas não tenta essa versão de novo por 24 horas. Baixe o MSI manualmente e compare o SHA-256 dele com o `SHA256SUMS.txt`.
-7. A atualização da 1.2.6 ou anterior pode mostrar um prompt do UAC uma vez. Veja [o primeiro salto para a 1.2.7](Atualizacoes-e-Instalacao-Silenciosa#o-primeiro-salto-para-a-127).
+### As cores saem lavadas em um monitor HDR
 
-### O Windows avisa antes de executar o instalador
+É um limite conhecido: a captura usa cores comuns. Desligue o HDR em **Configurações › Sistema › Tela** quando a cor for importante.
 
-O SmartScreen pode avisar sobre um arquivo baixado da internet, principalmente quando a versão não tem assinatura de código. Veja a [política de assinatura de código](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/CODE_SIGNING_POLICY.md). Baixe somente da [página de versões](https://github.com/sesantanajr/Atlas-ScreenShot/releases), compare o SHA-256 com o `SHA256SUMS.txt` e escolha **Mais informações › Executar assim mesmo**. Instalações enviadas pelo Intune com `msiexec /qn` não mostram nenhum prompt.
+### O antivírus bloqueou o Atlas
 
-### Voltar aos padrões
+Programas novos que leem a tela e o teclado costumam gerar esse alerta. [Confira se o arquivo é o oficial](Instalacao-e-Primeiros-Passos#conferir-o-download), marque-o como permitido e envie uma amostra ao fabricante do antivírus como falso positivo.
 
-Feche o Atlas (menu da bandeja › Sair), apague o `%APPDATA%\AtlasScreenShot\settings.json` e abra o app de novo. O botão **Restaurar padrões** em Atalhos redefine só os atalhos. As políticas não são afetadas.
+### Voltar ao padrão
 
-## Logs e diagnóstico
+**Preferências › Sistema › Restaurar tudo**.
 
-| O quê | Onde |
-| --- | --- |
-| Configurações | `%APPDATA%\AtlasScreenShot\settings.json` |
-| Log de erros | `%APPDATA%\AtlasScreenShot\error.log` |
-| Log do Guardian | `%LOCALAPPDATA%\AtlasScreenShot\Logs\resilience.log` |
-| Atualização MSI silenciosa (SYSTEM) | `C:\Windows\System32\config\systemprofile\AppData\Local\AtlasScreenShot\Logs` e `HKLM\Software\AtlasScreenShot\Updater` |
-| Relatório de saúde (JSON) | `AtlasScreenShot.exe --status`, ou **Sistema › Copiar Diagnóstico** |
-| Log do instalador | O caminho que você passa ao `msiexec /l*v` |
+## Pedir ajuda
 
-Ao relatar um problema, inclua a versão, a build do Windows e a saída de **Copiar Diagnóstico**.
+Em **Organização**, clique em **Copiar relatório** e cole o resultado em um [novo relato](https://github.com/sesantanajr/Atlas-ScreenShot/issues/new/choose). O relatório tem versões, opções e políticas; não tem imagens, textos capturados nem o seu nome. O arquivo `%LOCALAPPDATA%\AtlasScreenShot\Logs\atlas.log` guarda os erros.
+
+Falhas de segurança não devem ser relatadas em público: siga a [política de segurança](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/SECURITY.md).
 
 ## Perguntas frequentes
 
-### O Atlas envia capturas ou telemetria?
+### O Atlas envia minhas capturas para algum lugar?
 
-Não. O Atlas não tem telemetria, análise de uso nem envio para a nuvem. O OCR e a leitura de QR rodam no seu PC. O único tráfego de rede é a verificação e o download de atualizações do GitHub, ou do endereço em `CustomUpdateUrl`, por HTTPS.
+Não. Captura, texto e códigos são processados no seu computador. O único acesso à internet é a consulta de versão nova, que você pode desligar.
 
-### Quais versões do Windows funcionam?
+### As capturas recentes ficam gravadas?
 
-Windows 10 versão 1809 ou mais recente e Windows 11, 64 bits.
+Não. Elas ficam na memória e somem quando o Atlas é encerrado, a não ser que você as salve. Quando o Atlas se atualiza, elas passam por um arquivo temporário, apagado logo depois.
 
-### Por que o MSI tem cerca de 65 MB?
+### O que é aquele segundo processo do Atlas?
 
-Ele leva tudo junto: o runtime do .NET (para você não precisar instalar mais nada), o mecanismo de imagem para desfoque, WebP e exportação 1:1, o leitor de QR, o Guardian e os modelos ADMX.
+É o companheiro que reabre o Atlas quando a empresa pede proteção. Sem essa política, há um só processo.
 
-### Precisa de direitos de administrador?
+### Por que a versão 2 é tão menor?
 
-O MSI precisa, uma vez, porque instala em Program Files e registra as tarefas agendadas. O ZIP portátil e a instalação por usuário não precisam.
+A versão 1 levava junto o .NET inteiro. A 2 foi reescrita em Rust e usa o que já existe no Windows. O instalador caiu de 62 MB para cerca de 2 MB.
 
-### Posso usar o Atlas sem instalar?
+### Posso voltar para a versão 1?
 
-Sim. Extraia o ZIP portátil e execute o `AtlasScreenShot.exe`. Ele guarda as configurações em `%APPDATA%\AtlasScreenShot` e se atualiza na própria pasta.
+Sim. Desinstale a versão 2 e instale o MSI da 1.2.7. As preferências continuam. Desligue as atualizações automáticas, ou ela voltará para a 2.
 
-### Como obtenho uma versão de pré-lançamento ou uma mais antiga?
+### Funciona em Windows ARM ou de 32 bits?
 
-O app instala só a versão estável mais recente, e não existe canal de atualização. Baixe qualquer versão na [página de versões](https://github.com/sesantanajr/Atlas-ScreenShot/releases) e instale manualmente.
+Não oficialmente. O programa é de 64 bits (x64). No Windows 11 ARM ele pode abrir pela emulação, mas isso não é testado.
 
-### Onde relato um bug ou um problema de segurança?
+### Funciona em Área de Trabalho Remota e VDI?
 
-Bugs e ideias: [issues do GitHub](https://github.com/sesantanajr/Atlas-ScreenShot/issues). Problemas de segurança: siga o [SECURITY.md](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/SECURITY.md) e não abra uma issue pública.
+Sim. Sem placa de vídeo, o Atlas desenha por software sozinho.
 
 ---
 
 | Anterior | Início | Próximo |
 | :--- | :---: | ---: |
-| [← Corporativo: Intune e ADMX](Implantacao-Corporativa-Intune-e-ADMX) | [Início da wiki](Inicio-PT) | — |
+| [← Corporativo: Intune e ADMX](Implantacao-Corporativa-Intune-e-ADMX) | [Manual](Inicio-PT) | |
