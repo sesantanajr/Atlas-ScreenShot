@@ -362,8 +362,8 @@ impl Editor {
     }
 
     fn say(&mut self, s: String, ok: bool, host: &mut Host) {
+        host.timer(NOTE, reading_time(&s));
         self.note = Some((s, ok));
-        host.timer(NOTE, 3200);
     }
 
     fn leave(&mut self, host: &mut Host) {

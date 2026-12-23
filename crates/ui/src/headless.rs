@@ -21,6 +21,8 @@ pub struct Stage<V: View> {
     pub clear: Color,
     /// Draws like a window that covers the screen, which has no transparency: Windows treats it in another way.
     pub opaque: bool,
+    /// Timers that are on, in milliseconds. Time only passes for the animations: send [`Event::Timer`] instead.
+    pub timers: std::collections::BTreeMap<u32, u32>,
     canvas: Canvas,
     size: Size,
     scale: f32,
@@ -39,6 +41,7 @@ impl<V: View> Stage<V> {
             closed: false,
             clear: Color::TRANSPARENT,
             opaque: false,
+            timers: Default::default(),
             canvas,
             size,
             scale,
@@ -141,7 +144,13 @@ impl<V: View> Stage<V> {
                     let k = self.scale / s;
                     self.resize(Size { w: self.size.w * k, h: self.size.h * k }, s);
                 }
-                Effect::Timer(..) | Effect::KillTimer(_) | Effect::Run(_) => {}
+                Effect::Timer(id, ms) => {
+                    self.timers.insert(id, ms);
+                }
+                Effect::KillTimer(id) => {
+                    self.timers.remove(&id);
+                }
+                Effect::Run(_) => {}
             }
         }
     }

@@ -352,6 +352,11 @@ pub fn window_buttons<M: Message>(th: &Theme, maximized: bool, msgs: [M; 3]) -> 
         .child(b(Icon::X, T::Close, close, true))
 }
 
+/// Time to notice a message and read it, in milliseconds.
+pub fn reading_time(s: &str) -> u32 {
+    3000 + 45 * s.chars().count().min(120) as u32
+}
+
 /// Short message over the window.
 pub fn toast<M>(th: &Theme, s: &str, ok: bool) -> Node<M> {
     let (ic, c) = if ok { (Icon::CircleCheck, th.success) } else { (Icon::CircleAlert, th.danger) };

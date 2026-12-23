@@ -38,6 +38,20 @@ fn a_size_used_in_a_capture_fits_in_the_preferences() {
     }
 }
 
+/// The tip of the first window is a whole sentence, and used to leave as soon as a word.
+#[test]
+fn a_message_stays_while_it_is_read() {
+    let g = software();
+    let mut s = Stage::new(&g, Hub::new(model(|_| ())), hub::MIN_SIZE, 1.0);
+    let mut stays = |text: &str| {
+        s.send(hub::Msg::Notice(text.into(), true));
+        *s.timers.values().next().unwrap()
+    };
+    let word = stays("Copiado");
+    let tip = stays("Tudo pronto. Use Print Screen para capturar quando quiser.");
+    assert!((3000..4000).contains(&word) && (5500..8000).contains(&tip), "{word} ms and {tip} ms");
+}
+
 #[test]
 fn the_language_is_changed_from_any_page() {
     let g = software();

@@ -288,8 +288,8 @@ impl Overlay {
     }
 
     fn say(&mut self, s: String, ok: bool, host: &mut Host) {
+        host.timer(NOTE, reading_time(&s));
         self.note = Some((s, ok));
-        host.timer(NOTE, 3200);
     }
 
     /// Gives the capture up. What was drawn is not lost at the first time: while the warning is there, the second one is on

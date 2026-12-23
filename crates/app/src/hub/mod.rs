@@ -104,8 +104,9 @@ impl Hub {
 
     /// Short message at the bottom of the window.
     pub fn notify(&mut self, s: impl Into<String>, ok: bool, host: &mut Host) {
-        self.notice = Some((s.into(), ok));
-        host.timer(NOTICE, 3600);
+        let s = s.into();
+        host.timer(NOTICE, reading_time(&s));
+        self.notice = Some((s, ok));
     }
 }
 
