@@ -8,6 +8,8 @@ $Exe = Join-Path $env:ProgramFiles "Atlas ScreenShot\AtlasScreenShot.exe"
 $Key = "HKLM:\Software\AtlasScreenShot"
 $Policies = "HKLM:\Software\Policies\AtlasScreenShot"
 $Tasks = "\AtlasScreenShot\"
+# The setup only opens the program where somebody is signed in, which is never the session of the services.
+$Session = (Get-Process -Id $PID).SessionId
 $Work = Join-Path ($env:RUNNER_TEMP ?? [System.IO.Path]::GetTempPath()) "atlas-install-tests"
 $Logs = Join-Path $Work "logs"
 New-Item -ItemType Directory -Path $Logs -Force | Out-Null
@@ -59,6 +61,42 @@ function Wait-Setup([datetime]$since, [int]$minutes = 12) {
     # The last steps of the program that started it.
     Start-Sleep -Seconds 5
     $done.Message -replace "\s+", " "
+}
+
+# ---- Program that is open --------------------------------------------------------------------------------------------
+
+# The copy that is beside the clock, but not this one. The setup starts others, which end in a moment.
+function Get-Program([int]$except) {
+    Get-CimInstance Win32_Process -Filter "Name = 'AtlasScreenShot.exe'" |
+        Where-Object { $_.SessionId -eq $Session -and $_.ProcessId -ne $except -and $_.CommandLine -match "--background" } |
+        Select-Object -First 1
+}
+
+# Opens the program as if this person had never used it. Returns its number, or 0 where nobody is signed in.
+function Open-Program([string]$settings = "{}") {
+    if ($Session -eq 0) {
+        Write-Host "::notice::Nobody is signed in on this computer, so what happens to an open program was not tested."
+        return 0
+    }
+    Start-Process $Exe -ArgumentList "--quit" -Wait
+    $folder = Join-Path $env:APPDATA "AtlasScreenShot"
+    Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Path $folder -Force | Out-Null
+    Set-Content (Join-Path $folder "settings.json") $settings
+    $p = Start-Process $Exe -ArgumentList "--background" -PassThru
+    Start-Sleep -Seconds 4
+    Assert (-not $p.HasExited) "the program opens beside the clock"
+    $p.Id
+}
+
+function Assert-Reopened([int]$before, [string]$version) {
+    if (-not $before) { return }
+    $end = (Get-Date).AddMinutes(1)
+    while (-not ($p = Get-Program $before) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 500 }
+    Assert $p "the program is open again, without anybody opening it"
+    Start-Sleep -Seconds 3
+    $now = Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue
+    Assert ($now -and $now.MainModule.FileVersionInfo.ProductVersion -eq $version) "it stays open, and it is $version"
 }
 
 # ---- Releases -------------------------------------------------------------------------------------------------------
@@ -117,6 +155,30 @@ function Start-UpdaterAsStandardUser {
     }
 }
 
+# What somebody would look for after a failure. tools/ci.mjs takes it to the page of the run.
+function Show-Evidence {
+    Write-Host "---- Session $Session. Installed: $((Get-Installed).DisplayVersion -join ', ')"
+    Write-Host "updater: $(Get-Updater | Select-Object * -ExcludeProperty PS* | ConvertTo-Json -Compress)"
+    Get-ScheduledTask -TaskPath $Tasks -ErrorAction SilentlyContinue | ForEach-Object {
+        Write-Host "$($_.TaskName): $($_.State), last result $(($_ | Get-ScheduledTaskInfo).LastTaskResult)"
+    }
+    Get-CimInstance Win32_Process -Filter "Name = 'AtlasScreenShot.exe' OR Name = 'AtlasGuardian.exe' OR Name = 'msiexec.exe'" |
+        ForEach-Object { Write-Host "open: $($_.ProcessId) in session $($_.SessionId): $($_.CommandLine)" }
+    # Of the system and of this person: what the program wrote, and where the installations stopped.
+    $profiles = "$env:WINDIR\System32\config\systemprofile\AppData\Local", $env:LOCALAPPDATA
+    $written = $profiles | ForEach-Object { Get-ChildItem "$_\AtlasScreenShot\Logs" -File -ErrorAction SilentlyContinue }
+    foreach ($f in @($written) + @(Get-ChildItem $Logs -File) | Sort-Object LastWriteTime) {
+        Write-Host "---- $($f.FullName)"
+        if ($f.Name -match "^(msi-update|install|repair|uninstall)") {
+            Select-String -Path $f.FullName -Pattern "Return value 3|: Error \d+|-- .*(failed|successfully)" -Context 6 |
+                Select-Object -Last 3 | ForEach-Object { Write-Host (($_.Context.PreContext + $_.Line) -join "`n") }
+        } else {
+            Get-Content $f.FullName -Tail 25 | ForEach-Object { Write-Host $_ }
+        }
+    }
+    Write-Host "----"
+}
+
 # ---- What has to be true --------------------------------------------------------------------------------------------
 
 function Assert-Installed([string]$version) {
@@ -145,6 +207,7 @@ function Remove-Everything {
     & "$Repository\packaging\intune\Uninstall-AtlasScreenShot.ps1" -LogPath (Join-Path $Logs "uninstall.log")
     Assert ($LASTEXITCODE -eq 0) "it can be removed"
     Assert (-not (Get-Installed) -and -not (Test-Path $Exe)) "nothing is installed"
+    Assert (-not (Get-Process AtlasScreenShot -ErrorAction SilentlyContinue)) "nothing stayed open"
     Assert (-not (Get-ScheduledTask -TaskPath $Tasks -ErrorAction SilentlyContinue)) "no task stayed behind"
     $run = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
     Assert (-not $run.PSObject.Properties["AtlasScreenShot"]) "it does not start with Windows anymore"

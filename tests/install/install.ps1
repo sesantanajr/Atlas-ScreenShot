@@ -22,6 +22,17 @@ try {
     $run = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run").AtlasScreenShot
     Assert ($run -eq "`"$Exe`" --background --at-logon") "it starts with Windows ($run)"
 
+    # Anybody may ask for a repair, which runs as the system. It fixes the files, and that is all.
+    $elsewhere = Join-Path $Work "elsewhere"
+    Set-Content (Join-Path (Split-Path $Exe) "LICENSE") "changed"
+    Invoke-Msi "repair" @("/i", "`"$((Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path)`"", "REINSTALL=ALL", "REINSTALLMODE=amus",
+        "THEME=Light", "PREVENTEXIT=0", "INSTALLFOLDER=`"$elsewhere`"", "AtlasFolder=`"$elsewhere`"")
+    Assert-Settled $Version
+    Assert (-not (Test-Path $elsewhere)) "a repair cannot take the program to another folder"
+    Assert ((Get-Content (Join-Path (Split-Path $Exe) "LICENSE") -Raw) -match "MIT") "a repair brings the files back"
+    $d = Get-ItemProperty "$Key\Defaults"
+    Assert ("$($d.ThemeMode) $($d.PreventUserExit)" -eq "Dark 1") "a repair does not change the options"
+
     # The newest version is the one that is installed.
     Start-Releases $Release $Version
     Start-UpdaterAsStandardUser
@@ -39,5 +50,6 @@ try {
 
     Remove-Everything
 }
+catch { Show-Evidence; throw }
 finally { Stop-Releases }
 Write-Host "Installation of ${Version}: ok"

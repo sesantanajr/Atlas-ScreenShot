@@ -2,7 +2,7 @@ name: Build, test and release
 
 on:
   push:
-    branches: [main]
+    branches: [main, v2-rust]    # v2-rust until version 2 is in main
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -12,9 +12,17 @@ on:
 permissions:
   contents: read
 
+# Only the last commit of a branch matters. A release is never interrupted.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 env:
   CARGO_TERM_COLOR: never
+  # What can reach people. Only this is signed and has the proof of where it was built.
+  OFFICIAL: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
 
+# tools/ci.mjs shows on the page of the run why a command failed.
 jobs:
   test:
     name: Code and behavior
@@ -28,15 +36,15 @@ jobs:
       - name: Rust
         run: rustup toolchain install    # the one in rust-toolchain.toml
       - name: Format
-        run: cargo fmt --all --check
+        run: node tools/ci.mjs cargo fmt --all --check
       - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: node tools/ci.mjs cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
-        run: cargo test --workspace --locked
+        run: node tools/ci.mjs cargo test --workspace --locked --no-fail-fast
       - name: Licences of what is inside the program
-        run: cargo xtask notices --check
+        run: node tools/ci.mjs cargo xtask notices --check
       - name: Links of the documentation
-        run: node tools/check_docs.mjs
+        run: node tools/ci.mjs node tools/check_docs.mjs
       - name: Pictures of the interface
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -81,10 +89,10 @@ jobs:
           wix extension add --global WixToolset.UI.wixext/5.0.2
 
       - name: Compile
-        run: ./packaging/compile.ps1
+        run: node tools/ci.mjs pwsh -NoProfile -File packaging/compile.ps1
 
       - name: Sign the program (when there is a certificate)
-        if: env.SIGNING_ACCOUNT != '' && github.event_name != 'pull_request'
+        if: env.OFFICIAL == 'true' && env.SIGNING_ACCOUNT != ''
         env:
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
@@ -103,10 +111,10 @@ jobs:
           }
 
       - name: Installer
-        run: ./packaging/build.ps1 -Program program/AtlasScreenShot.exe -Only Msi
+        run: node tools/ci.mjs pwsh -NoProfile -File packaging/build.ps1 -Program program/AtlasScreenShot.exe -Only Msi
 
       - name: Sign the installer (when there is a certificate)
-        if: env.SIGNING_ACCOUNT != '' && github.event_name != 'pull_request'
+        if: env.OFFICIAL == 'true' && env.SIGNING_ACCOUNT != ''
         env:
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
@@ -114,10 +122,10 @@ jobs:
         run: ./packaging/sign.ps1 "dist/Atlas-ScreenShot-$env:VERSION-x64.msi"
 
       - name: Check the installer
-        run: ./packaging/msi/check.ps1 -Msi "dist/Atlas-ScreenShot-$env:VERSION-x64.msi" -Version $env:VERSION -Program program/AtlasScreenShot.exe
+        run: node tools/ci.mjs pwsh -NoProfile -File packaging/msi/check.ps1 -Msi "dist/Atlas-ScreenShot-$env:VERSION-x64.msi" -Version $env:VERSION -Program program/AtlasScreenShot.exe
 
       - name: Other files and SHA256SUMS.txt
-        run: ./packaging/build.ps1 -Program program/AtlasScreenShot.exe -Only Rest
+        run: node tools/ci.mjs pwsh -NoProfile -File packaging/build.ps1 -Program program/AtlasScreenShot.exe -Only Rest
 
       # Once crates/core/update-keys.txt has a key, 2.x refuses a release without this file.
       - name: Sign the list of files
@@ -130,7 +138,7 @@ jobs:
           cargo xtask verify dist/SHA256SUMS.txt
 
       - name: The versions 1.x accept this release
-        run: ./tests/legacy/run.ps1 -Release dist
+        run: node tools/ci.mjs pwsh -NoProfile -File tests/legacy/run.ps1 -Release dist
 
       - name: Packages for the tests of the installation
         run: |
@@ -156,7 +164,7 @@ jobs:
           path: test-packages/
 
       - name: Attest where the files were built
-        if: github.event_name != 'pull_request'
+        if: env.OFFICIAL == 'true'
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: dist/*
@@ -199,11 +207,11 @@ jobs:
 
       - name: Install, check and remove
         if: matrix.name == 'new'
-        run: ./tests/install/install.ps1 -Release dist -Version $env:VERSION
+        run: node tools/ci.mjs pwsh -NoProfile -File tests/install/install.ps1 -Release dist -Version $env:VERSION
 
       - name: Update 2.x in silence
         if: matrix.name == 'silent update of 2.x'
-        run: ./tests/install/silent.ps1 -Release dist -Version $env:VERSION -Next test-packages/next -Broken test-packages/next-broken -NextVersion (Get-Content test-packages/next.txt)
+        run: node tools/ci.mjs pwsh -NoProfile -File tests/install/silent.ps1 -Release dist -Version $env:VERSION -Next test-packages/next -Broken test-packages/next-broken -NextVersion (Get-Content test-packages/next.txt)
 
       - name: Update a published version 1.x
         if: matrix.from
@@ -214,8 +222,8 @@ jobs:
         run: |
           gh release download "v$env:FROM" --repo sesantanajr/Atlas-ScreenShot --pattern "Atlas-ScreenShot-$env:FROM-x64.msi" --dir old
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          $broken = if ($env:HOW -eq "Task") { "test-packages/broken" } else { "" }
-          ./tests/install/upgrade.ps1 -From $env:FROM -OldMsi "old/Atlas-ScreenShot-$env:FROM-x64.msi" -Release dist -Version $env:VERSION -How $env:HOW -Broken $broken
+          $broken = if ($env:HOW -eq "Task") { "-Broken", "test-packages/broken" }
+          node tools/ci.mjs pwsh -NoProfile -File tests/install/upgrade.ps1 -From $env:FROM -OldMsi "old/Atlas-ScreenShot-$env:FROM-x64.msi" -Release dist -Version $env:VERSION -How $env:HOW @broken
 
       - name: Logs
         if: failure()

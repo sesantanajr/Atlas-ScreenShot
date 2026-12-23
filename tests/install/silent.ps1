@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-    The new version updates itself in silence, started by somebody without administrator rights, and survives a package
-    that breaks halfway.
+    The new version updates itself in silence, open beside the clock and without anybody asking, and survives a package
+    that breaks halfway. Where nobody is signed in, somebody without administrator rights starts the updater.
 #>
 param(
     [Parameter(Mandatory)][string]$Release,
@@ -19,24 +19,29 @@ try {
 
     Start-Releases $Broken $NextVersion
     $since = Get-Date
-    Start-UpdaterAsStandardUser
+    $program = Open-Program
+    if (-not $program) { Start-UpdaterAsStandardUser }
     Write-Host (Wait-Setup $since)
     $end = (Get-Date).AddMinutes(3)
     do { Start-Sleep -Seconds 1; $s = Get-Updater } while ($s.State -ne "failed" -and (Get-Date) -lt $end)
     Assert ($s.State -eq "failed" -and $s.Version -eq $NextVersion) "the failure was written ($($s.State) $($s.Message))"
     Assert-Settled $Version
+    Assert-Reopened $program $Version
 
     Start-Releases $Next $NextVersion
     $since = Get-Date
-    Start-UpdaterAsStandardUser
+    $program = Open-Program
+    if (-not $program) { Start-UpdaterAsStandardUser }
     Write-Host (Wait-Setup $since)
     $end = (Get-Date).AddMinutes(3)
     do { Start-Sleep -Seconds 1; $s = Get-Updater } while ($s.State -ne "installed" -and (Get-Date) -lt $end)
     Assert ($s.State -eq "installed" -and $s.Version -eq $NextVersion) "the update was written ($($s.State) $($s.Message))"
     Assert-Settled $NextVersion
+    Assert-Reopened $program $NextVersion
     $d = Get-ItemProperty "$Key\Defaults"
     Assert ("$($d.ThemeMode) $($d.ProtectionProfile)" -eq "Light 1") "the options were kept"
     Remove-Everything
 }
+catch { Show-Evidence; throw }
 finally { Stop-Releases }
 Write-Host "From $Version to $NextVersion in silence: ok"

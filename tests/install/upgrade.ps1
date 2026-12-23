@@ -41,8 +41,18 @@ try {
 
     $script:Served = (Resolve-Path $Release).Path
     Start-Releases $Release $Version
+    $program = 0
+    if ($How -eq "Task") {
+        # It is open, and has just asked the task for the update. Whoever is signed in here is always an administrator,
+        # and then 1.2.7 would not use the task: so the test asks in its place, with the same mark.
+        $program = Open-Program '{"EnableAutoUpdate":false,"AutoUpdateMode":"ManualOnly"}'
+        $mark = "HKCU:\Software\AtlasScreenShot"
+        if (-not (Test-Path $mark)) { New-Item $mark -Force | Out-Null }
+        Set-ItemProperty $mark -Name "RelaunchAfterSetupUtcTicks" -Value "$((Get-Date).ToUniversalTime().Ticks)"
+    }
     Update-ByItself
     Assert-Settled $Version
+    Assert-Reopened $program $Version
     if ($How -eq "Task") {
         $s = Get-Updater
         Assert ($s.State -eq "installed" -and $s.Version -eq $Version) "the result was written ($($s.State) $($s.Version))"
@@ -58,5 +68,6 @@ try {
     }
     Remove-Everything
 }
+catch { Show-Evidence; throw }
 finally { Stop-Releases }
 Write-Host "From $From to ${Version}: ok"
