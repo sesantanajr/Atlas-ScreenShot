@@ -87,8 +87,6 @@ strings! {
     Managed: "Gerenciado pela sua organização", "Administrado por su organización", "Managed by your organization";
 
     // Capture page
-    HomeTitle: "O que vamos capturar?", "¿Qué vamos a capturar?", "What are we capturing?";
-    HomeSubtitle: "Escolha um modo ou use o atalho em qualquer lugar do Windows.", "Elija un modo o use el atajo en cualquier lugar de Windows.", "Pick a mode or use the shortcut anywhere in Windows.";
     HeroTitle: "Capture, marque e compartilhe", "Capture, marque y comparta", "Capture, mark up and share";
     HeroText: "Selecione a área, anote com setas, passos e texto, e cole onde quiser.", "Seleccione el área, anote con flechas, pasos y texto, y pegue donde quiera.", "Select an area, add arrows, steps and text, then paste it anywhere.";
     NewCapture: "Nova captura", "Nueva captura", "New capture";
@@ -105,7 +103,6 @@ strings! {
     ModeFullText: "Todos os monitores", "Todos los monitores", "Every monitor at once";
     ModeFreeformText: "Contorne com o mouse", "Contornee con el ratón", "Draw around anything";
     ModeCircularText: "Recorte redondo", "Recorte redondo", "Round cutout";
-    ToolText: "Copiar texto da tela", "Copiar texto de la pantalla", "Copy text from the screen";
     ToolTextShort: "Texto da tela", "Copiar texto", "Text from screen";
     ToolColor: "Conta-gotas de cor", "Cuentagotas de color", "Color picker";
     ToolPaste: "Editar imagem copiada", "Editar imagen copiada", "Edit copied image";
@@ -148,7 +145,6 @@ strings! {
     PrintWinShiftS: "Capturar também com Win + Shift + S", "Capturar también con Win + Mayús + S", "Also capture with Win + Shift + S";
     PrintWinShiftSText: "Para notebooks em que Fn + Print envia essa combinação.", "Para portátiles en los que Fn + Impr envía esa combinación.", "For laptops where Fn + Print sends that combination.";
     GroupCapture: "Captura", "Captura", "Capture";
-    GroupTools: "Ferramentas", "Herramientas", "Tools";
     HkPrimary: "Atalho principal", "Atajo principal", "Main shortcut";
     HkPrimaryText: "Abre a captura no modo padrão.", "Abre la captura en el modo predeterminado.", "Opens the capture in the default mode.";
     HkRegion: "Capturar uma área", "Capturar un área", "Capture an area";
@@ -193,7 +189,6 @@ strings! {
     AfterSaveLong: "Salvar, copiar e terminar", "Guardar, copiar y terminar", "Save, copy and finish";
     AfterEditorLong: "Abrir no editor", "Abrir en el editor", "Open in the editor";
     DelayText: "Tempo para abrir um menu ou uma dica antes da captura.", "Tiempo para abrir un menú o una sugerencia antes de la captura.", "Time to open a menu or a tooltip before the capture.";
-    DelayedDefault: "Contagem do atalho com atraso", "Cuenta del atajo con retardo", "Countdown of the delayed shortcut";
     IncludeCursorText: "Desenha o ponteiro do mouse na imagem.", "Dibuja el puntero del ratón en la imagen.", "Draws the mouse pointer in the picture.";
     ShowLoupe: "Lupa de precisão", "Lupa de precisión", "Precision loupe";
     ShowLoupeText: "Amplia os pixels e mostra a cor sob o cursor.", "Amplía los píxeles y muestra el color bajo el cursor.", "Magnifies the pixels and shows the color under the pointer.";
@@ -280,7 +275,6 @@ strings! {
     UpdateFailed: "Não foi possível atualizar", "No fue posible actualizar", "The update did not work";
     UpdateRefused: "A permissão do Windows foi recusada.", "Se rechazó el permiso de Windows.", "The Windows permission was refused.";
     UpdateBroken: "A versão {v} não abriu neste computador. A anterior foi mantida.", "La versión {v} no se abrió en este equipo. Se mantuvo la anterior.", "Version {v} did not open on this computer. The previous one was kept.";
-    UpdateNeedsAdmin: "O Windows vai pedir a permissão de um administrador.", "Windows pedirá el permiso de un administrador.", "Windows will ask for an administrator.";
     UpdateCheckFailed: "Não foi possível verificar agora", "No fue posible verificar ahora", "Could not check right now";
     UpdateOff: "As atualizações estão desligadas", "Las actualizaciones están desactivadas", "Updates are turned off";
     UpdateIdle: "Atualizações automáticas ligadas", "Actualizaciones automáticas activadas", "Automatic updates are on";
@@ -316,7 +310,6 @@ strings! {
     PolicyMachine: "Computador", "Equipo", "Computer";
     PolicyUser: "Usuário", "Usuario", "User";
     Protection: "Proteção", "Protección", "Protection";
-    ProtectionText: "Mantém o Atlas ativo em computadores gerenciados.", "Mantiene Atlas activo en equipos administrados.", "Keeps Atlas running on managed computers.";
     PreventExit: "Sem opção de sair", "Sin opción de salir", "No way to exit";
     PreventExitText: "Remove Sair do menu da bandeja.", "Quita Salir del menú de la bandeja.", "Removes Exit from the tray menu.";
     Watchdog: "Reabrir se for encerrado", "Reabrir si se cierra", "Reopen if it is ended";
@@ -358,20 +351,15 @@ strings! {
     ToolSpot: "Foco de luz", "Foco de luz", "Spotlight";
     ToolRuler: "Régua", "Regla", "Ruler";
     ColorName: "Cor {c}", "Color {c}", "Color {c}";
-    MoreColors: "Pegar cor da tela", "Tomar color de la pantalla", "Pick a color from the screen";
     Thickness: "Espessura", "Grosor", "Thickness";
     Strength: "Intensidade", "Intensidad", "Strength";
     DragToHide: "Arraste sobre o que quer esconder", "Arrastre sobre lo que quiere ocultar", "Drag over what you want to hide";
     DragToHighlight: "Arraste sobre o que quer destacar", "Arrastre sobre lo que quiere destacar", "Drag over what you want to highlight";
-    Thin: "Fina", "Fina", "Thin";
-    Medium: "Média", "Media", "Medium";
-    Thick: "Grossa", "Gruesa", "Thick";
     Fill: "Preencher", "Rellenar", "Fill";
     FillText: "Com fundo", "Con fondo", "With background";
     StartAt: "Começar em", "Empezar en", "Start at";
     Undo: "Desfazer", "Deshacer", "Undo";
     Redo: "Refazer", "Rehacer", "Redo";
-    ClearMarkup: "Limpar anotações", "Borrar anotaciones", "Clear markup";
 
     DuplicateItem: "Duplicar", "Duplicar", "Duplicate";
     DeleteItem: "Excluir", "Eliminar", "Delete";
@@ -389,8 +377,6 @@ strings! {
     EscCancels: "Esc cancela", "Esc cancela", "Esc cancels";
     LastRegion: "Última área", "Última área", "Last area";
     ColorCopied: "Cor {c} copiada", "Color {c} copiado", "Color {c} copied";
-    Reselect: "Selecionar outra área", "Seleccionar otra área", "Select another area";
-    Done: "Concluir", "Finalizar", "Done";
     SaveFile: "Salvar", "Guardar", "Save";
     OpenEditor: "Abrir no editor", "Abrir en el editor", "Open in the editor";
     ReadText: "Copiar texto (OCR)", "Copiar texto (OCR)", "Copy text (OCR)";
@@ -413,7 +399,6 @@ strings! {
     ZoomFit: "Ajustar à janela", "Ajustar a la ventana", "Fit to window";
     TextFound: "Texto encontrado", "Texto encontrado", "Text found";
     CodeFound: "Código encontrado", "Código encontrado", "Code found";
-    CopyAll: "Copiar tudo", "Copiar todo", "Copy all";
     OpenAddress: "Abrir endereço", "Abrir dirección", "Open address";
     StyleTitle: "Estilo", "Estilo", "Style";
     DiscardTitle: "Fechar sem salvar?", "¿Cerrar sin guardar?", "Close without saving?";
@@ -423,7 +408,6 @@ strings! {
     EscAgain: "Mais uma vez para descartar as anotações", "Una vez más para descartar las anotaciones", "Once more to discard the markup";
 
     // Results
-    Copied: "Copiado", "Copiado", "Copied";
     CaptureCopied: "Captura copiada", "Captura copiada", "Capture copied";
     CaptureSaved: "Captura salva", "Captura guardada", "Capture saved";
     CaptureReady: "Captura pronta", "Captura lista", "Capture ready";
@@ -484,6 +468,25 @@ mod tests {
                 assert_eq!(l[i], l[i].trim(), "{name} has extra spaces");
             }
         }
+    }
+
+    /// What nobody shows would go on being translated for nothing.
+    #[test]
+    fn every_text_is_shown_somewhere() {
+        fn read(folder: &std::path::Path, all: &mut String) {
+            for e in std::fs::read_dir(folder).unwrap().flatten() {
+                match e.path() {
+                    p if p.is_dir() => read(&p, all),
+                    p => all.push_str(&std::fs::read_to_string(p).unwrap()),
+                }
+            }
+        }
+        let mut code = String::new();
+        read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut code);
+        let letters = |s: &str| s.chars().take_while(|c| c.is_ascii_alphanumeric()).collect::<String>();
+        let used: std::collections::HashSet<_> = code.split("T::").skip(1).map(letters).collect();
+        let gone: Vec<_> = NAMES.iter().filter(|n| !used.contains(**n)).collect();
+        assert!(gone.is_empty(), "{gone:?}");
     }
 
     #[test]

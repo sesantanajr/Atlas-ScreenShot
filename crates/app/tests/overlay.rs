@@ -166,6 +166,38 @@ fn across_monitors(name: &str, x: f32, unit: f32) {
     }
 }
 
+/// What was drawn at 125% keeps its size when the area goes to a monitor at 100%, on the screen and in the file.
+#[test]
+fn an_area_taken_to_another_monitor_keeps_the_size_of_the_lines() {
+    let g = software();
+    for draw in [true, false] {
+        let mut s = Stage::new(
+            &g,
+            Overlay::new(model(|_| ()), 7, desktop(&g, true), Purpose::Capture, Mode::Region),
+            size(2560.0, 864.0),
+            K,
+        );
+        s.event(Event::Shown);
+        s.drag(px(1500.0, 300.0), px(1799.0, 599.0), Mods::NONE);
+        let units = |s: &Stage<Overlay>| (s.view.markup.borrow().look.unit, s.view.document().unwrap().unit, s.scale());
+        assert_eq!(units(&s), (K, K, K));
+        if draw {
+            s.key(Tool::Rect.info().2 as u16, Mods::NONE);
+            s.drag(px(1530.0, 340.0), px(1650.0, 440.0), Mods::NONE);
+        }
+        s.drag(px(1600.0, 500.0), px(2300.0, 500.0), Mods { alt: true, ..Mods::NONE });
+        assert_eq!(s.view.sel.unwrap().x, 2200.0);
+        let kept = if draw { K } else { 1.0 };
+        assert_eq!(units(&s), (kept, kept, 1.0), "drawn: {draw}");
+        // With the keyboard too: at the end most of the area is in the other one. The window has the scale of this one now.
+        s.drag(pt(2350.0, 500.0), pt(1960.0, 500.0), Mods { alt: true, ..Mods::NONE });
+        for _ in 0..12 {
+            s.key(vk::LEFT, Mods::CTRL);
+        }
+        assert_eq!((s.view.sel.unwrap().x, units(&s)), (1690.0, (K, K, K)), "drawn: {draw}");
+    }
+}
+
 #[test]
 fn the_region_of_an_effect_is_outlined_while_it_is_drawn() {
     let g = software();
@@ -422,20 +454,25 @@ fn escape_and_right_click_give_up() {
     assert!(!b.s.closed && b.s.view.sel.is_none());
 }
 
+const WARNING: &str = "Mais uma vez para descartar as anotações";
+
+/// A capture with something drawn on it and nothing selected.
+fn drawn(g: &Rc<Gfx>) -> Bench {
+    let mut b = bench(g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);
+    b.s.key(Tool::Rect.info().2 as u16, Mods::NONE);
+    b.s.drag(px(350.0, 260.0), px(500.0, 360.0), Mods::NONE);
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    assert!(b.s.view.markup.borrow().selected.is_none(), "the first one leaves the object, as always");
+    b
+}
+
 /// One key does not throw away what somebody took minutes to draw. The editor asks too.
 #[test]
 fn what_was_drawn_is_not_lost_with_one_key() {
     let g = software();
-    let warning = "Mais uma vez para descartar as anotações";
-    let drawn = || {
-        let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
-        b.s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);
-        b.s.key(Tool::Rect.info().2 as u16, Mods::NONE);
-        b.s.drag(px(350.0, 260.0), px(500.0, 360.0), Mods::NONE);
-        b.s.key(vk::ESCAPE, Mods::NONE);
-        assert!(b.s.view.markup.borrow().selected.is_none(), "the first one leaves the object, as always");
-        b
-    };
+    let drawn = || drawn(&g);
+    let warning = WARNING;
     let mut b = drawn();
     b.s.key(vk::ESCAPE, Mods::NONE);
     assert!(!b.s.closed && b.s.find(warning).is_some());
@@ -462,6 +499,112 @@ fn what_was_drawn_is_not_lost_with_one_key() {
     let mut b = drawn();
     b.s.send(atlas_app::overlay::Msg::Cancel);
     assert!(b.s.closed && b.taken().is_none());
+}
+
+#[test]
+fn the_gesture_that_brings_the_warning_does_not_answer_it() {
+    let g = software();
+    let mut b = drawn(&g);
+    for repeat in [false, true, true, true] {
+        b.s.event(Event::Key { chord: Chord { vk: vk::ESCAPE, mods: Mods::NONE }, repeat });
+    }
+    assert!(!b.s.closed && b.s.find(WARNING).is_some(), "the key was held down");
+
+    let mut b = drawn(&g);
+    let x = b.s.find("Cancelar  (Esc)").unwrap().rect.center();
+    b.s.click(x);
+    b.s.pointer(PointerKind::Double, x, Mods::NONE);
+    b.s.pointer(PointerKind::Up(Button::Left), x, Mods::NONE);
+    assert!(!b.s.closed && b.s.find(WARNING).is_some(), "a double click");
+
+    // Whoever goes on drawing is warned again the next time, even if it is right after.
+    b.s.drag(px(550.0, 260.0), px(700.0, 360.0), Mods::NONE);
+    assert!(b.s.find(WARNING).is_none());
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    assert!(!b.s.closed && b.s.find(WARNING).is_some());
+    b.s.key(b'Z' as u16, Mods::CTRL);
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    assert!(!b.s.closed && b.s.find(WARNING).is_some());
+}
+
+/// With Ctrl+R the drawing waits, hidden, for the next area.
+#[test]
+fn what_is_hidden_is_not_lost_either() {
+    let g = software();
+    type Way = (&'static str, fn(&mut Bench));
+    let anywhere: [Way; 5] = [
+        ("Esc", |b| {
+            b.s.key(vk::ESCAPE, Mods::NONE);
+        }),
+        ("the button", |b| b.s.press("Cancelar  (Esc)")),
+        ("Alt+F4", |b| {
+            b.s.event(Event::Close);
+        }),
+        ("the delayed capture", |b| b.s.send(Msg::Delay)),
+        ("a link that was read", |b| b.s.send(Msg::Note("https://example.com".into()))),
+    ];
+    let hidden: [Way; 1] = [("the right button", |b| {
+        b.s.pointer(PointerKind::Down(Button::Right), px(1000.0, 800.0), Mods::NONE);
+        b.s.pointer(PointerKind::Up(Button::Right), px(1000.0, 800.0), Mods::NONE);
+    })];
+    for (hide, (name, leave)) in anywhere.iter().flat_map(|w| [(false, w), (true, w)]).chain([(true, &hidden[0])]) {
+        let mut b = drawn(&g);
+        if hide {
+            b.s.key(b'R' as u16, Mods::CTRL);
+            assert!(!b.s.view.locked);
+        }
+        leave(&mut b);
+        assert!(!b.s.closed && b.s.find(WARNING).is_some(), "{name}, hidden: {hide}");
+        leave(&mut b);
+        assert!(b.s.closed && b.taken().is_none(), "{name}, hidden: {hide}: the second time is on purpose");
+    }
+}
+
+/// Out of the area nobody would see them.
+#[test]
+fn numbers_and_texts_begin_inside_the_area() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);
+    b.s.key(Tool::Step.info().2 as u16, Mods::NONE);
+    for (x, y) in [(400.0, 300.0), (1000.0, 900.0), (600.0, 400.0)] {
+        b.s.click(px(x, y));
+    }
+    let numbers = |b: &Bench| -> Vec<u32> {
+        let m = b.s.view.markup.borrow();
+        m.items.iter().filter_map(|i| if let Shape::Step(_, n) = i.shape { Some(n) } else { None }).collect()
+    };
+    assert_eq!(numbers(&b), [1, 2]);
+
+    b.s.key(Tool::Text.info().2 as u16, Mods::NONE);
+    b.s.click(px(350.0, 500.0));
+    b.s.type_text("Atlas");
+    b.s.key(vk::RETURN, Mods::NONE);
+    b.s.click(px(1000.0, 900.0));
+    assert!(!b.s.view.markup.borrow().is_editing_text(), "the letters are for the tools again");
+    assert!(b.s.view.markup.borrow().selected.is_none(), "and the text was left");
+    assert_eq!(b.s.view.markup.borrow().items.len(), 3);
+
+    // The corners of a round capture and of one made by hand are not part of it.
+    let mut round = bench(&g, Purpose::Capture, Mode::Circular, |_| ());
+    round.s.drag(px(300.0, 200.0), px(599.0, 499.0), Mods::NONE);
+    let mut by_hand = bench(&g, Purpose::Capture, Mode::Freeform, |_| ());
+    by_hand.s.pointer(PointerKind::Down(Button::Left), px(300.0, 499.0), Mods::NONE);
+    for (x, y) in [(450.0, 200.0), (599.0, 499.0)] {
+        by_hand.s.pointer(PointerKind::Move, px(x, y), Mods::NONE);
+    }
+    by_hand.s.pointer(PointerKind::Up(Button::Left), px(599.0, 499.0), Mods::NONE);
+    for (name, b) in [("round", &mut round), ("by hand", &mut by_hand)] {
+        assert!(b.s.view.locked, "{name}");
+        b.s.key(Tool::Step.info().2 as u16, Mods::NONE);
+        for (x, y) in [(318.0, 218.0), (582.0, 218.0), (450.0, 400.0)] {
+            b.s.click(px(x, y));
+        }
+        assert_eq!(numbers(b), [1], "{name}");
+        let at = b.s.view.markup.borrow().items[0].shape.clone();
+        assert!(matches!(at, Shape::Step(p, _) if p == pt(450.0, 400.0)), "{name}: {at:?}");
+    }
 }
 
 #[test]

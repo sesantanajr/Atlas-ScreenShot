@@ -274,6 +274,13 @@ enum Drag {
     Caret,
 }
 
+/// The history as it was before a drag, which may still come to nothing.
+struct Before {
+    steps: usize,
+    redo: Vec<Vec<Item>>,
+    changes: u64,
+}
+
 struct Editing {
     id: u32,
     edit: TextEdit,
@@ -311,6 +318,7 @@ pub struct Markup {
     pub look: Look,
     pub selected: Option<u32>,
     drag: Option<Drag>,
+    before: Option<Before>,
     editing: Option<Editing>,
     next_id: u32,
     /// Last style change, to merge the ones made by dragging a slider into one undo step.
@@ -336,6 +344,7 @@ impl Markup {
             look,
             selected: None,
             drag: None,
+            before: None,
             editing: None,
             next_id: 1,
             merging: None,
@@ -376,7 +385,9 @@ impl Markup {
     }
 
     pub fn can_undo(&self) -> bool {
-        !self.undo.is_empty()
+        // What is being typed only goes to the history when it ends, and undoing ends it.
+        let typed = |e: &Editing| self.items != e.before && !(e.new && e.edit.text().trim().is_empty());
+        !self.undo.is_empty() || self.editing.as_ref().is_some_and(typed)
     }
 
     pub fn can_redo(&self) -> bool {
@@ -411,6 +422,22 @@ impl Markup {
         self.checkpoint(now);
     }
 
+    /// The step of the history of a drag, that `take_back` undoes without a trace.
+    fn begin(&mut self, before: Vec<Item>) {
+        let steps = self.undo.len().min(MAX_UNDO - 1);
+        self.before = Some(Before { steps, redo: std::mem::take(&mut self.redo), changes: self.changes });
+        self.checkpoint(before);
+    }
+
+    fn take_back(&mut self) {
+        let Some(b) = self.before.take() else { return };
+        if let Some(old) = self.undo.drain(b.steps.min(self.undo.len())..).next() {
+            self.items = old;
+        }
+        (self.redo, self.changes) = (b.redo, b.changes);
+        self.keep_selection();
+    }
+
     pub fn undo(&mut self) {
         self.finish_text();
         self.drag = None;
@@ -435,15 +462,6 @@ impl Markup {
         if self.selected.is_some_and(|id| self.item(id).is_none()) {
             self.selected = None;
         }
-    }
-
-    pub fn clear(&mut self) {
-        self.finish_text();
-        if !self.items.is_empty() {
-            self.snapshot();
-            self.items.clear();
-        }
-        self.selected = None;
     }
 
     pub fn item(&self, id: u32) -> Option<&Item> {
@@ -742,6 +760,17 @@ impl Markup {
         (self.tool == Tool::Step && free && self.own(p, tol).is_none()).then_some(p)
     }
 
+    /// A press where nobody would see a new number or text. It only leaves what was in hand, and tells whether it was that.
+    pub fn press_outside(&mut self, p: Point, tol: f32) -> bool {
+        let new = matches!(self.tool, Tool::Step | Tool::Text);
+        if !new || self.hit(p, tol).is_some() || self.handle_at(p, tol).is_some() {
+            return false;
+        }
+        self.finish_text();
+        self.selected = None;
+        true
+    }
+
     fn down(&mut self, p: Point, mods: Mods, tol: f32) -> bool {
         self.merging = None;
         if let Some(id) = self.editing.as_ref().map(|e| e.id) {
@@ -811,12 +840,12 @@ impl Markup {
                 self.editing = Some(Editing { id, edit: TextEdit::new("", true), new: true, before });
             }
             Tool::Step => {
-                self.checkpoint(before);
+                self.begin(before);
                 self.pulse.set(Some(Pulse { id, since: None, t: 0.0 }));
                 self.drag = Some(Drag::Move { id, start: p, orig, moved: true });
             }
             _ => {
-                self.checkpoint(before);
+                self.begin(before);
                 self.drag = Some(Drag::Create { id, start: p });
             }
         }
@@ -856,7 +885,7 @@ impl Markup {
                     return true;
                 }
                 if !moved {
-                    self.snapshot();
+                    self.begin(self.items.clone());
                     self.drag = Some(Drag::Move { id, start, orig: orig.clone(), moved: true });
                 }
                 if mods.shift {
@@ -872,7 +901,7 @@ impl Markup {
                     if p.distance(start) < 1.0 {
                         return true;
                     }
-                    self.snapshot();
+                    self.begin(self.items.clone());
                     self.drag = Some(Drag::Handle { id, handle, start, orig: orig.clone(), moved: true });
                 }
                 let new = self.reshape(&orig, handle, start, p, mods);
@@ -945,8 +974,7 @@ impl Markup {
             };
             if too_small {
                 // A click, not a drawing: forget it and select what is under the pointer.
-                self.items.retain(|i| i.id != id);
-                self.undo.pop();
+                self.take_back();
                 self.selected = self.hit(start, tol);
             } else if free {
                 // Handles over a pen stroke get in the way of the next one.
@@ -959,17 +987,8 @@ impl Markup {
     /// Forgets a drag in progress.
     pub fn cancel_drag(&mut self) -> bool {
         match self.drag.take() {
-            Some(Drag::Create { id, .. }) => {
-                self.items.retain(|i| i.id != id);
-                self.undo.pop();
-                self.selected = None;
-                true
-            }
-            Some(Drag::Move { moved: true, .. }) | Some(Drag::Handle { moved: true, .. }) => {
-                if let Some(old) = self.undo.pop() {
-                    self.items = old;
-                    self.keep_selection();
-                }
+            Some(Drag::Create { .. } | Drag::Move { moved: true, .. } | Drag::Handle { moved: true, .. }) => {
+                self.take_back();
                 true
             }
             d => d.is_some(),
@@ -1550,6 +1569,19 @@ mod tests {
         let mut m = new(Tool::Rect);
         click(&mut m, 50.0, 50.0);
         assert!(m.items.is_empty() && !m.can_undo());
+        // Not even in what was undone, which can still be redone.
+        drag(&mut m, (10.0, 10.0), (110.0, 90.0), Mods::NONE);
+        m.undo();
+        let changes = m.changes;
+        click(&mut m, 50.0, 50.0);
+        assert!(m.items.is_empty() && !m.can_undo() && m.can_redo());
+        m.pointer(L, pt(10.0, 10.0), Mods::NONE, 7.0);
+        m.pointer(PointerKind::Move, pt(60.0, 60.0), Mods::NONE, 7.0);
+        m.cancel_drag();
+        assert!(m.items.is_empty() && !m.can_undo() && m.can_redo(), "given up in the middle");
+        assert_eq!(m.changes, changes);
+        m.redo();
+        assert_eq!(m.items.len(), 1);
     }
 
     #[test]
@@ -1732,6 +1764,19 @@ mod tests {
         click(&mut m, 300.0, 40.0);
         m.finish_text();
         assert!(m.items.is_empty() && !m.can_undo());
+    }
+
+    #[test]
+    fn what_is_being_typed_can_be_undone() {
+        let mut m = new(Tool::Text);
+        click(&mut m, 50.0, 50.0);
+        assert!(!m.can_undo(), "there is nothing yet");
+        m.typed("Atlas");
+        assert!(m.can_undo());
+        m.undo();
+        assert!(m.items.is_empty() && !m.can_undo() && m.can_redo());
+        m.redo();
+        assert!(matches!(&m.items[0].shape, Shape::Text(_, s) if s == "Atlas"));
     }
 
     #[test]

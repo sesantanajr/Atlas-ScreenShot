@@ -88,7 +88,13 @@ fn status(cx: &Cx) -> Node<Msg> {
         UpdateStatus::Available(v) => (
             (Icon::Sparkles, th.accent_text),
             tf(T::UpdateFound, &[("v", v)]),
-            if s.auto_update_mode == UpdateMode::Auto { t(T::UpdateFoundAuto).to_owned() } else { version },
+            if cx.m.state.broken_version == *v {
+                tf(T::UpdateBroken, &[("v", v)])
+            } else if s.auto_update_mode == UpdateMode::Auto {
+                t(T::UpdateFoundAuto).to_owned()
+            } else {
+                version
+            },
             Some(install(T::InstallNow)),
         ),
         UpdateStatus::Downloading(v, f) => {

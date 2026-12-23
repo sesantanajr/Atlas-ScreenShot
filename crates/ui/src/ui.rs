@@ -98,7 +98,7 @@ struct Hit<M> {
     full: Rect,
     what: What<M>,
     click: Option<M>,
-    double: Option<M>,
+    once: bool,
     right: Option<M>,
     drag: Option<M>,
     hover: Option<Rc<dyn Fn(bool) -> M>>,
@@ -113,10 +113,7 @@ struct Hit<M> {
 
 impl<M> Hit<M> {
     fn takes_press(&self) -> bool {
-        self.click.is_some()
-            || self.double.is_some()
-            || self.drag.is_some()
-            || !matches!(self.what, What::Plain | What::Scroll)
+        self.click.is_some() || self.drag.is_some() || !matches!(self.what, What::Plain | What::Scroll)
     }
 }
 
@@ -675,9 +672,8 @@ impl<M: Clone + 'static> Ui<M> {
                 if self.hits[i].focusable && !self.hits[i].popup {
                     self.set_focus(Some(id), false);
                 }
-                if double && let Some(m) = self.hits[i].double.clone() {
+                if double && self.hits[i].once {
                     self.st.press = None;
-                    out.msgs.push(m);
                 }
             }
         }
@@ -1140,7 +1136,6 @@ fn paint_node<M: Clone + 'static>(
     }
 
     let wants_hit = n.act.click.is_some()
-        || n.act.double.is_some()
         || n.act.right.is_some()
         || n.act.drag.is_some()
         || n.act.hover.is_some()
@@ -1190,7 +1185,7 @@ fn paint_node<M: Clone + 'static>(
                 _ => What::Plain,
             },
             click: n.act.click.clone(),
-            double: n.act.double.clone(),
+            once: n.act.once,
             right: n.act.right.clone(),
             drag: n.act.drag.clone(),
             hover: n.act.hover.clone(),
@@ -1581,7 +1576,7 @@ fn paint_menu<M: Clone + 'static>(cx: &mut Cx<'_, M>, p: &mut Painter<'_>, m: Me
         full: r,
         what: What::Plain,
         click: None,
-        double: None,
+        once: false,
         right: None,
         drag: None,
         hover: None,
@@ -1635,7 +1630,7 @@ fn paint_menu<M: Clone + 'static>(cx: &mut Cx<'_, M>, p: &mut Painter<'_>, m: Me
                 full: q,
                 what: What::Plain,
                 click: Some(msg.clone()),
-                double: None,
+                once: false,
                 right: None,
                 drag: None,
                 hover: None,

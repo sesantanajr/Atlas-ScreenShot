@@ -228,6 +228,7 @@ impl Editor {
     }
 
     pub fn undo(&mut self) {
+        self.markup.borrow_mut().finish_text();
         if self.markup.borrow().can_undo() {
             self.markup.borrow_mut().undo();
         } else if let Some(before) = self.past.pop() {
@@ -241,6 +242,7 @@ impl Editor {
     }
 
     pub fn redo(&mut self) {
+        self.markup.borrow_mut().finish_text();
         if self.markup.borrow().can_redo() {
             self.markup.borrow_mut().redo();
         } else if self.can_redo()
@@ -260,6 +262,12 @@ impl Editor {
         m.take_over(&self.markup.borrow());
         self.fit();
         (std::mem::replace(&mut self.doc, doc), self.markup.replace(m))
+    }
+
+    /// Whether what is at this point of the picture can be seen.
+    fn shows(&self, p: Point) -> bool {
+        let s = self.doc.image.size();
+        self.doc.cut.shows(rect(0.0, 0.0, s.w, s.h), p)
     }
 
     fn start_crop(&mut self) {
@@ -433,6 +441,7 @@ impl Editor {
         if self.crop.is_some() {
             return self.crop_pointer(ev.kind, p, tol, ev.mods);
         }
+        let seen = self.shows(p);
         let mut m = self.markup.borrow_mut();
         match ev.kind {
             PointerKind::Down(Button::Right) => {
@@ -441,7 +450,9 @@ impl Editor {
             }
             PointerKind::Down(_) | PointerKind::Double => {
                 self.found = None;
-                m.pointer(ev.kind, p, ev.mods, tol);
+                if seen || !m.press_outside(p, tol) {
+                    m.pointer(ev.kind, p, ev.mods, tol);
+                }
             }
             k => {
                 m.pointer(k, p, ev.mods, tol);
@@ -559,9 +570,9 @@ impl Editor {
 
     /// Where a click would put the next number, in pixels of the picture.
     fn next_number(&self) -> Option<Point> {
-        let (at, s) = (self.to_picture(self.at), self.doc.image.size());
+        let at = self.to_picture(self.at);
         let busy = self.panning.is_some() || self.space || self.crop.is_some() || self.asking;
-        if busy || !self.over || !rect(0.0, 0.0, s.w, s.h).contains(at) {
+        if busy || !self.over || !self.shows(at) {
             return None;
         }
         self.markup.borrow().next_at(at, 7.0 / self.place().0)
@@ -979,6 +990,8 @@ impl View for Editor {
 
     fn event(&mut self, ev: Event, host: &mut Host) -> bool {
         match ev {
+            // Holding the key down is not pressing it again.
+            Event::Key { chord, repeat: true } if chord.vk == vk::ESCAPE => true,
             Event::Key { chord, .. } => {
                 self.mods = chord.mods;
                 self.key(chord, host)

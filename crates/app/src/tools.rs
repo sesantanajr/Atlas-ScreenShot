@@ -17,7 +17,6 @@ pub enum Edit {
     FirstStep(u32),
     Undo,
     Redo,
-    Clear,
     Delete,
     Duplicate,
     Front,
@@ -33,7 +32,6 @@ pub fn apply(m: &mut Markup, e: Edit) {
         Edit::FirstStep(n) => m.set_first_step(n),
         Edit::Undo => m.undo(),
         Edit::Redo => m.redo(),
-        Edit::Clear => m.clear(),
         Edit::Delete => {
             m.delete_selected();
         }

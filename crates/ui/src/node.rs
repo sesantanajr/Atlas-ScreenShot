@@ -351,7 +351,8 @@ pub struct FieldSpec<M> {
 
 pub struct Actions<M> {
     pub click: Option<M>,
-    pub double: Option<M>,
+    /// The second press of a double click is not another click.
+    pub once: bool,
     pub right: Option<M>,
     /// The pointer moved away with the button held: start of a drag and drop.
     pub drag: Option<M>,
@@ -368,7 +369,7 @@ impl<M> Default for Actions<M> {
     fn default() -> Self {
         Actions {
             click: None,
-            double: None,
+            once: false,
             right: None,
             drag: None,
             hover: None,
@@ -597,8 +598,9 @@ impl<M> Node<M> {
         }
         self
     }
-    pub fn on_double(mut self, m: M) -> Self {
-        self.act.double = Some(m);
+    /// A double click counts as one. For a button that asks to be clicked again, which would answer by itself.
+    pub fn once(mut self) -> Self {
+        self.act.once = true;
         self
     }
     pub fn on_right(mut self, m: M) -> Self {

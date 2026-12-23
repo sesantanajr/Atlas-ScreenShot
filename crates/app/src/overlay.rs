@@ -41,7 +41,6 @@ pub enum Msg {
     Finish(Act),
     Save,
     Read(bool),
-    Reselect,
     /// The person does not want it any more.
     GiveUp,
     /// It makes no sense any more: Windows was locked, or the monitors changed.
@@ -181,8 +180,17 @@ impl Overlay {
         self.locked = true;
         self.drag = None;
         self.note = None;
-        self.monitor = self.desk.monitor_of(r);
-        self.markup.borrow_mut().look.unit = self.scale();
+        self.settle(r);
+    }
+
+    /// The monitor of the area decides the size of the lines, but what is already drawn keeps the one it has.
+    fn settle(&mut self, area: Rect) {
+        self.monitor = self.desk.monitor_of(area);
+        let unit = self.scale();
+        let mut m = self.markup.borrow_mut();
+        if m.items.is_empty() {
+            m.look.unit = unit;
+        }
     }
 
     fn follow(&mut self, host: &mut Host) {
@@ -225,6 +233,7 @@ impl Overlay {
         let mk = self.markup.borrow();
         let mut d = cut_out(&self.desk, r, &self.cut);
         d.items = mk.items.iter().map(|i| Item { shape: i.shape.moved(-r.x, -r.y), ..i.clone() }).collect();
+        d.unit = mk.look.unit;
         Some(d)
     }
 
@@ -292,14 +301,28 @@ impl Overlay {
         self.note = Some((s, ok));
     }
 
-    /// Gives the capture up. What was drawn is not lost at the first time: while the warning is there, the second one is on
-    /// purpose.
-    fn give_up(&mut self, host: &mut Host) {
-        let warned = matches!(self.note, Some((_, false)));
-        if warned || !self.locked || self.markup.borrow().items.is_empty() {
+    /// The warning that something would be lost is on the screen.
+    fn warned(&self) -> bool {
+        matches!(self.note, Some((_, false)))
+    }
+
+    /// Gives the capture up, and tells whether it did. What was drawn, even if it is hidden now, is not lost at the first
+    /// time: while the warning is there, the second one is on purpose.
+    fn give_up(&mut self, host: &mut Host) -> bool {
+        self.markup.borrow_mut().finish_text();
+        let leave = self.warned() || self.markup.borrow().items.is_empty();
+        if leave {
             self.cancel(host);
         } else {
             self.say(t(T::EscAgain).into(), false, host);
+        }
+        leave
+    }
+
+    /// Whoever goes on working changed their mind about leaving.
+    fn go_on(&mut self) {
+        if self.warned() {
+            self.note = None;
         }
     }
 
@@ -349,6 +372,9 @@ impl Overlay {
         self.at = p;
         self.mods = ev.mods;
         self.over_bar = false;
+        if matches!(ev.kind, PointerKind::Down(Button::Left) | PointerKind::Double) {
+            self.go_on();
+        }
         if self.locked {
             return self.pointer_locked(ev.kind, p, ev.mods, host);
         }
@@ -374,7 +400,7 @@ impl Overlay {
                     self.sel = None;
                     self.free.clear();
                 } else {
-                    self.cancel(host);
+                    self.give_up(host);
                 }
             }
             PointerKind::Move => match &mut self.drag {
@@ -485,7 +511,7 @@ impl Overlay {
             }
             (Some(Drag::Shift { .. } | Drag::Resize { .. }), PointerKind::Up(_)) => {
                 self.drag = None;
-                self.monitor = self.desk.monitor_of(self.sel.unwrap());
+                self.settle(sel);
                 self.follow(host);
                 return;
             }
@@ -508,6 +534,9 @@ impl Overlay {
             }
             let inside = sel.contains(p);
             let mut m = self.markup.borrow_mut();
+            if !self.cut.shows(sel, p) && (inside || !m.items.is_empty()) && m.press_outside(p, tol) {
+                return;
+            }
             let used = (inside || m.hit(p, tol).is_some() || m.selected.is_some()) && m.pointer(kind, p, mods, tol);
             if used {
                 return;
@@ -682,6 +711,8 @@ impl Overlay {
                 }
                 self.sel = Some(n);
             }
+            self.settle(self.sel.unwrap_or(r));
+            self.follow(host);
             return true;
         }
         if m.ctrl || m.alt || m.win {
@@ -742,8 +773,8 @@ impl Overlay {
 
     /// Where a click would put the next number.
     fn next_number(&self) -> Option<Point> {
-        let inside = self.locked && self.over && self.sel.is_some_and(|r| r.contains(self.at));
-        if !inside || self.mods.alt || self.drag.is_some() || self.handle_at(self.at).is_some() {
+        let seen = self.locked && self.over && self.sel.is_some_and(|r| self.cut.shows(r, self.at));
+        if !seen || self.mods.alt || self.drag.is_some() || self.handle_at(self.at).is_some() {
             return None;
         }
         self.markup.borrow().next_at(self.at, 7.0 * self.scale())
@@ -825,9 +856,9 @@ impl Overlay {
             .child(tools::separator(th))
             .child_if(ocr, || tool(th, Icon::ScanText, &with_key(t(T::ReadText), "O"), text_mode, Msg::TextMode))
             .child_if(has_last, || tool(th, Icon::Repeat, &with_key(t(T::LastRegion), "R"), false, Msg::LastRegion))
-            .child(tool(th, Icon::Timer, t(T::TrayDelayed), false, Msg::Delay))
+            .child(tool(th, Icon::Timer, t(T::TrayDelayed), false, Msg::Delay).once())
             .child(tools::separator(th))
-            .child(tool(th, Icon::X, &with_key(t(T::Cancel), "Esc"), false, Msg::GiveUp));
+            .child(tool(th, Icon::X, &with_key(t(T::Cancel), "Esc"), false, Msg::GiveUp).once());
         let hint = t(match (self.purpose, self.mode) {
             (Purpose::Text, _) => T::OverlayText,
             (_, Mode::Window) => T::OverlayWindow,
@@ -903,7 +934,7 @@ impl Overlay {
                     .disabled(!mk.can_redo()),
             )
             .child(spacer())
-            .child(tool(th, Icon::X, &with_key(t(T::Cancel), "Esc"), false, Msg::GiveUp))
+            .child(tool(th, Icon::X, &with_key(t(T::Cancel), "Esc"), false, Msg::GiveUp).once())
             .child_if(!s.disable_save_to_disk, || {
                 tool(th, Icon::Save, &with_key(t(T::SaveFile), "Ctrl+S"), false, Msg::Save)
             })
@@ -1004,7 +1035,7 @@ pub fn found_card<M: Message>(th: &Theme, f: &Found, close: M, link: impl Fn(&st
                 row()
                     .fill_w()
                     .main(Main::End)
-                    .child(secondary(th, t(T::OpenAddress), Some(Icon::ExternalLink), link(a)).no_focus())
+                    .child(secondary(th, t(T::OpenAddress), Some(Icon::ExternalLink), link(a)).no_focus().once())
             })),
         16.0,
     )
@@ -1143,6 +1174,9 @@ impl View for Overlay {
     }
 
     fn update(&mut self, msg: Msg, host: &mut Host) {
+        if !matches!(msg, Msg::Pointer(_) | Msg::OverBar(_) | Msg::Delay | Msg::GiveUp | Msg::Note(_)) {
+            self.go_on();
+        }
         match msg {
             Msg::Pointer(e) => self.pointer(e, host),
             Msg::OverBar(on) => self.over_bar = on,
@@ -1152,16 +1186,18 @@ impl View for Overlay {
                 self.use_last_region(host);
             }
             Msg::Delay => {
-                self.cancel(host);
-                self.shared.send(Cmd::CaptureDelayed);
+                if self.give_up(host) {
+                    self.shared.send(Cmd::CaptureDelayed);
+                }
             }
             Msg::Edit(e) => tools::apply(&mut self.markup.borrow_mut(), e),
             Msg::Framed => self.framed = !self.framed,
             Msg::Finish(a) => self.finish(a, host),
             Msg::Save => self.save(false, host),
             Msg::Read(codes) => self.read(codes),
-            Msg::Reselect => self.reselect(),
-            Msg::GiveUp => self.give_up(host),
+            Msg::GiveUp => {
+                self.give_up(host);
+            }
             Msg::Cancel => self.cancel(host),
             Msg::Found(f) => {
                 self.reading = false;
@@ -1175,8 +1211,9 @@ impl View for Overlay {
             }
             Msg::CloseFound => self.found = None,
             Msg::Note(link) => {
-                self.cancel(host);
-                self.shared.send(Cmd::Link(link));
+                if self.give_up(host) {
+                    self.shared.send(Cmd::Link(link));
+                }
             }
         }
     }
@@ -1191,8 +1228,13 @@ impl View for Overlay {
                 self.follow(host);
                 true
             }
+            // Holding the key down is not pressing it again.
+            Event::Key { chord, repeat: true } if chord.vk == vk::ESCAPE => true,
             Event::Key { chord, .. } => {
                 self.mods = chord.mods;
+                if chord.vk != vk::ESCAPE {
+                    self.go_on();
+                }
                 self.key(chord, host)
             }
             Event::KeyUp(vk::SPACE) => {
@@ -1217,7 +1259,7 @@ impl View for Overlay {
                 if self.path.borrow().is_some() {
                     self.finish(Act::Save, host);
                 } else {
-                    self.cancel(host);
+                    self.give_up(host);
                 }
                 true
             }

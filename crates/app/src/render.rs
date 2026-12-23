@@ -29,6 +29,24 @@ impl Cut {
             Cut::Free(v) => Hole::Polygon(v.iter().map(|p| pt(at.x + p.x * k, at.y + p.y * k)).collect()),
         }
     }
+
+    /// Whether what is at `p` can be seen in a capture with this shape that fills `r`.
+    pub fn shows(&self, r: Rect, p: Point) -> bool {
+        match self {
+            Cut::Rect => r.contains(p),
+            Cut::Ellipse => {
+                let c = r.center();
+                ((p.x - c.x) / (r.w / 2.0)).hypot((p.y - c.y) / (r.h / 2.0)) <= 1.0
+            }
+            Cut::Free(v) => {
+                // Who is inside crosses the outline an odd number of times on the way out.
+                let crossed = |a: &Point, b: &Point| {
+                    (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x)
+                };
+                v.iter().zip(v.iter().skip(1).chain(v.first())).filter(|(a, b)| crossed(a, b)).count() % 2 == 1
+            }
+        }
+    }
 }
 
 /// A capture that can still be edited.
@@ -141,6 +159,11 @@ impl Scene<'_> {
         let u = self.unit;
         let s = self.sheet();
         let content = rect(0.0, 0.0, s.content.w, s.content.h);
+        if let Some(f) = &self.frame {
+            // Seen through what is transparent in the capture.
+            let all = rect(0.0, 0.0, s.size.w, s.size.h);
+            p.scaled(k, at.x, at.y, |p| paint_fill(p, f.backdrop, all));
+        }
         // The capture goes first, without any clip, because blur and pixelate read what is already drawn. The rest is
         // painted around it.
         let whole = 1.0 - (k * p.scale).fract().abs() < 0.001 || (k * p.scale).fract().abs() < 0.001;
@@ -181,12 +204,7 @@ impl Scene<'_> {
 
     fn paint_backdrop(&self, p: &mut Painter<'_>, f: &FrameStyle, s: &Sheet, all: Rect, radius: f32) {
         let u = self.unit;
-        if let Some(fill) = FrameStyle::fill(f.backdrop) {
-            p.fill_rect(all, fill);
-            let light = if f.backdrop == Backdrop::Slate { 0.5 } else { 0.12 };
-            let glow = vec![(0.0, Color::rgba(0xFFFFFF, light)), (1.0, Color::rgba(0xFFFFFF, 0.0))];
-            p.fill_rect(all, Fill::Radial(pt(0.25, 0.16), 0.65, glow));
-        }
+        paint_fill(p, f.backdrop, all);
         if f.shadow && !matches!(self.cut, Cut::Free(_)) {
             let r = if *self.cut == Cut::Ellipse { s.content.w.min(s.content.h) / 2.0 } else { radius };
             let blur = (f.margin * 0.9).clamp(10.0, 48.0) * u;
@@ -224,6 +242,15 @@ impl Scene<'_> {
         p.fill_round(q, 7.0 * u, Color::rgba(0x0A1122, 0.62));
         p.stroke_round(q, 7.0 * u, u, Color::rgba(0xFFFFFF, 0.2));
         p.text_block(&b, pt(q.x + 10.0 * u, q.y + 5.0 * u), Color::rgba(0xF1F5F9, 0.95));
+    }
+}
+
+fn paint_fill(p: &mut Painter<'_>, b: Backdrop, all: Rect) {
+    if let Some(fill) = FrameStyle::fill(b) {
+        p.fill_rect(all, fill);
+        let light = if b == Backdrop::Slate { 0.5 } else { 0.12 };
+        let glow = vec![(0.0, Color::rgba(0xFFFFFF, light)), (1.0, Color::rgba(0xFFFFFF, 0.0))];
+        p.fill_rect(all, Fill::Radial(pt(0.25, 0.16), 0.65, glow));
     }
 }
 
@@ -353,6 +380,22 @@ mod tests {
         assert_eq!(out.get(144, 140).unwrap(), [200, 60, 30, 255], "the capture keeps its pixels");
         assert_ne!(out.get(46, 46).unwrap(), [0x16, 0x19, 0x22, 255], "rounded corner of the bar");
         assert_eq!(out.get(144, 60).unwrap(), [0x16, 0x19, 0x22, 255]);
+    }
+
+    /// Part of a round capture has real transparent corners, and so has a picture opened from a file.
+    #[test]
+    fn the_background_is_seen_through_what_is_transparent() {
+        let mut image = solid(200, 120, [0, 0, 0, 0]).px().clone();
+        for p in image.data.as_chunks_mut::<4>().0.iter_mut().take(200 * 60) {
+            p.copy_from_slice(&[30, 60, 200, 255]);
+        }
+        let d = Document { image: Image::new(image), ..doc(Cut::Rect) };
+        let fin = Finish { frame: Some(FrameStyle::new(Backdrop::Slate)), watermark: None };
+        let out = flatten_with(&gfx(), &d, &Settings::default(), &fin).unwrap();
+        assert!(out.is_opaque());
+        assert_eq!(out.get(144, 60).unwrap(), [200, 60, 30, 255], "the capture keeps its pixels");
+        let through = out.get(144, 130).unwrap();
+        assert!(through[..3].iter().all(|v| *v > 0xB0), "{through:?} is not of the background");
     }
 
     #[test]

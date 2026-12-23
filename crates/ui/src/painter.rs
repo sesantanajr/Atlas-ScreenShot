@@ -690,13 +690,20 @@ impl Painter<'_> {
         };
         let (k, at) = (m.m11 * self.scale, pt(m.m31 * self.scale, m.m32 * self.scale));
         // From here on, everything is in pixels of the target.
-        let px = |r: Rect| rect(r.x * k + at.x, r.y * k + at.y, r.w * k, r.h * k).round();
+        let px = |r: Rect| in_pixels(r, &m, self.scale);
         let filter = match filter {
             Filter::Blur(sigma) => Filter::Blur((sigma * k).max(0.5)),
             Filter::Pixelate(block) => Filter::Pixelate((block * k).round().max(2.0)),
         };
         let region = px(r);
-        let picture = px(under.area).intersect(rect(0.0, 0.0, size.width as f32, size.height as f32));
+        let mut picture = px(under.area).intersect(rect(0.0, 0.0, size.width as f32, size.height as f32));
+        for l in &self.limits {
+            // Out of a clip there is something else, that would come in with the neighbours.
+            if let Limit::Clip(r, of) = l {
+                let r = rect(r.left, r.top, r.right - r.left, r.bottom - r.top);
+                picture = picture.intersect(in_pixels(r, of, self.scale));
+            }
+        }
         let seen = region.intersect(picture);
         if seen.w < 1.0 || seen.h < 1.0 {
             return;
@@ -805,6 +812,12 @@ impl Painter<'_> {
             done.map(|_| copy)
         }
     }
+}
+
+/// A rectangle drawn with the transform `m`, in whole pixels of the target.
+fn in_pixels(r: Rect, m: &Matrix3x2, scale: f32) -> Rect {
+    let (k, at) = (m.m11 * scale, pt(m.m31 * scale, m.m32 * scale));
+    rect(r.x * k + at.x, r.y * k + at.y, r.w * k, r.h * k).round()
 }
 
 /// The part `seen` of `copy`, taken from `from`, out of focus.
@@ -1120,6 +1133,26 @@ mod tests {
             assert_eq!(px.get(50, 79).unwrap()[..3], [0, 0, 255], "{filter:?}");
             assert_eq!(px.get(101, 50).unwrap()[..3], [0, 255, 0], "{filter:?}: nor is it covered");
             assert_eq!(px.get(50, 81).unwrap()[..3], [0, 255, 0], "{filter:?}");
+        }
+    }
+
+    #[test]
+    fn an_effect_does_not_bring_what_is_out_of_the_clip() {
+        init_com();
+        let g = Gfx::new(Driver::Software).unwrap();
+        let all = rect(0.0, 0.0, W as f32, H as f32);
+        for filter in [Filter::Blur(8.0), Filter::Pixelate(20.0)] {
+            let px = seen(&g, true, |p| {
+                p.fill_rect(all, Color::rgb(0x00FF00));
+                p.translated(10.0, 0.0, |p| {
+                    p.clip_rect(rect(50.0, 0.0, 180.0, 120.0), |p| {
+                        p.fill_rect(all, Color::rgb(0x0000FF));
+                        p.filter(rect(20.0, 30.0, 150.0, 60.0), filter, 0.0, Under { area: all, id: 1 });
+                    });
+                });
+            });
+            assert_eq!(px.get(61, 60).unwrap()[..3], [0, 0, 255], "{filter:?}");
+            assert_eq!(px.get(58, 60).unwrap()[..3], [0, 255, 0], "{filter:?}: nor does it leave the clip");
         }
     }
 

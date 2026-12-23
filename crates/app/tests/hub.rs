@@ -1,16 +1,24 @@
-//! What a person does in the main window, with a simulated mouse. The language belongs to the whole process, so everything
-//! that changes it is in the same test.
+//! What a person does in the main window, with a simulated mouse.
 
 mod common;
 
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
 use atlas_app::hub::{self, Hub, Page, Tab};
 use atlas_app::markup::Tool;
+use atlas_app::model::UpdateStatus;
 use atlas_core::policy::Policies;
 use atlas_core::reg::Value;
 use atlas_core::settings::*;
 use atlas_ui::headless::Stage;
 use atlas_ui::*;
 use common::*;
+
+/// The language belongs to the whole process, and each model that is made chooses it again.
+fn alone() -> MutexGuard<'static, ()> {
+    static ONLY: Mutex<()> = Mutex::new(());
+    ONLY.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// The selector of the language is always the same element: only its value changes.
 fn language(s: &mut Stage<Hub>) -> Accessible {
@@ -24,6 +32,7 @@ fn language(s: &mut Stage<Hub>) -> Accessible {
 /// The capture changes these two preferences, so both places have the same limits.
 #[test]
 fn a_size_used_in_a_capture_fits_in_the_preferences() {
+    let _only = alone();
     let g = software();
     let limits = [Tool::Arrow, Tool::Pixelate].map(|t| t.sizes().unwrap());
     let shared = model(|m| (m.user.stroke_thickness, m.user.blur_strength) = (limits[0].1.into(), limits[1].1 as i32));
@@ -41,6 +50,7 @@ fn a_size_used_in_a_capture_fits_in_the_preferences() {
 /// The tip of the first window is a whole sentence, and used to leave as soon as a word.
 #[test]
 fn a_message_stays_while_it_is_read() {
+    let _only = alone();
     let g = software();
     let mut s = Stage::new(&g, Hub::new(model(|_| ())), hub::MIN_SIZE, 1.0);
     let mut stays = |text: &str| {
@@ -52,8 +62,36 @@ fn a_message_stays_while_it_is_read() {
     assert!((3000..4000).contains(&word) && (5500..8000).contains(&tip), "{word} ms and {tip} ms");
 }
 
+/// It will not be installed by itself again, so saying that it will be would be a lie.
+#[test]
+fn a_version_that_did_not_open_is_explained() {
+    let _only = alone();
+    let g = software();
+    let page = |broken: &str| {
+        let shared = model(|m| {
+            m.user.auto_update_mode = UpdateMode::Auto;
+            m.update = UpdateStatus::Available("9.9.9".into());
+            m.state.broken_version = broken.into();
+        });
+        let mut s = Stage::new(&g, Hub::new(shared), hub::MIN_SIZE, 1.0);
+        s.view.page = Page::Updates;
+        s.event(Event::Resized);
+        s.settle();
+        let mut shown = |text: &str| s.find(text).is_some();
+        assert!(shown("Atualizar agora"), "whoever wants to may try again");
+        (
+            shown("Será instalada quando você não estiver usando o Atlas."),
+            shown("A versão 9.9.9 não abriu neste computador. A anterior foi mantida."),
+        )
+    };
+    assert_eq!(page(""), (true, false));
+    assert_eq!(page("9.9.8"), (true, false), "that was another one");
+    assert_eq!(page("9.9.9"), (false, true));
+}
+
 #[test]
 fn the_language_is_changed_from_any_page() {
+    let _only = alone();
     let g = software();
     let shared = model(|m| m.user.language = Language::Auto);
     let mut s = Stage::new(&g, Hub::new(shared.clone()), hub::MIN_SIZE, 1.25);

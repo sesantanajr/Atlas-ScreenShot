@@ -112,10 +112,57 @@ fn a_crop_that_was_undone_can_be_redone() {
     b.s.key(b'Y' as u16, Mods::CTRL);
     assert_eq!(b.picture(), (500.0, 300.0));
     b.s.key(b'Z' as u16, Mods::CTRL);
+    // A click that draws nothing is not something new.
+    b.s.send(Msg::Edit(Edit::Tool(Tool::Rect)));
+    b.s.settle();
+    let nowhere = b.s.view.on_screen(pt(700.0, 50.0));
+    b.s.click(nowhere);
+    b.s.key(b'Y' as u16, Mods::CTRL);
+    assert_eq!(b.picture(), (500.0, 300.0));
+    b.s.key(b'Z' as u16, Mods::CTRL);
     b.draw((10.0, 10.0), (60.0, 60.0));
     b.s.key(b'Y' as u16, Mods::CTRL);
     b.s.key(b'Z' as u16, Mods { shift: true, ..Mods::CTRL });
     assert_eq!((b.picture().0, b.boxes().len()), (826.0, 2));
+}
+
+/// The first text after a crop is only in the history when it ends.
+#[test]
+fn the_button_undoes_the_text_and_not_the_crop() {
+    let g = software();
+    let mut b = bench(&g, Cut::Rect, |_| ());
+    b.s.key(b'C' as u16, Mods::NONE);
+    b.drag((100.0, 50.0), (600.0, 350.0));
+    b.s.key(vk::RETURN, Mods::NONE);
+    b.s.send(Msg::Edit(Edit::Tool(Tool::Text)));
+    b.s.settle();
+    let at = b.s.view.on_screen(pt(100.0, 100.0));
+    b.s.click(at);
+    b.s.type_text("Atlas");
+    let state = |b: &Bench| {
+        let m = b.s.view.markup.borrow();
+        (b.picture().0, m.items.len(), m.is_editing_text())
+    };
+    assert_eq!(state(&b), (500.0, 1, true));
+    b.s.press("Desfazer  (Ctrl+Z)");
+    assert_eq!(state(&b), (500.0, 0, false));
+    b.s.press("Refazer  (Ctrl+Y)");
+    assert_eq!(state(&b), (500.0, 1, false));
+}
+
+/// Beside it nobody would see them.
+#[test]
+fn numbers_and_texts_begin_on_the_picture() {
+    let g = software();
+    let mut b = bench(&g, Cut::Rect, |_| ());
+    for tool in [Tool::Step, Tool::Text] {
+        b.s.send(Msg::Edit(Edit::Tool(tool)));
+        b.s.settle();
+        let beside = b.s.view.on_screen(pt(-20.0, 200.0));
+        b.s.click(beside);
+        let m = b.s.view.markup.borrow();
+        assert!(m.items.is_empty() && !m.is_editing_text(), "{tool:?}: {:?}", m.items);
+    }
 }
 
 #[test]
@@ -128,6 +175,12 @@ fn asks_before_losing_changes() {
 
     let mut b = bench(&g, Cut::Rect, |_| ());
     b.draw((200.0, 150.0), (400.0, 250.0));
+    for repeat in [false, true, true] {
+        b.s.event(Event::Key { chord: Chord { vk: vk::ESCAPE, mods: Mods::NONE }, repeat });
+        assert!(!b.s.closed && b.s.find("Copiar e fechar").is_some(), "the key was held down");
+    }
+    b.s.key(vk::ESCAPE, Mods::NONE);
+    assert!(!b.s.closed && b.s.find("Copiar e fechar").is_none());
     b.s.event(Event::Close);
     b.s.event(Event::Close);
     assert!(!b.s.closed && b.s.find("Copiar e fechar").is_some());
