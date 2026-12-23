@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema"
                            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                           revision="1.26"
+                           revision="2.0"
                            schemaVersion="1.0"
                            xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
-  <displayName>Atlas ScreenShot v1.2.7 (Jornada 365)</displayName>
-  <description>Modelos administrativos ADMX/ADML (49 políticas) para configurar, personalizar e blindar o Atlas ScreenShot v1.2.7 no Windows 10/11 via GPO e Microsoft Intune.</description>
+  <displayName>Atlas ScreenShot 2 (Jornada 365)</displayName>
+  <description>Modelos administrativos ADMX/ADML (49 políticas) para configurar, personalizar e blindar o Atlas ScreenShot 2 no Windows 10/11 via GPO e Microsoft Intune.</description>
   <resources>
     <stringTable>
       <string id="Cat_AtlasScreenShot">Atlas ScreenShot (Jornada 365)</string>
-      <string id="Cat_AtlasScreenShot_Explain">Suíte de 49 políticas corporativas com recarga ao vivo para o Atlas ScreenShot v1.2.7 (captura, anotações Studio, OCR/QR offline, DLP, modo Quiosque, bandeja permanente e host anti-encerramento AtlasGuardian.exe), por Sergio Sant'Ana Júnior (Jornada 365).</string>
+      <string id="Cat_AtlasScreenShot_Explain">Suíte de 49 políticas corporativas que o Atlas ScreenShot 2 aplica sem precisar reiniciar (captura, anotações, OCR e QR offline, DLP, modo quiosque, ícone permanente na bandeja e proteção contra encerramento). As mesmas políticas valem para as versões 1.x. Por Sergio Sant'Ana Júnior (Jornada 365).</string>
       <string id="Cat_CaptureHotkeys">Captura e Atalhos</string>
       <string id="Cat_CaptureHotkeys_Explain">Define teclas de atalho, substituição do PrintScreen, modo padrão e temporizador.</string>
       <string id="Cat_AppearanceLanguage">Aparência e Idioma</string>
@@ -103,7 +103,7 @@
       <string id="Pol_DefaultImageFormat">Formato padrão de imagem</string>
       <string id="Pol_DefaultImageFormat_Explain">Define o formato de arquivo padrão ao salvar capturas (PNG, JPEG ou BMP).</string>
       <string id="Fmt_PNG">PNG (sem perdas, suporta transparência)</string>
-      <string id="Fmt_WEBP">WebP (compactação moderna alta qualidade)</string>
+      <string id="Fmt_WEBP">WebP (sem perda, menor que PNG)</string>
       <string id="Fmt_JPEG">JPEG (compacto)</string>
       <string id="Fmt_BMP">BMP (bitmap sem compressão)</string>
 
@@ -155,17 +155,17 @@
       <string id="Pol_AllowPrintScreenFallbacks_Explain">Habilite (padrão) para garantir captura confiável em notebooks onde a tecla PrintScreen requer Fn+Print, Shift+Print ou envia somente evento KeyUp/VK_PRINT.</string>
 
       <string id="Pol_PostCaptureWorkflow">Fluxo padrão após selecionar a área (Ação pós-captura)</string>
-      <string id="Pol_PostCaptureWorkflow_Explain">Define o comportamento imediato ao soltar o mouse após selecionar a tela: abrir barra de anotações, copiar diretamente em 1 passo, salvar e copiar automaticamente ou abrir no Editor Studio.</string>
+      <string id="Pol_PostCaptureWorkflow_Explain">Define o comportamento imediato ao soltar o mouse após selecionar a tela: abrir barra de anotações, copiar diretamente em 1 passo, salvar e copiar automaticamente ou abrir no editor.</string>
       <string id="Wf_Annotate">Abrir barra flutuante de anotações (padrão)</string>
       <string id="Wf_QuickCopy">Copiar imediatamente para a área de transferência</string>
       <string id="Wf_QuickSaveAndCopy">Salvar em disco e copiar imediatamente</string>
-      <string id="Wf_OpenStudio">Abrir diretamente no Editor Studio</string>
+      <string id="Wf_OpenStudio">Abrir diretamente no editor</string>
 
       <string id="Pol_DefaultFileNamePattern">Padrão corporativo de nome de arquivo</string>
       <string id="Pol_DefaultFileNamePattern_Explain">Define o modelo de nome de arquivo ao salvar capturas. Tokens aceitos: {company}, {user}, {machine}, {date}, {time}, {seq}.</string>
 
-      <string id="Pol_DefaultStudioBackdrop">Fundo gradiente padrão do Editor Studio</string>
-      <string id="Pol_DefaultStudioBackdrop_Explain">Define o fundo de apresentação inicial no Editor Studio para padronizar capturas corporativas.</string>
+      <string id="Pol_DefaultStudioBackdrop">Fundo gradiente padrão do editor</string>
+      <string id="Pol_DefaultStudioBackdrop_Explain">Define o fundo de apresentação inicial no editor para padronizar capturas corporativas.</string>
       <string id="StudioBg_None">Nenhum (imagem limpa)</string>
       <string id="StudioBg_Obsidian">Obsidian (escuro executivo)</string>
       <string id="StudioBg_Aurora">Aurora (índigo-ciano)</string>
@@ -215,25 +215,25 @@
       <string id="Pol_PlayCaptureSound_Explain">Controla se um aviso sonoro discreto é reproduzido ao copiar ou salvar uma captura finalizada.</string>
 
       <string id="Pol_ProtectionProfile">Perfil unificado de resiliência e anti-encerramento (1 clique)</string>
-      <string id="Pol_ProtectionProfile_Explain">Configura o nível completo de persistência em uma única política: Padrão (livre), Bandeja Gerenciada (sem botão Sair + ícone sempre visível) ou Resiliência Máxima (sem Sair + ícone permanente fora dos ícones ocultos + host dedicado AtlasGuardian.exe desacoplado do Gerenciador de Tarefas + blindagem DACL de kernel + Tarefa Agendada de SO).</string>
+      <string id="Pol_ProtectionProfile_Explain">Configura o nível completo de persistência em uma única política: Padrão (livre), Bandeja Gerenciada (sem botão Sair + ícone sempre visível) ou Resiliência Máxima (sem Sair + ícone permanente fora dos ícones ocultos + processo acompanhante que reabre o aplicativo + DACL do processo endurecida + tarefa agendada do sistema).</string>
       <string id="ProtProf_Standard">0 — Padrão (saída permitida ao usuário)</string>
       <string id="ProtProf_ManagedTray">1 — Bandeja Gerenciada (sem Sair + ícone sempre visível)</string>
-      <string id="ProtProf_MaxResilience">2 — Resiliência Máxima Anti-Parada (AtlasGuardian + DACL + Tarefa SO)</string>
+      <string id="ProtProf_MaxResilience">2 — Resiliência Máxima Anti-Parada (acompanhante + DACL + tarefa agendada)</string>
 
       <string id="Pol_DisableSaveToDisk">Governança DLP: impedir gravação de capturas em disco (somente área de transferência)</string>
       <string id="Pol_DisableSaveToDisk_Explain">Habilite para ambientes regulados (financeiro, saúde, DLP) onde capturas podem ser copiadas para a área de transferência em memória, mas não podem ser salvas como arquivos locais nem exportadas por arrastar e soltar.</string>
 
-      <string id="Pol_JpegQuality">Qualidade de compressão WebP / JPEG (50 a 100)</string>
-      <string id="Pol_JpegQuality_Explain">Define o nível de qualidade (50 a 100, padrão 94) ao salvar capturas em WebP ou JPEG para otimizar armazenamento corporativo.</string>
+      <string id="Pol_JpegQuality">Qualidade do JPEG (50 a 100)</string>
+      <string id="Pol_JpegQuality_Explain">Define o nível de qualidade (50 a 100, padrão 94) ao salvar capturas em JPEG. Desde a versão 2.0, o WebP é sempre sem perda e não usa este valor.</string>
 
-      <string id="Pol_DefaultAnnotationStyle">Estilo padrão corporativo de anotações (Cor, Espessura e Moldura Studio)</string>
-      <string id="Pol_DefaultAnnotationStyle_Explain">Padroniza a cor inicial das setas/formas/passos (#RRGGBB, ex.: #F43F5E ou #3B82F6), a espessura padrão do traço (1 a 12 px) e se a moldura de apresentação Studio vem habilitada por padrão.</string>
+      <string id="Pol_DefaultAnnotationStyle">Estilo padrão corporativo de anotações (cor, espessura e moldura)</string>
+      <string id="Pol_DefaultAnnotationStyle_Explain">Padroniza a cor inicial das setas/formas/passos (#RRGGBB, ex.: #F43F5E ou #3B82F6), a espessura padrão do traço (1 a 12 px) e se a moldura de apresentação vem habilitada por padrão.</string>
 
       <string id="Pol_PrivacyRedactionDefaults">Intensidade padrão de ofuscação de dados (Blur / Mosaico e Esmaecer)</string>
       <string id="Pol_PrivacyRedactionDefaults_Explain">Define a força do Desfoque Gaussiano SkiaSharp / Mosaico (4 a 28, recomendado 16+ para proteção irreversível de segredos e dados pessoais) e a opacidade da camada Esmaecer/Foco (20% a 85%).</string>
 
       <string id="Pol_DisableQrScanner">Desabilitar decodificador de QR Code e Códigos de Barras</string>
-      <string id="Pol_DisableQrScanner_Explain">Habilite para ocultar e desativar a leitura de QR Codes / URLs na barra flutuante de captura e no Atlas Studio (independente do OCR de texto).</string>
+      <string id="Pol_DisableQrScanner_Explain">Habilite para ocultar e desativar a leitura de QR Codes / URLs na barra flutuante de captura e no editor (independente do OCR de texto).</string>
     </stringTable>
 
     <presentationTable>
@@ -320,7 +320,7 @@
         </textBox>
       </presentation>
       <presentation id="Pres_DefaultStudioBackdrop">
-        <dropdownList refId="El_DefaultStudioBackdrop" defaultItem="0">Fundo Studio padrão:</dropdownList>
+        <dropdownList refId="El_DefaultStudioBackdrop" defaultItem="0">Fundo padrão:</dropdownList>
       </presentation>
       <presentation id="Pres_CompanyBranding">
         <textBox refId="El_CompanyName"><label>Nome da empresa / organização (ex.: Contoso S.A.):</label></textBox>
@@ -338,12 +338,12 @@
         <dropdownList refId="El_ProtectionProfile" defaultItem="2">Perfil de resiliência corporativa:</dropdownList>
       </presentation>
       <presentation id="Pres_JpegQuality">
-        <decimalTextBox refId="El_JpegQuality" defaultValue="94" spinStep="2">Qualidade WebP / JPEG (50–100):</decimalTextBox>
+        <decimalTextBox refId="El_JpegQuality" defaultValue="94" spinStep="2">Qualidade do JPEG (50–100):</decimalTextBox>
       </presentation>
       <presentation id="Pres_DefaultAnnotationStyle">
         <textBox refId="El_DefaultStrokeColor"><label>Cor padrão do traço (#RRGGBB):</label><defaultValue>#F43F5E</defaultValue></textBox>
         <decimalTextBox refId="El_DefaultStrokeThickness" defaultValue="3" spinStep="1">Espessura padrão (1–12 px):</decimalTextBox>
-        <checkBox refId="El_BeautyFrameByDefault" defaultChecked="false">Ativar moldura Studio por padrão</checkBox>
+        <checkBox refId="El_BeautyFrameByDefault" defaultChecked="false">Ativar a moldura por padrão</checkBox>
       </presentation>
       <presentation id="Pres_PrivacyRedactionDefaults">
         <decimalTextBox refId="El_BlurStrength" defaultValue="16" spinStep="2">Intensidade do Blur / Mosaico (4–28):</decimalTextBox>

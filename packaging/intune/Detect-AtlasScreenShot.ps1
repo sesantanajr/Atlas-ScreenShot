@@ -1,19 +1,19 @@
 <#
 .SYNOPSIS
-    Microsoft Intune Win32 App detection script for Atlas ScreenShot.
+    Detection script of the Win32 app of Microsoft Intune for Atlas ScreenShot.
 #>
 [CmdletBinding()]
 param(
-    [version]$MinVersion = [version]"1.2.7"
+    [version]$MinVersion = [version]"2.0.0"
 )
 
 $exe = Join-Path $env:ProgramFiles "Atlas ScreenShot\AtlasScreenShot.exe"
 if (-not (Test-Path $exe)) { exit 1 }
 
 try {
-    $fileVer = [version](Get-Item $exe).VersionInfo.ProductVersion
-    if ($fileVer -ge $MinVersion) {
-        Write-Output "Detected Atlas ScreenShot $fileVer"
+    $version = [version](Get-Item $exe).VersionInfo.ProductVersion
+    if ($version -ge $MinVersion) {
+        Write-Output "Detected Atlas ScreenShot $version"
         exit 0
     }
 } catch { }

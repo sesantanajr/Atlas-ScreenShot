@@ -1,6 +1,9 @@
 <#
 .SYNOPSIS
-    Silent Microsoft Intune uninstaller wrapper for Atlas ScreenShot (including AtlasGuardian & Scheduled Tasks).
+    Removes Atlas ScreenShot (any version) without questions, from Microsoft Intune or any other management tool.
+.NOTES
+    The installer closes the program, gives Print Screen back to Windows and deletes the scheduled tasks. The settings of
+    each person stay in their profile.
 #>
 [CmdletBinding()]
 param(
@@ -9,30 +12,20 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-try {
-    New-Item -Path "HKLM:\Software\AtlasScreenShot" -Force | Out-Null
-    Set-ItemProperty -Path "HKLM:\Software\AtlasScreenShot" -Name "MaintenanceMode" -Value 1 -Force
-} catch { }
-
-Unregister-ScheduledTask -TaskPath "\AtlasScreenShot\" -TaskName "AtlasScreenShot-Guardian" -Confirm:$false -ErrorAction SilentlyContinue
-Unregister-ScheduledTask -TaskPath "\AtlasScreenShot\" -TaskName "AtlasScreenShot-UserGuardian" -Confirm:$false -ErrorAction SilentlyContinue
-
-& taskkill.exe /F /IM AtlasGuardian.exe /IM AtlasScreenShot.exe /T 2>$null | Out-Null
-
-$uninstallKeys = @(
+$keys = @(
     "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
     "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*"
 )
-$app = Get-ItemProperty $uninstallKeys -ErrorAction SilentlyContinue |
-    Where-Object { $_.DisplayName -eq "Atlas ScreenShot" } |
-    Select-Object -First 1
+$installed = @(Get-ItemProperty $keys -ErrorAction SilentlyContinue |
+    Where-Object { $_.DisplayName -eq "Atlas ScreenShot" -and $_.PSChildName -like "{*}" })
+if ($installed.Count -eq 0) { exit 0 }
 
-if (-not $app) { exit 0 }
+$logFolder = Split-Path -Path $LogPath -Parent
+if ($logFolder -and -not (Test-Path $logFolder)) { New-Item -ItemType Directory -Path $logFolder -Force | Out-Null }
 
-$productCode = $app.PSChildName
-$logDir = Split-Path -Path $LogPath -Parent
-if ($logDir -and -not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
-
-$proc = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/x", $productCode, "/qn", "/norestart", "/l*v", "`"$LogPath`"") -Wait -PassThru
-Remove-Item -Path "HKLM:\Software\AtlasScreenShot" -Recurse -Force -ErrorAction SilentlyContinue
-exit $proc.ExitCode
+$code = 0
+foreach ($product in $installed) {
+    $p = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/x", $product.PSChildName, "/qn", "/norestart", "/l*v", "`"$LogPath`"") -Wait -PassThru
+    if ($p.ExitCode -ne 0) { $code = $p.ExitCode }
+}
+exit $code

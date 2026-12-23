@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Atlas ScreenShot v1.2.7 — Official Microsoft Intune & Active Directory GPO ADMX Template (49 Policies) -->
+<!-- Atlas ScreenShot 2: administrative template for Active Directory and Microsoft Intune (49 policies, the same as 1.2.7) -->
 <policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                   revision="1.26"
+                   revision="2.0"
                    schemaVersion="1.0"
                    xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <policyNamespaces>

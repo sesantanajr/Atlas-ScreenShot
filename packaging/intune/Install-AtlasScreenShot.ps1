@@ -1,48 +1,53 @@
 <#
 .SYNOPSIS
-    Silent Microsoft Intune installer wrapper for Atlas ScreenShot MSI.
+    Installs the MSI of Atlas ScreenShot without questions, from Microsoft Intune or any other management tool.
+.DESCRIPTION
+    Only what is written in the command line is given to the installer. Everything else keeps the value of the previous
+    installation or, the first time, the default. (Up to 1.2.7 this script imposed its own defaults in every upgrade.)
 .EXAMPLE
-    powershell.exe -ExecutionPolicy Bypass -File Install-AtlasScreenShot.ps1 -Language pt-BR -Theme Dark -Accent "#3B82F6" -AutoStart 1 -ReplacePrintScreen 1
+    powershell.exe -ExecutionPolicy Bypass -File Install-AtlasScreenShot.ps1 -Language pt-BR -Theme Dark -Accent "#4F6BF6" -CompanyName "Contoso"
 #>
 [CmdletBinding()]
 param(
     [string]$MsiPath = "",
     [ValidateSet("Auto", "pt-BR", "es-ES", "en-US")]
-    [string]$Language = "Auto",
+    [string]$Language,
     [ValidateSet("System", "Dark", "Light")]
-    [string]$Theme = "System",
-    [string]$Accent = "#3B82F6",
+    [string]$Theme,
+    [string]$Accent,
     [ValidateSet("Region", "Circular", "Window", "Monitor", "FullScreen", "Freeform")]
-    [string]$CaptureMode = "Region",
+    [string]$CaptureMode,
     [ValidateRange(0, 30)]
-    [int]$DelaySeconds = 0,
+    [int]$DelaySeconds,
     [ValidateSet(0, 1)]
-    [int]$AutoStart = 1,
+    [int]$AutoStart,
     [ValidateSet(0, 1)]
-    [int]$ReplacePrintScreen = 1,
+    [int]$ReplacePrintScreen,
+    [ValidateSet("AutoInstall", "NotifyOnly", "ManualOnly", "Disabled")]
+    [string]$AutoUpdateMode,
     [ValidateSet(0, 1, 2)]
-    [int]$ProtectionProfile = 0,
+    [int]$ProtectionProfile,
     [ValidateSet(0, 1)]
-    [int]$PreventExit = 0,
+    [int]$PreventExit,
     [ValidateSet(0, 1)]
-    [int]$AlwaysShowTray = 1,
+    [int]$AlwaysShowTray,
     [ValidateSet(0, 1)]
-    [int]$ForcePrintScreen = 0,
+    [int]$ForcePrintScreen,
     [ValidateSet(0, 1)]
-    [int]$InterceptWinShiftS = 0,
+    [int]$InterceptWinShiftS,
     [ValidateSet(0, 1)]
-    [int]$LockHotkeys = 0,
+    [int]$LockHotkeys,
     [ValidateSet(0, 1)]
-    [int]$DisableSaveToDisk = 0,
+    [int]$DisableSaveToDisk,
     [ValidateSet(0, 1)]
-    [int]$DisableQr = 0,
+    [int]$DisableQr,
     [ValidateRange(50, 100)]
-    [int]$JpegQuality = 94,
+    [int]$JpegQuality,
     [ValidateSet("Annotate", "QuickCopy", "QuickSaveAndCopy", "OpenStudio")]
-    [string]$Workflow = "Annotate",
-    [string]$CompanyName = "",
-    [string]$SupportLabel = "",
-    [string]$SupportUrl = "",
+    [string]$Workflow,
+    [string]$CompanyName,
+    [string]$SupportLabel,
+    [string]$SupportUrl,
     [string]$LogPath = "$env:ProgramData\Microsoft\IntuneManagementExtension\Logs\AtlasScreenShot-Install.log"
 )
 
@@ -50,56 +55,48 @@ $ErrorActionPreference = "Stop"
 
 if ([string]::IsNullOrWhiteSpace($MsiPath)) {
     $found = Get-ChildItem -Path $PSScriptRoot -Filter "Atlas-ScreenShot-*.msi" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if (-not $found) { throw "Atlas-ScreenShot-*.msi not found next to Install-AtlasScreenShot.ps1." }
+    if (-not $found) { throw "Atlas-ScreenShot-*.msi was not found beside this script." }
     $MsiPath = $found.FullName
 }
 
-$logDir = Split-Path -Path $LogPath -Parent
-if ($logDir -and -not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+$logFolder = Split-Path -Path $LogPath -Parent
+if ($logFolder -and -not (Test-Path $logFolder)) { New-Item -ItemType Directory -Path $logFolder -Force | Out-Null }
 
-$cleanAccent = $Accent.Trim().TrimStart('#')
-$argsList = @(
-    "/i", "`"$MsiPath`"",
-    "/qn",
-    "/norestart",
-    "/l*v", "`"$LogPath`"",
-    "AUTOSTART=$AutoStart",
-    "REPLACEPRINTSCREEN=$ReplacePrintScreen",
-    "DEFAULTLANG=$Language",
-    "THEME=$Theme",
-    "ACCENT=$cleanAccent",
-    "CAPTUREMODE=$CaptureMode",
-    "DELAYSECONDS=$DelaySeconds",
-    "PROTECTIONPROFILE=$ProtectionProfile",
-    "PREVENTEXIT=$PreventExit",
-    "ALWAYSSHOWTRAY=$AlwaysShowTray",
-    "FORCEPRINTSCREEN=$ForcePrintScreen",
-    "INTERCEPTWINSHIFTS=$InterceptWinShiftS",
-    "LOCKHOTKEYS=$LockHotkeys",
-    "DISABLESAVETODISK=$DisableSaveToDisk",
-    "DISABLEQR=$DisableQr",
-    "JPEGQUALITY=$JpegQuality",
-    "WORKFLOW=$Workflow"
-)
-if (-not [string]::IsNullOrWhiteSpace($CompanyName)) { $argsList += "COMPANYNAME=`"$CompanyName`"" }
-if (-not [string]::IsNullOrWhiteSpace($SupportLabel)) { $argsList += "SUPPORTLABEL=`"$SupportLabel`"" }
-if (-not [string]::IsNullOrWhiteSpace($SupportUrl)) { $argsList += "SUPPORTURL=`"$SupportUrl`"" }
-
-$proc = Start-Process -FilePath "msiexec.exe" -ArgumentList $argsList -Wait -PassThru
-
-# Ensure PrintScreen works immediately without reboot if an interactive user session is active
-# 3010 = success, restart required (a valid result for Intune, which handles the restart prompt)
-if (($proc.ExitCode -eq 0 -or $proc.ExitCode -eq 3010) -and $AutoStart -eq 1) {
-    try {
-        $guardian = Get-ScheduledTask -TaskPath "\AtlasScreenShot\" -TaskName "AtlasScreenShot-Guardian" -ErrorAction SilentlyContinue
-        if ($guardian) {
-            Start-ScheduledTask -TaskPath "\AtlasScreenShot\" -TaskName "AtlasScreenShot-Guardian" -ErrorAction SilentlyContinue
-        } elseif ([Environment]::UserInteractive -and $env:USERNAME -notlike "*$") {
-            $exe = Join-Path $env:ProgramFiles "Atlas ScreenShot\AtlasScreenShot.exe"
-            if (Test-Path $exe) {
-                Start-Process -FilePath $exe -ArgumentList "--background" -WindowStyle Hidden
-            }
-        }
-    } catch { }
+$properties = [ordered]@{
+    Language           = "DEFAULTLANG"
+    Theme              = "THEME"
+    Accent             = "ACCENT"
+    CaptureMode        = "CAPTUREMODE"
+    DelaySeconds       = "DELAYSECONDS"
+    AutoStart          = "AUTOSTART"
+    ReplacePrintScreen = "REPLACEPRINTSCREEN"
+    AutoUpdateMode     = "AUTOUPDATEMODE"
+    ProtectionProfile  = "PROTECTIONPROFILE"
+    PreventExit        = "PREVENTEXIT"
+    AlwaysShowTray     = "ALWAYSSHOWTRAY"
+    ForcePrintScreen   = "FORCEPRINTSCREEN"
+    InterceptWinShiftS = "INTERCEPTWINSHIFTS"
+    LockHotkeys        = "LOCKHOTKEYS"
+    DisableSaveToDisk  = "DISABLESAVETODISK"
+    DisableQr          = "DISABLEQR"
+    JpegQuality        = "JPEGQUALITY"
+    Workflow           = "WORKFLOW"
+    CompanyName        = "COMPANYNAME"
+    SupportLabel       = "SUPPORTLABEL"
+    SupportUrl         = "SUPPORTURL"
 }
-exit $proc.ExitCode
+$arguments = @("/i", "`"$MsiPath`"", "/qn", "/norestart", "/l*v", "`"$LogPath`"")
+foreach ($name in $properties.Keys) {
+    if (-not $PSBoundParameters.ContainsKey($name)) { continue }
+    $value = "$($PSBoundParameters[$name])".Trim()
+    # The registry of Windows Installer gives a leading # another meaning.
+    if ($name -eq "Accent") { $value = $value.TrimStart("#") }
+    # A quote inside a value is written twice in the command line of msiexec.
+    $value = $value.Replace('"', '""')
+    $arguments += "$($properties[$name])=`"$value`""
+}
+
+# The installer opens the program for whoever is signed in and wants it with Windows.
+$p = Start-Process -FilePath "msiexec.exe" -ArgumentList $arguments -Wait -PassThru
+# 3010 = installed, but Windows has to restart. Intune knows what to do with it.
+exit $p.ExitCode

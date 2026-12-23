@@ -8,6 +8,7 @@ use atlas_ui::*;
 
 const HELP: &str = "\
 cargo xtask icon                    draws crates/app/assets/app.ico from the logo in the code
+cargo xtask wizard                  draws the pictures of the installer in packaging/msi
 cargo xtask zip <out.zip> <file>... packs files, all in the root of the package
 cargo xtask sums <folder>           writes SHA256SUMS.txt with every file in the folder
 cargo xtask keygen <new-file>       creates the key that signs the releases; the public part goes to the source
@@ -20,6 +21,7 @@ fn main() {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let done = match args[..] {
         ["icon"] => icon(),
+        ["wizard"] => wizard(),
         ["zip", out, ref files @ ..] if !files.is_empty() => pack(Path::new(out), files),
         ["sums", folder] => sums(Path::new(folder)),
         ["keygen", file] => keygen(Path::new(file)),
@@ -112,6 +114,53 @@ fn bitmap(px: &Pixels) -> Vec<u8> {
             }
         }
         b.extend(line);
+    }
+    b
+}
+
+/// Pictures of the pages of the installer, in the sizes that Windows Installer expects. Its texts are black, so the
+/// places where they go are white.
+fn wizard() -> Done {
+    gfx::init_com();
+    let g = Gfx::new(Driver::Software).map_err(|e| e.to_string())?;
+    let draw = |w: u32, h: u32, f: &mut dyn FnMut(&mut Painter)| {
+        Canvas::new(&g).and_then(|mut c| c.render(w, h, 1.0, Color::WHITE, |p| f(p))).map_err(|e| e.to_string())
+    };
+    let night =
+        Fill::Linear(pt(0.0, 0.0), pt(0.6, 1.0), vec![(0.0, Color::rgb(0x0E1015)), (1.0, Color::rgb(0x1C2350))]);
+    let text = |p: &mut Painter, s: &str, size: f32, weight: u16, y: f32, c: Color| {
+        let style = TextStyle { align: Align::Center, face: Face::Display, ..TextStyle::new(size, weight) };
+        p.text(s, &style, rect(0.0, y, 164.0, size * 1.6), c);
+    };
+    let page = draw(493, 312, &mut |p| {
+        p.fill_rect(rect(0.0, 0.0, 164.0, 312.0), night.clone());
+        let glow = vec![(0.0, Color::rgba(0x4F6BF6, 0.55)), (1.0, Color::rgba(0x4F6BF6, 0.0))];
+        p.fill_rect(rect(0.0, 0.0, 164.0, 312.0), Fill::Radial(pt(0.5, 0.3), 0.75, glow));
+        atlas_app::brand::paint(p, rect(46.0, 58.0, 72.0, 72.0));
+        text(p, "Atlas ScreenShot", 15.0, 600, 150.0, Color::WHITE);
+        text(p, "Captura e anotação de tela", 10.5, 400, 176.0, Color::rgba(0xFFFFFF, 0.72));
+        text(p, "Jornada 365", 10.5, 400, 280.0, Color::rgba(0xFFFFFF, 0.5));
+    })?;
+    let top = draw(493, 58, &mut |p| {
+        atlas_app::brand::paint(p, rect(441.0, 11.0, 36.0, 36.0));
+        p.fill_rect(rect(0.0, 57.0, 493.0, 1.0), Color::rgb(0xE3E6EE));
+    })?;
+    let folder = root().join("packaging/msi");
+    for (name, px) in [("dialog.bmp", &page), ("banner.bmp", &top)] {
+        write(&folder.join(name), &bmp24(px))?;
+    }
+    Ok(format!("{}: dialog.bmp and banner.bmp", folder.display()))
+}
+
+/// Bitmap file without transparency, the only kind that every version of Windows Installer shows.
+fn bmp24(px: &Pixels) -> Vec<u8> {
+    let (rows, stride) = gfx::flatten_bgr24(px);
+    let mut b = b"BM".to_vec();
+    for v in [54 + rows.len() as u32, 0, 54, 40, px.w, px.h, 1 | 24 << 16, 0, rows.len() as u32, 0, 0, 0, 0] {
+        b.extend(v.to_le_bytes());
+    }
+    for row in rows.chunks_exact(stride).rev() {
+        b.extend(row);
     }
     b
 }

@@ -1,48 +1,35 @@
-﻿<#
+<#
 .SYNOPSIS
-    Microsoft Intune Platform Script — Registers an OS-level Windows Scheduled Task guardian for Atlas ScreenShot.
+    Creates again the scheduled tasks of Atlas ScreenShot, in case somebody deleted them.
 .DESCRIPTION
-    Creates the Scheduled Task "\AtlasScreenShot\AtlasScreenShot-Guardian" running in the interactive Users session
-    (Well-known SID S-1-5-32-545, language-independent across PT-BR/ES-ES/EN-US Windows) at logon and repeating
-    every 1 minute with "--ensure-running". Standard users cannot disable or delete this task, guaranteeing
-    OS-level resurrection even if an entire process tree is forcibly terminated simultaneously.
+    The installer already does this. The task \AtlasScreenShot\AtlasScreenShot-Guardian opens the program when somebody
+    signs in and, only where a policy or an option of the installer asks for protection (ProtectionProfile,
+    PreventUserExit or EnableWatchdogGuardian), checks every minute that it is running. Whoever has no administrator
+    rights can neither disable nor delete it. AtlasScreenShot-Updater installs the new versions.
+.PARAMETER Unregister
+    Deletes the guardian task instead. An upgrade creates it again, unless GUARDIANTASK=0 is given to the installer.
 #>
 [CmdletBinding()]
 param(
     [switch]$Unregister
 )
 
-$taskPath = "\AtlasScreenShot\"
-$taskName = "AtlasScreenShot-Guardian"
+$exe = Join-Path $env:ProgramFiles "Atlas ScreenShot\AtlasScreenShot.exe"
 
 if ($Unregister) {
-    Unregister-ScheduledTask -TaskName $taskName -TaskPath $taskPath -Confirm:$false -ErrorAction SilentlyContinue
-    Write-Output "Unregistered scheduled task $taskPath$taskName."
+    Unregister-ScheduledTask -TaskPath "\AtlasScreenShot\" -TaskName "AtlasScreenShot-Guardian" -Confirm:$false -ErrorAction SilentlyContinue
+    Write-Output "The guardian task was deleted."
     exit 0
 }
 
-$exe = Join-Path $env:ProgramFiles "Atlas ScreenShot\AtlasGuardian.exe"
 if (-not (Test-Path $exe)) {
-    $exe = Join-Path $env:ProgramFiles "Atlas ScreenShot\AtlasScreenShot.exe"
-}
-if (-not (Test-Path $exe)) {
-    Write-Error "Atlas ScreenShot is not installed at $exe. Deploy the MSI package first."
+    Write-Error "Atlas ScreenShot is not installed in $exe. Deploy the MSI first."
     exit 1
 }
-
-$action = New-ScheduledTaskAction -Execute $exe -Argument "--ensure-running" -WorkingDirectory (Split-Path $exe)
-$triggerLogon = New-ScheduledTaskTrigger -AtLogOn
-$triggerPeriodic = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration (New-TimeSpan -Days 3650)
-$principal = New-ScheduledTaskPrincipal -GroupId "S-1-5-32-545" -RunLevel Limited
-$settings = New-ScheduledTaskSettingsSet `
-    -AllowStartIfOnBatteries `
-    -DontStopIfGoingOnBatteries `
-    -ExecutionTimeLimit ([TimeSpan]::Zero) `
-    -MultipleInstances IgnoreNew `
-    -RestartCount 999 `
-    -RestartInterval (New-TimeSpan -Minutes 1) `
-    -StartWhenAvailable
-
-Register-ScheduledTask -TaskPath $taskPath -TaskName $taskName -Action $action -Trigger @($triggerLogon, $triggerPeriodic) -Principal $principal -Settings $settings -Force | Out-Null
-Write-Output "Registered OS-level guardian scheduled task $taskPath$taskName (--ensure-running every 1 min) for $exe."
+$p = Start-Process -FilePath $exe -ArgumentList "--setup-finish" -Wait -PassThru -WindowStyle Hidden
+if ($p.ExitCode -ne 0) {
+    Write-Error "The tasks were not created (code $($p.ExitCode)). Run this script as the system or as an administrator."
+    exit $p.ExitCode
+}
+Write-Output "The scheduled tasks of Atlas ScreenShot are in place."
 exit 0

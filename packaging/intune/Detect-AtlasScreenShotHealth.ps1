@@ -1,44 +1,43 @@
-﻿<#
+<#
 .SYNOPSIS
-    Microsoft Intune Proactive Remediation — Detection Script for Atlas ScreenShot health & version compliance.
-    Exits 0 if compliant, 1 if remediation is needed.
+    Detection script for a remediation of Microsoft Intune: is Atlas ScreenShot installed, answering and recent enough?
+    Exits with 0 when everything is fine and with 1 when Remediate-AtlasScreenShot.ps1 should run.
 #>
 [CmdletBinding()]
 param(
-    [version]$MinVersion = [version]"1.2.7"
+    [version]$MinVersion = [version]"2.0.0"
 )
 
 $exe = Join-Path $env:ProgramFiles "Atlas ScreenShot\AtlasScreenShot.exe"
 if (-not (Test-Path $exe)) {
-    Write-Output "Non-compliant: Atlas ScreenShot not installed in Program Files."
+    Write-Output "Non-compliant: Atlas ScreenShot is not installed in Program Files."
     exit 1
 }
 
-$tmpOut = [System.IO.Path]::GetTempFileName()
+$out = [System.IO.Path]::GetTempFileName()
 try {
-    $proc = Start-Process -FilePath $exe -ArgumentList "--status" -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $tmpOut
-    if ($proc.ExitCode -ne 0) {
-        Write-Output "Non-compliant: Atlas ScreenShot --status exited with code $($proc.ExitCode)."
+    $p = Start-Process -FilePath $exe -ArgumentList "--status" -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $out
+    if ($p.ExitCode -ne 0) {
+        Write-Output "Non-compliant: --status ended with code $($p.ExitCode)."
         exit 1
     }
-    $statusJson = Get-Content -Path $tmpOut -Raw
-    $status = $statusJson | ConvertFrom-Json
+    $status = Get-Content -Path $out -Raw | ConvertFrom-Json
     if (-not $status -or [string]::IsNullOrWhiteSpace($status.version)) {
-        Write-Output "Non-compliant: Empty --status output from Atlas ScreenShot."
+        Write-Output "Non-compliant: --status gave no answer."
         exit 1
     }
-    $ver = [version]$status.version
-    if ($ver -lt $MinVersion) {
-        Write-Output "Non-compliant: Installed version $ver is below $MinVersion."
+    $version = [version]$status.version
+    if ($version -lt $MinVersion) {
+        Write-Output "Non-compliant: version $version is older than $MinVersion."
         exit 1
     }
-    Write-Output "Compliant: Atlas ScreenShot $ver (AutoUpdate=$($status.autoUpdateMode), Policies=$($status.activePolicyCount))"
+    Write-Output "Compliant: Atlas ScreenShot $version (AutoUpdate=$($status.autoUpdateMode), Policies=$($status.activePolicyCount))"
     exit 0
 }
 catch {
-    Write-Output "Non-compliant: Could not query Atlas ScreenShot --status ($($_.Exception.Message))."
+    Write-Output "Non-compliant: --status could not be read ($($_.Exception.Message))."
     exit 1
 }
 finally {
-    Remove-Item -Path $tmpOut -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path $out -Force -ErrorAction SilentlyContinue
 }
