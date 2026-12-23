@@ -37,7 +37,7 @@ enum Order {
     Update { silent: bool },
     ApplySetup { msi: PathBuf, version: String, sha256: String },
     SetupPrepare { forget: bool },
-    SetupFinish { guardian: bool },
+    SetupFinish,
     SetupRollback,
     SetupRemove,
     Open(Start),
@@ -70,7 +70,7 @@ fn parse(args: &[String]) -> Order {
     } else if has("--setup-prepare") {
         Order::SetupPrepare { forget }
     } else if has("--setup-finish") {
-        Order::SetupFinish { guardian: !has("--no-guardian") }
+        Order::SetupFinish
     } else if has("--setup-rollback") {
         Order::SetupRollback
     } else if has("--setup-remove") {
@@ -139,7 +139,7 @@ pub fn run(args: &[String]) -> Result<Start, i32> {
         Order::Update { silent } => updater::command(silent),
         Order::ApplySetup { msi, version, sha256 } => updater::apply_setup(&msi, &version, &sha256),
         Order::SetupPrepare { forget } => install::setup_prepare(forget),
-        Order::SetupFinish { guardian } => install::setup_finish(guardian),
+        Order::SetupFinish => install::setup_finish(),
         Order::SetupRollback => install::setup_rollback(),
         Order::SetupRemove => install::setup_remove(),
     })
@@ -273,7 +273,7 @@ mod tests {
         assert_eq!(p("--background --after-update --confirm 77"), open(s));
         assert_eq!(p("--background --at-logon"), open(Start { background: true, at_logon: true, ..Start::default() }));
         assert_eq!(p("--setup-prepare --forget"), Order::SetupPrepare { forget: true });
-        assert_eq!(p("--setup-finish --no-guardian"), Order::SetupFinish { guardian: false });
+        assert_eq!(p("--setup-finish"), Order::SetupFinish);
         assert_eq!(p("--setup-remove"), Order::SetupRemove);
         assert_eq!(p("--setup-rollback"), Order::SetupRollback);
         let args = ["--apply-setup", "C:\\x y\\a.msi", "--expect", "2.0.1", "--sha256", "ab"].map(str::to_owned);
@@ -289,6 +289,10 @@ mod tests {
         assert_eq!(v["version"], VERSION);
         assert!(v["activePolicyCount"].is_u64());
         let at = |k: &str| text.find(&format!("\"{k}\"")).unwrap();
-        assert!(at("version") < at("installScope") && at("installScope") < at("language") && at("jpegQuality") < at("running"));
+        assert!(
+            at("version") < at("installScope")
+                && at("installScope") < at("language")
+                && at("jpegQuality") < at("running")
+        );
     }
 }

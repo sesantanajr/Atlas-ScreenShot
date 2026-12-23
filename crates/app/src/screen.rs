@@ -287,7 +287,7 @@ fn copy_screen(all: RECT, list: &[RawMonitor], with_pointer: bool) -> Result<Pix
                 let _ = GdiFlush();
                 let mut px = Pixels::new(w as u32, h as u32);
                 std::ptr::copy_nonoverlapping(bits as *const u8, px.data.as_mut_ptr(), px.data.len());
-                for p in px.data.chunks_exact_mut(4) {
+                for p in px.data.as_chunks_mut::<4>().0 {
                     p[3] = 255;
                 }
                 px
@@ -323,7 +323,21 @@ unsafe fn draw_pointer(dc: HDC, all: RECT, list: &[RawMonitor]) {
             }
         }
         // Windows enlarges its own pointers on scaled monitors, but always reports the base size.
-        let standard = [IDC_ARROW, IDC_IBEAM, IDC_HAND, IDC_CROSS, IDC_WAIT, IDC_APPSTARTING, IDC_SIZEALL, IDC_SIZENS, IDC_SIZEWE, IDC_SIZENESW, IDC_SIZENWSE, IDC_NO, IDC_HELP];
+        let standard = [
+            IDC_ARROW,
+            IDC_IBEAM,
+            IDC_HAND,
+            IDC_CROSS,
+            IDC_WAIT,
+            IDC_APPSTARTING,
+            IDC_SIZEALL,
+            IDC_SIZENS,
+            IDC_SIZEWE,
+            IDC_SIZENESW,
+            IDC_SIZENWSE,
+            IDC_NO,
+            IDC_HELP,
+        ];
         let system = standard.iter().any(|id| LoadCursorW(None, *id).is_ok_and(|c| c == ci.hCursor));
         let scale = list.iter().find(|m| holds(&m.area, ci.ptScreenPos)).map_or(1.0, |m| m.scale);
         let base = atlas_core::reg::get(atlas_core::reg::Root::User, "Control Panel\\Cursors", "CursorBaseSize");

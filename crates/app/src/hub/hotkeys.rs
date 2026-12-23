@@ -18,13 +18,14 @@ const CAPTURE: [(Action, T, Icon); 9] = [
 
 /// Converts what was pressed into the text stored in the settings. None while only modifiers are down.
 pub fn recorded(c: Chord) -> Option<String> {
-    if c.vk == vk::BACK || c.vk == vk::DELETE {
-        if c.mods.none() {
-            return Some(String::new());
-        }
+    if (c.vk == vk::BACK || c.vk == vk::DELETE) && c.mods.none() {
+        return Some(String::new());
     }
     let m = c.mods;
-    let mods = m.alt as u8 * hotkey::ALT | m.ctrl as u8 * hotkey::CTRL | m.shift as u8 * hotkey::SHIFT | m.win as u8 * hotkey::WIN;
+    let mods = (m.alt as u8 * hotkey::ALT)
+        | (m.ctrl as u8 * hotkey::CTRL)
+        | (m.shift as u8 * hotkey::SHIFT)
+        | (m.win as u8 * hotkey::WIN);
     hotkey::key_name(c.vk)?;
     Some(Binding { mods, vk: c.vk }.to_string())
 }
@@ -55,16 +56,30 @@ pub fn page(cx: &Cx) -> Node<Msg> {
     let (th, s) = (cx.t, cx.s());
     let print = vec![
         line(cx, Action::Primary, T::HkPrimary, Icon::Camera, t(T::HkPrimaryText)),
-        cx.switch("ReplacePrintScreen", Icon::Printer, T::PrintReplace, T::PrintReplaceText, s.replace_print_screen, |s, v| {
-            s.replace_print_screen = v;
-            if !v {
-                s.force_print_screen_key = false;
-            }
-        }),
-        cx.switch("ForcePrintScreenKey", Icon::Focus, T::PrintForce, T::PrintForceText, s.force_print_screen_key, |s, v| {
-            s.force_print_screen_key = v;
-            s.replace_print_screen |= v;
-        }),
+        cx.switch(
+            "ReplacePrintScreen",
+            Icon::Printer,
+            T::PrintReplace,
+            T::PrintReplaceText,
+            s.replace_print_screen,
+            |s, v| {
+                s.replace_print_screen = v;
+                if !v {
+                    s.force_print_screen_key = false;
+                }
+            },
+        ),
+        cx.switch(
+            "ForcePrintScreenKey",
+            Icon::Focus,
+            T::PrintForce,
+            T::PrintForceText,
+            s.force_print_screen_key,
+            |s, v| {
+                s.force_print_screen_key = v;
+                s.replace_print_screen |= v;
+            },
+        ),
         cx.switch(
             "AllowPrintScreenFallbacks",
             Icon::Keyboard,
@@ -73,9 +88,14 @@ pub fn page(cx: &Cx) -> Node<Msg> {
             s.allow_print_screen_fallbacks,
             |s, v| s.allow_print_screen_fallbacks = v,
         ),
-        cx.switch("InterceptWinShiftS", Icon::Grid3x3, T::PrintWinShiftS, T::PrintWinShiftSText, s.intercept_win_shift_s, |s, v| {
-            s.intercept_win_shift_s = v
-        }),
+        cx.switch(
+            "InterceptWinShiftS",
+            Icon::Grid3x3,
+            T::PrintWinShiftS,
+            T::PrintWinShiftSText,
+            s.intercept_win_shift_s,
+            |s, v| s.intercept_win_shift_s = v,
+        ),
         profile(cx),
         tester(cx),
     ];
@@ -150,6 +170,10 @@ fn tester(cx: &Cx) -> Node<Msg> {
         Some(Some(k)) => (tf(T::KeyTestSeen, &[("key", k)]), true),
     };
     let label = if on { T::KeyTestStop } else { T::KeyTestStart };
-    let b = if on { primary(th, t(label), None, Msg::Do(Cmd::TestKeys(false))) } else { secondary(th, t(label), None, Msg::Do(Cmd::TestKeys(true))) };
+    let b = if on {
+        primary(th, t(label), None, Msg::Do(Cmd::TestKeys(false)))
+    } else {
+        secondary(th, t(label), None, Msg::Do(Cmd::TestKeys(true)))
+    };
     setting(th, Icon::Search, t(T::KeyTest), &about, b)
 }

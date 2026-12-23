@@ -16,7 +16,11 @@ const SOON: Duration = Duration::from_secs(12);
 fn opens_captures_and_closes() {
     let _only = alone();
     let lab = Lab::new("abrir");
-    std::fs::write(lab.folder.join("settings.json"), r#"{"PostCaptureWorkflow":"Annotate","AutoUpdateMode":"Off","EnableAutoUpdate":false}"#).unwrap();
+    std::fs::write(
+        lab.folder.join("settings.json"),
+        r#"{"PostCaptureWorkflow":"Annotate","AutoUpdateMode":"Off","EnableAutoUpdate":false}"#,
+    )
+    .unwrap();
     let start = Instant::now();
     let app = lab.start(&exe(), "");
     let hub = lab.wait_window("Window");
@@ -70,7 +74,11 @@ fn assistive_technologies_can_use_it() {
     use windows::Win32::UI::Accessibility::*;
     let _only = alone();
     let lab = Lab::new("leitor");
-    std::fs::write(lab.folder.join("settings.json"), r#"{"Language":"pt-BR","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#).unwrap();
+    std::fs::write(
+        lab.folder.join("settings.json"),
+        r#"{"Language":"pt-BR","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#,
+    )
+    .unwrap();
     let app = lab.start(&exe(), "");
     let hub = lab.wait_window("Window").0 as isize;
     lab.there(|| unsafe {
@@ -83,12 +91,15 @@ fn assistive_technologies_can_use_it() {
         cache.AddProperty(UIA_ControlTypePropertyId).unwrap();
         let list = || {
             let root = uia.ElementFromHandle(windows::Win32::Foundation::HWND(hub as _)).unwrap();
-            let all = root.FindAllBuildCache(TreeScope_Descendants, &uia.CreateTrueCondition().unwrap(), &cache).unwrap();
+            let all =
+                root.FindAllBuildCache(TreeScope_Descendants, &uia.CreateTrueCondition().unwrap(), &cache).unwrap();
             (0..all.Length().unwrap()).map(|i| all.GetElement(i).unwrap()).collect::<Vec<_>>()
         };
         let name = |e: &IUIAutomationElement| String::from_utf16_lossy(&e.CachedName().unwrap());
         let find = |n: &str, kind: UIA_CONTROLTYPE_ID| {
-            wait(&format!("element {n}"), || list().into_iter().find(|e| name(e) == n && e.CachedControlType().unwrap() == kind))
+            wait(&format!("element {n}"), || {
+                list().into_iter().find(|e| name(e) == n && e.CachedControlType().unwrap() == kind)
+            })
         };
         let all = list();
         println!("{} elements: {:?}", all.len(), all.iter().map(name).collect::<Vec<_>>());
@@ -96,12 +107,18 @@ fn assistive_technologies_can_use_it() {
         let ours = |e: &&IUIAutomationElement| e.CachedControlType().unwrap() != UIA_TitleBarControlTypeId;
         let nameless = |page: &str| {
             let all = list();
-            let v: Vec<_> = all.iter().filter(ours).filter(|e| name(e).trim().is_empty()).map(|e| e.CachedControlType().unwrap().0).collect();
+            let v: Vec<_> = all
+                .iter()
+                .filter(ours)
+                .filter(|e| name(e).trim().is_empty())
+                .map(|e| e.CachedControlType().unwrap().0)
+                .collect();
             assert!(v.is_empty(), "{page}: elements without a name, of types {v:?}");
         };
         nameless("Capturar");
         for page in ["Recentes", "Atalhos", "Atualizações", "Organização", "Sobre"] {
-            let p: IUIAutomationSelectionItemPattern = find(page, UIA_TabItemControlTypeId).GetCurrentPatternAs(UIA_SelectionItemPatternId).unwrap();
+            let p: IUIAutomationSelectionItemPattern =
+                find(page, UIA_TabItemControlTypeId).GetCurrentPatternAs(UIA_SelectionItemPatternId).unwrap();
             p.Select().unwrap();
             wait(page, || p.CurrentIsSelected().unwrap().as_bool().then_some(()));
             nameless(page);
@@ -116,7 +133,8 @@ fn assistive_technologies_can_use_it() {
         select.Select().unwrap();
         wait("the page to open", || select.CurrentIsSelected().unwrap().as_bool().then_some(()));
         nameless("Preferências");
-        let toggles: Vec<_> = list().into_iter().filter(|e| e.CachedControlType().unwrap() == UIA_CheckBoxControlTypeId).collect();
+        let toggles: Vec<_> =
+            list().into_iter().filter(|e| e.CachedControlType().unwrap() == UIA_CheckBoxControlTypeId).collect();
         println!("{:?}", toggles.iter().map(name).collect::<Vec<_>>());
         let one = toggles.iter().find(|e| e.CurrentIsEnabled().unwrap().as_bool()).unwrap();
         let toggle: IUIAutomationTogglePattern = one.GetCurrentPatternAs(UIA_TogglePatternId).unwrap();
@@ -237,9 +255,16 @@ fn copies_the_screen() {
         let d = Desktop::grab(with_pointer, 16_384).unwrap();
         let ms = t.elapsed().as_millis();
         let px = d.image.px();
-        let opaque = px.data.chunks_exact(4).all(|p| p[3] == 255);
-        let colors: std::collections::HashSet<&[u8]> = px.data.chunks_exact(4).step_by(997).collect();
-        println!("{} x {} px, {} monitor(s) at {:?}, {} windows, {ms} ms", px.w, px.h, d.monitors.len(), d.monitors.iter().map(|m| m.scale).collect::<Vec<_>>(), d.windows.len());
+        let opaque = px.data.as_chunks::<4>().0.iter().all(|p| p[3] == 255);
+        let colors: std::collections::HashSet<_> = px.data.as_chunks::<4>().0.iter().step_by(997).collect();
+        println!(
+            "{} x {} px, {} monitor(s) at {:?}, {} windows, {ms} ms",
+            px.w,
+            px.h,
+            d.monitors.len(),
+            d.monitors.iter().map(|m| m.scale).collect::<Vec<_>>(),
+            d.windows.len()
+        );
         assert!(opaque && colors.len() > 1 && !d.monitors.is_empty());
         assert!(d.area().contains(d.pointer));
     }
@@ -249,7 +274,11 @@ fn copies_the_screen() {
 fn background_shows_nothing() {
     let _only = alone();
     let lab = Lab::new("fundo");
-    std::fs::write(lab.folder.join("settings.json"), r#"{"StartWithWindows":false,"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#).unwrap();
+    std::fs::write(
+        lab.folder.join("settings.json"),
+        r#"{"StartWithWindows":false,"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#,
+    )
+    .unwrap();
     // The entry of the installer, for somebody who turned the start with Windows off.
     let not_wanted = lab.start(&exe(), "--background --at-logon");
     assert_eq!(not_wanted.ends(SOON), Some(0));

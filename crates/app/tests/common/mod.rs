@@ -67,7 +67,9 @@ fn sales(p: &mut Painter<'_>, r: Rect) {
     say(p, "Atualizado há 5 minutos", 12.5, 400, x, r.y + 90.0, 0x7A849A);
     let w = (r.right() - x - 26.0 - 32.0) / 3.0;
     for (i, (name, value, up)) in
-        [("Receita", "R$ 482.350", "+12,4%"), ("Pedidos", "1.284", "+8,1%"), ("Ticket médio", "R$ 375,66", "+3,9%")].iter().enumerate()
+        [("Receita", "R$ 482.350", "+12,4%"), ("Pedidos", "1.284", "+8,1%"), ("Ticket médio", "R$ 375,66", "+3,9%")]
+            .iter()
+            .enumerate()
     {
         let q = rect(x + i as f32 * (w + 16.0), r.y + 122.0, w, 92.0);
         p.fill_round(q, 10.0, c(0xFFFFFF));
@@ -107,7 +109,12 @@ fn chat(p: &mut Painter<'_>, r: Rect) {
         say(p, who, 12.5, 600, r.x + 64.0, y - 3.0, *tone);
         let q = rect(r.x + 64.0, y + 16.0, r.w - 84.0, 44.0);
         p.fill_round(q, 9.0, c(0x232735));
-        p.text(what, &TextStyle { max_lines: 2, ..TextStyle::new(12.5, 400) }, rect(q.x + 12.0, q.y + 5.0, q.w - 24.0, 36.0), c(0xD9DDEA));
+        p.text(
+            what,
+            &TextStyle { max_lines: 2, ..TextStyle::new(12.5, 400) },
+            rect(q.x + 12.0, q.y + 5.0, q.w - 24.0, 36.0),
+            c(0xD9DDEA),
+        );
     }
     let q = rect(r.x + 18.0, r.bottom() - 54.0, r.w - 36.0, 38.0);
     p.fill_round(q, 9.0, c(0x232735));
@@ -121,20 +128,29 @@ pub fn desktop(g: &Rc<Gfx>, two: bool) -> Rc<Desktop> {
     let more = if two { 1280.0 / k } else { 0.0 };
     let a = rect(70.0, 64.0, 880.0, 600.0);
     let b = rect(1010.0, 150.0, 430.0, 470.0);
-    let total = size(((w + more) * k) as f32, h * k);
+    let total = size((w + more) * k, h * k);
     let image = Canvas::new(g)
         .unwrap()
         .render(total.w as u32, total.h as u32, k, Color::BLACK, |p| {
             p.fill_rect(rect(0.0, 0.0, w + more, h), Fill::diagonal(c(0x0F1B3D), c(0x2B1550)));
-            for (x, y, r, tone) in [(300.0, 760.0, 620.0, 0x1D9BD1), (1240.0, 160.0, 560.0, 0x8B3FD9), (820.0, 900.0, 480.0, 0x2563EB)] {
+            for (x, y, r, tone) in
+                [(300.0, 760.0, 620.0, 0x1D9BD1), (1240.0, 160.0, 560.0, 0x8B3FD9), (820.0, 900.0, 480.0, 0x2563EB)]
+            {
                 let glow = Color::rgba(tone, 0.5);
-                p.fill_ellipse(rect(x - r, y - r, 2.0 * r, 2.0 * r), Fill::Radial(pt(x, y), r, vec![(0.0, glow), (1.0, glow.with_alpha(0.0))]));
+                p.fill_ellipse(
+                    rect(x - r, y - r, 2.0 * r, 2.0 * r),
+                    Fill::Radial(pt(x, y), r, vec![(0.0, glow), (1.0, glow.with_alpha(0.0))]),
+                );
             }
             sales(p, a);
             chat(p, b);
             p.fill_rect(rect(0.0, h - 48.0, w, 48.0), Color::rgba(0x0B0F1E, 0.86));
             for (i, tone) in [0x4F6BF6u32, 0xF59E0B, 0x10B981, 0xEF4444, 0xA855F7].iter().enumerate() {
-                p.fill_round(rect(w / 2.0 - 110.0 + i as f32 * 44.0, h - 38.0, 28.0, 28.0), 7.0, Fill::diagonal(c(*tone), c(*tone).shift(20.0, -0.12)));
+                p.fill_round(
+                    rect(w / 2.0 - 110.0 + i as f32 * 44.0, h - 38.0, 28.0, 28.0),
+                    7.0,
+                    Fill::diagonal(c(*tone), c(*tone).shift(20.0, -0.12)),
+                );
             }
             say(p, "14:32", 12.0, 500, w - 62.0, h - 40.0, 0xE5E9F5);
             say(p, "22/12/2026", 12.0, 400, w - 86.0, h - 24.0, 0xE5E9F5);
@@ -159,7 +175,12 @@ pub fn desktop(g: &Rc<Gfx>, two: bool) -> Rc<Desktop> {
 
 pub fn with_shots(g: &Rc<Gfx>, m: &mut Model) {
     let d = desktop(g, false);
-    let areas = [rect(88.0, 80.0, 1100.0, 750.0), rect(1263.0, 188.0, 538.0, 588.0), rect(330.0, 370.0, 826.0, 430.0), rect(0.0, 0.0, 1920.0, 1080.0)];
+    let areas = [
+        rect(88.0, 80.0, 1100.0, 750.0),
+        rect(1263.0, 188.0, 538.0, 588.0),
+        rect(330.0, 370.0, 826.0, 430.0),
+        rect(0.0, 0.0, 1920.0, 1080.0),
+    ];
     for (i, a) in areas.into_iter().enumerate() {
         let doc = overlay::cut_out(&d, a, &Cut::Rect);
         m.shots.push(Shot {

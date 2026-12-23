@@ -77,7 +77,7 @@ pub fn layout<M>(n: &Node<M>, lim: Limits, text: &mut TextEngine) -> Laid {
         Kind::Slider { .. } => Size { w: 160.0f32.min(inner.max_w), h: 22.0 },
         Kind::Field(f) => Size { w: 180.0f32.min(inner.max_w), h: (f.style.size * 1.5 + 14.0).round() },
         Kind::Hotkey { .. } => Size { w: 190.0f32.min(inner.max_w), h: 34.0 },
-        Kind::Select { options, look: _, .. } => {
+        Kind::Select { options, .. } => {
             let st = crate::text::TextStyle::new(13.5, 400);
             let widest = options.iter().map(|(l, _)| text.block(l, &st, f32::INFINITY).size.w).fold(0.0, f32::max);
             Size { w: (widest + 46.0).min(inner.max_w), h: 34.0 }
@@ -90,10 +90,8 @@ pub fn layout<M>(n: &Node<M>, lim: Limits, text: &mut TextEngine) -> Laid {
             size
         }
     };
-    out.size = Size {
-        w: (content.w + s.pad.w()).max(min_w).min(max_w),
-        h: (content.h + s.pad.h()).max(min_h).min(max_h),
-    };
+    out.size =
+        Size { w: (content.w + s.pad.w()).max(min_w).min(max_w), h: (content.h + s.pad.h()).max(min_h).min(max_h) };
     for k in &mut out.kids {
         k.pos = k.pos.offset(s.pad.l, s.pad.t);
     }

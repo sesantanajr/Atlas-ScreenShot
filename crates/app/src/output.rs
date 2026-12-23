@@ -58,8 +58,15 @@ unsafe fn put(format: u32, bytes: &[u8]) -> bool {
 }
 
 pub fn copy_text(owner: HWND, s: &str) -> bool {
-    let units: Vec<u8> = s.replace("\r\n", "\n").replace('\n', "\r\n").encode_utf16().chain(Some(0)).flat_map(u16::to_le_bytes).collect();
-    with_clipboard(owner, || unsafe { EmptyClipboard().is_ok() && put(CF_UNICODETEXT.0 as u32, &units) }).unwrap_or(false)
+    let units: Vec<u8> = s
+        .replace("\r\n", "\n")
+        .replace('\n', "\r\n")
+        .encode_utf16()
+        .chain(Some(0))
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    with_clipboard(owner, || unsafe { EmptyClipboard().is_ok() && put(CF_UNICODETEXT.0 as u32, &units) })
+        .unwrap_or(false)
 }
 
 fn png_format() -> u32 {
@@ -203,7 +210,7 @@ fn encode_webp(px: &Pixels) -> std::result::Result<Vec<u8>, String> {
     let opaque = px.is_opaque();
     let mut raw = Vec::with_capacity(px.w as usize * px.h as usize * if opaque { 3 } else { 4 });
     let straight = if opaque { None } else { Some(gfx::unpremultiply(px)) };
-    for p in straight.as_deref().unwrap_or(&px.data).chunks_exact(4) {
+    for p in straight.as_deref().unwrap_or(&px.data).as_chunks::<4>().0 {
         raw.extend_from_slice(&[p[2], p[1], p[0]]);
         if !opaque {
             raw.push(p[3]);
@@ -240,7 +247,8 @@ pub fn drag_folder() -> PathBuf {
 pub fn clean_drag_folder() {
     let Ok(list) = std::fs::read_dir(drag_folder()) else { return };
     for e in list.flatten() {
-        let old = e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|d| d.as_secs() > 86_400));
+        let old =
+            e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|d| d.as_secs() > 86_400));
         if old {
             let _ = std::fs::remove_file(e.path());
         }
@@ -269,8 +277,14 @@ pub fn ask_path(owner: HWND, shared: &Shared) -> Option<PathBuf> {
         (m.now.clone(), m.state.sequence)
     };
     let suggestion = next_path(&s, seq);
-    let kinds = [(ImageFormat::Png, "PNG", "*.png"), (ImageFormat::Webp, "WebP", "*.webp"), (ImageFormat::Jpeg, "JPEG", "*.jpg;*.jpeg"), (ImageFormat::Bmp, "BMP", "*.bmp")];
-    let texts: Vec<(Vec<u16>, Vec<u16>)> = kinds.iter().map(|(_, n, p)| (wide(&format!("{n} ({p})")), wide(p))).collect();
+    let kinds = [
+        (ImageFormat::Png, "PNG", "*.png"),
+        (ImageFormat::Webp, "WebP", "*.webp"),
+        (ImageFormat::Jpeg, "JPEG", "*.jpg;*.jpeg"),
+        (ImageFormat::Bmp, "BMP", "*.bmp"),
+    ];
+    let texts: Vec<(Vec<u16>, Vec<u16>)> =
+        kinds.iter().map(|(_, n, p)| (wide(&format!("{n} ({p})")), wide(p))).collect();
     let specs: Vec<COMDLG_FILTERSPEC> =
         texts.iter().map(|(n, p)| COMDLG_FILTERSPEC { pszName: pcwstr(n), pszSpec: pcwstr(p) }).collect();
     let folder = suggestion.parent()?.to_path_buf();
@@ -353,7 +367,11 @@ pub fn open_folder(p: &Path) -> bool {
 }
 
 fn shell_open(target: &str) -> bool {
-    unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(target), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL).0 as isize > 32 }
+    unsafe {
+        ShellExecuteW(None, w!("open"), &HSTRING::from(target), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL).0
+            as isize
+            > 32
+    }
 }
 
 pub fn show_in_folder(p: &Path) -> bool {
@@ -394,7 +412,7 @@ mod tests {
 
     fn picture(alpha: bool) -> Pixels {
         let mut px = Pixels::new(37, 21);
-        for (i, p) in px.data.chunks_exact_mut(4).enumerate() {
+        for (i, p) in px.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let a = if alpha && i % 3 == 0 { 0 } else { 255 };
             p.copy_from_slice(if a == 0 { &[0, 0, 0, 0] } else { &[1, 2, 3, 255] });
             if a == 255 {
@@ -418,7 +436,7 @@ mod tests {
             let mut out = vec![0; d.output_buffer_size().unwrap()];
             d.read_image(&mut out).unwrap();
             let n = if alpha { 4 } else { 3 };
-            for (got, want) in out.chunks_exact(n).zip(px.data.chunks_exact(4)) {
+            for (got, want) in out.chunks_exact(n).zip(px.data.as_chunks::<4>().0) {
                 assert_eq!([got[2], got[1], got[0]], want[..3]);
             }
         }
@@ -431,7 +449,9 @@ mod tests {
         gfx::init_com();
         let dir = std::env::temp_dir().join(format!("atlas-save-{}", std::process::id()));
         let px = picture(false);
-        for (name, magic) in [("a.png", &b"\x89PNG"[..]), ("b.jpg", &b"\xFF\xD8"[..]), ("c.webp", &b"RIFF"[..]), ("d.bmp", &b"BM"[..])] {
+        for (name, magic) in
+            [("a.png", &b"\x89PNG"[..]), ("b.jpg", &b"\xFF\xD8"[..]), ("c.webp", &b"RIFF"[..]), ("d.bmp", &b"BM"[..])]
+        {
             let p = dir.join("sub").join(name);
             save(&px, None, &p, 90).unwrap();
             assert!(std::fs::read(&p).unwrap().starts_with(magic), "{name}");
@@ -448,6 +468,8 @@ mod tests {
 
     #[test]
     fn knows_pictures() {
-        assert!(is_picture(Path::new("C:\\x\\A.PNG")) && !is_picture(Path::new("a.exe")) && !is_picture(Path::new("png")));
+        assert!(
+            is_picture(Path::new("C:\\x\\A.PNG")) && !is_picture(Path::new("a.exe")) && !is_picture(Path::new("png"))
+        );
     }
 }

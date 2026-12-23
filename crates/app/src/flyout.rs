@@ -60,14 +60,23 @@ impl Flyout {
         let small_button = |key: &str, ic: Icon, tip: &str, cmd: Cmd| {
             icon_button(&th, ic, tip, Msg::Do(cmd)).key(key).size(32.0, 32.0)
         };
-        let mut head = row().fill_w().h(52.0).pad_ltrb(14.0, 6.0, 9.0, 0.0).gap(10.0).child(logo).child(
-            text(name, 13.5, th.text).weight(650).one_line().fill_w(),
-        );
+        let mut head = row()
+            .fill_w()
+            .h(52.0)
+            .pad_ltrb(14.0, 6.0, 9.0, 0.0)
+            .gap(10.0)
+            .child(logo)
+            .child(text(name, 13.5, th.text).weight(650).one_line().fill_w());
         let mut line = vec!["open".to_owned()];
         head = head.child(small_button("open", Icon::PanelTop, t(T::TrayOpen), Cmd::Open(Page::Capture)));
         if !m.policies.kiosk() {
             line.push("preferences".into());
-            head = head.child(small_button("preferences", Icon::Settings2, t(T::NavPreferences), Cmd::Open(Page::Preferences)));
+            head = head.child(small_button(
+                "preferences",
+                Icon::Settings2,
+                t(T::NavPreferences),
+                Cmd::Open(Page::Preferences),
+            ));
         }
         lines.push(line);
         c = c.child(head);
@@ -130,18 +139,44 @@ impl Flyout {
         let keys_of = |a: Action| crate::hub::spoken(s.hotkey(a));
         let mut list = col().fill_w().pad_xy(8.0, 0.0);
         if !s.disable_ocr {
-            list = item(list, "text", Icon::ScanText, t(T::TrayOcr), &keys_of(Action::Ocr), plain, Cmd::Act(Action::Ocr));
+            list =
+                item(list, "text", Icon::ScanText, t(T::TrayOcr), &keys_of(Action::Ocr), plain, Cmd::Act(Action::Ocr));
         }
-        list = item(list, "color", Icon::Pipette, t(T::ToolColor), &keys_of(Action::ColorPicker), plain, Cmd::Act(Action::ColorPicker));
-        list = item(list, "delayed", Icon::Timer, t(T::TrayDelayed), &keys_of(Action::Delayed), plain, Cmd::Act(Action::Delayed));
-        list = item(list, "repeat", Icon::Repeat, t(T::RepeatLast), &keys_of(Action::RepeatLast), plain, Cmd::Act(Action::RepeatLast));
+        list = item(
+            list,
+            "color",
+            Icon::Pipette,
+            t(T::ToolColor),
+            &keys_of(Action::ColorPicker),
+            plain,
+            Cmd::Act(Action::ColorPicker),
+        );
+        list = item(
+            list,
+            "delayed",
+            Icon::Timer,
+            t(T::TrayDelayed),
+            &keys_of(Action::Delayed),
+            plain,
+            Cmd::Act(Action::Delayed),
+        );
+        list = item(
+            list,
+            "repeat",
+            Icon::Repeat,
+            t(T::RepeatLast),
+            &keys_of(Action::RepeatLast),
+            plain,
+            Cmd::Act(Action::RepeatLast),
+        );
         list = list.child(line_between(&th));
 
         if !s.hide_update_settings
             && let UpdateStatus::Available(v) = &m.update
         {
             let accent = (th.accent_text, th.accent_text);
-            list = item(list, "update", Icon::Sparkles, &tf(T::TrayUpdate, &[("v", v)]), "", accent, Cmd::InstallUpdate);
+            list =
+                item(list, "update", Icon::Sparkles, &tf(T::TrayUpdate, &[("v", v)]), "", accent, Cmd::InstallUpdate);
         }
         if !s.custom_support_url.is_empty() {
             let label = if s.custom_support_label.is_empty() { t(T::Support) } else { &s.custom_support_label };

@@ -25,7 +25,15 @@ fn hub_pages() {
     for (theme, tag) in [(ThemeMode::Dark, "escuro"), (ThemeMode::Light, "claro")] {
         let shared = model(|m| m.user.theme_mode = theme);
         let mut s = Stage::new(&g, Hub::new(shared), size(1120.0, 740.0), 1.0);
-        for page in [Page::Capture, Page::Recent, Page::Hotkeys, Page::Preferences, Page::Updates, Page::Organization, Page::About] {
+        for page in [
+            Page::Capture,
+            Page::Recent,
+            Page::Hotkeys,
+            Page::Preferences,
+            Page::Updates,
+            Page::Organization,
+            Page::About,
+        ] {
             s.view.page = page;
             s.event(Event::Resized);
             keep(&format!("hub-{page:?}-{tag}"), &s.settle());
@@ -165,7 +173,13 @@ fn hub_states() {
         ("disponivel", UpdateStatus::Available("2.1.0".into())),
         ("baixando", UpdateStatus::Downloading("2.1.0".into(), 0.42)),
         ("instalando", UpdateStatus::Installing("2.1.0".into())),
-        ("falhou", UpdateStatus::InstallFailed("2.1.0".into(), "A assinatura do pacote não confere. Nada foi instalado.".into())),
+        (
+            "falhou",
+            UpdateStatus::InstallFailed(
+                "2.1.0".into(),
+                "A assinatura do pacote não confere. Nada foi instalado.".into(),
+            ),
+        ),
         ("semrede", UpdateStatus::CheckFailed("Sem conexão com a internet.".into())),
     ];
     for (i, (name, u)) in updates.into_iter().enumerate() {
@@ -189,7 +203,8 @@ fn hub_states() {
     for page in [Page::Preferences, Page::Organization, Page::Hotkeys] {
         keep(&format!("hub-empresa-{page:?}"), &hub(&managed, page, 1120.0).settle());
     }
-    let kiosk = |m: &mut Model| m.policies = policies(&[("PolicyEnforcementMode", "2"), ("CompanyName", "Contoso Brasil")]);
+    let kiosk =
+        |m: &mut Model| m.policies = policies(&[("PolicyEnforcementMode", "2"), ("CompanyName", "Contoso Brasil")]);
     keep("hub-quiosque", &hub(&kiosk, Page::Capture, 1120.0).settle());
     for (page, name) in [(Page::Capture, "Capturar"), (Page::Preferences, "Preferencias"), (Page::Hotkeys, "Atalhos")] {
         keep(&format!("hub-estreita-{name}"), &hub(&|_| (), page, 860.0).settle());
@@ -249,7 +264,14 @@ fn small_windows() {
         let cards = [
             ("captura", Content::Shot { id: 1, title: card::title_of(true, None), ok: true }),
             ("salva", Content::Shot { id: 3, title: card::title_of(true, Some(std::path::Path::new("x"))), ok: true }),
-            ("texto", Content::note(true, "Texto copiado", "O cliente mandou o print do erro, alguém consegue ver? Vi sim. É o certificado vencido do proxy.")),
+            (
+                "texto",
+                Content::note(
+                    true,
+                    "Texto copiado",
+                    "O cliente mandou o print do erro, alguém consegue ver? Vi sim. É o certificado vencido do proxy.",
+                ),
+            ),
             ("erro", card::save_failed("a pasta \\\\servidor\\prints não está acessível")),
         ];
         for (name, c) in cards {
@@ -259,7 +281,8 @@ fn small_windows() {
             st.clear = canvas;
             keep(&format!("cartao-{name}-{tag}"), &st.settle());
         }
-        let v = Countdown::new(shared.clone(), 5, Default::default()).with_elapsed(std::time::Duration::from_millis(1400));
+        let v =
+            Countdown::new(shared.clone(), 5, Default::default()).with_elapsed(std::time::Duration::from_millis(1400));
         let mut st = Stage::new(&g, v, countdown::SIZE, 1.0);
         st.clear = canvas;
         st.frame(0.016);

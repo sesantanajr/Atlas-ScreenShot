@@ -71,7 +71,10 @@ fn machine_maintenance() -> bool {
 /// The administrator of the computer requires protection: what a person can write does not turn it off.
 fn machine_enforced(p: &Policies) -> bool {
     p.entries().iter().any(|e| {
-        e.machine && ["PreventUserExit", "EnableWatchdogGuardian", "ProtectionProfile"].iter().any(|n| n.eq_ignore_ascii_case(&e.name))
+        e.machine
+            && ["PreventUserExit", "EnableWatchdogGuardian", "ProtectionProfile"]
+                .iter()
+                .any(|n| n.eq_ignore_ascii_case(&e.name))
     })
 }
 
@@ -191,7 +194,10 @@ pub fn watch(pid: u32) -> i32 {
         }
         let pause = breaker.delay(clock.elapsed());
         if !pause.is_zero() && !paused {
-            log::write("guard", &format!("the application keeps closing; waiting {} s before starting it again", pause.as_secs()));
+            log::write(
+                "guard",
+                &format!("the application keeps closing; waiting {} s before starting it again", pause.as_secs()),
+            );
             paused = true;
             let end = Instant::now() + pause;
             while Instant::now() < end && !may_close() {
@@ -334,7 +340,11 @@ mod tests {
     fn who_is_brought_back() {
         let f = Facts::default();
         assert_eq!(decide(f), None, "nothing asks for it");
-        assert_eq!(decide(Facts { auto_start: true, ..f }), None, "the minute check does not reopen what a person closed");
+        assert_eq!(
+            decide(Facts { auto_start: true, ..f }),
+            None,
+            "the minute check does not reopen what a person closed"
+        );
         assert_eq!(decide(Facts { auto_start: true, at_logon: true, ..f }), Some("--background"));
         assert_eq!(decide(Facts { at_logon: true, ..f }), None, "start with Windows is off");
         let setup = Facts { after_setup: true, ..f };

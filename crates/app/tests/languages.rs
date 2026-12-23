@@ -21,7 +21,9 @@ use common::*;
 fn nothing_is_cut_in_any_language() {
     let g = software();
     let mut wrong = Vec::new();
-    let mut check = |l: Language, place: String, texts: Vec<String>| wrong.extend(texts.into_iter().map(|t| format!("{l:?} {place}: {t}")));
+    let mut check = |l: Language, place: String, texts: Vec<String>| {
+        wrong.extend(texts.into_iter().map(|t| format!("{l:?} {place}: {t}")))
+    };
     for (l, tag) in [(Language::Pt, "pt"), (Language::Es, "es"), (Language::En, "en")] {
         let new = |f: &dyn Fn(&mut Model)| {
             model(|m| {
@@ -85,7 +87,12 @@ fn nothing_is_cut_in_any_language() {
         }
 
         let d = desktop(&g, false);
-        let mut s = Stage::new(&g, Overlay::new(shared.clone(), d.clone(), Purpose::Capture, Mode::Region), size(1536.0, 864.0), 1.25);
+        let mut s = Stage::new(
+            &g,
+            Overlay::new(shared.clone(), d.clone(), Purpose::Capture, Mode::Region),
+            size(1536.0, 864.0),
+            1.25,
+        );
         s.settle();
         check(l, "overlay hint".into(), s.ui.misfits());
         s.drag(pt(200.0, 150.0), pt(900.0, 520.0), Mods::default());

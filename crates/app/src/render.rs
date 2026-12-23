@@ -156,7 +156,8 @@ impl Scene<'_> {
             // Annotations may stick out of the capture.
             let reach = all.inflate(40_000.0);
             let radius = self.frame.map_or(0.0, |f| f.radius * u).min(s.panel.w.min(s.panel.h) / 2.0);
-            let hole = self.cut.hole(if self.frame.is_some() { s.panel } else { s.content }, radius, s.content.origin(), 1.0);
+            let hole =
+                self.cut.hole(if self.frame.is_some() { s.panel } else { s.content }, radius, s.content.origin(), 1.0);
             match (self.frame, &outside) {
                 (Some(f), _) => {
                     p.clip_outside(reach, std::slice::from_ref(&hole), |p| self.paint_backdrop(p, &f, &s, all, radius));
@@ -164,7 +165,9 @@ impl Scene<'_> {
                         self.paint_bar(p, &s, radius);
                     }
                     match self.cut {
-                        Cut::Rect => p.stroke_round(s.panel.inflate(0.5 * u), radius, 1.2 * u, Color::rgba(0xFFFFFF, 0.24)),
+                        Cut::Rect => {
+                            p.stroke_round(s.panel.inflate(0.5 * u), radius, 1.2 * u, Color::rgba(0xFFFFFF, 0.24))
+                        }
                         Cut::Ellipse => p.stroke_ellipse(s.content, 1.2 * u, Color::rgba(0xFFFFFF, 0.24)),
                         Cut::Free(_) => {}
                     }
@@ -232,7 +235,8 @@ pub struct Finish {
 
 impl Finish {
     pub fn from(s: &Settings, framed: bool) -> Finish {
-        let backdrop = if s.default_studio_backdrop == Backdrop::None { Backdrop::Aurora } else { s.default_studio_backdrop };
+        let backdrop =
+            if s.default_studio_backdrop == Backdrop::None { Backdrop::Aurora } else { s.default_studio_backdrop };
         Finish { frame: framed.then(|| FrameStyle::new(backdrop)), watermark: watermark(s) }
     }
 
@@ -277,7 +281,7 @@ pub fn flatten_with(g: &Rc<Gfx>, doc: &Document, s: &Settings, f: &Finish) -> Re
     })?;
     if f.frame.is_some_and(|f| f.backdrop != Backdrop::None) {
         // Drawing over an opaque background can leave 254 here and there, which would cost an alpha channel in the file.
-        for p in px.data.chunks_exact_mut(4) {
+        for p in px.data.as_chunks_mut::<4>().0 {
             p[3] = 255;
         }
     }
@@ -290,7 +294,9 @@ pub fn thumbnail(g: &Rc<Gfx>, px: &Image, max: Size) -> Result<Image> {
     let k = (max.w / s.w).min(max.h / s.h).min(1.0);
     let (w, h) = ((s.w * k).round().max(1.0), (s.h * k).round().max(1.0));
     let mut c = Canvas::new(g)?;
-    Ok(Image::new(c.render(w as u32, h as u32, 1.0, Color::TRANSPARENT, |p| p.image(px, rect(0.0, 0.0, w, h), None, true))?))
+    Ok(Image::new(
+        c.render(w as u32, h as u32, 1.0, Color::TRANSPARENT, |p| p.image(px, rect(0.0, 0.0, w, h), None, true))?,
+    ))
 }
 
 #[cfg(test)]
@@ -300,7 +306,7 @@ mod tests {
 
     fn solid(w: u32, h: u32, c: [u8; 4]) -> Image {
         let mut px = Pixels::new(w, h);
-        px.data.chunks_exact_mut(4).for_each(|p| p.copy_from_slice(&c));
+        px.data.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p.copy_from_slice(&c));
         Image::new(px)
     }
 
@@ -327,7 +333,7 @@ mod tests {
         let out = flatten_with(&g, &doc(Cut::Ellipse), &s, &Finish::nothing()).unwrap();
         assert_eq!(out.get(0, 0).unwrap()[3], 0);
         assert_eq!(out.get(100, 60).unwrap(), [200, 60, 30, 255]);
-        assert!(out.data.chunks_exact(4).any(|p| p[3] > 40 && p[3] < 215), "the border is antialiased");
+        assert!(out.data.as_chunks::<4>().0.iter().any(|p| p[3] > 40 && p[3] < 215), "the border is antialiased");
         // Smooth edges keep the color of the capture instead of a dark halo.
         let edge = (0..200).find_map(|x| out.get(x, 8).filter(|p| p[3] > 100 && p[3] < 200)).unwrap();
         assert!(edge[0].abs_diff(200) < 6 && edge[2].abs_diff(30) < 6, "{edge:?}");
@@ -355,7 +361,7 @@ mod tests {
     fn redaction_and_blur_hide_the_original() {
         // Black and white stripes, the worst case for a weak blur.
         let mut px = Pixels::new(200, 120);
-        for (i, p) in px.data.chunks_exact_mut(4).enumerate() {
+        for (i, p) in px.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let v = if (i % 200) / 3 % 2 == 0 { 255 } else { 0 };
             p.copy_from_slice(&[v, v, v, 255]);
         }

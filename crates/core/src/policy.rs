@@ -360,9 +360,7 @@ mod tests {
     use crate::reg::Value;
 
     fn vals(v: &[(&str, &str)]) -> Values {
-        v.iter()
-            .map(|(n, x)| (*n, x.parse::<i64>().map(Value::Int).unwrap_or(Value::Str(x.to_string()))))
-            .collect()
+        v.iter().map(|(n, x)| (*n, x.parse::<i64>().map(Value::Int).unwrap_or(Value::Str(x.to_string())))).collect()
     }
 
     fn policies(machine: &[(&str, &str)], user: &[(&str, &str)]) -> Policies {
@@ -478,14 +476,36 @@ mod tests {
         names.sort_unstable();
         names.dedup();
         assert!(names.len() > 40, "{}", names.len());
-        let samples = ["1", "0", "2", "3", "60", "7", "Dark", "Light", "es-ES", "F9", "Aurora", "Monitor", "QuickCopy",
-            "OpenHub", "JPEG", "#123456", "NotifyOnly", "C:\\x\\y.png", "https://a.example/b", "texto", "Fn+PrintScreen"];
+        let samples = [
+            "1",
+            "0",
+            "2",
+            "3",
+            "60",
+            "7",
+            "Dark",
+            "Light",
+            "es-ES",
+            "F9",
+            "Aurora",
+            "Monitor",
+            "QuickCopy",
+            "OpenHub",
+            "JPEG",
+            "#123456",
+            "NotifyOnly",
+            "C:\\x\\y.png",
+            "https://a.example/b",
+            "texto",
+            "Fn+PrintScreen",
+        ];
         for n in names {
             if ["PolicyEnforcementMode", "UpdateChannel"].contains(&n) {
                 continue;
             }
             let base = Settings { stroke_thickness: 5.0, ..Default::default() };
-            let changed = samples.iter().any(|v| policies(&[(n, v)], &[]).resolve(&base) != policies(&[], &[]).resolve(&base));
+            let changed =
+                samples.iter().any(|v| policies(&[(n, v)], &[]).resolve(&base) != policies(&[], &[]).resolve(&base));
             assert!(changed, "policy {n} has no effect");
         }
     }

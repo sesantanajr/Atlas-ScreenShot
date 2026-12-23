@@ -37,7 +37,10 @@ fn cycle(what: &str, driver: Driver, (w, h): (u32, u32)) {
         g.trim();
         let trimmed = private();
         drop(g);
-        println!("  {i}: {created:.1} created, {drawn:.1} drawn, {gone:.1} canvas gone, {trimmed:.1} trimmed, {:.1} released", private());
+        println!(
+            "  {i}: {created:.1} created, {drawn:.1} drawn, {gone:.1} canvas gone, {trimmed:.1} trimmed, {:.1} released",
+            private()
+        );
     }
 }
 

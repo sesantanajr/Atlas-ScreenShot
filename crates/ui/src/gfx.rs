@@ -63,7 +63,7 @@ impl Pixels {
 
     /// True when every pixel is fully opaque.
     pub fn is_opaque(&self) -> bool {
-        self.data.chunks_exact(4).all(|p| p[3] == 255)
+        self.data.as_chunks::<4>().0.iter().all(|p| p[3] == 255)
     }
 }
 
@@ -252,7 +252,7 @@ impl Gfx {
     /// Frees GPU memory kept for reuse. Called after the last window closes.
     pub fn trim(&self) {
         unsafe {
-            let _ = self.d2d.ClearResources(0);
+            self.d2d.ClearResources(0);
             let (Ok(ctx), Ok(dxgi)) = (self.d3d.GetImmediateContext(), self.d3d.cast::<IDXGIDevice3>()) else { return };
             // What was deleted is only freed when the video card finishes with it, and the driver frees it in steps.
             for _ in 0..3 {
@@ -437,7 +437,7 @@ pub fn flatten_bgr24(px: &Pixels) -> (Vec<u8>, usize) {
     let stride = (px.w as usize * 3 + 3) & !3;
     let mut out = vec![0u8; stride * px.h as usize];
     for (src, dst) in px.data.chunks_exact(px.stride().max(4)).zip(out.chunks_exact_mut(stride.max(4))) {
-        for (s, d) in src.chunks_exact(4).zip(dst.chunks_exact_mut(3)) {
+        for (s, d) in src.as_chunks::<4>().0.iter().zip(dst.as_chunks_mut::<3>().0) {
             let k = 255 - s[3];
             d[0] = s[0].saturating_add(k);
             d[1] = s[1].saturating_add(k);
@@ -494,7 +494,7 @@ fn encode_wic(px: &Pixels, container: &windows::core::GUID, quality: Option<f32>
 /// Straight-alpha BGRA copy.
 pub fn unpremultiply(px: &Pixels) -> Vec<u8> {
     let mut out = px.data.clone();
-    for p in out.chunks_exact_mut(4) {
+    for p in out.as_chunks_mut::<4>().0 {
         let a = p[3] as u32;
         if a != 0 && a != 255 {
             for c in &mut p[..3] {

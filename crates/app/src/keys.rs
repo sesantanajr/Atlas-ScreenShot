@@ -12,7 +12,9 @@ use atlas_core::reg::{self, Root};
 use atlas_core::settings::{Action, Settings};
 use windows::Win32::Foundation::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Threading::{GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY_HIGHEST};
+use windows::Win32::System::Threading::{
+    GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY_HIGHEST,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
@@ -67,7 +69,10 @@ impl Table {
     }
 
     fn find(&self, b: Binding) -> Option<Action> {
-        self.map.get(&b).copied().or_else(|| (b.vk == VK_SNAPSHOT && self.any_print).then(|| self.map.get(&PRINT).copied())?)
+        self.map
+            .get(&b)
+            .copied()
+            .or_else(|| (b.vk == VK_SNAPSHOT && self.any_print).then(|| self.map.get(&PRINT).copied())?)
     }
 
     /// "keys = action", for the diagnostics.
@@ -163,10 +168,10 @@ fn is_modifier(vk: u16) -> bool {
 
 fn modifiers() -> u8 {
     let down = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) } < 0;
-    down(VK_MENU) as u8 * ALT
-        | down(VK_CONTROL) as u8 * CTRL
-        | down(VK_SHIFT) as u8 * SHIFT
-        | (down(VK_LWIN) || down(VK_RWIN)) as u8 * WIN
+    (down(VK_MENU) as u8 * ALT)
+        | (down(VK_CONTROL) as u8 * CTRL)
+        | (down(VK_SHIFT) as u8 * SHIFT)
+        | ((down(VK_LWIN) || down(VK_RWIN)) as u8 * WIN)
 }
 
 /// Without another key in between, Windows opens the Start menu when the Windows key goes up.
@@ -196,7 +201,8 @@ extern "system" fn on_key(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if TESTING.load(Ordering::Relaxed) {
         let print = vk == VK_SNAPSHOT;
         if down || print {
-            let name = if hotkey::key_name(vk).is_some() { Binding { mods, vk }.to_string() } else { format!("0x{vk:02X}") };
+            let name =
+                if hotkey::key_name(vk).is_some() { Binding { mods, vk }.to_string() } else { format!("0x{vk:02X}") };
             let when = if down { "↓" } else { "↑" };
             s.mail.post(Note::Key(format!("{name}  (VK 0x{:02X}, scan 0x{:02X} {when})", k.vkCode, k.scanCode)));
         }
@@ -275,7 +281,15 @@ pub struct Keys {
 
 impl Keys {
     pub fn new(window: HWND, mail: Mailbox) -> Keys {
-        Keys { window, mail, table: Table::default(), claimed: HashSet::new(), ids: HashMap::new(), hook: None, last: None }
+        Keys {
+            window,
+            mail,
+            table: Table::default(),
+            claimed: HashSet::new(),
+            ids: HashMap::new(),
+            hook: None,
+            last: None,
+        }
     }
 
     /// Applies the shortcuts of the settings. Returns true when some of them could not be registered yet.
@@ -331,7 +345,10 @@ impl Keys {
         } else if self.hook.is_none() {
             self.hook = Hook::start();
             if self.hook.is_none() {
-                atlas_core::log::write("keys", "The keyboard hook could not be installed; only registered shortcuts work.");
+                atlas_core::log::write(
+                    "keys",
+                    "The keyboard hook could not be installed; only registered shortcuts work.",
+                );
             }
         }
     }
@@ -452,7 +469,15 @@ pub fn give_print_key(replace: bool, previous: Option<i32>) -> (Option<i32>, boo
     }
     unsafe {
         let area = w!("Control Panel\\Keyboard");
-        SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, WPARAM(0), LPARAM(area.0 as isize), SMTO_ABORTIFHUNG, 180, None);
+        SendMessageTimeoutW(
+            HWND_BROADCAST,
+            WM_SETTINGCHANGE,
+            WPARAM(0),
+            LPARAM(area.0 as isize),
+            SMTO_ABORTIFHUNG,
+            180,
+            None,
+        );
     }
     (remember, true)
 }
@@ -536,7 +561,11 @@ mod tests {
     }
 
     fn filter(claimed: &[&str]) -> Filter {
-        Filter { table: table(|s| s.intercept_win_shift_s = true), claimed: claimed.iter().map(|s| b(s)).collect(), held: None }
+        Filter {
+            table: table(|s| s.intercept_win_shift_s = true),
+            claimed: claimed.iter().map(|s| b(s)).collect(),
+            held: None,
+        }
     }
 
     #[test]

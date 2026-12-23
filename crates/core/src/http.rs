@@ -14,7 +14,12 @@ pub trait Fetch {
     fn final_url(&self, url: &str) -> Result<String, NetError>;
     fn get_text(&self, url: &str) -> Result<String, NetError>;
     /// Downloads to a file, reporting (received, total).
-    fn download(&self, url: &str, to: &Path, progress: &mut dyn FnMut(u64, Option<u64>) -> bool) -> Result<(), NetError>;
+    fn download(
+        &self,
+        url: &str,
+        to: &Path,
+        progress: &mut dyn FnMut(u64, Option<u64>) -> bool,
+    ) -> Result<(), NetError>;
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -129,7 +134,8 @@ impl WinHttp {
             }
             let r = Handle(r);
             // Never from HTTPS to HTTP.
-            let _ = set_option(r.0, WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP);
+            let _ =
+                set_option(r.0, WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP);
             WinHttpSendRequest(r.0, None, None, 0, 0, 0).map_err(|_| last("send"))?;
             WinHttpReceiveResponse(r.0, std::ptr::null_mut()).map_err(|_| last("receive"))?;
             let mut status = 0u32;
@@ -177,7 +183,8 @@ impl Response {
     fn read(&self, buf: &mut [u8]) -> Result<usize, NetError> {
         let mut n = 0;
         unsafe {
-            WinHttpReadData(self.request.0, buf.as_mut_ptr() as _, buf.len() as u32, &mut n).map_err(|_| last("read"))?;
+            WinHttpReadData(self.request.0, buf.as_mut_ptr() as _, buf.len() as u32, &mut n)
+                .map_err(|_| last("read"))?;
         }
         Ok(n as usize)
     }
@@ -213,7 +220,12 @@ impl Fetch for WinHttp {
         Ok(String::from_utf8_lossy(&out).into_owned())
     }
 
-    fn download(&self, url: &str, to: &Path, progress: &mut dyn FnMut(u64, Option<u64>) -> bool) -> Result<(), NetError> {
+    fn download(
+        &self,
+        url: &str,
+        to: &Path,
+        progress: &mut dyn FnMut(u64, Option<u64>) -> bool,
+    ) -> Result<(), NetError> {
         let io = |e: std::io::Error| NetError::Other(e.to_string());
         let r = self.send(w!("GET"), url)?.ok()?;
         let total = r.length();

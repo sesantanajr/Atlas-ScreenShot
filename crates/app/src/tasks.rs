@@ -53,7 +53,10 @@ impl Task {
                 "Mantém o Atlas ScreenShot disponível.",
                 "--ensure-running",
                 MINUTE.to_owned(),
-                format!("<UserId>{}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel>", user_sid()),
+                format!(
+                    "<UserId>{}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel>",
+                    user_sid()
+                ),
                 "PT5M",
             ),
         };
@@ -111,7 +114,9 @@ fn submit(t: Task, exe: &Path, flags: i32) -> Result<()> {
     let text = |s: &str| if s.is_empty() { VARIANT::default() } else { VARIANT::from(s) };
     let path = BSTR::from(format!("{FOLDER}\\{}", t.name()));
     let none = VARIANT::default();
-    let r = unsafe { root()?.RegisterTask(&path, &BSTR::from(t.xml(exe)), flags, &none, &none, t.logon(), &text(t.sddl())) };
+    let r = unsafe {
+        root()?.RegisterTask(&path, &BSTR::from(t.xml(exe)), flags, &none, &none, t.logon(), &text(t.sddl()))
+    };
     match r {
         // Checking a definition succeeds without giving back a task.
         Err(e) if e.code().is_ok() => Ok(()),
@@ -156,13 +161,28 @@ mod tests {
     #[test]
     fn windows_accepts_the_definitions() {
         let exe = Path::new("C:\\Program Files\\Atlas & Cia\\AtlasScreenShot.exe");
-        for t in [Task::Updater, Task::Guardian { every_minute: false }, Task::Guardian { every_minute: true }, Task::UserGuardian] {
+        for t in [
+            Task::Updater,
+            Task::Guardian { every_minute: false },
+            Task::Guardian { every_minute: true },
+            Task::UserGuardian,
+        ] {
             submit(t, exe, TASK_VALIDATE_ONLY.0).unwrap_or_else(|e| panic!("{t:?}: {e}"));
         }
         // The check is a real one: a broken definition is refused.
         let bad = BSTR::from(Task::Updater.xml(exe).replace("PT2H", "two hours"));
         let none = VARIANT::default();
-        let r = unsafe { root().unwrap().RegisterTask(&BSTR::from("\\AtlasTest"), &bad, TASK_VALIDATE_ONLY.0, &none, &none, TASK_LOGON_SERVICE_ACCOUNT, &none) };
+        let r = unsafe {
+            root().unwrap().RegisterTask(
+                &BSTR::from("\\AtlasTest"),
+                &bad,
+                TASK_VALIDATE_ONLY.0,
+                &none,
+                &none,
+                TASK_LOGON_SERVICE_ACCOUNT,
+                &none,
+            )
+        };
         assert!(r.unwrap_err().code().is_err());
     }
 }

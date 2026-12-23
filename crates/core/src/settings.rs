@@ -731,9 +731,13 @@ mod tests {
 
     #[test]
     fn one_bad_value_does_not_reset_the_others() {
-        let s = Settings::from_json(r#"{"JpegQuality":"high","ThemeMode":null,"BlurStrength":9.6,"IncludeCursor":true}"#);
+        let s =
+            Settings::from_json(r#"{"JpegQuality":"high","ThemeMode":null,"BlurStrength":9.6,"IncludeCursor":true}"#);
         let s = s.unwrap();
-        assert_eq!((s.jpeg_quality, s.theme_mode, s.blur_strength, s.include_cursor), (94, ThemeMode::System, 10, true));
+        assert_eq!(
+            (s.jpeg_quality, s.theme_mode, s.blur_strength, s.include_cursor),
+            (94, ThemeMode::System, 10, true)
+        );
         assert!(Settings::from_json("{").is_err());
         assert!(Settings::from_json("[]").is_err());
     }

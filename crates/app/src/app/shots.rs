@@ -206,7 +206,13 @@ impl App {
         self.finish_capture(!matches!(act, Act::Edit | Act::Pin));
         let s = self.now();
         let unit = doc.unit;
-        let picture = |f: &Finish| if doc.is_plain() && f.frame.is_none() && f.watermark.is_none() { Some(doc.image.clone()) } else { self.flat(&doc, f) };
+        let picture = |f: &Finish| {
+            if doc.is_plain() && f.frame.is_none() && f.watermark.is_none() {
+                Some(doc.image.clone())
+            } else {
+                self.flat(&doc, f)
+            }
+        };
         let failed = || self.tell(Content::note(false, t(T::CaptureFailed), ""));
         match act {
             Act::Text => match picture(&Finish::nothing()) {
@@ -222,8 +228,18 @@ impl App {
             }
             Act::Pin => match picture(&Finish::from(&s, framed)) {
                 Some(i) => {
-                    self.deliver(self.next_id(), mode, unit, Source::Pixels(i.clone()), Act::Pin, None, true, Reply::Quiet);
-                    let place = if mode == Mode::FullScreen || framed { None } else { self.shared.get().state.last_region };
+                    self.deliver(
+                        self.next_id(),
+                        mode,
+                        unit,
+                        Source::Pixels(i.clone()),
+                        Act::Pin,
+                        None,
+                        true,
+                        Reply::Quiet,
+                    );
+                    let place =
+                        if mode == Mode::FullScreen || framed { None } else { self.shared.get().state.last_region };
                     self.open_pin(i, unit, place);
                 }
                 None => failed(),
@@ -251,30 +267,44 @@ impl App {
 
     /// Copies and saves a picture in the background, according to what was asked for and to the preferences.
     #[allow(clippy::too_many_arguments)]
-    fn deliver(&self, id: u64, mode: Mode, unit: f32, source: Source, act: Act, path: Option<PathBuf>, keep: bool, reply: Reply) {
+    fn deliver(
+        &self,
+        id: u64,
+        mode: Mode,
+        unit: f32,
+        source: Source,
+        act: Act,
+        path: Option<PathBuf>,
+        keep: bool,
+        reply: Reply,
+    ) {
         let (s, sequence) = {
             let m = self.shared.get();
             (m.now.clone(), m.state.sequence)
         };
         let fresh = matches!(reply, Reply::Card | Reply::Quiet) && keep;
-        let copy = matches!(act, Act::Copy | Act::SaveAndCopy) || (fresh && s.auto_copy_to_clipboard && act != Act::Pin);
+        let copy =
+            matches!(act, Act::Copy | Act::SaveAndCopy) || (fresh && s.auto_copy_to_clipboard && act != Act::Pin);
         let save = matches!(act, Act::Save | Act::SaveAndCopy) || (fresh && s.auto_save_captures);
         let place = match path {
             Some(p) => Place::File(p),
             None => Place::Auto,
         };
-        jobs::picture(&self.mail, Order {
-            id,
-            mode,
-            unit,
-            source,
-            copy: copy.then_some(self.hwnd.0 as isize),
-            save: (save && !s.disable_save_to_disk).then_some(place),
-            settings: s,
-            sequence,
-            keep,
-            reply,
-        });
+        jobs::picture(
+            &self.mail,
+            Order {
+                id,
+                mode,
+                unit,
+                source,
+                copy: copy.then_some(self.hwnd.0 as isize),
+                save: (save && !s.disable_save_to_disk).then_some(place),
+                settings: s,
+                sequence,
+                keep,
+                reply,
+            },
+        );
     }
 
     pub(super) fn picture_done(self: &Rc<Self>, p: Picture) {
@@ -529,7 +559,16 @@ impl App {
         let mut old = Vec::new();
         for (k, px) in list {
             let size = png_size(&k.png);
-            old.push(Shot { id: self.next_id(), thumb: Image::new(px), size, at: k.at, mode: k.mode, path: k.path, unit: k.unit, png: k.png });
+            old.push(Shot {
+                id: self.next_id(),
+                thumb: Image::new(px),
+                size,
+                at: k.at,
+                mode: k.mode,
+                path: k.path,
+                unit: k.unit,
+                png: k.png,
+            });
         }
         {
             // Captures made in the meantime are newer.

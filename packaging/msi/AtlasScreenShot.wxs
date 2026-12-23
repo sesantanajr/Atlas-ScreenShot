@@ -1,284 +1,135 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Installer of Atlas ScreenShot for the whole computer.
+
+     The 1.x versions find this package by themselves, so what they know has to stay as it is: the name of the file,
+     UpgradeCode, the folder and the name of the program, the names of the features and the public properties. See
+     docs/MIGRACAO-1X-PARA-2X.md.
+
+     Everything that is not a file, a registry value or a shortcut is done by the program itself (the setup-* options of
+     crates/app/src/install.rs): there is no script here. -->
 <?ifndef Version?>
-  <?define Version = "1.2.7"?>
+  <?define Version = "2.0.0"?>
 <?endif?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package Name="Atlas ScreenShot"
            Manufacturer="Jornada 365"
-           Version="$(var.Version)"
+           Version="$(Version)"
            UpgradeCode="8A365F40-7C91-4E2B-9A15-365A71A50001"
            Scope="perMachine"
            InstallerVersion="500"
            Compressed="yes">
 
-    <SummaryInformation Description="Atlas ScreenShot - Lightweight open-source Windows screen capture and annotation suite"
-                        Manufacturer="Jornada 365" />
+    <SummaryInformation Description="Atlas ScreenShot - captura e anotação de tela para Windows" Manufacturer="Jornada 365" />
 
-    <MajorUpgrade DowngradeErrorMessage="Uma versão mais recente do Atlas ScreenShot já está instalada."
-                  AllowSameVersionUpgrades="yes" />
+    <!-- The previous version is removed inside the same transaction: if anything fails, Windows puts it back. -->
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="Uma versão mais recente do Atlas ScreenShot já está instalada." />
 
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
-    <Icon Id="AppIcon.ico" SourceFile="src\AtlasScreenShot\Assets\app.ico" />
+    <Icon Id="AppIcon.ico" SourceFile="crates\app\assets\app.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
     <Property Id="ARPHELPLINK" Value="https://github.com/sesantanajr/Atlas-ScreenShot" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/sesantanajr/Atlas-ScreenShot" />
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CostFinalize" />
 
-    <!-- Public properties configurable via msiexec / Intune command line.
-         They are remembered: AppSearch reads each one back from HKLM\Software\AtlasScreenShot\Defaults (written by
-         the MachineDefaults component) into a REMEMBERED_* property (a search property must be public, so uppercase),
-         used only when the property was not passed. So an upgrade or repair that does not pass it, including the silent updates, keeps the value chosen at
-         install time; a value on the command line still wins, and the default applies only when neither exists.
-         (Before 1.2.7 every upgrade reset them to the defaults.) Nothing is scheduled before AppSearch: that window
-         (after FindRelatedProducts) only has room for 24 actions. -->
-    <Property Id="AUTOSTART" Secure="yes" />
-    <Property Id="REPLACEPRINTSCREEN" Secure="yes" />
-    <Property Id="DEFAULTLANG" Secure="yes" />
-    <Property Id="THEME" Secure="yes" />
-    <Property Id="ACCENT" Secure="yes" />
-    <Property Id="CAPTUREMODE" Secure="yes" />
-    <Property Id="DELAYSECONDS" Secure="yes" />
-    <Property Id="ENABLEAUTOUPDATE" Secure="yes" />
-    <Property Id="AUTOUPDATEMODE" Secure="yes" />
-    <Property Id="PROTECTIONPROFILE" Secure="yes" />
-    <Property Id="PREVENTEXIT" Secure="yes" />
-    <Property Id="ENABLEWATCHDOG" Secure="yes" />
-    <Property Id="PROTECTDACL" Secure="yes" />
-    <Property Id="ALWAYSSHOWTRAY" Secure="yes" />
-    <Property Id="FORCEPRINTSCREEN" Secure="yes" />
-    <Property Id="INTERCEPTWINSHIFTS" Secure="yes" />
-    <Property Id="LOCKHOTKEYS" Secure="yes" />
-    <Property Id="TRAYCLICKACTION" Secure="yes" />
-    <Property Id="DISABLESAVETODISK" Secure="yes" />
-    <Property Id="DISABLEQR" Secure="yes" />
-    <Property Id="JPEGQUALITY" Secure="yes" />
-    <Property Id="WORKFLOW" Secure="yes" />
-    <Property Id="COMPANYNAME" Secure="yes" />
-    <Property Id="SUPPORTLABEL" Secure="yes" />
-    <Property Id="SUPPORTURL" Secure="yes" />
-    <Property Id="GUARDIANTASK" Value="0" Secure="yes" />
+    <!-- The program closes itself when it is asked to, so Windows does not have to look for it nor ask anybody. -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
 
-    <Property Id="REMEMBERED_AUTOSTART">
-      <RegistrySearch Id="RememberAUTOSTART" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="AutoStart" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_REPLACEPRINTSCREEN">
-      <RegistrySearch Id="RememberREPLACEPRINTSCREEN" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ReplacePrintScreen" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_DEFAULTLANG">
-      <RegistrySearch Id="RememberDEFAULTLANG" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DefaultLanguage" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_THEME">
-      <RegistrySearch Id="RememberTHEME" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ThemeMode" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_ACCENT">
-      <RegistrySearch Id="RememberACCENT" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="AccentColor" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_CAPTUREMODE">
-      <RegistrySearch Id="RememberCAPTUREMODE" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DefaultCaptureMode" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_DELAYSECONDS">
-      <RegistrySearch Id="RememberDELAYSECONDS" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DefaultDelaySeconds" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_ENABLEAUTOUPDATE">
-      <RegistrySearch Id="RememberENABLEAUTOUPDATE" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="EnableAutoUpdate" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_AUTOUPDATEMODE">
-      <RegistrySearch Id="RememberAUTOUPDATEMODE" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="AutoUpdateMode" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_PROTECTIONPROFILE">
-      <RegistrySearch Id="RememberPROTECTIONPROFILE" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ProtectionProfile" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_PREVENTEXIT">
-      <RegistrySearch Id="RememberPREVENTEXIT" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="PreventUserExit" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_ENABLEWATCHDOG">
-      <RegistrySearch Id="RememberENABLEWATCHDOG" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="EnableWatchdogGuardian" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_PROTECTDACL">
-      <RegistrySearch Id="RememberPROTECTDACL" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ProtectProcessDacl" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_ALWAYSSHOWTRAY">
-      <RegistrySearch Id="RememberALWAYSSHOWTRAY" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="AlwaysShowTrayIcon" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_FORCEPRINTSCREEN">
-      <RegistrySearch Id="RememberFORCEPRINTSCREEN" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="ForcePrintScreenKey" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_INTERCEPTWINSHIFTS">
-      <RegistrySearch Id="RememberINTERCEPTWINSHIFTS" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="InterceptWinShiftS" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_LOCKHOTKEYS">
-      <RegistrySearch Id="RememberLOCKHOTKEYS" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="LockHotkeys" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_TRAYCLICKACTION">
-      <RegistrySearch Id="RememberTRAYCLICKACTION" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="TrayClickAction" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_DISABLESAVETODISK">
-      <RegistrySearch Id="RememberDISABLESAVETODISK" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DisableSaveToDisk" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_DISABLEQR">
-      <RegistrySearch Id="RememberDISABLEQR" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="DisableQrScanner" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_JPEGQUALITY">
-      <RegistrySearch Id="RememberJPEGQUALITY" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="JpegQuality" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_WORKFLOW">
-      <RegistrySearch Id="RememberWORKFLOW" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="PostCaptureWorkflow" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_COMPANYNAME">
-      <RegistrySearch Id="RememberCOMPANYNAME" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="CompanyName" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_SUPPORTLABEL">
-      <RegistrySearch Id="RememberSUPPORTLABEL" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="CustomSupportLabel" Type="raw" />
-    </Property>
-    <Property Id="REMEMBERED_SUPPORTURL">
-      <RegistrySearch Id="RememberSUPPORTURL" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="CustomSupportUrl" Type="raw" />
-    </Property>
+    <!-- Options for msiexec and Intune. The names and the defaults are the ones of 1.x. -->
+    <?define Name = AUTOSTART?><?define Registry = AutoStart?><?define Default = 1?><?include Option.wxi?>
+    <?define Name = REPLACEPRINTSCREEN?><?define Registry = ReplacePrintScreen?><?define Default = 1?><?include Option.wxi?>
+    <?define Name = DEFAULTLANG?><?define Registry = DefaultLanguage?><?define Default = Auto?><?include Option.wxi?>
+    <?define Name = THEME?><?define Registry = ThemeMode?><?define Default = System?><?include Option.wxi?>
+    <?define Name = ACCENT?><?define Registry = AccentColor?><?define Default = 4F6BF6?><?include Option.wxi?>
+    <?define Name = CAPTUREMODE?><?define Registry = DefaultCaptureMode?><?define Default = Region?><?include Option.wxi?>
+    <?define Name = DELAYSECONDS?><?define Registry = DefaultDelaySeconds?><?define Default = 0?><?include Option.wxi?>
+    <?define Name = ENABLEAUTOUPDATE?><?define Registry = EnableAutoUpdate?><?define Default = 1?><?include Option.wxi?>
+    <?define Name = AUTOUPDATEMODE?><?define Registry = AutoUpdateMode?><?define Default = AutoInstall?><?include Option.wxi?>
+    <?define Name = PROTECTIONPROFILE?><?define Registry = ProtectionProfile?><?define Default = 0?><?include Option.wxi?>
+    <?define Name = PREVENTEXIT?><?define Registry = PreventUserExit?><?define Default = 0?><?include Option.wxi?>
+    <?define Name = ENABLEWATCHDOG?><?define Registry = EnableWatchdogGuardian?><?define Default = 0?><?include Option.wxi?>
+    <?define Name = PROTECTDACL?><?define Registry = ProtectProcessDacl?><?define Default = 0?><?include Option.wxi?>
+    <?define Name = ALWAYSSHOWTRAY?><?define Registry = AlwaysShowTrayIcon?><?define Default = 1?><?include Option.wxi?>
+    <?define Name = FORCEPRINTSCREEN?><?define Registry = ForcePrintScreenKey?><?define Default = 0?><?include Option.wxi?>
+    <?define Name = INTERCEPTWINSHIFTS?><?define Registry = InterceptWinShiftS?><?define Default = 0?><?include Option.wxi?>
+    <?define Name = LOCKHOTKEYS?><?define Registry = LockHotkeys?><?define Default = 0?><?include Option.wxi?>
+    <?define Name = TRAYCLICKACTION?><?define Registry = TrayClickAction?><?define Default = StartCapture?><?include Option.wxi?>
+    <?define Name = DISABLESAVETODISK?><?define Registry = DisableSaveToDisk?><?define Default = 0?><?include Option.wxi?>
+    <?define Name = DISABLEQR?><?define Registry = DisableQrScanner?><?define Default = 0?><?include Option.wxi?>
+    <?define Name = JPEGQUALITY?><?define Registry = JpegQuality?><?define Default = 94?><?include Option.wxi?>
+    <?define Name = WORKFLOW?><?define Registry = PostCaptureWorkflow?><?define Default = Annotate?><?include Option.wxi?>
+    <?define Name = COMPANYNAME?><?define Registry = CompanyName?><?define Default = ""?><?include Option.wxi?>
+    <?define Name = SUPPORTLABEL?><?define Registry = CustomSupportLabel?><?define Default = ""?><?include Option.wxi?>
+    <?define Name = SUPPORTURL?><?define Registry = CustomSupportUrl?><?define Default = ""?><?include Option.wxi?>
+    <!-- 0 leaves out the task that opens the program when somebody signs in and brings it back where a policy asks. -->
+    <?define Name = GUARDIANTASK?><?define Registry = GuardianTask?><?define Default = 1?><?include Option.wxi?>
 
-    <!-- Remembered value when the property was not passed (right after AppSearch), then the default (before costing). -->
-    <SetProperty Id="AUTOSTART" Value="[REMEMBERED_AUTOSTART]" After="AppSearch" Sequence="both" Condition="NOT AUTOSTART AND REMEMBERED_AUTOSTART" Action="AtlasUseRemembered_AUTOSTART" />
-    <SetProperty Id="REPLACEPRINTSCREEN" Value="[REMEMBERED_REPLACEPRINTSCREEN]" After="AppSearch" Sequence="both" Condition="NOT REPLACEPRINTSCREEN AND REMEMBERED_REPLACEPRINTSCREEN" Action="AtlasUseRemembered_REPLACEPRINTSCREEN" />
-    <SetProperty Id="DEFAULTLANG" Value="[REMEMBERED_DEFAULTLANG]" After="AppSearch" Sequence="both" Condition="NOT DEFAULTLANG AND REMEMBERED_DEFAULTLANG" Action="AtlasUseRemembered_DEFAULTLANG" />
-    <SetProperty Id="THEME" Value="[REMEMBERED_THEME]" After="AppSearch" Sequence="both" Condition="NOT THEME AND REMEMBERED_THEME" Action="AtlasUseRemembered_THEME" />
-    <SetProperty Id="ACCENT" Value="[REMEMBERED_ACCENT]" After="AppSearch" Sequence="both" Condition="NOT ACCENT AND REMEMBERED_ACCENT" Action="AtlasUseRemembered_ACCENT" />
-    <SetProperty Id="CAPTUREMODE" Value="[REMEMBERED_CAPTUREMODE]" After="AppSearch" Sequence="both" Condition="NOT CAPTUREMODE AND REMEMBERED_CAPTUREMODE" Action="AtlasUseRemembered_CAPTUREMODE" />
-    <SetProperty Id="DELAYSECONDS" Value="[REMEMBERED_DELAYSECONDS]" After="AppSearch" Sequence="both" Condition="NOT DELAYSECONDS AND REMEMBERED_DELAYSECONDS" Action="AtlasUseRemembered_DELAYSECONDS" />
-    <SetProperty Id="ENABLEAUTOUPDATE" Value="[REMEMBERED_ENABLEAUTOUPDATE]" After="AppSearch" Sequence="both" Condition="NOT ENABLEAUTOUPDATE AND REMEMBERED_ENABLEAUTOUPDATE" Action="AtlasUseRemembered_ENABLEAUTOUPDATE" />
-    <SetProperty Id="AUTOUPDATEMODE" Value="[REMEMBERED_AUTOUPDATEMODE]" After="AppSearch" Sequence="both" Condition="NOT AUTOUPDATEMODE AND REMEMBERED_AUTOUPDATEMODE" Action="AtlasUseRemembered_AUTOUPDATEMODE" />
-    <SetProperty Id="PROTECTIONPROFILE" Value="[REMEMBERED_PROTECTIONPROFILE]" After="AppSearch" Sequence="both" Condition="NOT PROTECTIONPROFILE AND REMEMBERED_PROTECTIONPROFILE" Action="AtlasUseRemembered_PROTECTIONPROFILE" />
-    <SetProperty Id="PREVENTEXIT" Value="[REMEMBERED_PREVENTEXIT]" After="AppSearch" Sequence="both" Condition="NOT PREVENTEXIT AND REMEMBERED_PREVENTEXIT" Action="AtlasUseRemembered_PREVENTEXIT" />
-    <SetProperty Id="ENABLEWATCHDOG" Value="[REMEMBERED_ENABLEWATCHDOG]" After="AppSearch" Sequence="both" Condition="NOT ENABLEWATCHDOG AND REMEMBERED_ENABLEWATCHDOG" Action="AtlasUseRemembered_ENABLEWATCHDOG" />
-    <SetProperty Id="PROTECTDACL" Value="[REMEMBERED_PROTECTDACL]" After="AppSearch" Sequence="both" Condition="NOT PROTECTDACL AND REMEMBERED_PROTECTDACL" Action="AtlasUseRemembered_PROTECTDACL" />
-    <SetProperty Id="ALWAYSSHOWTRAY" Value="[REMEMBERED_ALWAYSSHOWTRAY]" After="AppSearch" Sequence="both" Condition="NOT ALWAYSSHOWTRAY AND REMEMBERED_ALWAYSSHOWTRAY" Action="AtlasUseRemembered_ALWAYSSHOWTRAY" />
-    <SetProperty Id="FORCEPRINTSCREEN" Value="[REMEMBERED_FORCEPRINTSCREEN]" After="AppSearch" Sequence="both" Condition="NOT FORCEPRINTSCREEN AND REMEMBERED_FORCEPRINTSCREEN" Action="AtlasUseRemembered_FORCEPRINTSCREEN" />
-    <SetProperty Id="INTERCEPTWINSHIFTS" Value="[REMEMBERED_INTERCEPTWINSHIFTS]" After="AppSearch" Sequence="both" Condition="NOT INTERCEPTWINSHIFTS AND REMEMBERED_INTERCEPTWINSHIFTS" Action="AtlasUseRemembered_INTERCEPTWINSHIFTS" />
-    <SetProperty Id="LOCKHOTKEYS" Value="[REMEMBERED_LOCKHOTKEYS]" After="AppSearch" Sequence="both" Condition="NOT LOCKHOTKEYS AND REMEMBERED_LOCKHOTKEYS" Action="AtlasUseRemembered_LOCKHOTKEYS" />
-    <SetProperty Id="TRAYCLICKACTION" Value="[REMEMBERED_TRAYCLICKACTION]" After="AppSearch" Sequence="both" Condition="NOT TRAYCLICKACTION AND REMEMBERED_TRAYCLICKACTION" Action="AtlasUseRemembered_TRAYCLICKACTION" />
-    <SetProperty Id="DISABLESAVETODISK" Value="[REMEMBERED_DISABLESAVETODISK]" After="AppSearch" Sequence="both" Condition="NOT DISABLESAVETODISK AND REMEMBERED_DISABLESAVETODISK" Action="AtlasUseRemembered_DISABLESAVETODISK" />
-    <SetProperty Id="DISABLEQR" Value="[REMEMBERED_DISABLEQR]" After="AppSearch" Sequence="both" Condition="NOT DISABLEQR AND REMEMBERED_DISABLEQR" Action="AtlasUseRemembered_DISABLEQR" />
-    <SetProperty Id="JPEGQUALITY" Value="[REMEMBERED_JPEGQUALITY]" After="AppSearch" Sequence="both" Condition="NOT JPEGQUALITY AND REMEMBERED_JPEGQUALITY" Action="AtlasUseRemembered_JPEGQUALITY" />
-    <SetProperty Id="WORKFLOW" Value="[REMEMBERED_WORKFLOW]" After="AppSearch" Sequence="both" Condition="NOT WORKFLOW AND REMEMBERED_WORKFLOW" Action="AtlasUseRemembered_WORKFLOW" />
-    <SetProperty Id="COMPANYNAME" Value="[REMEMBERED_COMPANYNAME]" After="AppSearch" Sequence="both" Condition="NOT COMPANYNAME AND REMEMBERED_COMPANYNAME" Action="AtlasUseRemembered_COMPANYNAME" />
-    <SetProperty Id="SUPPORTLABEL" Value="[REMEMBERED_SUPPORTLABEL]" After="AppSearch" Sequence="both" Condition="NOT SUPPORTLABEL AND REMEMBERED_SUPPORTLABEL" Action="AtlasUseRemembered_SUPPORTLABEL" />
-    <SetProperty Id="SUPPORTURL" Value="[REMEMBERED_SUPPORTURL]" After="AppSearch" Sequence="both" Condition="NOT SUPPORTURL AND REMEMBERED_SUPPORTURL" Action="AtlasUseRemembered_SUPPORTURL" />
-    <SetProperty Id="AUTOSTART" Value="1" Before="CostInitialize" Sequence="both" Condition="NOT AUTOSTART" Action="AtlasDefault_AUTOSTART" />
-    <SetProperty Id="REPLACEPRINTSCREEN" Value="1" Before="CostInitialize" Sequence="both" Condition="NOT REPLACEPRINTSCREEN" Action="AtlasDefault_REPLACEPRINTSCREEN" />
-    <SetProperty Id="DEFAULTLANG" Value="Auto" Before="CostInitialize" Sequence="both" Condition="NOT DEFAULTLANG" Action="AtlasDefault_DEFAULTLANG" />
-    <SetProperty Id="THEME" Value="System" Before="CostInitialize" Sequence="both" Condition="NOT THEME" Action="AtlasDefault_THEME" />
-    <SetProperty Id="ACCENT" Value="4F6BF6" Before="CostInitialize" Sequence="both" Condition="NOT ACCENT" Action="AtlasDefault_ACCENT" />
-    <SetProperty Id="CAPTUREMODE" Value="Region" Before="CostInitialize" Sequence="both" Condition="NOT CAPTUREMODE" Action="AtlasDefault_CAPTUREMODE" />
-    <SetProperty Id="DELAYSECONDS" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT DELAYSECONDS" Action="AtlasDefault_DELAYSECONDS" />
-    <SetProperty Id="ENABLEAUTOUPDATE" Value="1" Before="CostInitialize" Sequence="both" Condition="NOT ENABLEAUTOUPDATE" Action="AtlasDefault_ENABLEAUTOUPDATE" />
-    <SetProperty Id="AUTOUPDATEMODE" Value="AutoInstall" Before="CostInitialize" Sequence="both" Condition="NOT AUTOUPDATEMODE" Action="AtlasDefault_AUTOUPDATEMODE" />
-    <SetProperty Id="PROTECTIONPROFILE" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT PROTECTIONPROFILE" Action="AtlasDefault_PROTECTIONPROFILE" />
-    <SetProperty Id="PREVENTEXIT" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT PREVENTEXIT" Action="AtlasDefault_PREVENTEXIT" />
-    <SetProperty Id="ENABLEWATCHDOG" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT ENABLEWATCHDOG" Action="AtlasDefault_ENABLEWATCHDOG" />
-    <SetProperty Id="PROTECTDACL" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT PROTECTDACL" Action="AtlasDefault_PROTECTDACL" />
-    <SetProperty Id="ALWAYSSHOWTRAY" Value="1" Before="CostInitialize" Sequence="both" Condition="NOT ALWAYSSHOWTRAY" Action="AtlasDefault_ALWAYSSHOWTRAY" />
-    <SetProperty Id="FORCEPRINTSCREEN" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT FORCEPRINTSCREEN" Action="AtlasDefault_FORCEPRINTSCREEN" />
-    <SetProperty Id="INTERCEPTWINSHIFTS" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT INTERCEPTWINSHIFTS" Action="AtlasDefault_INTERCEPTWINSHIFTS" />
-    <SetProperty Id="LOCKHOTKEYS" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT LOCKHOTKEYS" Action="AtlasDefault_LOCKHOTKEYS" />
-    <SetProperty Id="TRAYCLICKACTION" Value="StartCapture" Before="CostInitialize" Sequence="both" Condition="NOT TRAYCLICKACTION" Action="AtlasDefault_TRAYCLICKACTION" />
-    <SetProperty Id="DISABLESAVETODISK" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT DISABLESAVETODISK" Action="AtlasDefault_DISABLESAVETODISK" />
-    <SetProperty Id="DISABLEQR" Value="0" Before="CostInitialize" Sequence="both" Condition="NOT DISABLEQR" Action="AtlasDefault_DISABLEQR" />
-    <SetProperty Id="JPEGQUALITY" Value="94" Before="CostInitialize" Sequence="both" Condition="NOT JPEGQUALITY" Action="AtlasDefault_JPEGQUALITY" />
-    <SetProperty Id="WORKFLOW" Value="Annotate" Before="CostInitialize" Sequence="both" Condition="NOT WORKFLOW" Action="AtlasDefault_WORKFLOW" />
+    <!-- Another folder chosen at the first installation. -->
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="REMEMBERED_INSTALLFOLDER">
+      <RegistrySearch Id="RememberINSTALLFOLDER" Root="HKLM" Key="Software\AtlasScreenShot" Name="InstallFolder" Type="raw" />
+    </Property>
+    <SetProperty Id="INSTALLFOLDER" Value="[REMEMBERED_INSTALLFOLDER]" After="AppSearch" Sequence="both"
+                 Condition="NOT INSTALLFOLDER AND REMEMBERED_INSTALLFOLDER" Action="AtlasUseRemembered_INSTALLFOLDER" />
 
-    <!-- Interactive WiX v5 Wizard (Welcome -> License -> Feature Tree incl. AutoStart & Desktop -> Progress Bar -> Completion with Launch Checkbox & Finalizar) -->
-    <!-- Automatically bypassed when running silently via Intune (msiexec /i ... /qn) -->
+    <!-- Pages of the wizard. With /qn or /passive they do not appear. -->
     <WixVariable Id="WixUIBannerBmp" Value="packaging\msi\banner.bmp" />
     <WixVariable Id="WixUIDialogBmp" Value="packaging\msi\dialog.bmp" />
     <WixVariable Id="WixUILicenseRtf" Value="packaging\msi\License.rtf" />
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Abrir e executar o Atlas ScreenShot agora" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Abrir o Atlas ScreenShot agora" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
-
     <ui:WixUI Id="WixUI_FeatureTree" />
 
-    <!-- Gracefully close any running tray instance before upgrade/uninstall -->
-    <CustomAction Id="CloseRunningApp"
-                  FileRef="AtlasScreenShotExe"
-                  ExeCommand="--quit"
-                  Execute="immediate"
-                  Return="ignore" />
+    <!-- Asks the version that is there, whatever it is, to close before Windows looks at the files in use. -->
+    <CustomAction Id="AskToClose" Directory="INSTALLFOLDER" Execute="immediate" Return="ignore"
+                  ExeCommand="&quot;[INSTALLFOLDER]AtlasScreenShot.exe&quot; --quit" />
+    <!-- The same when the program goes away: Print Screen returns to Windows. -->
+    <CustomAction Id="AskToLeave" Directory="INSTALLFOLDER" Execute="immediate" Return="ignore"
+                  ExeCommand="&quot;[INSTALLFOLDER]AtlasScreenShot.exe&quot; --quit --forget" />
 
-    <!-- Elevated SYSTEM cleanup for protected/guardian instances & scheduled tasks during MSI upgrade or uninstall.
-         Never New-Item -Force here: on an existing registry key PowerShell deletes the whole tree first, which erased
-         HKLM\Software\AtlasScreenShot (machine defaults, updater status) whenever an installed version was upgraded. -->
-    <CustomAction Id="PrepareMaintenanceAndRemoveGuardian"
-                  Directory="INSTALLFOLDER"
-                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;if (-not (Test-Path HKLM:\Software\AtlasScreenShot)) { New-Item -Path HKLM:\Software\AtlasScreenShot | Out-Null }; Set-ItemProperty -Path HKLM:\Software\AtlasScreenShot -Name MaintenanceMode -Value 1 -Force; Unregister-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Guardian' -Confirm:$false -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-UserGuardian' -Confirm:$false -ErrorAction SilentlyContinue&quot;"
-                  Execute="deferred"
-                  Impersonate="no"
-                  Return="ignore" />
+    <!-- The 1.x packages mark the computer as in maintenance while they leave. If this installation fails, nobody else
+         would take the mark away, and by then the program that could do it is not in its place. -->
+    <CustomAction Id="UndoMaintenance" Directory="System64Folder" Execute="rollback" Impersonate="no" Return="ignore"
+                  ExeCommand="&quot;[System64Folder]reg.exe&quot; delete HKLM\Software\AtlasScreenShot /v MaintenanceMode /f /reg:64" />
 
-    <CustomAction Id="ForceStopRunningInstances"
-                  Directory="INSTALLFOLDER"
-                  ExeCommand="&quot;[System64Folder]taskkill.exe&quot; /F /IM AtlasGuardian.exe /IM AtlasScreenShot.exe"
-                  Execute="deferred"
-                  Impersonate="no"
-                  Return="ignore" />
+    <CustomAction Id="SetupRollback" FileRef="AtlasScreenShotExe" ExeCommand="--setup-rollback"
+                  Execute="rollback" Impersonate="no" Return="ignore" />
+    <CustomAction Id="SetupPrepare" FileRef="AtlasScreenShotExe" ExeCommand="--setup-prepare"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="SetupPrepareToLeave" FileRef="AtlasScreenShotExe" ExeCommand="--setup-prepare --forget"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="SetupRemove" FileRef="AtlasScreenShotExe" ExeCommand="--setup-remove"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <!-- Not a commit action, which Windows skips on computers where the administrator turned rollback off. -->
+    <CustomAction Id="SetupFinish" FileRef="AtlasScreenShotExe" ExeCommand="--setup-finish"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
 
-    <!-- Elevated SYSTEM registration of OS Scheduled Task Guardian (universal SID S-1-5-32-545 = BUILTIN\Users on all Windows languages) -->
-    <CustomAction Id="ClearMaintenanceFlag"
-                  Directory="INSTALLFOLDER"
-                  ExeCommand='"[System64Folder]WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -Command "Remove-ItemProperty -Path HKLM:\Software\AtlasScreenShot -Name MaintenanceMode -ErrorAction SilentlyContinue; if (-not (Test-Path HKLM:\Software\AtlasScreenShot)) { New-Item -Path HKLM:\Software\AtlasScreenShot | Out-Null }; Set-ItemProperty -Path HKLM:\Software\AtlasScreenShot -Name LastSetupUtcTicks -Value ((Get-Date).ToUniversalTime().Ticks.ToString())"'
-                  Execute="deferred"
-                  Impersonate="no"
-                  Return="ignore" />
-
-    <!-- MSI formatting drops the braces of a {...} block that contains a [Property], which used to break this
-         PowerShell (the task was never registered): keep [Property] references outside braces in these commands. -->
-    <CustomAction Id="RegisterGuardianScheduledTask"
-                  Directory="INSTALLFOLDER"
-                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;$dir = '[INSTALLFOLDER]'; $exe = Join-Path $dir 'AtlasGuardian.exe'; if (-not (Test-Path $exe)) { $exe = Join-Path $dir 'AtlasScreenShot.exe' }; if (Test-Path $exe) { $a = New-ScheduledTaskAction -Execute $exe -Argument '--ensure-running'; $t1 = New-ScheduledTaskTrigger -AtLogOn; $t2 = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration (New-TimeSpan -Days 3650); $p = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited; $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -MultipleInstances IgnoreNew -StartWhenAvailable; Register-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Guardian' -Action $a -Trigger $t1,$t2 -Principal $p -Settings $s -Force | Out-Null }&quot;"
-                  Execute="deferred"
-                  Impersonate="no"
-                  Return="ignore" />
-
-    <!-- Silent updates (1.2.7): on-demand task that runs AtlasScreenShot.exe in silent update mode as SYSTEM (S-1-5-18).
-         Authenticated users may start it (the app does when an update is due and none of its windows is open), but it
-         decides everything from HKLM and the update source, and writes only in SYSTEM's own profile. -->
-    <CustomAction Id="RegisterUpdaterScheduledTask"
-                  Directory="INSTALLFOLDER"
-                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;$exe = Join-Path '[INSTALLFOLDER]' 'AtlasScreenShot.exe'; if (Test-Path $exe) { $a = New-ScheduledTaskAction -Execute $exe -Argument '--update --silent'; $p = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest; $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew; Register-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Updater' -Action $a -Principal $p -Settings $s -Force | Out-Null; $svc = New-Object -ComObject Schedule.Service; $svc.Connect(); $svc.GetFolder('\AtlasScreenShot').GetTask('AtlasScreenShot-Updater').SetSecurityDescriptor('D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;AU)', 0) }&quot;"
-                  Execute="deferred"
-                  Impersonate="no"
-                  Return="ignore" />
-
-    <!-- Only on a real uninstall: during an upgrade this task may be the one running the setup. -->
-    <CustomAction Id="RemoveUpdaterScheduledTask"
-                  Directory="INSTALLFOLDER"
-                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Unregister-ScheduledTask -TaskPath '\AtlasScreenShot\' -TaskName 'AtlasScreenShot-Updater' -Confirm:$false -ErrorAction SilentlyContinue; Remove-Item -Path HKLM:\Software\AtlasScreenShot\Updater -Recurse -Force -ErrorAction SilentlyContinue&quot;"
-                  Execute="deferred"
-                  Impersonate="no"
-                  Return="ignore" />
-
-    <!-- Launch Atlas ScreenShot when user clicks Finish/Concluir with the checkbox checked -->
-    <CustomAction Id="LaunchApplication"
-                  FileRef="AtlasScreenShotExe"
-                  ExeCommand=""
-                  Impersonate="yes"
-                  Return="asyncNoWait" />
+    <CustomAction Id="LaunchApplication" FileRef="AtlasScreenShotExe" ExeCommand="" Impersonate="yes" Return="asyncNoWait" />
 
     <UI>
-      <Publish Dialog="ExitDialog"
-               Control="Finish"
-               Event="DoAction"
-               Value="LaunchApplication"
-               Order="1"
-               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT REMOVE" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication" Order="1"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT (REMOVE~=&quot;ALL&quot;)" />
     </UI>
 
+    <!-- RemoveExistingProducts comes first, right after InstallInitialize: the rules of Windows Installer do not allow
+         anything that writes to the script before it. -->
     <InstallExecuteSequence>
-      <Custom Action="CloseRunningApp" Before="InstallValidate" Condition="Installed" />
-      <Custom Action="PrepareMaintenanceAndRemoveGuardian" After="InstallInitialize" Condition="Installed" />
-      <Custom Action="ForceStopRunningInstances" After="PrepareMaintenanceAndRemoveGuardian" Condition="Installed" />
-      <Custom Action="ClearMaintenanceFlag" Before="InstallFinalize" Condition="NOT REMOVE" />
-      <Custom Action="RegisterGuardianScheduledTask" After="ClearMaintenanceFlag" Condition="NOT REMOVE" />
-      <Custom Action="RegisterUpdaterScheduledTask" After="RegisterGuardianScheduledTask" Condition="NOT REMOVE" />
-      <Custom Action="RemoveUpdaterScheduledTask" After="ForceStopRunningInstances" Condition='REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
+      <Custom Action="AskToClose" Before="InstallValidate"
+              Condition="WIX_UPGRADE_DETECTED OR (Installed AND (NOT (REMOVE~=&quot;ALL&quot;) OR UPGRADINGPRODUCTCODE))" />
+      <Custom Action="AskToLeave" Before="InstallValidate" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="UndoMaintenance" After="RemoveExistingProducts" Condition="NOT Installed" />
+      <Custom Action="SetupRollback" After="UndoMaintenance" Condition="Installed" />
+      <Custom Action="SetupPrepare" After="SetupRollback"
+              Condition="Installed AND (NOT (REMOVE~=&quot;ALL&quot;) OR UPGRADINGPRODUCTCODE)" />
+      <Custom Action="SetupPrepareToLeave" After="SetupPrepare" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="SetupRemove" After="SetupPrepareToLeave" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="SetupFinish" Before="InstallFinalize" Condition="NOT (REMOVE~=&quot;ALL&quot;)" />
     </InstallExecuteSequence>
 
+    <StandardDirectory Id="System64Folder" />
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="Atlas ScreenShot">
         <Directory Id="PoliciesFolder" Name="Policies">
@@ -288,16 +139,19 @@
         </Directory>
       </Directory>
     </StandardDirectory>
-
     <StandardDirectory Id="ProgramMenuFolder">
       <Directory Id="AppMenuFolder" Name="Atlas ScreenShot" />
     </StandardDirectory>
-
     <StandardDirectory Id="DesktopFolder" />
 
+    <!-- The identities of the components are the ones of 1.x. -->
     <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
       <Component Id="MainExecutable" Guid="8A365F40-7C91-4E2B-9A15-365A71A50101">
-        <File Id="AtlasScreenShotExe" Source="!(bindpath.PublishDir)\AtlasScreenShot.exe" KeyPath="yes" />
+        <File Id="AtlasScreenShotExe" Source="!(bindpath.Program)\AtlasScreenShot.exe" KeyPath="yes" />
+        <!-- The program asks for this value to know that it is the copy of the whole computer. -->
+        <RegistryValue Root="HKLM" Key="Software\AtlasScreenShot" Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" />
+        <!-- In case the last step could not run: the mark that the 1.x packages leave while they are removed. -->
+        <RemoveRegistryValue Root="HKLM" Key="Software\AtlasScreenShot" Name="MaintenanceMode" />
       </Component>
 
       <Component Id="LicenseDocs" Guid="8A365F40-7C91-4E2B-9A15-365A71A50102">
@@ -307,7 +161,7 @@
 
       <Component Id="MachineDefaults" Guid="8A365F40-7C91-4E2B-9A15-365A71A50103">
         <RegistryKey Root="HKLM" Key="Software\AtlasScreenShot\Defaults">
-          <RegistryValue Name="InstalledVersion" Type="string" Value="$(var.Version)" KeyPath="yes" />
+          <RegistryValue Name="InstalledVersion" Type="string" Value="$(Version)" KeyPath="yes" />
           <RegistryValue Name="AutoStart" Type="string" Value="[AUTOSTART]" />
           <RegistryValue Name="ReplacePrintScreen" Type="string" Value="[REPLACEPRINTSCREEN]" />
           <RegistryValue Name="DefaultLanguage" Type="string" Value="[DEFAULTLANG]" />
@@ -333,61 +187,33 @@
           <RegistryValue Name="CompanyName" Type="string" Value="[COMPANYNAME]" />
           <RegistryValue Name="CustomSupportLabel" Type="string" Value="[SUPPORTLABEL]" />
           <RegistryValue Name="CustomSupportUrl" Type="string" Value="[SUPPORTURL]" />
+          <RegistryValue Name="GuardianTask" Type="string" Value="[GUARDIANTASK]" />
         </RegistryKey>
       </Component>
     </ComponentGroup>
 
-    <!-- Self-Contained .NET 8 Desktop Runtime, SkiaSharp & ZXing native payload (zero OS dependencies, WDAC/AppLocker safe) -->
-    <ComponentGroup Id="RuntimePayloadComponents" Directory="INSTALLFOLDER">
-      <Files Include="!(bindpath.PublishDir)\**">
-        <Exclude Files="!(bindpath.PublishDir)\AtlasScreenShot.exe" />
-        <Exclude Files="!(bindpath.PublishDir)\**\*.pdb" />
-      </Files>
-    </ComponentGroup>
-
     <ComponentGroup Id="AutoStartComponents" Directory="INSTALLFOLDER">
-      <Component Id="MachineAutoStart" Guid="8A365F40-7C91-4E2B-9A15-365A71A50104" Condition='AUTOSTART = "1"'>
-        <RegistryValue Root="HKLM"
-                       Key="Software\Microsoft\Windows\CurrentVersion\Run"
-                       Name="AtlasScreenShot"
-                       Type="string"
-                       Value='"[INSTALLFOLDER]AtlasScreenShot.exe" --background'
-                       KeyPath="yes" />
+      <Component Id="MachineAutoStart" Guid="8A365F40-7C91-4E2B-9A15-365A71A50104" Condition="AUTOSTART = &quot;1&quot;">
+        <!-- With at-logon the program leaves at once when the person turned the start with Windows off. -->
+        <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="AtlasScreenShot" Type="string"
+                       Value="&quot;[INSTALLFOLDER]AtlasScreenShot.exe&quot; --background --at-logon" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 
     <ComponentGroup Id="ShortcutComponents" Directory="AppMenuFolder">
       <Component Id="StartMenuShortcut" Guid="8A365F40-7C91-4E2B-9A15-365A71A50105">
-        <Shortcut Id="AtlasScreenShotStartMenuShortcut"
-                  Name="Atlas ScreenShot"
-                  Description="Lightweight open-source Windows screen capture and annotation tool"
-                  Target="[INSTALLFOLDER]AtlasScreenShot.exe"
-                  WorkingDirectory="INSTALLFOLDER"
-                  Icon="AppIcon.ico" />
+        <Shortcut Id="AtlasScreenShotStartMenuShortcut" Name="Atlas ScreenShot" Description="Captura e anotação de tela"
+                  Target="[INSTALLFOLDER]AtlasScreenShot.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" />
         <RemoveFolder Id="RemoveAppMenuFolder" On="uninstall" />
-        <RegistryValue Root="HKLM"
-                       Key="Software\AtlasScreenShot"
-                       Name="StartMenuShortcut"
-                       Type="integer"
-                       Value="1"
-                       KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\AtlasScreenShot" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 
     <ComponentGroup Id="DesktopShortcutComponents" Directory="DesktopFolder">
       <Component Id="DesktopShortcut" Guid="8A365F40-7C91-4E2B-9A15-365A71A50110">
-        <Shortcut Id="AtlasScreenShotDesktopShortcut"
-                  Name="Atlas ScreenShot"
-                  Description="Atlas ScreenShot"
-                  Target="[INSTALLFOLDER]AtlasScreenShot.exe"
-                  WorkingDirectory="INSTALLFOLDER"
-                  Icon="AppIcon.ico" />
-        <RegistryValue Root="HKLM"
-                       Key="Software\AtlasScreenShot"
-                       Name="DesktopShortcut"
-                       Type="integer"
-                       Value="1"
-                       KeyPath="yes" />
+        <Shortcut Id="AtlasScreenShotDesktopShortcut" Name="Atlas ScreenShot" Description="Captura e anotação de tela"
+                  Target="[INSTALLFOLDER]AtlasScreenShot.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" />
+        <RegistryValue Root="HKLM" Key="Software\AtlasScreenShot" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 
@@ -406,27 +232,20 @@
       </Component>
     </ComponentGroup>
 
-    <Feature Id="MainFeature"
-             Title="Atlas ScreenShot"
-             Description="Aplicativo principal Atlas ScreenShot e modelos administrativos ADMX/ADML (pt-BR, es-ES, en-US)."
-             Level="1"
-             AllowAbsent="no">
+    <!-- Windows carries the choice of the features from the previous version by these names. -->
+    <Feature Id="MainFeature" Title="Atlas ScreenShot" Level="1" AllowAbsent="no"
+             Description="O aplicativo e os modelos de política ADMX/ADML (pt-BR, es-ES e en-US).">
       <ComponentGroupRef Id="ProductComponents" />
-      <ComponentGroupRef Id="RuntimePayloadComponents" />
       <ComponentGroupRef Id="ShortcutComponents" />
       <ComponentGroupRef Id="PolicyTemplateComponents" />
 
-      <Feature Id="AutoStartFeature"
-               Title="Iniciar automaticamente com o Windows"
-               Description="Inicia o Atlas ScreenShot silenciosamente na bandeja do sistema ao entrar no Windows."
-               Level="1">
+      <Feature Id="AutoStartFeature" Title="Iniciar com o Windows" Level="1"
+               Description="Abre o Atlas ScreenShot na bandeja quando alguém entra no Windows.">
         <ComponentGroupRef Id="AutoStartComponents" />
       </Feature>
 
-      <Feature Id="DesktopShortcutFeature"
-               Title="Atalho na Área de Trabalho"
-               Description="Cria um atalho rápido do Atlas ScreenShot na Área de Trabalho."
-               Level="1">
+      <Feature Id="DesktopShortcutFeature" Title="Atalho na área de trabalho" Level="1"
+               Description="Cria um atalho do Atlas ScreenShot na área de trabalho.">
         <ComponentGroupRef Id="DesktopShortcutComponents" />
       </Feature>
     </Feature>

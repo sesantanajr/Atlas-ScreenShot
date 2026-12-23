@@ -31,25 +31,21 @@ pub fn page(cx: &Cx) -> Node<Msg> {
     let w = cx.room();
     let cols = if w >= 740.0 { 6.0 } else { 3.0 };
     let tile_w = ((w - 12.0 * (cols - 1.0)) / cols).floor() - 1.0;
-    let mut c = col()
-        .gap(22.0)
-        .child(hero(cx))
-        .child(col().fill_w().grid(tile_w).gap(12.0).children(tiles))
-        .child(options(cx));
+    let mut c =
+        col().gap(22.0).child(hero(cx)).child(col().fill_w().grid(tile_w).gap(12.0).children(tiles)).child(options(cx));
     c = c.child(
-        row()
-            .fill_w()
-            .child(h2(th, t(T::RecentTitle)))
-            .child(spacer())
-            .child_if(!cx.m.shots.is_empty(), || {
-                link(th, t(T::SeeAll), Some(Icon::ChevronRight), Msg::Go(Page::Recent))
-            }),
+        row().fill_w().child(h2(th, t(T::RecentTitle))).child(spacer()).child_if(!cx.m.shots.is_empty(), || {
+            link(th, t(T::SeeAll), Some(Icon::ChevronRight), Msg::Go(Page::Recent))
+        }),
     );
     if cx.m.shots.is_empty() {
-        let key = if s.primary_print_hotkey.is_empty() { "Print Screen".into() } else { spoken(&s.primary_print_hotkey) };
+        let key =
+            if s.primary_print_hotkey.is_empty() { "Print Screen".into() } else { spoken(&s.primary_print_hotkey) };
         c.child(empty(th, t(T::RecentEmptyTitle), &tf(T::RecentEmptyText, &[("key", &key)])))
     } else {
-        c.child(col().fill_w().grid(200.0).gap(12.0).children(cx.m.shots.iter().rev().take(4).map(|x| recent::shot(cx, x))))
+        c.child(
+            col().fill_w().grid(200.0).gap(12.0).children(cx.m.shots.iter().rev().take(4).map(|x| recent::shot(cx, x))),
+        )
     }
 }
 
@@ -92,14 +88,29 @@ fn hero(cx: &Cx) -> Node<Msg> {
     let on = th.on_accent;
     let light = on.luminance() > 0.5;
     // White text needs a dark enough gradient behind it, whatever the chosen accent.
-    let (a, b) = if light && !th.high_contrast { (a.mix(Color::BLACK, 0.12), b.mix(Color::BLACK, 0.22)) } else { (a, b) };
+    let (a, b) =
+        if light && !th.high_contrast { (a.mix(Color::BLACK, 0.12), b.mix(Color::BLACK, 0.22)) } else { (a, b) };
     let art = canvas(move |p, r, st| {
         p.fill_round(r, 18.0, Fill::diagonal(a, b));
         p.clip_round(r, 18.0, |p| {
             let glow = rect(r.right() - 420.0, r.y - 210.0, 520.0, 520.0);
-            p.fill_ellipse(glow, Fill::Radial(pt(0.5, 0.5), 0.5, vec![(0.0, Color::rgba(0xFFFFFF, 0.24)), (1.0, Color::rgba(0xFFFFFF, 0.0))]));
+            p.fill_ellipse(
+                glow,
+                Fill::Radial(
+                    pt(0.5, 0.5),
+                    0.5,
+                    vec![(0.0, Color::rgba(0xFFFFFF, 0.24)), (1.0, Color::rgba(0xFFFFFF, 0.0))],
+                ),
+            );
             let low = rect(r.x - 160.0, r.bottom() - 90.0, 420.0, 300.0);
-            p.fill_ellipse(low, Fill::Radial(pt(0.5, 0.5), 0.5, vec![(0.0, Color::rgba(0x05060A, 0.22)), (1.0, Color::rgba(0x05060A, 0.0))]));
+            p.fill_ellipse(
+                low,
+                Fill::Radial(
+                    pt(0.5, 0.5),
+                    0.5,
+                    vec![(0.0, Color::rgba(0x05060A, 0.22)), (1.0, Color::rgba(0x05060A, 0.0))],
+                ),
+            );
             if r.w > 560.0 {
                 viewfinder(p, rect(r.right() - 268.0, r.y + 24.0, 236.0, r.h - 48.0), on, st.hover);
             }
@@ -170,8 +181,18 @@ fn viewfinder(p: &mut Painter<'_>, r: Rect, on: Color, hover: f32) {
     p.fill_ellipse(n, Color::rgb(0xF43F5E));
     p.text("1", &TextStyle { align: Align::Center, ..TextStyle::new(11.5, 700) }, n, Color::WHITE);
     let c = on.with_alpha(0.85);
-    for (x, y, sx, sy) in [(r.x, r.y, 1.0, 1.0), (r.right(), r.y, -1.0, 1.0), (r.x, r.bottom(), 1.0, -1.0), (r.right(), r.bottom(), -1.0, -1.0)] {
-        p.curve(&[pt(x, y + 18.0 * sy), pt(x, y + 8.0 * sy), pt(x, y), pt(x + 8.0 * sx, y), pt(x + 18.0 * sx, y)], 2.6, c, false);
+    for (x, y, sx, sy) in [
+        (r.x, r.y, 1.0, 1.0),
+        (r.right(), r.y, -1.0, 1.0),
+        (r.x, r.bottom(), 1.0, -1.0),
+        (r.right(), r.bottom(), -1.0, -1.0),
+    ] {
+        p.curve(
+            &[pt(x, y + 18.0 * sy), pt(x, y + 8.0 * sy), pt(x, y), pt(x + 8.0 * sx, y), pt(x + 18.0 * sx, y)],
+            2.6,
+            c,
+            false,
+        );
     }
 }
 
@@ -180,7 +201,8 @@ fn mode_tile(cx: &Cx, mode: Mode, name: &str, about: &str) -> Node<Msg> {
     let default = cx.s().default_capture_mode == mode;
     let binding = cx.s().hotkey(mode_action(mode));
     let tip = if binding.is_empty() { None } else { Some(spoken(binding)) };
-    let (line, soft, accent, surface) = (th.text.with_alpha(0.2), th.accent_soft, th.accent_text, th.text.with_alpha(0.045));
+    let (line, soft, accent, surface) =
+        (th.text.with_alpha(0.2), th.accent_soft, th.accent_text, th.text.with_alpha(0.045));
     let mut n = card(th)
         .key(&format!("mode-{mode:?}"))
         .fill_w()
@@ -189,18 +211,12 @@ fn mode_tile(cx: &Cx, mode: Mode, name: &str, about: &str) -> Node<Msg> {
         .bg_states(th.surface_hover, th.surface_press)
         .border_hover(th.accent_line)
         .lift(3.0)
-        .child(
-            canvas(move |p, r, _| art(p, r, mode, line, soft, accent, surface)).fill_w().h(62.0),
-        )
+        .child(canvas(move |p, r, _| art(p, r, mode, line, soft, accent, surface)).fill_w().h(62.0))
         .child(col().h(9.0))
         .child(
-            row()
-                .fill_w()
-                .gap(6.0)
-                .child(text(name, 14.0, th.text).weight(600).one_line())
-                .child_if(default, || {
-                    col().size(6.0, 6.0).radius(3.0).bg(th.accent_text).tip(t(T::DefaultMode)).label(t(T::DefaultMode))
-                }),
+            row().fill_w().gap(6.0).child(text(name, 14.0, th.text).weight(600).one_line()).child_if(default, || {
+                col().size(6.0, 6.0).radius(3.0).bg(th.accent_text).tip(t(T::DefaultMode)).label(t(T::DefaultMode))
+            }),
         )
         .child(text(about, 12.0, th.text2).max_lines(2))
         .on_click(Msg::Do(Cmd::Capture(mode)))
@@ -259,8 +275,17 @@ fn art(p: &mut Painter<'_>, r: Rect, mode: Mode, line: Color, soft: Color, accen
         Mode::Freeform => {
             screen(p, whole, false);
             let pts: Vec<Point> = [
-                (-22.0, 2.0), (-20.0, -13.0), (-6.0, -18.0), (4.0, -10.0), (18.0, -15.0), (27.0, -3.0),
-                (20.0, 11.0), (6.0, 11.0), (-4.0, 18.0), (-18.0, 13.0), (-22.0, 2.0),
+                (-22.0, 2.0),
+                (-20.0, -13.0),
+                (-6.0, -18.0),
+                (4.0, -10.0),
+                (18.0, -15.0),
+                (27.0, -3.0),
+                (20.0, 11.0),
+                (6.0, 11.0),
+                (-4.0, 18.0),
+                (-18.0, 13.0),
+                (-22.0, 2.0),
             ]
             .iter()
             .map(|(x, y)| pt(c.x + x, c.y + y))

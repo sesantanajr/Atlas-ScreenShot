@@ -151,7 +151,10 @@ mod tests {
     fn takes_a_file_out() {
         let big: Vec<u8> = (0..200_000u32).map(|i| (i.wrapping_mul(i) >> 7) as u8).collect();
         for deflate in [false, true] {
-            let z = odd_package(&[("README.md", b"oi"), ("AtlasScreenShot.exe", &big), ("x/AtlasScreenShot.exe", b"no")], deflate);
+            let z = odd_package(
+                &[("README.md", b"oi"), ("AtlasScreenShot.exe", &big), ("x/AtlasScreenShot.exe", b"no")],
+                deflate,
+            );
             let read = |n: &str, limit| read_file(std::io::Cursor::new(&z), n, limit);
             assert_eq!(read("AtlasScreenShot.exe", 1 << 20).unwrap(), big);
             assert_eq!(read("README.md", 1 << 20).unwrap(), b"oi");

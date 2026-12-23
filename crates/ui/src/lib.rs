@@ -8,6 +8,7 @@ pub mod geom;
 pub mod gfx;
 pub mod headless;
 pub mod icons;
+#[rustfmt::skip]
 mod icons_data;
 pub mod layout;
 pub mod node;

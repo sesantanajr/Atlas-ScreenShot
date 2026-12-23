@@ -312,7 +312,8 @@ impl<M: Clone + 'static> Ui<M> {
     pub fn reachable(&self) -> impl Iterator<Item = &Accessible> {
         let mut seen = std::collections::HashSet::new();
         let list = self.acc.get(self.acc_from..).unwrap_or_default();
-        list.iter().filter(move |a| !a.inside && (a.role != Role::Label || !a.label.trim().is_empty()) && seen.insert(a.id))
+        list.iter()
+            .filter(move |a| !a.inside && (a.role != Role::Label || !a.label.trim().is_empty()) && seen.insert(a.id))
     }
 
     /// The menu of a choice is open.
@@ -367,8 +368,24 @@ impl<M: Clone + 'static> Ui<M> {
         self.acc.clear();
         let full = rect(0.0, 0.0, size.w, size.h);
         let theme = self.theme.clone();
-        let mut cx = Cx { st: &mut self.st, hits: &mut self.hits, acc: &mut self.acc, acc_from: 0, t: &theme, menu: None, popup: false };
-        paint_node(&mut cx, p, &self.root, &self.laid, pt(0.0, 0.0), id("root"), Inherit { clip: full, group: 0.0, disabled: false, scroller: None, control: false });
+        let mut cx = Cx {
+            st: &mut self.st,
+            hits: &mut self.hits,
+            acc: &mut self.acc,
+            acc_from: 0,
+            t: &theme,
+            menu: None,
+            popup: false,
+        };
+        paint_node(
+            &mut cx,
+            p,
+            &self.root,
+            &self.laid,
+            pt(0.0, 0.0),
+            id("root"),
+            Inherit { clip: full, group: 0.0, disabled: false, scroller: None, control: false },
+        );
 
         if let Some(menu) = cx.menu.take() {
             paint_menu(&mut cx, p, menu, full);
@@ -380,7 +397,7 @@ impl<M: Clone + 'static> Ui<M> {
         self.paint_tip(p, full);
 
         let f = self.st.frame;
-        if f % 128 == 0 {
+        if f.is_multiple_of(128) {
             self.st.anims.retain(|_, a| f.wrapping_sub(a.seen) < 128);
         }
     }
@@ -390,7 +407,9 @@ impl<M: Clone + 'static> Ui<M> {
         if self.st.press.is_some() || self.st.open.is_some() {
             return;
         }
-        let Some((anchor, tip)) = self.hits.iter().rev().find(|h| h.id == id).and_then(|h| Some((h.rect, h.tip.clone()?))) else {
+        let Some((anchor, tip)) =
+            self.hits.iter().rev().find(|h| h.id == id).and_then(|h| Some((h.rect, h.tip.clone()?)))
+        else {
             return;
         };
         const DELAY: f64 = 0.45;
@@ -887,7 +906,10 @@ impl<M: Clone + 'static> Ui<M> {
     pub fn reveal(&mut self, id: Id) {
         let Some(h) = self.hits.iter().find(|h| h.id == id) else { return };
         let (full, Some(sid)) = (h.full, h.scroller) else { return };
-        let Some(view) = self.hits.iter().find(|h| h.id == sid && matches!(h.what, What::Scroll)).map(|h| h.rect) else { return };
+        let Some(view) = self.hits.iter().find(|h| h.id == sid && matches!(h.what, What::Scroll)).map(|h| h.rect)
+        else {
+            return;
+        };
         if let Some(s) = self.st.scrolls.get_mut(&sid) {
             if full.y < view.y + 16.0 {
                 s.target = (s.target - (view.y + 16.0 - full.y)).clamp(0.0, s.max);
@@ -1115,7 +1137,15 @@ fn paint_node<M: Clone + 'static>(
         || s.lift != 0.0
         || s.scroll
         || s.block
-        || !matches!(n.kind, Kind::Box | Kind::Space | Kind::Text { .. } | Kind::Icon { .. } | Kind::Picture { .. } | Kind::Segments { .. });
+        || !matches!(
+            n.kind,
+            Kind::Box
+                | Kind::Space
+                | Kind::Text { .. }
+                | Kind::Icon { .. }
+                | Kind::Picture { .. }
+                | Kind::Segments { .. }
+        );
     let hot = wants_hit && !disabled && cx.st.hovered(nid);
     let pressed = hot && cx.st.press.is_some_and(|(i, ..)| i == nid);
     let hover = if wants_hit { cx.st.anim(nid, HOVER, hot as u8 as f32) } else { 0.0 };
@@ -1235,7 +1265,17 @@ fn paint_node<M: Clone + 'static>(
             && b.max > 0.5
         {
             let near = cx.st.mouse.is_some_and(|m| r.contains(m) && m.x > r.right() - 18.0) || b.grab.is_some();
-            let a = cx.st.anim(nid, BAR, if near { 1.0 } else if hot { 0.45 } else { 0.18 });
+            let a = cx.st.anim(
+                nid,
+                BAR,
+                if near {
+                    1.0
+                } else if hot {
+                    0.45
+                } else {
+                    0.18
+                },
+            );
             let mut q = bar_rect(r, &b);
             q.x -= a.max(0.45) * 2.0 - 0.9;
             q.w += a.max(0.45) * 2.0 - 0.9;
@@ -1280,8 +1320,8 @@ fn describe<M>(cx: &mut Cx<'_, M>, n: &Node<M>, nid: Id, r: Rect, disabled: bool
         }
         n.kids.iter().find_map(|k| if let Kind::Toggle { on, .. } = k.kind { Some(on) } else { None })
     };
-    let focusable =
-        n.act.focusable || matches!(n.kind, Kind::Slider { .. } | Kind::Field(_) | Kind::Select { .. } | Kind::Hotkey { .. });
+    let focusable = n.act.focusable
+        || matches!(n.kind, Kind::Slider { .. } | Kind::Field(_) | Kind::Select { .. } | Kind::Hotkey { .. });
     cx.acc.push(Accessible {
         id: nid,
         role,
@@ -1386,7 +1426,12 @@ fn paint_kind<M: Clone + 'static>(
             p.fill_round(r, 9.0, look.bg.mix(look.bg_focus, on));
             p.stroke_round(r, 9.0, 1.0 + on * 0.5, look.line.mix(look.line_focus, on.max(ns.hover * 0.35)));
             if ns.focus {
-                p.text(prompt, &TextStyle { max_lines: 1, ..TextStyle::new(12.5, 500) }, r.inset(Edges::xy(11.0, 0.0)), look.line_focus);
+                p.text(
+                    prompt,
+                    &TextStyle { max_lines: 1, ..TextStyle::new(12.5, 500) },
+                    r.inset(Edges::xy(11.0, 0.0)),
+                    look.line_focus,
+                );
             } else if value.is_empty() {
                 p.text("—", &TextStyle::new(13.0, 400), r.inset(Edges::xy(11.0, 0.0)), look.hint);
             } else {
@@ -1405,8 +1450,13 @@ fn paint_kind<M: Clone + 'static>(
             }
             p.icon(crate::Icon::ChevronDown, rect(r.right() - 25.0, r.center().y - 7.0, 14.0, 14.0), f.hint, 2.2);
             if open {
-                cx.menu =
-                    Some(MenuRequest { owner: nid, anchor: r, options: options.clone(), selected: *selected, look: look.clone() });
+                cx.menu = Some(MenuRequest {
+                    owner: nid,
+                    anchor: r,
+                    options: options.clone(),
+                    selected: *selected,
+                    look: look.clone(),
+                });
             }
         }
     }
@@ -1537,7 +1587,12 @@ fn paint_menu<M: Clone + 'static>(cx: &mut Cx<'_, M>, p: &mut Painter<'_>, m: Me
             let t = cx.st.anim(iid, HOVER, (cx.st.menu_index == i) as u8 as f32);
             p.fill_round(q, 7.0, look.hover.fade(t));
             let on = i == m.selected;
-            p.text(label, &TextStyle { weight: if on { 600 } else { 400 }, ..st }, rect(q.x + 10.0, q.y, q.w - 38.0, q.h), look.field.text);
+            p.text(
+                label,
+                &TextStyle { weight: if on { 600 } else { 400 }, ..st },
+                rect(q.x + 10.0, q.y, q.w - 38.0, q.h),
+                look.field.text,
+            );
             if on {
                 p.icon(crate::Icon::Check, rect(q.right() - 24.0, q.center().y - 7.5, 15.0, 15.0), look.check, 2.4);
             }

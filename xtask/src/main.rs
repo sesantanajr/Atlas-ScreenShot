@@ -68,7 +68,9 @@ fn icon() -> Done {
     for side in SIDES {
         let s = side as f32;
         let px = Canvas::new(&g)
-            .and_then(|mut c| c.render(side, side, 1.0, Color::TRANSPARENT, |p| atlas_app::brand::paint(p, rect(0.0, 0.0, s, s))))
+            .and_then(|mut c| {
+                c.render(side, side, 1.0, Color::TRANSPARENT, |p| atlas_app::brand::paint(p, rect(0.0, 0.0, s, s)))
+            })
             .map_err(|e| e.to_string())?;
         // Only the big one is compressed: old tools read nothing else in the small ones.
         images.push(if side == 256 { gfx::encode_png(&px).map_err(|e| e.to_string())? } else { bitmap(&px) });
@@ -172,7 +174,9 @@ fn sign(list: &Path, key: &str) -> Done {
     let text = read(list)?;
     let s = crypto::sign(&private, &text).ok_or("the key could not sign")?;
     if !update::trusted_keys().iter().any(|k| crypto::verify(k, &text, &s)) {
-        return Err("this key is not in crates/core/update-keys.txt: the installed programs would refuse the release".into());
+        return Err(
+            "this key is not in crates/core/update-keys.txt: the installed programs would refuse the release".into()
+        );
     }
     let out = PathBuf::from(format!("{}.sig", list.display()));
     write(&out, format!("{}\n", crypto::hex(&s)).as_bytes())?;

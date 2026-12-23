@@ -127,7 +127,9 @@ pub fn style<M: Message>(th: &Theme, m: &Markup, wrap: impl Fn(Edit) -> M + Clon
         r = r.children(STROKES.iter().chain(&["#111318"]).map(|c| {
             let c = Color::parse_hex(c).unwrap();
             let on = c.to_hex() == now.to_hex();
-            swatch(th, c, on, &tf(T::ColorName, &[("c", &c.to_hex())]), wrap(Edit::Color(c))).size(28.0, 30.0).no_focus()
+            swatch(th, c, on, &tf(T::ColorName, &[("c", &c.to_hex())]), wrap(Edit::Color(c)))
+                .size(28.0, 30.0)
+                .no_focus()
         }));
     }
     if x.has_width() {
@@ -157,7 +159,9 @@ pub fn style<M: Message>(th: &Theme, m: &Markup, wrap: impl Fn(Edit) -> M + Clon
         r = r
             .child(separator(th))
             .child(text(t(T::StartAt), 12.5, th.text2).one_line())
-            .child(tool(th, Icon::Minus, "−1", false, wrap(Edit::FirstStep(n.saturating_sub(1).max(1)))).size(26.0, 28.0))
+            .child(
+                tool(th, Icon::Minus, "−1", false, wrap(Edit::FirstStep(n.saturating_sub(1).max(1)))).size(26.0, 28.0),
+            )
             .child(text(n.to_string(), 13.5, th.text).weight(650).align(Align::Center).w(26.0))
             .child(tool(th, Icon::Plus, "+1", false, wrap(Edit::FirstStep(n + 1))).size(26.0, 28.0));
     }
@@ -213,7 +217,12 @@ pub fn style_panel<M: Message>(th: &Theme, m: &Markup, wrap: impl Fn(Edit) -> M 
     if x.has_width() {
         let w = m.current_width();
         let wrap = wrap.clone();
-        c = c.child(labelled(th, t(T::Thickness), &format!("{w:.0}"), slider(th, (w, 1.0, 18.0, 0.5), move |v| wrap(Edit::Width(v)))));
+        c = c.child(labelled(
+            th,
+            t(T::Thickness),
+            &format!("{w:.0}"),
+            slider(th, (w, 1.0, 18.0, 0.5), move |v| wrap(Edit::Width(v))),
+        ));
     }
     if x.has_fill() {
         let on = m.current_fill();
@@ -226,7 +235,10 @@ pub fn style_panel<M: Message>(th: &Theme, m: &Markup, wrap: impl Fn(Edit) -> M 
             row()
                 .fill_w()
                 .child(text(t(T::StartAt), 13.0, th.text2).one_line().fill_w())
-                .child(tool(th, Icon::Minus, "−1", false, wrap(Edit::FirstStep(n.saturating_sub(1).max(1)))).size(28.0, 28.0))
+                .child(
+                    tool(th, Icon::Minus, "−1", false, wrap(Edit::FirstStep(n.saturating_sub(1).max(1))))
+                        .size(28.0, 28.0),
+                )
                 .child(text(n.to_string(), 13.5, th.text).weight(650).align(Align::Center).w(30.0))
                 .child(tool(th, Icon::Plus, "+1", false, wrap(Edit::FirstStep(n + 1))).size(28.0, 28.0)),
         );
@@ -235,7 +247,8 @@ pub fn style_panel<M: Message>(th: &Theme, m: &Markup, wrap: impl Fn(Edit) -> M 
 }
 
 fn first_step(m: &Markup) -> u32 {
-    let drawn = m.items.iter().filter_map(|i| if let crate::markup::Shape::Step(_, n) = i.shape { Some(n) } else { None });
+    let drawn =
+        m.items.iter().filter_map(|i| if let crate::markup::Shape::Step(_, n) = i.shape { Some(n) } else { None });
     drawn.min().unwrap_or(m.first_step)
 }
 

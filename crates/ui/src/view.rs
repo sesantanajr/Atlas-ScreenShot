@@ -25,7 +25,10 @@ pub enum Event {
     /// The window became visible for the first time.
     Shown,
     /// Key not used by the focused control.
-    Key { chord: Chord, repeat: bool },
+    Key {
+        chord: Chord,
+        repeat: bool,
+    },
     KeyUp(u16),
     /// Typed text that no field used.
     Text(String),

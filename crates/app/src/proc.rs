@@ -142,7 +142,10 @@ fn sessions() -> Vec<u32> {
             return Vec::new();
         }
         let all = std::slice::from_raw_parts(list, n as usize);
-        let v = all.iter().filter(|s| s.SessionId != 0 && (s.State == WTSActive || s.State == WTSDisconnected)).map(|s| s.SessionId);
+        let v = all
+            .iter()
+            .filter(|s| s.SessionId != 0 && (s.State == WTSActive || s.State == WTSDisconnected))
+            .map(|s| s.SessionId);
         let v = v.collect();
         WTSFreeMemory(list as _);
         v
@@ -222,7 +225,10 @@ pub fn copies_in(folder: &Path) -> Vec<u32> {
             let end = e.szExeFile.iter().position(|c| *c == 0).unwrap_or(e.szExeFile.len());
             let name = String::from_utf16_lossy(&e.szExeFile[..end]);
             let ours = name.eq_ignore_ascii_case(EXE) || name.eq_ignore_ascii_case("AtlasGuardian.exe");
-            if ours && e.th32ProcessID != GetCurrentProcessId() && path_of(e.th32ProcessID).is_some_and(|p| same_folder(&p, folder)) {
+            if ours
+                && e.th32ProcessID != GetCurrentProcessId()
+                && path_of(e.th32ProcessID).is_some_and(|p| same_folder(&p, folder))
+            {
                 found.push(e.th32ProcessID);
             }
             more = Process32NextW(snap.0, &mut e).is_ok();
@@ -283,7 +289,9 @@ pub fn harden(on: bool) {
         // give the rights back.
         let sddl = format!("D:P(A;;0x1FFFFF;;;SY)(A;;0x1FFFFF;;;BA)(A;;0x121000;;;{})(A;;0x121000;;;OW)", user_sid());
         let mut sd = PSECURITY_DESCRIPTOR::default();
-        if ConvertStringSecurityDescriptorToSecurityDescriptorW(&HSTRING::from(sddl), SDDL_REVISION_1, &mut sd, None).is_ok() {
+        if ConvertStringSecurityDescriptorToSecurityDescriptorW(&HSTRING::from(sddl), SDDL_REVISION_1, &mut sd, None)
+            .is_ok()
+        {
             if SetKernelObjectSecurity(me, DACL_SECURITY_INFORMATION, sd).is_ok() {
                 *before = Some(old);
             }
@@ -306,8 +314,14 @@ mod tests {
 
     #[test]
     fn folders_are_compared_without_case() {
-        assert!(same_folder(Path::new("C:\\Program Files\\Atlas ScreenShot\\x.exe"), Path::new("c:\\program files\\atlas screenshot\\")));
-        assert!(!same_folder(Path::new("C:\\Program Files\\Atlas ScreenShot\\a\\x.exe"), Path::new("C:\\Program Files\\Atlas ScreenShot")));
+        assert!(same_folder(
+            Path::new("C:\\Program Files\\Atlas ScreenShot\\x.exe"),
+            Path::new("c:\\program files\\atlas screenshot\\")
+        ));
+        assert!(!same_folder(
+            Path::new("C:\\Program Files\\Atlas ScreenShot\\a\\x.exe"),
+            Path::new("C:\\Program Files\\Atlas ScreenShot")
+        ));
         assert!(copies_in(&std::env::temp_dir()).is_empty());
     }
 

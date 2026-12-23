@@ -63,7 +63,10 @@ impl App {
     /// Installs the version that was found. Without being asked, only when nobody would notice.
     pub(super) fn install_update(self: &Rc<Self>, asked: bool) {
         let Some(release) = self.updates.borrow().release.clone() else {
-            return if asked { self.check_updates(true) } else { () };
+            if asked {
+                self.check_updates(true);
+            }
+            return;
         };
         let (s, kind, broken) = {
             let m = self.shared.get();
@@ -203,7 +206,11 @@ impl App {
                     self.shared.edit().user.last_attempted_auto_update_version.clear();
                     self.save_soon();
                 }
-                self.show_update(if asked { UpdateStatus::InstallFailed(version, why) } else { UpdateStatus::Available(version) });
+                self.show_update(if asked {
+                    UpdateStatus::InstallFailed(version, why)
+                } else {
+                    UpdateStatus::Available(version)
+                });
             }
         }
     }

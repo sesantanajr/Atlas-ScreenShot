@@ -30,8 +30,18 @@ impl<V: View> Stage<V> {
     pub fn new(gfx: &Rc<Gfx>, view: V, size: Size, scale: f32) -> Stage<V> {
         let ui = Ui::new(gfx, view.theme());
         let canvas = Canvas::new(gfx).expect("canvas");
-        let mut s =
-            Stage { view, ui, clip: MemoryClipboard::default(), closed: false, clear: Color::TRANSPARENT, canvas, size, scale, now: 1.0, dirty: true };
+        let mut s = Stage {
+            view,
+            ui,
+            clip: MemoryClipboard::default(),
+            closed: false,
+            clear: Color::TRANSPARENT,
+            canvas,
+            size,
+            scale,
+            now: 1.0,
+            dirty: true,
+        };
         s.event(Event::Shown);
         s
     }

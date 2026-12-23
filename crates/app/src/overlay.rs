@@ -326,10 +326,7 @@ impl Overlay {
     fn pointer(&mut self, ev: CanvasEvent, host: &mut Host) {
         let area = self.desk.area();
         let k = host.scale;
-        let p = pt(
-            (ev.pos.x * k).round().clamp(0.0, area.w - 1.0),
-            (ev.pos.y * k).round().clamp(0.0, area.h - 1.0),
-        );
+        let p = pt((ev.pos.x * k).round().clamp(0.0, area.w - 1.0), (ev.pos.y * k).round().clamp(0.0, area.h - 1.0));
         let step = pt(p.x - self.at.x, p.y - self.at.y);
         self.at = p;
         self.mods = ev.mods;
@@ -761,7 +758,11 @@ impl Overlay {
             Cursor::Arrow if inside && !self.fills_monitor() => Cursor::Move,
             Cursor::Arrow if m.items.is_empty() => Cursor::Cross,
             _ if !inside && m.selected.is_none() && m.hit(self.at, tol).is_none() => {
-                if m.items.is_empty() { Cursor::Cross } else { Cursor::Arrow }
+                if m.items.is_empty() {
+                    Cursor::Cross
+                } else {
+                    Cursor::Arrow
+                }
             }
             c => c,
         }
@@ -826,7 +827,9 @@ impl Overlay {
     /// Corner of the toolbar and whether it is above the selection.
     fn toolbar_spot(&self, w: f32) -> Point {
         let (s, m) = (self.dip(self.sel.unwrap_or_default()), self.screen());
-        let x = (s.right() - w).max(s.x.min(m.right() - w - 12.0)).clamp(m.x + 12.0, (m.right() - w - 12.0).max(m.x + 12.0));
+        let x = (s.right() - w)
+            .max(s.x.min(m.right() - w - 12.0))
+            .clamp(m.x + 12.0, (m.right() - w - 12.0).max(m.x + 12.0));
         let below = s.bottom() + 14.0;
         let y = if below + BAR_H <= m.bottom() - 12.0 {
             below
@@ -870,11 +873,19 @@ impl Overlay {
             .gap(tools::GAP)
             .child(tools::palette(th, &mk, Msg::Edit))
             .child(tools::separator(th))
-            .child(tool(th, Icon::Undo2, &with_key(t(T::Undo), "Ctrl+Z"), false, Msg::Edit(Edit::Undo)).disabled(!mk.can_undo()))
-            .child(tool(th, Icon::Redo2, &with_key(t(T::Redo), "Ctrl+Y"), false, Msg::Edit(Edit::Redo)).disabled(!mk.can_redo()))
+            .child(
+                tool(th, Icon::Undo2, &with_key(t(T::Undo), "Ctrl+Z"), false, Msg::Edit(Edit::Undo))
+                    .disabled(!mk.can_undo()),
+            )
+            .child(
+                tool(th, Icon::Redo2, &with_key(t(T::Redo), "Ctrl+Y"), false, Msg::Edit(Edit::Redo))
+                    .disabled(!mk.can_redo()),
+            )
             .child(spacer())
             .child(tool(th, Icon::X, &with_key(t(T::Cancel), "Esc"), false, Msg::Cancel))
-            .child_if(!s.disable_save_to_disk, || tool(th, Icon::Save, &with_key(t(T::SaveFile), "Ctrl+S"), false, Msg::Save))
+            .child_if(!s.disable_save_to_disk, || {
+                tool(th, Icon::Save, &with_key(t(T::SaveFile), "Ctrl+S"), false, Msg::Save)
+            })
             .child(col().size(4.0, 1.0))
             .child(
                 primary(th, if compact { "" } else { t(T::Copy) }, Some(Icon::Copy), Msg::Finish(Act::Copy))
@@ -885,17 +896,23 @@ impl Overlay {
             );
         let r = self.sel.unwrap_or_default();
         let info = || {
-            row().gap(8.0).pad_xy(8.0, 0.0).child(icon(Icon::Move, 15.0, th.text3)).child(
-                text(format!("{} × {} px", r.w as i32, r.h as i32), 12.5, th.text2).weight(550).one_line(),
-            )
+            row()
+                .gap(8.0)
+                .pad_xy(8.0, 0.0)
+                .child(icon(Icon::Move, 15.0, th.text3))
+                .child(text(format!("{} × {} px", r.w as i32, r.h as i32), 12.5, th.text2).weight(550).one_line())
         };
         let second = row()
             .fill_w()
             .gap(tools::GAP)
             .child(if tools::has_style(&mk) { tools::style(th, &mk, Msg::Edit) } else { info() })
             .child(spacer())
-            .child_if(!s.disable_ocr, || tool(th, Icon::ScanText, &with_key(t(T::ReadText), "O"), false, Msg::Read(false)))
-            .child_if(!s.disable_qr_scanner, || tool(th, Icon::QrCode, &with_key(t(T::ReadCode), "Q"), false, Msg::Read(true)))
+            .child_if(!s.disable_ocr, || {
+                tool(th, Icon::ScanText, &with_key(t(T::ReadText), "O"), false, Msg::Read(false))
+            })
+            .child_if(!s.disable_qr_scanner, || {
+                tool(th, Icon::QrCode, &with_key(t(T::ReadCode), "Q"), false, Msg::Read(true))
+            })
             .child_if(!s.disable_pin_to_screen, || {
                 tool(th, Icon::Pin, &with_key(t(T::Pin), "Ctrl+P"), false, Msg::Finish(Act::Pin))
             })
@@ -963,7 +980,10 @@ pub fn found_card<M: Message>(th: &Theme, f: &Found, close: M, link: impl Fn(&st
             )
             .child(text(body_text, 13.0, th.text2).leading(1.4).max_lines(8))
             .child_opt(address.map(|a| {
-                row().fill_w().main(Main::End).child(secondary(th, t(T::OpenAddress), Some(Icon::ExternalLink), link(a)).no_focus())
+                row()
+                    .fill_w()
+                    .main(Main::End)
+                    .child(secondary(th, t(T::OpenAddress), Some(Icon::ExternalLink), link(a)).no_focus())
             })),
         16.0,
     )
@@ -1058,7 +1078,11 @@ impl View for Overlay {
             scale: info.scale,
             loupe: (self.loupe && !self.locked && !self.over_bar && !matches!(self.mode, Mode::Monitor | Mode::Window))
                 .then(|| ZOOMS[self.zoom]),
-            guides: self.guides && !self.locked && !self.over_bar && self.drag.is_none() && matches!(self.mode, Mode::Region | Mode::Circular),
+            guides: self.guides
+                && !self.locked
+                && !self.over_bar
+                && self.drag.is_none()
+                && matches!(self.mode, Mode::Region | Mode::Circular),
             veil: if self.purpose == Purpose::Color { 0.0 } else { 0.46 },
             circular: self.mode == Mode::Circular,
             free: if matches!(self.drag, Some(Drag::Free)) { self.free.clone() } else { Vec::new() },
@@ -1079,7 +1103,11 @@ impl View for Overlay {
         } else if self.purpose == Purpose::Color {
             let m = self.screen();
             root = root.child(
-                col().offset(m.x, m.y + 24.0).w(m.w).cross(Cross::Center).child(pill(&self.theme, t(T::PickHint)).key("hint").enter(-6.0)),
+                col()
+                    .offset(m.x, m.y + 24.0)
+                    .w(m.w)
+                    .cross(Cross::Center)
+                    .child(pill(&self.theme, t(T::PickHint)).key("hint").enter(-6.0)),
             );
         }
         if let Some(f) = &self.found {
@@ -1228,7 +1256,7 @@ impl Still {
             }
             if self.veil > 0.0 {
                 let hole = match (self.sel, &self.cut, &self.target) {
-                    (Some(r), Cut::Free(v), _) if self.locked => Some(Hole::Polygon(v.to_vec())).filter(|_| r.w > 0.0),
+                    (Some(r), Cut::Free(v), _) if self.locked => (r.w > 0.0).then(|| Hole::Polygon(v.to_vec())),
                     (Some(r), Cut::Ellipse, _) => Some(Hole::Ellipse(r)),
                     (Some(r), ..) if self.circular && !self.locked => Some(Hole::Ellipse(r)),
                     (Some(r), ..) => Some(Hole::Rect(r, 0.0)),
@@ -1337,7 +1365,8 @@ impl Still {
             p.fill_rect(view, Color::BLACK);
             // Near the borders of the desktop only part of the square exists.
             let src = rect(from.x, from.y, n, n).intersect(self.desk.area());
-            let dst = rect(view.x + (src.x - from.x) * cell, view.y + (src.y - from.y) * cell, src.w * cell, src.h * cell);
+            let dst =
+                rect(view.x + (src.x - from.x) * cell, view.y + (src.y - from.y) * cell, src.w * cell, src.h * cell);
             p.image(&self.desk.image, dst, Some(src), false);
             if cell > 6.0 {
                 let c = Color::rgba(0x808080, 0.22);
@@ -1371,7 +1400,11 @@ impl Still {
 }
 
 fn shorten(s: &str, n: usize) -> String {
-    if s.chars().count() <= n { s.to_owned() } else { format!("{}…", s.chars().take(n - 1).collect::<String>().trim_end()) }
+    if s.chars().count() <= n {
+        s.to_owned()
+    } else {
+        format!("{}…", s.chars().take(n - 1).collect::<String>().trim_end())
+    }
 }
 
 #[cfg(test)]
@@ -1387,7 +1420,8 @@ mod tests {
     #[test]
     fn only_web_addresses_are_offered() {
         assert_eq!(web_address("https://jornada365.cloud/x?a=1\noutro"), Some("https://jornada365.cloud/x?a=1"));
-        for s in ["file:///c:/windows/system32/calc.exe", "ms-settings:", "javascript:alert(1)", "https://a b", "texto"] {
+        for s in ["file:///c:/windows/system32/calc.exe", "ms-settings:", "javascript:alert(1)", "https://a b", "texto"]
+        {
             assert!(web_address(s).is_none(), "{s}");
         }
     }

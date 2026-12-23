@@ -154,7 +154,7 @@ fn decode(kind: REG_VALUE_TYPE, data: &[u8]) -> Option<Value> {
         REG_DWORD if data.len() >= 4 => Some(Value::Int(u32::from_le_bytes(data[..4].try_into().unwrap()) as i64)),
         REG_QWORD if data.len() >= 8 => Some(Value::Int(i64::from_le_bytes(data[..8].try_into().unwrap()))),
         REG_SZ | REG_EXPAND_SZ | REG_MULTI_SZ => {
-            let units: Vec<u16> = data.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+            let units: Vec<u16> = data.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
             let end = units.iter().position(|c| *c == 0).unwrap_or(units.len());
             Some(Value::Str(String::from_utf16_lossy(&units[..end])))
         }

@@ -46,7 +46,12 @@ pub fn text(px: &Pixels) -> Result<String, Failure> {
     let run = || -> windows::core::Result<String> {
         let writer = DataWriter::new()?;
         writer.WriteBytes(&px.data)?;
-        let bmp = SoftwareBitmap::CreateCopyFromBuffer(&writer.DetachBuffer()?, BitmapPixelFormat::Bgra8, px.w as i32, px.h as i32)?;
+        let bmp = SoftwareBitmap::CreateCopyFromBuffer(
+            &writer.DetachBuffer()?,
+            BitmapPixelFormat::Bgra8,
+            px.w as i32,
+            px.h as i32,
+        )?;
         let result = engine.RecognizeAsync(&bmp)?.join()?;
         let lines = result.Lines()?;
         let mut out = Vec::new();
@@ -72,7 +77,7 @@ fn with_margin(px: &Pixels, m: u32) -> Pixels {
     }
     let mut out = Pixels::new(px.w + 2 * m, px.h + 2 * m);
     let first: [u8; 4] = px.data[..4].try_into().unwrap();
-    out.data.chunks_exact_mut(4).for_each(|p| p.copy_from_slice(&[first[0], first[1], first[2], 255]));
+    out.data.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p.copy_from_slice(&[first[0], first[1], first[2], 255]));
     let stride = out.stride();
     for (y, row) in px.data.chunks_exact(px.stride()).enumerate() {
         let at = (y + m as usize) * stride + m as usize * 4;
@@ -104,7 +109,9 @@ fn decode(px: &Pixels) -> Vec<String> {
     let framed = with_margin(px, 16);
     let luma: Vec<u8> = framed
         .data
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|p| {
             let k = 255 - p[3] as u32;
             ((p[2] as u32 * 299 + p[1] as u32 * 587 + p[0] as u32 * 114) / 1000 + k).min(255) as u8
@@ -119,13 +126,14 @@ fn decode(px: &Pixels) -> Vec<String> {
             // Short barcodes appear by chance in one line of a noisy picture. A real one is as tall as its bars, so it
             // is still there without that line.
             let Some((a, b)) = f.line else { return true };
-            let without = |at: f32, len: usize, crop: &dyn Fn(usize, usize) -> rxing::common::Result<Luma8LuminanceSource>| {
-                let (before, after) = ((at as usize).saturating_sub(2), at as usize + 3);
-                [(0, before), (after, len.saturating_sub(after))]
-                    .into_iter()
-                    .filter(|p| p.1 >= 3)
-                    .any(|(from, n)| crop(from, n).is_ok_and(|c| scan(c).iter().any(|o| o.text == f.text)))
-            };
+            let without =
+                |at: f32, len: usize, crop: &dyn Fn(usize, usize) -> rxing::common::Result<Luma8LuminanceSource>| {
+                    let (before, after) = ((at as usize).saturating_sub(2), at as usize + 3);
+                    [(0, before), (after, len.saturating_sub(after))]
+                        .into_iter()
+                        .filter(|p| p.1 >= 3)
+                        .any(|(from, n)| crop(from, n).is_ok_and(|c| scan(c).iter().any(|o| o.text == f.text)))
+                };
             if (a.1 - b.1).abs() <= (a.0 - b.0).abs() {
                 without(a.1, h, &|y, n| source.crop(0, y, w, n))
             } else {
@@ -150,7 +158,13 @@ fn scan(source: rxing::Luma8LuminanceSource) -> Vec<Code> {
     let entry = |r: &RXingResult| {
         let strong = matches!(
             r.getBarcodeFormat(),
-            F::QR_CODE | F::MICRO_QR_CODE | F::RECTANGULAR_MICRO_QR_CODE | F::DATA_MATRIX | F::AZTEC | F::PDF_417 | F::MAXICODE
+            F::QR_CODE
+                | F::MICRO_QR_CODE
+                | F::RECTANGULAR_MICRO_QR_CODE
+                | F::DATA_MATRIX
+                | F::AZTEC
+                | F::PDF_417
+                | F::MAXICODE
         );
         let p = r.getPoints();
         let ends = p.first().zip(p.last()).map(|(a, b)| ((a.x, a.y), (b.x, b.y)));
@@ -177,7 +191,7 @@ mod tests {
         let m = rxing::MultiFormatWriter.encode(s, &rxing::BarcodeFormat::QR_CODE, 1, 1).unwrap();
         let (w, h) = (m.getWidth(), m.getHeight());
         let mut px = Pixels::new(w * module, h * module);
-        for (i, p) in px.data.chunks_exact_mut(4).enumerate() {
+        for (i, p) in px.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let (x, y) = (i as u32 % (w * module), i as u32 / (w * module));
             let v = if m.get(x / module, y / module) { 0 } else { 255 };
             p.copy_from_slice(&[v, v, v, 255]);
@@ -211,11 +225,11 @@ mod tests {
     fn reads_barcodes_in_both_directions() {
         use rxing::Writer;
         gfx::init_com();
-        let m = rxing::MultiFormatWriter::default().encode("7891000315507", &rxing::BarcodeFormat::EAN_13, 200, 40).unwrap();
+        let m = rxing::MultiFormatWriter.encode("7891000315507", &rxing::BarcodeFormat::EAN_13, 200, 40).unwrap();
         let (w, h) = (m.getWidth(), m.getHeight());
         let draw = |w: u32, h: u32, on: &dyn Fn(u32, u32) -> bool| {
             let mut px = Pixels::new(w, h);
-            for (i, p) in px.data.chunks_exact_mut(4).enumerate() {
+            for (i, p) in px.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                 let v = if on(i as u32 % w, i as u32 / w) { 0 } else { 255 };
                 p.copy_from_slice(&[v, v, v, 255]);
             }
@@ -230,7 +244,7 @@ mod tests {
         gfx::init_com();
         assert_eq!(codes(&qr("pequeno", 1)), ["pequeno"]);
         let mut px = qr("invertido", 4);
-        px.data.chunks_exact_mut(4).for_each(|p| p[..3].iter_mut().for_each(|c| *c = 255 - *c));
+        px.data.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p[..3].iter_mut().for_each(|c| *c = 255 - *c));
         assert_eq!(codes(&px), ["invertido"]);
     }
 
@@ -239,7 +253,7 @@ mod tests {
         gfx::init_com();
         let mut px = Pixels::new(300, 200);
         let mut s = 7u32;
-        for p in px.data.chunks_exact_mut(4) {
+        for p in px.data.as_chunks_mut::<4>().0 {
             s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             let v = (s >> 24) as u8;
             p.copy_from_slice(&[v, v, v, 255]);

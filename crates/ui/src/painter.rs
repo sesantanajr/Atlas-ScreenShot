@@ -118,17 +118,31 @@ impl Canvas {
     }
 
     /// Draws off-screen and reads the pixels back.
-    pub fn render(&mut self, w: u32, h: u32, scale: f32, clear: Color, draw: impl FnOnce(&mut Painter<'_>)) -> Result<Pixels> {
+    pub fn render(
+        &mut self,
+        w: u32,
+        h: u32,
+        scale: f32,
+        clear: Color,
+        draw: impl FnOnce(&mut Painter<'_>),
+    ) -> Result<Pixels> {
         unsafe {
             let size = D2D_SIZE_U { width: w.max(1), height: h.max(1) };
-            let target =
-                self.dc.CreateBitmap(size, None, 0, &bitmap_props(D2D1_BITMAP_OPTIONS_TARGET, D2D1_ALPHA_MODE_PREMULTIPLIED))?;
+            let target = self.dc.CreateBitmap(
+                size,
+                None,
+                0,
+                &bitmap_props(D2D1_BITMAP_OPTIONS_TARGET, D2D1_ALPHA_MODE_PREMULTIPLIED),
+            )?;
             self.draw(&target, scale, clear, draw)?;
             let read = self.dc.CreateBitmap(
                 size,
                 None,
                 0,
-                &bitmap_props(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1_ALPHA_MODE_PREMULTIPLIED),
+                &bitmap_props(
+                    D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+                    D2D1_ALPHA_MODE_PREMULTIPLIED,
+                ),
             )?;
             read.CopyFromBitmap(None, &target, None)?;
             let map = read.Map(D2D1_MAP_OPTIONS_READ)?;
@@ -259,7 +273,12 @@ impl Painter<'_> {
         let inner = r.inflate(-width / 2.0);
         if let Some(b) = self.brush(&color.into(), r) {
             unsafe {
-                self.c.dc.DrawRoundedRectangle(&rounded(inner, (radius - width / 2.0).max(0.0)), &b, width, None::<&ID2D1StrokeStyle>)
+                self.c.dc.DrawRoundedRectangle(
+                    &rounded(inner, (radius - width / 2.0).max(0.0)),
+                    &b,
+                    width,
+                    None::<&ID2D1StrokeStyle>,
+                )
             };
         }
     }
@@ -382,12 +401,7 @@ impl Painter<'_> {
 
     pub fn text_block(&mut self, b: &TextBlock, at: Point, color: Color) {
         unsafe {
-            self.c.dc.DrawTextLayout(
-                v2(at),
-                &b.layout,
-                self.solid(color),
-                D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-            )
+            self.c.dc.DrawTextLayout(v2(at), &b.layout, self.solid(color), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT)
         };
     }
 
@@ -429,7 +443,8 @@ impl Painter<'_> {
 
     pub fn image_alpha(&mut self, img: &Image, dst: Rect, src: Option<Rect>, smooth: bool, alpha: f32) {
         let Some(b) = self.bitmap(img) else { return };
-        let mode = if smooth { D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC } else { D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR };
+        let mode =
+            if smooth { D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC } else { D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR };
         let src = src.map(d2d_rect);
         unsafe {
             self.c.dc.DrawBitmap(
@@ -663,7 +678,12 @@ impl Painter<'_> {
                     return Ok(());
                 }
             }
-            let to_u = |r: Rect| D2D_RECT_U { left: r.x as u32, top: r.y as u32, right: r.right() as u32, bottom: r.bottom() as u32 };
+            let to_u = |r: Rect| D2D_RECT_U {
+                left: r.x as u32,
+                top: r.y as u32,
+                right: r.right() as u32,
+                bottom: r.bottom() as u32,
+            };
             let copy = dc.CreateBitmap(
                 D2D_SIZE_U { width: src.w as u32, height: src.h as u32 },
                 None,
@@ -718,7 +738,14 @@ impl Painter<'_> {
                             // The first row or column may be only partly visible: stretch its neighbour over it.
                             if src.x > r.x || src.y > r.y {
                                 let edge = Rect::from_points(pt(r.x, r.y), pt(r.right(), r.bottom()));
-                                p.c.dc.DrawBitmap(&tiny, Some(&d2d_rect(edge)), 1.0, D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, None, None);
+                                p.c.dc.DrawBitmap(
+                                    &tiny,
+                                    Some(&d2d_rect(edge)),
+                                    1.0,
+                                    D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+                                    None,
+                                    None,
+                                );
                             }
                             p.c.dc.DrawBitmap(
                                 &tiny,
@@ -747,7 +774,10 @@ unsafe fn read_back(dc: &ID2D1DeviceContext, bmp: &ID2D1Bitmap1) -> Result<Pixel
             size,
             None,
             0,
-            &bitmap_props(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1_ALPHA_MODE_PREMULTIPLIED),
+            &bitmap_props(
+                D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+                D2D1_ALPHA_MODE_PREMULTIPLIED,
+            ),
         )?;
         read.CopyFromBitmap(None, bmp, None)?;
         let map = read.Map(D2D1_MAP_OPTIONS_READ)?;
@@ -778,7 +808,7 @@ pub fn average_blocks(px: &Pixels, block: usize, cols: usize, rows: usize) -> Pi
             }
             let o = (by * cols + bx) * 4;
             for (d, s) in out.data[o..o + 4].iter_mut().zip(sum) {
-                *d = if n == 0 { 0 } else { ((s + n / 2) / n) as u8 };
+                *d = (s + n / 2).checked_div(n).unwrap_or(0) as u8;
             }
         }
     }
@@ -807,6 +837,9 @@ fn ellipse(r: Rect) -> D2D1_ELLIPSE {
 /// Abramowitz–Stegun approximation of the error function (enough for shadows).
 fn erf(x: f32) -> f32 {
     let t = 1.0 / (1.0 + 0.3275911 * x.abs());
-    let y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * (-x * x).exp();
+    let y = 1.0
+        - (((((1.061_405_4 * t - 1.453_152_1) * t) + 1.421_413_8) * t - 0.284_496_72) * t + 0.254_829_6)
+            * t
+            * (-x * x).exp();
     if x < 0.0 { -y } else { y }
 }

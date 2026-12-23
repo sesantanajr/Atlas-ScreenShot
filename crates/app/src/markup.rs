@@ -137,7 +137,12 @@ impl Shape {
 
     fn rect(&self) -> Option<Rect> {
         match self {
-            Shape::Rect(r) | Shape::Ellipse(r) | Shape::Blur(r) | Shape::Pixelate(r) | Shape::Redact(r) | Shape::Spot(r) => Some(*r),
+            Shape::Rect(r)
+            | Shape::Ellipse(r)
+            | Shape::Blur(r)
+            | Shape::Pixelate(r)
+            | Shape::Redact(r)
+            | Shape::Spot(r) => Some(*r),
             _ => None,
         }
     }
@@ -514,7 +519,10 @@ impl Markup {
         let near = tol + i.width * self.look.unit / 2.0;
         match &i.shape {
             Shape::Arrow(a, b) | Shape::Line(a, b) | Shape::Ruler(a, b) => distance_to_segment(p, *a, *b) <= near,
-            Shape::Pen(v) => v.windows(2).any(|s| distance_to_segment(p, s[0], s[1]) <= near) || v.len() == 1 && p.distance(v[0]) <= near,
+            Shape::Pen(v) => {
+                v.windows(2).any(|s| distance_to_segment(p, s[0], s[1]) <= near)
+                    || v.len() == 1 && p.distance(v[0]) <= near
+            }
             Shape::Marker(v) => {
                 let near = tol + i.width * self.look.unit * 2.5;
                 v.windows(2).any(|s| distance_to_segment(p, s[0], s[1]) <= near)
@@ -525,7 +533,9 @@ impl Markup {
             Shape::Ellipse(r) => {
                 let c = r.center();
                 let inside = |r: Rect| {
-                    r.w > 0.0 && r.h > 0.0 && ((p.x - c.x) / (r.w / 2.0)).powi(2) + ((p.y - c.y) / (r.h / 2.0)).powi(2) <= 1.0
+                    r.w > 0.0
+                        && r.h > 0.0
+                        && ((p.x - c.x) / (r.w / 2.0)).powi(2) + ((p.y - c.y) / (r.h / 2.0)).powi(2) <= 1.0
                 };
                 inside(r.inflate(near)) && (i.filled || !inside(r.inflate(-near)))
             }
@@ -971,7 +981,11 @@ impl Markup {
                 }
             }
             k if ctrl && k == b'Z' as u16 => {
-                if shift { ed.redo() } else { ed.undo() }
+                if shift {
+                    ed.redo()
+                } else {
+                    ed.undo()
+                }
             }
             k if ctrl && k == b'Y' as u16 => ed.redo(),
             // Everything else belongs to the text while it is being typed, not to the shortcuts of the window.
@@ -1055,7 +1069,13 @@ impl Markup {
                 p.shadow(q, r, Shadow { blur: 7.0 * u, dy: 2.0 * u, color: Color::rgba(0x05060A, 0.32) });
                 p.fill_ellipse(q, c);
                 p.stroke_ellipse(q.inflate(-0.9 * u), 1.8 * u, Color::WHITE);
-                let size = r * if *n < 10 { 1.12 } else if *n < 100 { 0.95 } else { 0.72 };
+                let size = r * if *n < 10 {
+                    1.12
+                } else if *n < 100 {
+                    0.95
+                } else {
+                    0.72
+                };
                 let style = TextStyle { align: Align::Center, ..TextStyle::new(size, 700) };
                 p.text(&n.to_string(), &style, q, c.readable_text());
             }
@@ -1082,9 +1102,19 @@ impl Markup {
         }
         if !i.filled {
             // Thin halo so the text can be read over any background.
-            let halo = if i.color.luminance() > 0.35 { Color::rgba(0x05060A, 0.42) } else { Color::rgba(0xFFFFFF, 0.6) };
+            let halo =
+                if i.color.luminance() > 0.35 { Color::rgba(0x05060A, 0.42) } else { Color::rgba(0xFFFFFF, 0.6) };
             let d = (style.size * 0.045).max(0.8 * self.look.unit);
-            for (dx, dy) in [(-d, 0.0), (d, 0.0), (0.0, -d), (0.0, d), (-d * 0.7, -d * 0.7), (d * 0.7, d * 0.7), (d * 0.7, -d * 0.7), (-d * 0.7, d * 0.7)] {
+            for (dx, dy) in [
+                (-d, 0.0),
+                (d, 0.0),
+                (0.0, -d),
+                (0.0, d),
+                (-d * 0.7, -d * 0.7),
+                (d * 0.7, d * 0.7),
+                (d * 0.7, -d * 0.7),
+                (-d * 0.7, d * 0.7),
+            ] {
                 p.text_block(&b, o.offset(dx, dy), halo.fade(0.5));
             }
         }
@@ -1113,7 +1143,12 @@ impl Markup {
         let style = TextStyle::new(12.0 * u, 600);
         let k = p.block(&label, &style, f32::INFINITY);
         let m = pt((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
-        let q = rect(m.x - k.size.w / 2.0 - 7.0 * u, m.y - k.size.h / 2.0 - 3.0 * u, k.size.w + 14.0 * u, k.size.h + 6.0 * u);
+        let q = rect(
+            m.x - k.size.w / 2.0 - 7.0 * u,
+            m.y - k.size.h / 2.0 - 3.0 * u,
+            k.size.w + 14.0 * u,
+            k.size.h + 6.0 * u,
+        );
         p.fill_round(q, q.h / 2.0, c);
         p.text_block(&k, pt(q.x + 7.0 * u, q.y + 3.0 * u), c.readable_text());
     }
@@ -1214,10 +1249,14 @@ pub fn resize_box(r: Rect, handle: usize, dx: f32, dy: f32, keep_ratio: bool) ->
     if matches!(handle, 4..=6) {
         b += dy;
     }
-    if keep_ratio && handle % 2 == 0 && r.w > 1.0 && r.h > 1.0 {
+    if keep_ratio && handle.is_multiple_of(2) && r.w > 1.0 && r.h > 1.0 {
         let k = ((rr - l) / r.w).abs().max(((b - t) / r.h).abs());
         let (w, h) = (r.w * k, r.h * k);
-        if handle == 0 || handle == 6 { l = rr - w } else { rr = l + w }
+        if handle == 0 || handle == 6 {
+            l = rr - w
+        } else {
+            rr = l + w
+        }
         if handle == 0 || handle == 2 { t = b - h } else { b = t + h }
     }
     Rect::from_points(pt(l, t), pt(rr, b))

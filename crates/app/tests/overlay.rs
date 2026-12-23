@@ -72,7 +72,9 @@ fn a_click_takes_the_window_and_a_drag_takes_an_area() {
 #[test]
 fn quick_flows_finish_on_release() {
     let g = software();
-    for (flow, act) in [(Workflow::Copy, Act::Copy), (Workflow::SaveAndCopy, Act::SaveAndCopy), (Workflow::Editor, Act::Edit)] {
+    for (flow, act) in
+        [(Workflow::Copy, Act::Copy), (Workflow::SaveAndCopy, Act::SaveAndCopy), (Workflow::Editor, Act::Edit)]
+    {
         let mut b = bench(&g, Purpose::Capture, Mode::Region, |m| m.user.post_capture_workflow = flow);
         b.s.drag(px(100.0, 200.0), px(400.0, 400.0), Mods::NONE);
         assert!(b.s.closed);
@@ -214,7 +216,10 @@ fn reading_text_and_codes() {
     assert!(b.shared.get().asks.is_empty(), "blocked by policy");
     b.s.key(b'O' as u16, Mods::NONE);
     b.s.key(b'O' as u16, Mods::NONE);
-    assert!(matches!(b.shared.edit().asks.drain(..).as_slice(), [Ask::Read { codes: false, window: 0, .. }]), "once at a time");
+    assert!(
+        matches!(b.shared.edit().asks.drain(..).as_slice(), [Ask::Read { codes: false, window: 0, .. }]),
+        "once at a time"
+    );
     b.s.send(Msg::Found(Found { codes: false, text: Err("Nenhum texto".into()) }));
     b.s.settle();
     assert!(b.s.find("Nenhum texto").is_some());

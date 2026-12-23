@@ -43,8 +43,10 @@ pub fn app_icon(large: bool) -> HICON {
         }
         // Tests have no resources: the same drawing, made now.
         let (side, s) = (side as u32, side as f32);
-        let px = window::gfx()
-            .and_then(|g| Canvas::new(&g)?.render(side, side, 1.0, Color::TRANSPARENT, |p| crate::brand::paint(p, rect(0.0, 0.0, s, s))));
+        let px = window::gfx().and_then(|g| {
+            Canvas::new(&g)?
+                .render(side, side, 1.0, Color::TRANSPARENT, |p| crate::brand::paint(p, rect(0.0, 0.0, s, s)))
+        });
         px.ok().as_ref().and_then(window::icon_from).unwrap_or_default()
     }
 }

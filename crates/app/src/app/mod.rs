@@ -132,6 +132,9 @@ fn app() -> Option<Rc<App>> {
     APP.with_borrow(|a| a.clone())
 }
 
+/// Stands for any version 1.x, which did not write its number.
+const ONE: &str = "1";
+
 /// Moments, after the start, to check that the icon is there: Explorer may still be opening.
 const TRAY_CHECKS: [u32; 4] = [700, 1500, 2800, 6000];
 
@@ -146,7 +149,8 @@ pub fn run(start: Start) -> i32 {
         return 0;
     }
     // The tests of the update need a version that does not open.
-    if cfg!(debug_assertions) && sandbox() && start.confirm.is_some() && std::env::var_os("ATLAS_TEST_BROKEN").is_some() {
+    if cfg!(debug_assertions) && sandbox() && start.confirm.is_some() && std::env::var_os("ATLAS_TEST_BROKEN").is_some()
+    {
         return 3;
     }
     let patience = if start.after_update { Duration::from_secs(20) } else { Duration::ZERO };
@@ -170,10 +174,15 @@ pub fn run(start: Start) -> i32 {
     window::set_window_icons(tray::app_icon(true), tray::app_icon(false));
 
     let installed = install::kind();
+    let mut remembered = state::load();
+    // Settings without this file were written by a version that did not have it.
+    if remembered.version.is_empty() && !loaded.first_run {
+        remembered.version = ONE.into();
+    }
     let model = Model {
         user,
         policies,
-        state: state::load(),
+        state: remembered,
         installed,
         system_dark: system_dark(),
         contrast: window::high_contrast().then(|| Rc::new(window::contrast_theme())),
@@ -280,9 +289,23 @@ fn host_window() -> windows::core::Result<HWND> {
     unsafe {
         let module: HINSTANCE = GetModuleHandleW(None)?.into();
         let class = w!("AtlasScreenShot.Host");
-        let wc = WNDCLASSW { lpfnWndProc: Some(host_proc), hInstance: module, lpszClassName: class, ..Default::default() };
+        let wc =
+            WNDCLASSW { lpfnWndProc: Some(host_proc), hInstance: module, lpszClassName: class, ..Default::default() };
         RegisterClassW(&wc);
-        let h = CreateWindowExW(WS_EX_TOOLWINDOW, class, w!("Atlas ScreenShot"), WS_POPUP, 0, 0, 0, 0, None, None, Some(module), None)?;
+        let h = CreateWindowExW(
+            WS_EX_TOOLWINDOW,
+            class,
+            w!("Atlas ScreenShot"),
+            WS_POPUP,
+            0,
+            0,
+            0,
+            0,
+            None,
+            None,
+            Some(module),
+            None,
+        )?;
         let _ = WTSRegisterSessionNotification(h, NOTIFY_FOR_THIS_SESSION);
         // Explorer runs without elevation: its messages have to reach an elevated copy too.
         let _ = ChangeWindowMessageFilterEx(h, taskbar_created(), MSGFLT_ALLOW, None);
@@ -706,7 +729,8 @@ impl App {
                 self.open_hub(None);
             }
             // The second click of a double click also ends as a click.
-            tray::Click::Single if self.double_click.get().is_some_and(|t| t.elapsed() < Duration::from_millis(400)) => {}
+            tray::Click::Single
+                if self.double_click.get().is_some_and(|t| t.elapsed() < Duration::from_millis(400)) => {}
             tray::Click::Single => self.set_timer(timer::CLICK, unsafe { GetDoubleClickTime() }.min(220)),
             tray::Click::Menu => self.open_flyout(),
         }
@@ -777,7 +801,11 @@ impl App {
     fn test_keys(&self, on: bool) {
         self.keys.borrow_mut().test(on);
         self.shared.edit().key_test = on.then_some(None);
-        if on { self.set_timer(timer::TESTER, 120_000) } else { self.kill_timer(timer::TESTER) }
+        if on {
+            self.set_timer(timer::TESTER, 120_000)
+        } else {
+            self.kill_timer(timer::TESTER)
+        }
         self.refresh();
     }
 
@@ -830,16 +858,13 @@ impl App {
 
     fn load_logo(&self) {
         let path = paths::safe_local_image(&self.shared.get().now.custom_logo_path);
-        let logo = (!path.is_empty())
-            .then(|| gfx::decode_image_file(path.as_ref()).ok())
-            .flatten()
-            .map(|px| {
-                // A photo of many megapixels is not kept to be drawn with 34.
-                let k = 256.0 / px.w.max(px.h) as f32;
-                let side = |n: u32| ((n as f32 * k).round() as u32).max(1);
-                let small = if k < 1.0 { gfx::resize(&px, side(px.w), side(px.h)).ok() } else { None };
-                Image::new(small.unwrap_or(px))
-            });
+        let logo = (!path.is_empty()).then(|| gfx::decode_image_file(path.as_ref()).ok()).flatten().map(|px| {
+            // A photo of many megapixels is not kept to be drawn with 34.
+            let k = 256.0 / px.w.max(px.h) as f32;
+            let side = |n: u32| ((n as f32 * k).round() as u32).max(1);
+            let small = if k < 1.0 { gfx::resize(&px, side(px.w), side(px.h)).ok() } else { None };
+            Image::new(small.unwrap_or(px))
+        });
         self.shared.edit().logo = logo;
     }
 
@@ -894,7 +919,9 @@ impl App {
         }
         if updater::is_off(&now) {
             self.kill_timer(timer::IDLE);
-        } else if (now.auto_update_mode, now.enable_auto_update) != (before.auto_update_mode, before.enable_auto_update) && !sandbox() {
+        } else if (now.auto_update_mode, now.enable_auto_update) != (before.auto_update_mode, before.enable_auto_update)
+            && !sandbox()
+        {
             self.set_timer(timer::UPDATE, 3_000);
         }
         self.apply_tray();
@@ -995,8 +1022,9 @@ impl App {
                 w.on_closed(self.sweeper());
                 self.hub.replace(Some(w));
                 self.save_soon();
-                if news.is_some() {
-                    self.tell_hub(tf(T::Updated, &[("v", VERSION)]), true);
+                if let Some(old) = news {
+                    let s = if old == ONE { t(T::FromOne).into() } else { tf(T::Updated, &[("v", VERSION)]) };
+                    self.tell_hub(s, true);
                 }
             }
             Err(e) => log::write("app", &format!("main window: {e}")),
@@ -1117,7 +1145,11 @@ impl App {
             }
         }
         // The overlay is gone without an answer: it could not draw, or Windows closed it.
-        if self.capturing.get() && self.overlay.borrow().is_none() && self.countdown.borrow().is_none() && self.shared.get().asks.is_empty() {
+        if self.capturing.get()
+            && self.overlay.borrow().is_none()
+            && self.countdown.borrow().is_none()
+            && self.shared.get().asks.is_empty()
+        {
             self.finish_capture(true);
         }
         if self.nothing_open() {

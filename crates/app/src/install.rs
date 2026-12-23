@@ -15,7 +15,7 @@ use crate::instance::{self, Primary, sandbox};
 use crate::model::{Installed, VERSION};
 use crate::proc::{self, EXE};
 use crate::tasks::{self, Task};
-use crate::{guard, keys};
+use crate::{guard, keys, updater};
 
 const NAME: &str = "Atlas ScreenShot";
 const PAGE: &str = "https://github.com/sesantanajr/Atlas-ScreenShot";
@@ -70,7 +70,10 @@ pub fn label(k: Installed) -> &'static str {
 
 fn shortcut_files() -> [Option<PathBuf>; 2] {
     let file = format!("{NAME}.lnk");
-    [paths::known_folder(&FOLDERID_Programs).map(|p| p.join(&file)), paths::known_folder(&FOLDERID_Desktop).map(|p| p.join(&file))]
+    [
+        paths::known_folder(&FOLDERID_Programs).map(|p| p.join(&file)),
+        paths::known_folder(&FOLDERID_Desktop).map(|p| p.join(&file)),
+    ]
 }
 
 fn create_shortcut(at: &Path, exe: &Path) -> windows::core::Result<()> {
@@ -188,7 +191,8 @@ pub fn uninstall() -> i32 {
     let folder = user_folder();
     if folder.is_dir() {
         // This program is in that folder: a command waits for it to end and deletes the rest.
-        let cmd = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or("C:\\Windows".into())).join("System32\\cmd.exe");
+        let cmd =
+            PathBuf::from(std::env::var_os("SystemRoot").unwrap_or("C:\\Windows".into())).join("System32\\cmd.exe");
         let line = format!("/c ping -n 3 127.0.0.1 >nul & rmdir /s /q \"{}\"", folder.display());
         start_hidden(&cmd, &line);
     }
@@ -258,19 +262,35 @@ fn protection_required() -> bool {
     p.prevent_exit || p.watchdog
 }
 
-/// `--setup-finish`: the files are in place. Registers the tasks and brings the application back for whoever had it
-/// open or starts it with Windows.
-pub fn setup_finish(guardian: bool) -> i32 {
+/// `--setup-finish`: the files are in place.
+pub fn setup_finish() -> i32 {
     if !proc::is_elevated() || sandbox() {
         return 1;
     }
+    let _ = reg::set_text(Root::Machine, MACHINE_KEY, "LastSetupUtcTicks", &time::now_ticks().to_string());
+    updater::setup_done();
+    end_setup();
+    0
+}
+
+/// `--setup-rollback`: an installation failed and Windows has already put this version back in its place.
+pub fn setup_rollback() -> i32 {
+    if !proc::is_elevated() || sandbox() {
+        return 1;
+    }
+    end_setup();
+    0
+}
+
+/// Registers the tasks again and brings the application back for whoever had it open or starts it with Windows.
+fn end_setup() {
     let exe = proc::this_exe();
     reg::delete_value(Root::Machine, MACHINE_KEY, guard::MAINTENANCE);
-    let _ = reg::set_text(Root::Machine, MACHINE_KEY, "LastSetupUtcTicks", &time::now_ticks().to_string());
-    let guard_task = Task::Guardian { every_minute: protection_required() };
+    let guardian = Task::Guardian { every_minute: protection_required() };
     let mut wanted = vec![Task::Updater];
-    if guardian {
-        wanted.push(guard_task);
+    // GUARDIANTASK=0 in the command line of the setup.
+    if reg::get_text(Root::Machine, MACHINE_DEFAULTS_KEY, "GuardianTask").as_deref() != Some("0") {
+        wanted.push(guardian);
     }
     for t in wanted {
         if let Err(e) = tasks::register(t, &exe) {
@@ -278,20 +298,10 @@ pub fn setup_finish(guardian: bool) -> i32 {
         }
     }
     for session in proc::start_for_everyone(&exe, "--ensure-running --reopen") {
-        if let Err(e) = tasks::run_in_session(guard_task, session) {
+        if let Err(e) = tasks::run_in_session(guardian, session) {
             log::write("setup", &format!("session {session}: {e}"));
         }
     }
-    0
-}
-
-/// `--setup-rollback`: the installation failed and Windows is putting everything back.
-pub fn setup_rollback() -> i32 {
-    if !proc::is_elevated() || sandbox() {
-        return 1;
-    }
-    reg::delete_value(Root::Machine, MACHINE_KEY, guard::MAINTENANCE);
-    0
 }
 
 /// `--setup-remove`: only when the program is really being removed.
@@ -310,7 +320,10 @@ pub fn setup_remove() -> i32 {
 
 /// True when Windows starts the program for everybody and the person can only opt out inside it.
 pub fn starts_for_everyone() -> bool {
-    matches!(reg::get(Root::Machine, "Software\\Microsoft\\Windows\\CurrentVersion\\Run", "AtlasScreenShot"), Some(Value::Str(_)))
+    matches!(
+        reg::get(Root::Machine, "Software\\Microsoft\\Windows\\CurrentVersion\\Run", "AtlasScreenShot"),
+        Some(Value::Str(_))
+    )
 }
 
 #[cfg(test)]
@@ -319,10 +332,17 @@ mod tests {
 
     #[test]
     fn the_folder_decides_how_it_was_installed() {
-        let (m, u) = (Path::new("C:\\Program Files\\Atlas ScreenShot"), Path::new("C:\\Users\\ana\\AppData\\Local\\Programs\\Atlas ScreenShot"));
+        let (m, u) = (
+            Path::new("C:\\Program Files\\Atlas ScreenShot"),
+            Path::new("C:\\Users\\ana\\AppData\\Local\\Programs\\Atlas ScreenShot"),
+        );
         assert_eq!(kind_of(Path::new("c:\\program files\\atlas screenshot\\"), Some(m), u), Installed::Machine);
         assert_eq!(kind_of(u, Some(m), u), Installed::User);
-        assert_eq!(kind_of(Path::new("D:\\Ferramentas"), Some(m), u), Installed::Portable, "even with the MSI installed");
+        assert_eq!(
+            kind_of(Path::new("D:\\Ferramentas"), Some(m), u),
+            Installed::Portable,
+            "even with the MSI installed"
+        );
         assert_eq!(kind_of(m, None, u), Installed::Portable, "copied by hand: there is no MSI to update it");
     }
 
@@ -335,9 +355,13 @@ mod tests {
         std::fs::write(&exe, b"older").unwrap();
         install_to(&dir, false, false).unwrap();
         assert!(std::fs::metadata(&exe).unwrap().len() > 1000);
-        let old = std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".old")).count();
+        let old = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".old"))
+            .count();
         assert_eq!(old, 1);
-        crate::updater::clean_leftovers(&exe);
+        updater::clean_leftovers(&exe);
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
         std::fs::remove_dir_all(&dir).unwrap();
     }

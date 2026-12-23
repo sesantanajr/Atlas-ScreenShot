@@ -6,11 +6,11 @@ use atlas_ui::node::Kind;
 use atlas_ui::*;
 
 use crate::model::{Act, Ask, BY_CARD, Shared};
+use crate::output;
 use crate::overlay::hud;
 use crate::render::Document;
 use crate::strings::{T, t};
 use crate::tools::{tool, with_key};
-use crate::output;
 
 #[derive(Clone, Debug)]
 pub enum Msg {
@@ -95,8 +95,12 @@ impl Pin {
                 .pad(4.0)
                 .gap(1.0)
                 .child(small(tool(th, Icon::Copy, &with_key(t(T::Copy), "Ctrl+C"), false, Msg::Act(Act::Copy))))
-                .child_if(!s.disable_save_to_disk, || small(tool(th, Icon::Save, &with_key(t(T::SaveFile), "Ctrl+S"), false, Msg::Save)))
-                .child_if(!s.disable_ocr, || small(tool(th, Icon::ScanText, &with_key(t(T::ReadText), "O"), false, Msg::Text)))
+                .child_if(!s.disable_save_to_disk, || {
+                    small(tool(th, Icon::Save, &with_key(t(T::SaveFile), "Ctrl+S"), false, Msg::Save))
+                })
+                .child_if(!s.disable_ocr, || {
+                    small(tool(th, Icon::ScanText, &with_key(t(T::ReadText), "O"), false, Msg::Text))
+                })
                 .child(small(tool(th, if self.top { Icon::Pin } else { Icon::PinOff }, t(T::PinTop), false, Msg::Top)))
                 .child_if((self.zoom - 1.0).abs() > 0.01 || self.opacity < 1.0, || {
                     small(tool(th, Icon::RotateCcw, t(T::PinReset), false, Msg::Reset))

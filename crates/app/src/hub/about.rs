@@ -14,7 +14,10 @@ pub fn page(cx: &Cx) -> Node<Msg> {
                 .gap(4.0)
                 .child(text("Atlas ScreenShot", 24.0, th.text).weight(650).face(Face::Display).role(Role::Heading))
                 .child(body(th, t(T::AboutTagline)))
-                .child(text(tf(T::AboutVersion, &[("v", crate::model::VERSION)]), 12.5, th.text3).pad_ltrb(0.0, 4.0, 0.0, 0.0)),
+                .child(
+                    text(tf(T::AboutVersion, &[("v", crate::model::VERSION)]), 12.5, th.text3)
+                        .pad_ltrb(0.0, 4.0, 0.0, 0.0),
+                ),
         ),
     );
     let creator = row()
@@ -30,11 +33,26 @@ pub fn page(cx: &Cx) -> Node<Msg> {
                 .child(text("Sergio Sant'Ana Júnior", 14.5, th.text).weight(620))
                 .child(small(th, t(T::AboutBio))),
         )
-        .child(link(th, "LinkedIn", Some(Icon::ExternalLink), Msg::Do(Cmd::Link("https://www.linkedin.com/in/sergiosantanacloud/".into()))));
-    col().gap(18.0).child(head).child(group(th, "", vec![
-        creator,
-        setting(th, Icon::Globe, "Jornada 365", t(T::AboutCommunity), open("https://jornada365.cloud")),
-        setting(th, Icon::FileText, t(T::AboutSource), t(T::AboutSourceText), open("https://github.com/sesantanajr/Atlas-ScreenShot")),
-        setting(th, Icon::ShieldCheck, t(T::AboutPrivacy), t(T::AboutPrivacyText), col()),
-    ]))
+        .child(link(
+            th,
+            "LinkedIn",
+            Some(Icon::ExternalLink),
+            Msg::Do(Cmd::Link("https://www.linkedin.com/in/sergiosantanacloud/".into())),
+        ));
+    col().gap(18.0).child(head).child(group(
+        th,
+        "",
+        vec![
+            creator,
+            setting(th, Icon::Globe, "Jornada 365", t(T::AboutCommunity), open("https://jornada365.cloud")),
+            setting(
+                th,
+                Icon::FileText,
+                t(T::AboutSource),
+                t(T::AboutSourceText),
+                open("https://github.com/sesantanajr/Atlas-ScreenShot"),
+            ),
+            setting(th, Icon::ShieldCheck, t(T::AboutPrivacy), t(T::AboutPrivacyText), col()),
+        ],
+    ))
 }

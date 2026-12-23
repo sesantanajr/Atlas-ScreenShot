@@ -65,7 +65,9 @@ pub fn secondary<M: Message>(t: &Theme, label: &str, ic: Option<Icon>, msg: M) -
 
 pub fn danger<M: Message>(t: &Theme, label: &str, ic: Option<Icon>, msg: M) -> Node<M> {
     let on = t.danger.readable_text();
-    button(label, ic, on, msg).bg(t.danger).bg_states(t.danger.mix(Color::WHITE, 0.12), t.danger.mix(Color::BLACK, 0.12))
+    button(label, ic, on, msg)
+        .bg(t.danger)
+        .bg_states(t.danger.mix(Color::WHITE, 0.12), t.danger.mix(Color::BLACK, 0.12))
 }
 
 /// Text-only action.
@@ -252,7 +254,10 @@ pub fn group<M>(t: &Theme, title: &str, rows: Vec<Node<M>>) -> Node<M> {
         }
         c = c.child(r);
     }
-    col().gap(8.0).child_if(!title.is_empty(), || text(title, 13.0, t.text2).weight(600).pad_xy(4.0, 0.0).role(Role::Heading)).child(c)
+    col()
+        .gap(8.0)
+        .child_if(!title.is_empty(), || text(title, 13.0, t.text2).weight(600).pad_xy(4.0, 0.0).role(Role::Heading))
+        .child(c)
 }
 
 pub fn badge<M>(label: &str, color: Color, bg: Color) -> Node<M> {

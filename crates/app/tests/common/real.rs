@@ -36,7 +36,8 @@ impl Lab {
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         let desktop = unsafe {
-            CreateDesktopW(&HSTRING::from(&name), PCWSTR::null(), None, Default::default(), GENERIC_ALL.0, None).unwrap()
+            CreateDesktopW(&HSTRING::from(&name), PCWSTR::null(), None, Default::default(), GENERIC_ALL.0, None)
+                .unwrap()
         };
         // Read by the programs this one starts, and by the modules of the program used here.
         unsafe {
@@ -44,7 +45,8 @@ impl Lab {
             std::env::set_var("ATLAS_SCREENSHOT_DATA", &folder);
             std::env::set_var("ATLAS_TEST_SCREEN", folder.join("screen.bmp"));
         }
-        std::fs::write(folder.join("screen.bmp"), bitmap(side("ATLAS_TEST_W", 1920), side("ATLAS_TEST_H", 1080))).unwrap();
+        std::fs::write(folder.join("screen.bmp"), bitmap(side("ATLAS_TEST_W", 1920), side("ATLAS_TEST_H", 1080)))
+            .unwrap();
         Lab { desktop, name, folder }
     }
 
@@ -60,7 +62,19 @@ impl Lab {
         let si = if hidden { STARTUPINFOW { lpDesktop: PWSTR(desk.as_mut_ptr()), ..si } } else { si };
         let mut pi = PROCESS_INFORMATION::default();
         unsafe {
-            CreateProcessW(None, Some(PWSTR(line.as_mut_ptr())), None, None, false, Default::default(), None, None, &si, &mut pi).unwrap();
+            CreateProcessW(
+                None,
+                Some(PWSTR(line.as_mut_ptr())),
+                None,
+                None,
+                false,
+                Default::default(),
+                None,
+                None,
+                &si,
+                &mut pi,
+            )
+            .unwrap();
             let _ = CloseHandle(pi.hThread);
         }
         Running { id: pi.dwProcessId, handle: pi.hProcess }
@@ -169,7 +183,8 @@ impl Running {
     /// (private memory, memory in use), in MB.
     pub fn memory(&self) -> (f64, f64) {
         use windows::Win32::System::ProcessStatus::*;
-        let mut m = PROCESS_MEMORY_COUNTERS_EX { cb: size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32, ..Default::default() };
+        let mut m =
+            PROCESS_MEMORY_COUNTERS_EX { cb: size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32, ..Default::default() };
         unsafe {
             let _ = K32GetProcessMemoryInfo(self.handle, &mut m as *mut _ as _, m.cb);
         }
@@ -216,7 +231,14 @@ pub fn picture(h: HWND) -> atlas_ui::Pixels {
         let (w, t) = (r.right - r.left, r.bottom - r.top);
         let screen = GetDC(None);
         let dc = CreateCompatibleDC(Some(screen));
-        let head = BITMAPINFOHEADER { biSize: 40, biWidth: w, biHeight: -t, biPlanes: 1, biBitCount: 32, ..Default::default() };
+        let head = BITMAPINFOHEADER {
+            biSize: 40,
+            biWidth: w,
+            biHeight: -t,
+            biPlanes: 1,
+            biBitCount: 32,
+            ..Default::default()
+        };
         let info = BITMAPINFO { bmiHeader: head, ..Default::default() };
         let mut bits = std::ptr::null_mut();
         let bmp = CreateDIBSection(Some(screen), &info, DIB_RGB_COLORS, &mut bits, None, 0).unwrap();
@@ -226,7 +248,7 @@ pub fn picture(h: HWND) -> atlas_ui::Pixels {
         let _ = GdiFlush();
         let mut px = atlas_ui::Pixels::new(w as u32, t as u32);
         std::ptr::copy_nonoverlapping(bits as *const u8, px.data.as_mut_ptr(), px.data.len());
-        px.data.chunks_exact_mut(4).for_each(|p| p[3] = 255);
+        px.data.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p[3] = 255);
         SelectObject(dc, old);
         let _ = DeleteObject(bmp.into());
         let _ = DeleteDC(dc);

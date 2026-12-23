@@ -31,12 +31,15 @@ use crate::ui::{Accessible, Clipboard, Output, Ui};
 use crate::uia;
 use crate::view::{Effect, Event, Host, Info, View};
 
+/// Hears when a field starts and stops waiting for a new shortcut.
+type Recorder = Rc<dyn Fn(bool)>;
+
 thread_local! {
     static GFX: RefCell<Option<Rc<Gfx>>> = const { RefCell::new(None) };
     static ICONS: Cell<(HICON, HICON)> = const { Cell::new((HICON(std::ptr::null_mut()), HICON(std::ptr::null_mut()))) };
     static RECORDING: Cell<bool> = const { Cell::new(false) };
     static SHY: Cell<bool> = const { Cell::new(false) };
-    static ON_RECORDING: RefCell<Option<Rc<dyn Fn(bool)>>> = const { RefCell::new(None) };
+    static ON_RECORDING: RefCell<Option<Recorder>> = const { RefCell::new(None) };
 }
 
 /// Windows open behind the others, without taking the keyboard. For tests, on a computer that somebody is using.
@@ -111,7 +114,8 @@ pub fn icon_from(px: &Pixels) -> Option<HICON> {
         let color = CreateBitmap(px.w as i32, px.h as i32, 1, 32, Some(straight.as_ptr() as _));
         // Ignored by icons with transparency, but it has to exist.
         let mask = CreateBitmap(px.w as i32, px.h as i32, 1, 1, None);
-        let icon = CreateIconIndirect(&ICONINFO { fIcon: true.into(), hbmMask: mask, hbmColor: color, ..Default::default() });
+        let icon =
+            CreateIconIndirect(&ICONINFO { fIcon: true.into(), hbmMask: mask, hbmColor: color, ..Default::default() });
         let _ = DeleteObject(color.into());
         let _ = DeleteObject(mask.into());
         icon.ok()
@@ -340,9 +344,10 @@ impl<V: View> Window<V> {
             let cursor = cursor_pos();
             let (style, ex) = match opt.frame {
                 Frame::Standard => (WS_OVERLAPPEDWINDOW, WS_EX_NOREDIRECTIONBITMAP | WS_EX_ACCEPTFILES),
-                Frame::Dialog => {
-                    (WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, WS_EX_NOREDIRECTIONBITMAP | WS_EX_DLGMODALFRAME)
-                }
+                Frame::Dialog => (
+                    WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+                    WS_EX_NOREDIRECTIONBITMAP | WS_EX_DLGMODALFRAME,
+                ),
                 Frame::Popup { activate } => (
                     WS_POPUP,
                     WS_EX_NOREDIRECTIONBITMAP
@@ -1004,8 +1009,8 @@ impl<V: View> Proc for Inner<V> {
                     p.rgrc[0].top = top;
                     if IsZoomed(h).as_bool() {
                         let dpi = GetDpiForWindow(h);
-                        p.rgrc[0].top +=
-                            GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+                        p.rgrc[0].top += GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi)
+                            + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
                     }
                     done
                 }
@@ -1014,8 +1019,7 @@ impl<V: View> Proc for Inner<V> {
                     let k = scale_at(POINT::default()).max(self.scale.get());
                     let m = &mut *(lp.0 as *mut MINMAXINFO);
                     if self.frame == Frame::Standard {
-                        m.ptMinTrackSize =
-                            POINT { x: (self.min_size.w * k) as i32, y: (self.min_size.h * k) as i32 };
+                        m.ptMinTrackSize = POINT { x: (self.min_size.w * k) as i32, y: (self.min_size.h * k) as i32 };
                     }
                     None
                 }
@@ -1217,9 +1221,7 @@ impl<V: View> Proc for Inner<V> {
                     self.drain();
                     done
                 }
-                WM_GETOBJECT => {
-                    uia::answer(self.clone(), wp, lp)
-                }
+                WM_GETOBJECT => uia::answer(self.clone(), wp, lp),
                 WM_NCDESTROY => {
                     uia::goodbye(h);
                     set_recording(false);

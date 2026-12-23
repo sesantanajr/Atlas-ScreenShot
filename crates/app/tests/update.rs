@@ -70,10 +70,12 @@ fn case(tag: &str) -> Case {
     let exe = app.join("AtlasScreenShot.exe");
     std::fs::copy(real::exe(), &exe).unwrap();
     let name = format!("Atlas-ScreenShot-{}-portable-x64.zip", next());
-    std::fs::write(feed.join("SHA256SUMS.txt"), format!("{}  {name}\n", crypto::hex(&crypto::sha256(package())))).unwrap();
+    std::fs::write(feed.join("SHA256SUMS.txt"), format!("{}  {name}\n", crypto::hex(&crypto::sha256(package()))))
+        .unwrap();
     std::fs::write(feed.join(name), package()).unwrap();
     std::fs::write(feed.join("latest.txt"), next()).unwrap();
-    std::fs::write(lab.folder.join("settings.json"), r#"{"JpegQuality":81,"Language":"es-ES","ThemeMode":"Dark"}"#).unwrap();
+    std::fs::write(lab.folder.join("settings.json"), r#"{"JpegQuality":81,"Language":"es-ES","ThemeMode":"Dark"}"#)
+        .unwrap();
     unsafe {
         std::env::set_var("ATLAS_TEST_RELEASES", &feed);
         std::env::remove_var("ATLAS_TEST_BROKEN");
@@ -91,8 +93,11 @@ fn log(lab: &Lab) -> String {
 }
 
 fn files(exe: &Path) -> Vec<String> {
-    let mut v: Vec<String> =
-        std::fs::read_dir(exe.parent().unwrap()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let mut v: Vec<String> = std::fs::read_dir(exe.parent().unwrap())
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     v.sort();
     v
 }
@@ -150,7 +155,11 @@ fn comes_back_when_the_new_version_does_not_open() {
     // Even when it is time to check again, that version is not installed by itself another time.
     let file = c.lab.folder.join("settings.json");
     let s = std::fs::read_to_string(&file).unwrap();
-    let s: String = s.lines().filter(|l| !l.contains("LastUpdateCheckUtc") && !l.contains("LastAttempted")).map(|l| format!("{l}\n")).collect();
+    let s: String = s
+        .lines()
+        .filter(|l| !l.contains("LastUpdateCheckUtc") && !l.contains("LastAttempted"))
+        .map(|l| format!("{l}\n"))
+        .collect();
     std::fs::write(&file, s).unwrap();
     let again = c.lab.start(&c.exe, "--background");
     wait("the check", || std::fs::read_to_string(&file).unwrap().contains("LastUpdateCheckUtc\": \"20").then_some(()));

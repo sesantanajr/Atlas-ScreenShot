@@ -274,7 +274,8 @@ fn new_folder(root: &Path, version: &str) -> std::io::Result<PathBuf> {
 pub fn clean_downloads(root: &Path) {
     let Ok(list) = std::fs::read_dir(root) else { return };
     for e in list.flatten() {
-        let old = e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|a| a.as_secs() > 86_400));
+        let old =
+            e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|a| a.as_secs() > 86_400));
         if old && e.path().is_dir() {
             let _ = std::fs::remove_dir_all(e.path());
         }
@@ -347,7 +348,9 @@ mod tests {
     #[test]
     fn versions_from_addresses_and_api() {
         assert_eq!(version_from_url("https://github.com/a/b/releases/tag/v2.0.1").as_deref(), Some("2.0.1"));
-        for bad in ["https://github.com/a/b/releases", "https://x/releases/tag/v2.0.0-beta.1", "https://x/releases/tag/novo"] {
+        for bad in
+            ["https://github.com/a/b/releases", "https://x/releases/tag/v2.0.0-beta.1", "https://x/releases/tag/novo"]
+        {
             assert_eq!(version_from_url(bad), None);
         }
         let json = r#"[{"tag_name":"v2.0.0-rc.1"},{"tag_name":"v3.0.0","prerelease":true},{"tag_name":"v9.0.0","draft":true},
@@ -442,7 +445,8 @@ mod tests {
     #[test]
     fn refuses_a_changed_package() {
         let mut net = published(None);
-        *net.files.get_mut(&format!("{BASE}/download/v2.0.0/Atlas-ScreenShot-2.0.0-x64.msi")).unwrap() = b"virus".to_vec();
+        *net.files.get_mut(&format!("{BASE}/download/v2.0.0/Atlas-ScreenShot-2.0.0-x64.msi")).unwrap() =
+            b"virus".to_vec();
         assert!(matches!(get(&net, &[]), Err(UpdateError::Verification(_))));
     }
 

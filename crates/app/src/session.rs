@@ -51,7 +51,13 @@ pub fn put(list: &[Kept]) {
         for (i, k) in list.iter().enumerate() {
             let file = format!("{i:03}.png");
             std::fs::write(dir.join(&file), &*k.png)?;
-            shots.push(Entry { file, mode: k.mode.as_str().into(), at: k.at.ticks(), unit: k.unit, path: k.path.clone() });
+            shots.push(Entry {
+                file,
+                mode: k.mode.as_str().into(),
+                at: k.at.ticks(),
+                unit: k.unit,
+                path: k.path.clone(),
+            });
         }
         // The list comes last: without it, the pictures are only garbage to erase.
         let index = serde_json::to_vec(&Index { at: time::now_ticks(), shots })?;
@@ -76,7 +82,13 @@ pub fn take() -> Vec<Kept> {
             let ours = e.file.len() == 7 && e.file.ends_with(".png") && e.file[..3].bytes().all(|b| b.is_ascii_digit());
             let (Some(at), true) = (Date::from_ticks(e.at), ours) else { continue };
             let Ok(png) = std::fs::read(dir.join(&e.file)) else { continue };
-            list.push(Kept { png: Arc::new(png), mode: Mode::parse(&e.mode).unwrap_or(Mode::Region), at, unit: e.unit, path: e.path });
+            list.push(Kept {
+                png: Arc::new(png),
+                mode: Mode::parse(&e.mode).unwrap_or(Mode::Region),
+                at,
+                unit: e.unit,
+                path: e.path,
+            });
         }
     }
     clear();

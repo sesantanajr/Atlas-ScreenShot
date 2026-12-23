@@ -37,7 +37,11 @@ pub enum Step {
     Installing,
     /// The new program is in its place: this one has to leave and hand over to it.
     Swapped(Swap),
-    Failed { why: String, retry: bool, needs_admin: bool },
+    Failed {
+        why: String,
+        retry: bool,
+        needs_admin: bool,
+    },
 }
 
 impl Step {
@@ -84,7 +88,12 @@ impl Fetch for Folder {
         std::fs::read_to_string(self.file(url)).map_err(not_there)
     }
 
-    fn download(&self, url: &str, to: &Path, progress: &mut dyn FnMut(u64, Option<u64>) -> bool) -> Result<(), NetError> {
+    fn download(
+        &self,
+        url: &str,
+        to: &Path,
+        progress: &mut dyn FnMut(u64, Option<u64>) -> bool,
+    ) -> Result<(), NetError> {
         let n = std::fs::copy(self.file(url), to).map_err(not_there)?;
         progress(n, Some(n));
         Ok(())
@@ -352,10 +361,22 @@ fn record_percent(p: u32) {
     }
 }
 
+/// The setup of this version ended. The updater of 1.x is closed by the setup before it can write how it went.
+pub fn setup_done() {
+    if status().state == "installing" {
+        record("installed", VERSION, "", None);
+    }
+}
+
 /// A package that failed is not downloaded again for a day.
 fn is_blocked(version: &str) -> bool {
     let v = reg::values(Root::Machine, STATUS_KEY);
-    blocked(&v.text("BlockedVersion").unwrap_or_default(), &v.text("BlockedUntilUtcTicks").unwrap_or_default(), version, time::now_ticks())
+    blocked(
+        &v.text("BlockedVersion").unwrap_or_default(),
+        &v.text("BlockedUntilUtcTicks").unwrap_or_default(),
+        version,
+        time::now_ticks(),
+    )
 }
 
 fn blocked(blocked_version: &str, until: &str, version: &str, now: i64) -> bool {
@@ -410,7 +431,11 @@ pub fn by_task(say: &dyn Fn(Step)) -> Step {
         }
         let limit = if last == Some(Step::Installing) { 45 * 60 } else { 5 * 60 };
         if heard.elapsed() > Duration::from_secs(limit) {
-            return Step::Failed { why: "the updater of the system stopped answering".into(), retry: true, needs_admin: false };
+            return Step::Failed {
+                why: "the updater of the system stopped answering".into(),
+                retry: true,
+                needs_admin: false,
+            };
         }
     }
 }
@@ -477,7 +502,11 @@ fn machine_settings() -> Settings {
 }
 
 fn say_line(ok: bool, s: &str) -> i32 {
-    if ok { println!("{s}") } else { eprintln!("{s}") }
+    if ok {
+        println!("{s}")
+    } else {
+        eprintln!("{s}")
+    }
     !ok as i32
 }
 
@@ -624,8 +653,14 @@ pub fn apply_setup(msi: &Path, version: &str, sha256: &str) -> i32 {
 /// Runs the installer, records how it went and makes sure that the application comes back.
 fn apply(_held_open: &File, msi: &Path, version: &str) -> i32 {
     let log_file = msi_log(version);
-    record("installing", version, "msiexec started; the setup closes Atlas ScreenShot and installs the new version.", Some(&log_file));
-    let run = || proc::start(&msiexec(), &msi_args(msi, true, &log_file)).and_then(|c| c.wait(Duration::from_secs(45 * 60)));
+    record(
+        "installing",
+        version,
+        "msiexec started; the setup closes Atlas ScreenShot and installs the new version.",
+        Some(&log_file),
+    );
+    let run =
+        || proc::start(&msiexec(), &msi_args(msi, true, &log_file)).and_then(|c| c.wait(Duration::from_secs(45 * 60)));
     let mut code = run();
     // Another installation was in progress: it usually ends soon.
     for _ in 0..10 {
@@ -652,7 +687,6 @@ fn apply(_held_open: &File, msi: &Path, version: &str) -> i32 {
     };
     // After a failure the previous version is back in its place, but the setup had already closed it.
     if let Some(exe) = install::machine_exe() {
-        let _ = reg::get(Root::Machine, MACHINE_KEY, guard::MAINTENANCE);
         reg::delete_value(Root::Machine, MACHINE_KEY, guard::MAINTENANCE);
         proc::start_for_everyone(&exe, "--ensure-running --reopen");
     }

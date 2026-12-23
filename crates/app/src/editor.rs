@@ -263,7 +263,8 @@ impl Editor {
         let mut fresh = Markup::new(self.markup.borrow().look);
         {
             let m = self.markup.borrow();
-            (fresh.tool, fresh.color, fresh.width, fresh.filled, fresh.first_step) = (m.tool, m.color, m.width, m.filled, m.first_step);
+            (fresh.tool, fresh.color, fresh.width, fresh.filled, fresh.first_step) =
+                (m.tool, m.color, m.width, m.filled, m.first_step);
         }
         fresh.load(items);
         let image = Image::new(self.doc.image.px().crop(r.x as i32, r.y as i32, r.w as i32, r.h as i32));
@@ -435,7 +436,9 @@ impl Editor {
             }
             (PointerKind::Move, Some(d)) => {
                 let next = match d {
-                    CropDrag::Handle(i, from, o) => resize_box(o, i, p.x - from.x, p.y - from.y, mods.shift).intersect(all),
+                    CropDrag::Handle(i, from, o) => {
+                        resize_box(o, i, p.x - from.x, p.y - from.y, mods.shift).intersect(all)
+                    }
                     CropDrag::Move(from, o) => o.offset(p.x - from.x, p.y - from.y).clamp_into(all),
                     CropDrag::New(from) => markup::drag_rect(from, p, mods.shift, false).intersect(all),
                 };
@@ -579,10 +582,19 @@ impl Editor {
                 .child(tools::separator(th))
                 .child(tool(th, Icon::Crop, &with_key(t(T::Crop), "C"), false, Msg::Crop))
                 .child(tools::separator(th))
-                .child(tool(th, Icon::Undo2, &with_key(t(T::Undo), "Ctrl+Z"), false, Msg::Edit(Edit::Undo)).disabled(!self.can_undo()))
-                .child(tool(th, Icon::Redo2, &with_key(t(T::Redo), "Ctrl+Y"), false, Msg::Edit(Edit::Redo)).disabled(!m.can_redo()))
+                .child(
+                    tool(th, Icon::Undo2, &with_key(t(T::Undo), "Ctrl+Z"), false, Msg::Edit(Edit::Undo))
+                        .disabled(!self.can_undo()),
+                )
+                .child(
+                    tool(th, Icon::Redo2, &with_key(t(T::Redo), "Ctrl+Y"), false, Msg::Edit(Edit::Redo))
+                        .disabled(!m.can_redo()),
+                )
         };
-        hud(th, bar, 15.0).key(if self.crop.is_some() { "crop-bar" } else { "palette" }).place(0.5, 0.0).offset(0.0, 12.0)
+        hud(th, bar, 15.0)
+            .key(if self.crop.is_some() { "crop-bar" } else { "palette" })
+            .place(0.5, 0.0)
+            .offset(0.0, 12.0)
     }
 
     fn zoom_bar(&self, th: &Theme) -> Node<Msg> {
@@ -591,7 +603,9 @@ impl Editor {
         let bar = row()
             .pad(4.0)
             .gap(2.0)
-            .child(tool(th, Icon::ZoomOut, &with_key(t(T::Zoom), "Ctrl+−"), false, Msg::Zoom(k / 1.25)).size(30.0, 30.0))
+            .child(
+                tool(th, Icon::ZoomOut, &with_key(t(T::Zoom), "Ctrl+−"), false, Msg::Zoom(k / 1.25)).size(30.0, 30.0),
+            )
             .child(
                 row()
                     .size(56.0, 30.0)
@@ -614,7 +628,11 @@ impl Editor {
         let model = self.shared.get();
         let s = &model.now;
         let section = |name: T, n: Node<Msg>| {
-            col().fill_w().gap(12.0).child(text(t(name), 12.0, th.text3).weight(650).role(Role::Heading).one_line()).child(n)
+            col()
+                .fill_w()
+                .gap(12.0)
+                .child(text(t(name), 12.0, th.text3).weight(650).role(Role::Heading).one_line())
+                .child(n)
         };
         let mut c = col().fill_w().pad_ltrb(20.0, 18.0, 20.0, 18.0).gap(22.0);
         if self.crop.is_none() && tools::has_style(&m) {
@@ -622,18 +640,32 @@ impl Editor {
         }
         let f = self.frame;
         let mut look = col().fill_w().gap(12.0).child(
-            col().fill_w().grid(54.0).gap(8.0).children(Backdrop::ALL.iter().map(|b| backdrop_tile(th, *b, *b == f.backdrop))),
+            col()
+                .fill_w()
+                .grid(54.0)
+                .gap(8.0)
+                .children(Backdrop::ALL.iter().map(|b| backdrop_tile(th, *b, *b == f.backdrop))),
         );
         if f.backdrop != Backdrop::None {
             look = look
-                .child(labelled(th, t(T::Margin), &format!("{:.0}", f.margin), slider(th, (f.margin, 0.0, 120.0, 2.0), Msg::Margin)))
-                .child(labelled(th, t(T::Corners), &format!("{:.0}", f.radius), slider(th, (f.radius, 0.0, 40.0, 1.0), Msg::Corners)))
-                .child(
-                    col()
-                        .fill_w()
-                        .child(option(th, t(T::FrameShadow), f.shadow, Msg::Shadow))
-                        .child(option(th, t(T::WindowBar), f.bar, Msg::Bar)),
-                );
+                .child(labelled(
+                    th,
+                    t(T::Margin),
+                    &format!("{:.0}", f.margin),
+                    slider(th, (f.margin, 0.0, 120.0, 2.0), Msg::Margin),
+                ))
+                .child(labelled(
+                    th,
+                    t(T::Corners),
+                    &format!("{:.0}", f.radius),
+                    slider(th, (f.radius, 0.0, 40.0, 1.0), Msg::Corners),
+                ))
+                .child(col().fill_w().child(option(th, t(T::FrameShadow), f.shadow, Msg::Shadow)).child(option(
+                    th,
+                    t(T::WindowBar),
+                    f.bar,
+                    Msg::Bar,
+                )));
         }
         c = c.child(section(T::Frame, look));
         let mark = option(th, t(T::Watermark), self.signed, Msg::Signed);
@@ -668,9 +700,19 @@ impl Editor {
             .pad_ltrb(20.0, 14.0, 20.0, 18.0)
             .gap(10.0)
             .child_if(!s.disable_save_to_disk, || {
-                secondary(th, t(T::SaveFile), Some(Icon::Save), Msg::Save).weight_w(1.0).h(40.0).no_focus().tip(with_key(t(T::SaveFile), "Ctrl+S"))
+                secondary(th, t(T::SaveFile), Some(Icon::Save), Msg::Save)
+                    .weight_w(1.0)
+                    .h(40.0)
+                    .no_focus()
+                    .tip(with_key(t(T::SaveFile), "Ctrl+S"))
             })
-            .child(primary(th, t(T::Copy), Some(Icon::Copy), Msg::Act(Act::Copy)).weight_w(1.0).h(40.0).no_focus().tip(with_key(t(T::Copy), "Ctrl+C")));
+            .child(
+                primary(th, t(T::Copy), Some(Icon::Copy), Msg::Act(Act::Copy))
+                    .weight_w(1.0)
+                    .h(40.0)
+                    .no_focus()
+                    .tip(with_key(t(T::Copy), "Ctrl+C")),
+            );
         col()
             .w(PANEL - 1.0)
             .fill_h()
@@ -785,29 +827,41 @@ impl View for Editor {
                 tools::object_bar(&th, r, canvas_area, rect(0.0, 0.0, c.w, TOP - 12.0), Msg::Edit)
             })
         };
-        let mut table = stack()
-            .fill()
-            .clip()
-            .child(picture)
-            .child_opt(object)
-            .child(self.palette(&th))
-            .child(self.zoom_bar(&th));
+        let mut table =
+            stack().fill().clip().child(picture).child_opt(object).child(self.palette(&th)).child(self.zoom_bar(&th));
         if let Some(f) = &self.found {
-            table = table.child(found_card(&th, f, Msg::CloseFound, |s| Msg::Link(s.to_owned())).place(1.0, 1.0).offset(-18.0, -18.0));
+            table = table.child(
+                found_card(&th, f, Msg::CloseFound, |s| Msg::Link(s.to_owned())).place(1.0, 1.0).offset(-18.0, -18.0),
+            );
         }
         if let Some((s, ok)) = &self.note {
             table = table.child(toast(&th, s, *ok).place(0.5, 1.0).offset(0.0, -68.0));
         }
-        let body = row().fill().cross(Cross::Stretch).child(table).child(col().w(1.0).fill_h().bg(th.line)).child(self.panel(&th));
+        let body = row()
+            .fill()
+            .cross(Cross::Stretch)
+            .child(table)
+            .child(col().w(1.0).fill_h().bg(th.line))
+            .child(self.panel(&th));
         let mut layers = stack().fill().child(
-            col().fill().bg(if info.mica { th.bg_tint } else { th.bg }).child(self.header(&th, info)).child(divider(&th)).child(body),
+            col()
+                .fill()
+                .bg(if info.mica { th.bg_tint } else { th.bg })
+                .child(self.header(&th, info))
+                .child(divider(&th))
+                .child(body),
         );
         if self.asking {
-            layers = layers.child(dialog(&th, t(T::DiscardTitle), t(T::DiscardText), vec![
-                secondary(&th, t(T::Cancel), None, Msg::Stay),
-                danger(&th, t(T::DiscardClose), None, Msg::Leave(false)),
-                primary(&th, t(T::CopyClose), Some(Icon::Copy), Msg::Leave(true)),
-            ]));
+            layers = layers.child(dialog(
+                &th,
+                t(T::DiscardTitle),
+                t(T::DiscardText),
+                vec![
+                    secondary(&th, t(T::Cancel), None, Msg::Stay),
+                    danger(&th, t(T::DiscardClose), None, Msg::Leave(false)),
+                    primary(&th, t(T::CopyClose), Some(Icon::Copy), Msg::Leave(true)),
+                ],
+            ));
         }
         layers
     }
@@ -859,8 +913,8 @@ impl View for Editor {
                 }
             }
             Msg::Stay => self.asking = false,
-            Msg::Minimize => host.run(|h| window::minimize(h)),
-            Msg::Maximize => host.run(|h| window::toggle_maximize(h)),
+            Msg::Minimize => host.run(window::minimize),
+            Msg::Maximize => host.run(window::toggle_maximize),
             Msg::Close => self.leave(host),
         }
     }

@@ -8,18 +8,25 @@ pub fn paint(p: &mut Painter<'_>, r: Rect) {
     let at = |x: f32, y: f32| pt(r.x + x * k, r.y + y * k);
     let q = |x: f32, y: f32, w: f32, h: f32| rect(r.x + x * k, r.y + y * k, w * k, h * k);
     let body = q(0.0, 0.0, 64.0, 64.0);
-    p.fill_round(body, 17.0 * k, Fill::Linear(pt(0.1, 0.0), pt(0.9, 1.0), vec![
-        (0.0, Color::rgb(0x5B8CFF)),
-        (0.52, Color::rgb(0x4F6BF6)),
-        (1.0, Color::rgb(0x6D3FF0)),
-    ]));
-    p.fill_round(body, 17.0 * k, Fill::Radial(pt(0.24, 0.1), 0.75, vec![
-        (0.0, Color::rgba(0xFFFFFF, 0.3)),
-        (1.0, Color::rgba(0xFFFFFF, 0.0)),
-    ]));
+    p.fill_round(
+        body,
+        17.0 * k,
+        Fill::Linear(
+            pt(0.1, 0.0),
+            pt(0.9, 1.0),
+            vec![(0.0, Color::rgb(0x5B8CFF)), (0.52, Color::rgb(0x4F6BF6)), (1.0, Color::rgb(0x6D3FF0))],
+        ),
+    );
+    p.fill_round(
+        body,
+        17.0 * k,
+        Fill::Radial(pt(0.24, 0.1), 0.75, vec![(0.0, Color::rgba(0xFFFFFF, 0.3)), (1.0, Color::rgba(0xFFFFFF, 0.0))]),
+    );
     let w = 4.6 * k;
     let white = Color::WHITE;
-    for (x, y, sx, sy) in [(15.0, 15.0, 1.0, 1.0), (49.0, 15.0, -1.0, 1.0), (15.0, 49.0, 1.0, -1.0), (49.0, 49.0, -1.0, -1.0)] {
+    for (x, y, sx, sy) in
+        [(15.0, 15.0, 1.0, 1.0), (49.0, 15.0, -1.0, 1.0), (15.0, 49.0, 1.0, -1.0), (49.0, 49.0, -1.0, -1.0)]
+    {
         if (sx, sy) == (-1.0, 1.0) {
             continue; // the dot takes this corner
         }

@@ -108,7 +108,14 @@ impl Theme {
     }
 
     /// Colors of a Windows contrast theme: solid backgrounds, strong lines, no transparency.
-    pub fn contrast(window: Color, text: Color, button: Color, highlight: Color, highlight_text: Color, link: Color) -> Theme {
+    pub fn contrast(
+        window: Color,
+        text: Color,
+        button: Color,
+        highlight: Color,
+        highlight_text: Color,
+        link: Color,
+    ) -> Theme {
         let none = Shadow { blur: 0.0, dy: 0.0, color: Color::TRANSPARENT };
         Theme {
             dark: window.luminance() < 0.4,

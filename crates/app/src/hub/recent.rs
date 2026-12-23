@@ -19,18 +19,17 @@ pub fn page(cx: &Cx) -> Node<Msg> {
         });
     let c = col().gap(22.0).child(head);
     if cx.m.shots.is_empty() {
-        let key = if s.primary_print_hotkey.is_empty() { "Print Screen".into() } else { capture::spoken(&s.primary_print_hotkey) };
+        let key = if s.primary_print_hotkey.is_empty() {
+            "Print Screen".into()
+        } else {
+            capture::spoken(&s.primary_print_hotkey)
+        };
         return c.child(capture::empty(th, t(T::RecentEmptyTitle), &tf(T::RecentEmptyText, &[("key", &key)])));
     }
-    c.child(col().fill_w().grid(230.0).gap(14.0).children(cx.m.shots.iter().rev().map(|x| shot(cx, x)))).child_if(
-        !s.disable_save_to_disk,
-        || {
-            row()
-                .gap(8.0)
-                .child(icon(Icon::Hand, 15.0, th.text3))
-                .child(text(t(T::DragHint), 12.5, th.text3))
-        },
-    )
+    c.child(col().fill_w().grid(230.0).gap(14.0).children(cx.m.shots.iter().rev().map(|x| shot(cx, x))))
+        .child_if(!s.disable_save_to_disk, || {
+            row().gap(8.0).child(icon(Icon::Hand, 15.0, th.text3)).child(text(t(T::DragHint), 12.5, th.text3))
+        })
 }
 
 pub fn shot(cx: &Cx, x: &Shot) -> Node<Msg> {
@@ -67,7 +66,10 @@ pub fn shot(cx: &Cx, x: &Shot) -> Node<Msg> {
                 .pad_ltrb(12.0, 9.0, 6.0, 6.0)
                 .gap(3.0)
                 .child(text(t(mode), 13.0, th.text).weight(600).one_line())
-                .child(text(format!("{} × {} · {:02}:{:02}", x.size.0, x.size.1, x.at.hour, x.at.minute), 12.0, th.text2).one_line())
+                .child(
+                    text(format!("{} × {} · {:02}:{:02}", x.size.0, x.size.1, x.at.hour, x.at.minute), 12.0, th.text2)
+                        .one_line(),
+                )
                 .child(
                     row()
                         .fill_w()

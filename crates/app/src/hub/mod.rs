@@ -137,7 +137,15 @@ impl Cx<'_> {
         setting(self.t, ic, t(title), about, self.guard(&[name], control))
     }
 
-    fn switch(&self, name: &'static str, ic: Icon, title: T, about: T, on: bool, f: fn(&mut Settings, bool)) -> Node<Msg> {
+    fn switch(
+        &self,
+        name: &'static str,
+        ic: Icon,
+        title: T,
+        about: T,
+        on: bool,
+        f: fn(&mut Settings, bool),
+    ) -> Node<Msg> {
         if self.m.policies.locks(name) {
             let toggle = Node::new(Kind::Toggle { on, look: toggle_look(self.t) });
             return setting(self.t, ic, t(title), t(about), managed(self.t, t(T::Managed), toggle));
@@ -189,14 +197,13 @@ impl View for Hub {
             Page::About => about::page(&cx),
         };
         let body = col().fill().scroll().key(&format!("page-{page:?}-{:?}", self.tab)).child(
-            col().fill_w().pad_ltrb(MARGIN, 6.0, MARGIN, 40.0).cross(if kiosk { Cross::Center } else { Cross::Start }).child(
-                col().w(cx.room()).key(&format!("content-{page:?}-{:?}", self.tab)).enter(10.0).child(content),
-            ),
+            col()
+                .fill_w()
+                .pad_ltrb(MARGIN, 6.0, MARGIN, 40.0)
+                .cross(if kiosk { Cross::Center } else { Cross::Start })
+                .child(col().w(cx.room()).key(&format!("content-{page:?}-{:?}", self.tab)).enter(10.0).child(content)),
         );
-        let main = col()
-            .fill()
-            .child(caption(&th, info, kiosk.then(|| brand(&cx, 26.0))))
-            .child(body);
+        let main = col().fill().child(caption(&th, info, kiosk.then(|| brand(&cx, 26.0)))).child(body);
         let root = row()
             .fill()
             .cross(Cross::Stretch)
@@ -208,10 +215,15 @@ impl View for Hub {
             layers = layers.child(toast(&th, s, *ok).place(0.5, 1.0).offset(116.0, -22.0));
         }
         if self.confirm_reset {
-            layers = layers.child(dialog(&th, t(T::ResetConfirm), t(T::ResetConfirmText), vec![
-                secondary(&th, t(T::Cancel), None, Msg::CloseDialog),
-                danger(&th, t(T::RestoreAction), None, Msg::Reset),
-            ]));
+            layers = layers.child(dialog(
+                &th,
+                t(T::ResetConfirm),
+                t(T::ResetConfirmText),
+                vec![
+                    secondary(&th, t(T::Cancel), None, Msg::CloseDialog),
+                    danger(&th, t(T::RestoreAction), None, Msg::Reset),
+                ],
+            ));
         }
         layers
     }
@@ -249,8 +261,8 @@ impl View for Hub {
             }
             Msg::CloseDialog => self.confirm_reset = false,
             Msg::Notice(s, ok) => self.notify(s, ok, host),
-            Msg::Minimize => host.run(|h| window::minimize(h)),
-            Msg::Maximize => host.run(|h| window::toggle_maximize(h)),
+            Msg::Minimize => host.run(window::minimize),
+            Msg::Maximize => host.run(window::toggle_maximize),
             Msg::Close => host.close(),
         }
     }
@@ -331,7 +343,11 @@ fn sidebar(cx: &Cx, page: Page) -> Node<Msg> {
             .radius(10.0)
             .bg(if on { th.accent_soft } else { Color::TRANSPARENT })
             .bg_states(if on { th.accent_soft.fade(1.25) } else { th.text.with_alpha(0.06) }, th.text.with_alpha(0.1))
-            .child(icon(ic, 18.0, if on { th.accent_text } else { th.text2 }).hover_color(if on { th.accent_text } else { th.text }))
+            .child(icon(ic, 18.0, if on { th.accent_text } else { th.text2 }).hover_color(if on {
+                th.accent_text
+            } else {
+                th.text
+            }))
             .child(
                 text(t(label), 14.0, if on { th.text } else { th.text2 })
                     .weight(if on { 600 } else { 500 })

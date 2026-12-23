@@ -81,7 +81,8 @@ fn read_sid() -> Option<String> {
         // Pointer alignment: the structure starts with a pointer.
         let mut buf = [0u64; 64];
         let mut len = 0;
-        GetTokenInformation(token.0, TokenUser, Some(buf.as_mut_ptr() as _), size_of_val(&buf) as u32, &mut len).ok()?;
+        GetTokenInformation(token.0, TokenUser, Some(buf.as_mut_ptr() as _), size_of_val(&buf) as u32, &mut len)
+            .ok()?;
         let user = &*(buf.as_ptr() as *const TOKEN_USER);
         let mut s = PWSTR::null();
         ConvertSidToStringSidW(user.User.Sid, &mut s).ok()?;
@@ -114,7 +115,8 @@ impl Guard {
     fn new(sddl: &str) -> Option<Guard> {
         let mut sd = PSECURITY_DESCRIPTOR::default();
         unsafe {
-            ConvertStringSecurityDescriptorToSecurityDescriptorW(&HSTRING::from(sddl), SDDL_REVISION_1, &mut sd, None).ok()?;
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(&HSTRING::from(sddl), SDDL_REVISION_1, &mut sd, None)
+                .ok()?;
         }
         Some(Guard(sd))
     }
@@ -164,7 +166,8 @@ impl Lock {
         unsafe {
             let h = Owned(CreateMutexW(None, false, &HSTRING::from(name)).ok()?);
             // Abandoned means that the previous owner was killed: it is ours now.
-            matches!(WaitForSingleObject(h.0, wait.as_millis() as u32), WAIT_OBJECT_0 | WAIT_ABANDONED).then_some(Lock(h))
+            matches!(WaitForSingleObject(h.0, wait.as_millis() as u32), WAIT_OBJECT_0 | WAIT_ABANDONED)
+                .then_some(Lock(h))
         }
     }
 
@@ -173,7 +176,9 @@ impl Lock {
         let name = name.to_owned();
         // From another thread: a mutex can be taken twice by the thread that owns it.
         std::thread::spawn(move || {
-            let Ok(h) = (unsafe { OpenMutexW(SYNCHRONIZATION_ACCESS_RIGHTS(0x0010_0001), false, &HSTRING::from(name)) }) else {
+            let Ok(h) =
+                (unsafe { OpenMutexW(SYNCHRONIZATION_ACCESS_RIGHTS(0x0010_0001), false, &HSTRING::from(name)) })
+            else {
                 return false;
             };
             let h = Owned(h);
@@ -216,7 +221,11 @@ impl Signal {
     }
 
     pub fn open(name: &str) -> Option<Signal> {
-        unsafe { OpenEventW(EVENT_MODIFY_STATE | SYNCHRONIZATION_SYNCHRONIZE, false, &HSTRING::from(name)).ok().map(|h| Signal(Owned(h))) }
+        unsafe {
+            OpenEventW(EVENT_MODIFY_STATE | SYNCHRONIZATION_SYNCHRONIZE, false, &HSTRING::from(name))
+                .ok()
+                .map(|h| Signal(Owned(h)))
+        }
     }
 
     pub fn set(&self) {
@@ -262,8 +271,10 @@ impl Primary {
     /// Listens for the other copies and for requests to quit, in the background.
     pub fn listen(&self, mail: Mailbox) {
         let (a, b) = (mail.clone(), mail);
-        let _ = std::thread::Builder::new().name("atlas-quit".into()).stack_size(128 << 10).spawn(move || listen_quit(a));
-        let _ = std::thread::Builder::new().name("atlas-pipe".into()).stack_size(128 << 10).spawn(move || listen_pipe(b));
+        let _ =
+            std::thread::Builder::new().name("atlas-quit".into()).stack_size(128 << 10).spawn(move || listen_quit(a));
+        let _ =
+            std::thread::Builder::new().name("atlas-pipe".into()).stack_size(128 << 10).spawn(move || listen_pipe(b));
     }
 }
 
@@ -367,7 +378,7 @@ fn read_command(pipe: &Owned) -> Option<String> {
 /// Sends a command to the running copy, 1.x included.
 pub fn send(command: &str) -> bool {
     let name = HSTRING::from(pipe_name());
-    let thread = unsafe { OpenThread(THREAD_TERMINATE, false, GetCurrentThreadId()) }.map(|h| Owned(h));
+    let thread = unsafe { OpenThread(THREAD_TERMINATE, false, GetCurrentThreadId()) }.map(Owned);
     let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     // A stuck server must not freeze whoever is calling (a shortcut, the installer).
     if let Ok(t) = thread {

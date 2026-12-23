@@ -13,8 +13,17 @@ use crate::widgets::*;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Content {
     /// Capture of the history, with a title.
-    Shot { id: u64, title: String, ok: bool },
-    Note { ok: bool, title: String, body: String, link: Option<(String, Cmd)> },
+    Shot {
+        id: u64,
+        title: String,
+        ok: bool,
+    },
+    Note {
+        ok: bool,
+        title: String,
+        body: String,
+        link: Option<(String, Cmd)>,
+    },
 }
 
 impl Content {
@@ -61,7 +70,9 @@ impl Card {
                 };
                 let w = W - 32.0 - 34.0 - 30.0;
                 let b = lines(body, body_style(), w);
-                34.0 + lines(title, title_style(), w) + if b > 0.0 { b + 5.0 } else { 0.0 } + if link.is_some() { 42.0 } else { 0.0 }
+                34.0 + lines(title, title_style(), w)
+                    + if b > 0.0 { b + 5.0 } else { 0.0 }
+                    + if link.is_some() { 42.0 } else { 0.0 }
             }
         };
         size(W + 2.0 * PAD, h.ceil() + 2.0 * PAD)
@@ -70,7 +81,9 @@ impl Card {
     fn life(&self) -> u32 {
         match &self.content {
             Content::Shot { .. } => 6000,
-            Content::Note { ok, body, .. } => 3000 + 45 * body.chars().count().min(120) as u32 + if *ok { 0 } else { 3000 },
+            Content::Note { ok, body, .. } => {
+                3000 + 45 * body.chars().count().min(120) as u32 + if *ok { 0 } else { 3000 }
+            }
         }
     }
 
@@ -126,9 +139,7 @@ impl Card {
                         .fill_w()
                         .pad_ltrb(12.0, 0.0, 12.0, 10.0)
                         .gap(2.0)
-                        .child(
-                            secondary(th, t(T::Edit), Some(Icon::PencilLine), act(ShotCmd::Edit)).h(32.0).no_focus(),
-                        )
+                        .child(secondary(th, t(T::Edit), Some(Icon::PencilLine), act(ShotCmd::Edit)).h(32.0).no_focus())
                         .child(spacer())
                         .child(b(Icon::Copy, t(T::Copy), ShotCmd::Copy))
                         .child_if(!s.disable_ocr, || b(Icon::ScanText, t(T::CopyText), ShotCmd::Text))
@@ -159,9 +170,9 @@ impl Card {
                     .child(styled(title, title_style(), th.text))
                     .child_if(!about.is_empty(), || styled(about, body_style(), th.text2))
                     .child_opt(link.map(|(name, cmd)| {
-                        row().pad_ltrb(0.0, 5.0, 0.0, 0.0).child(
-                            secondary(th, name, None, Msg::Do(cmd.clone())).h(32.0).no_focus(),
-                        )
+                        row()
+                            .pad_ltrb(0.0, 5.0, 0.0, 0.0)
+                            .child(secondary(th, name, None, Msg::Do(cmd.clone())).h(32.0).no_focus())
                     })),
             )
             .child(tool(th, Icon::X, t(T::Close), false, Msg::Close).size(28.0, 28.0).offset(0.0, -4.0))
@@ -208,7 +219,9 @@ impl View for Card {
     fn view(&mut self, _: &Info) -> Node<Msg> {
         let th = self.shared.theme();
         let inside = match &self.content {
-            Content::Shot { id, title, ok } => self.shot(&th, *id, title, *ok).unwrap_or_else(|| self.note(&th, *ok, title, "", None)),
+            Content::Shot { id, title, ok } => {
+                self.shot(&th, *id, title, *ok).unwrap_or_else(|| self.note(&th, *ok, title, "", None))
+            }
             Content::Note { ok, title, body, link } => self.note(&th, *ok, title, body, link.as_ref()),
         };
         let card = stack()

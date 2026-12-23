@@ -103,7 +103,8 @@ pub(crate) fn elements_changed(source: &Rc<dyn Source>) {
     }
 }
 
-const OPTIONS: ProviderOptions = ProviderOptions(ProviderOptions_ServerSideProvider.0 | ProviderOptions_UseComThreading.0);
+const OPTIONS: ProviderOptions =
+    ProviderOptions(ProviderOptions_ServerSideProvider.0 | ProviderOptions_UseComThreading.0);
 
 #[implement(IRawElementProviderSimple, IRawElementProviderFragment, IRawElementProviderFragmentRoot, Agile = false)]
 struct Root(isize);
@@ -228,7 +229,11 @@ impl Part_Impl {
                 let _ = windows::Win32::UI::WindowsAndMessaging::GetClientRect(w.hwnd(), &mut c);
             }
             let k = w.scale();
-            !r.is_empty() && r.right() > 0.0 && r.bottom() > 0.0 && r.x * k < c.right as f32 && r.y * k < c.bottom as f32
+            !r.is_empty()
+                && r.right() > 0.0
+                && r.bottom() > 0.0
+                && r.x * k < c.right as f32
+                && r.y * k < c.bottom as f32
         })
     }
 }
@@ -313,7 +318,7 @@ impl IRawElementProviderFragment_Impl for Part_Impl {
     }
 
     fn GetRuntimeId(&self) -> Result<*mut SAFEARRAY> {
-        let parts = [UiaAppendRuntimeId as i32, self.id as u64 as i32, (self.id as u64 >> 32) as i32];
+        let parts = [UiaAppendRuntimeId as i32, self.id as i32, (self.id >> 32) as i32];
         unsafe {
             let a = SafeArrayCreateVector(VT_I4, 0, parts.len() as u32);
             if a.is_null() {
@@ -455,4 +460,3 @@ impl IScrollItemProvider_Impl for Part_Impl {
         self.act(Act::Reveal)
     }
 }
-

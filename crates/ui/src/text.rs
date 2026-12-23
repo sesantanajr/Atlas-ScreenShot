@@ -150,7 +150,7 @@ impl TextEngine {
     /// Call once per frame: drops layouts that were not used for a while.
     pub fn next_frame(&mut self) {
         self.generation = self.generation.wrapping_add(1);
-        if self.generation % 256 == 0 {
+        if self.generation.is_multiple_of(256) {
             let g = self.generation;
             self.cache.retain(|_, (_, used)| g.wrapping_sub(*used) < 256);
         }
@@ -215,8 +215,11 @@ impl TextEngine {
             }
             if s.max_lines > 0 && max_w.is_finite() {
                 let sign = self.dwrite.CreateEllipsisTrimmingSign(&layout)?;
-                let trim =
-                    DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER, delimiter: 0, delimiterCount: 0 };
+                let trim = DWRITE_TRIMMING {
+                    granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER,
+                    delimiter: 0,
+                    delimiterCount: 0,
+                };
                 layout.SetTrimming(&trim, &sign)?;
             }
             let mut m = DWRITE_TEXT_METRICS::default();
@@ -229,7 +232,11 @@ impl TextEngine {
             }
             let natural = m.widthIncludingTrailingWhitespace;
             // Aligned text needs the whole box; otherwise the block is as wide as its longest line.
-            let w = if max_w.is_finite() && (s.align != Align::Start || m.lineCount > 1) { bound.min(natural.max(m.width)).max(if s.align == Align::Start { 0.0 } else { bound }) } else { natural.min(bound) };
+            let w = if max_w.is_finite() && (s.align != Align::Start || m.lineCount > 1) {
+                bound.min(natural.max(m.width)).max(if s.align == Align::Start { 0.0 } else { bound })
+            } else {
+                natural.min(bound)
+            };
             Ok(TextBlock { layout, size: Size { w: w.ceil(), h: m.height.ceil() }, lines: m.lineCount })
         }
     }

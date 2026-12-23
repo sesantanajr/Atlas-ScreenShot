@@ -16,7 +16,10 @@ use crate::{output, overlay, reader, updater};
 /// Finished work, on its way back to the interface.
 pub enum Done {
     Picture(Box<Picture>),
-    Read { window: u64, found: overlay::Found },
+    Read {
+        window: u64,
+        found: overlay::Found,
+    },
     Update(updater::Step),
     /// Captures of the version that was replaced.
     Restored(Vec<(Kept, Pixels)>),
@@ -94,7 +97,12 @@ pub struct Picture {
 static LINE: Mutex<u32> = Mutex::new(0);
 
 /// Runs work in the background. Whatever happens, something is posted: a window never waits for ever.
-fn spawn(mail: &Mailbox, name: &str, work: impl FnOnce() -> Done + Send + 'static, failed: impl FnOnce() -> Done + Send + 'static) {
+fn spawn(
+    mail: &Mailbox,
+    name: &str,
+    work: impl FnOnce() -> Done + Send + 'static,
+    failed: impl FnOnce() -> Done + Send + 'static,
+) {
     let post = mail.clone();
     let body = move || {
         gfx::init_com();
@@ -125,7 +133,12 @@ pub fn picture(mail: &Mailbox, order: Order) {
         reply: order.reply,
         failed: Some("out of memory".into()),
     };
-    spawn(mail, "atlas-picture", move || Done::Picture(Box::new(finish(order))), move || Done::Picture(Box::new(empty)));
+    spawn(
+        mail,
+        "atlas-picture",
+        move || Done::Picture(Box::new(finish(order))),
+        move || Done::Picture(Box::new(empty)),
+    );
 }
 
 fn finish(o: Order) -> Picture {
@@ -183,10 +196,10 @@ fn finish(o: Order) -> Picture {
 fn reduced(px: &Pixels) -> Pixels {
     let k = (560.0 / px.w as f32).min(320.0 / px.h as f32).min(1.0);
     let side = |n: u32| ((n as f32 * k).round() as u32).max(1);
-    if k < 1.0 {
-        if let Ok(s) = gfx::resize(px, side(px.w), side(px.h)) {
-            return s;
-        }
+    if k < 1.0
+        && let Ok(s) = gfx::resize(px, side(px.w), side(px.h))
+    {
+        return s;
     }
     px.clone()
 }

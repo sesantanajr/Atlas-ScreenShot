@@ -76,8 +76,19 @@ const KEYS: &[(u16, &str)] = &[
 ];
 
 const PRINT_NAMES: &[&str] = &[
-    "print", "printscr", "prtsc", "prtscn", "prtscr", "sysrq", "snapshot", "printscreen", "prtscsysrq", "imprpant",
-    "imprpantpetsis", "imppnt", "capturartela",
+    "print",
+    "printscr",
+    "prtsc",
+    "prtscn",
+    "prtscr",
+    "sysrq",
+    "snapshot",
+    "printscreen",
+    "prtscsysrq",
+    "imprpant",
+    "imprpantpetsis",
+    "imppnt",
+    "capturartela",
 ];
 
 fn parse_key(token: &str) -> Option<u16> {

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One option of the command line of the setup: $(Name) is the property, $(Registry) the value that remembers it and
+     $(Default) what is used when nobody chose anything. A value passed now wins over the remembered one, so an upgrade
+     (the silent ones too) keeps what was chosen at the first installation. -->
+<Include xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Property Id="$(Name)" Secure="yes" />
+  <Property Id="REMEMBERED_$(Name)">
+    <RegistrySearch Id="Remember$(Name)" Root="HKLM" Key="Software\AtlasScreenShot\Defaults" Name="$(Registry)" Type="raw" />
+  </Property>
+  <SetProperty Id="$(Name)" Value="[REMEMBERED_$(Name)]" After="AppSearch" Sequence="both"
+               Condition="NOT $(Name) AND REMEMBERED_$(Name)" Action="AtlasUseRemembered_$(Name)" />
+  <?if $(Default) != "" ?>
+    <SetProperty Id="$(Name)" Value="$(Default)" Before="CostInitialize" Sequence="both"
+                 Condition="NOT $(Name)" Action="AtlasDefault_$(Name)" />
+  <?endif?>
+  <?undef Name?>
+  <?undef Registry?>
+  <?undef Default?>
+</Include>

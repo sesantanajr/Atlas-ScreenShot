@@ -240,17 +240,60 @@ pub enum Kind<M> {
     Box,
     /// Takes the space left along the direction of the container and nothing across it.
     Space,
-    Text { text: String, style: TextStyle, color: Color, hover: Option<Color> },
-    Icon { icon: Icon, size: f32, color: Color, hover: Option<Color>, weight: f32 },
-    Picture { image: Image, cover: bool, radius: f32 },
-    Canvas { paint: PaintFn, pointer: Option<CanvasFn<M>>, animated: bool },
-    Toggle { on: bool, look: ToggleLook },
+    Text {
+        text: String,
+        style: TextStyle,
+        color: Color,
+        hover: Option<Color>,
+    },
+    Icon {
+        icon: Icon,
+        size: f32,
+        color: Color,
+        hover: Option<Color>,
+        weight: f32,
+    },
+    Picture {
+        image: Image,
+        cover: bool,
+        radius: f32,
+    },
+    Canvas {
+        paint: PaintFn,
+        pointer: Option<CanvasFn<M>>,
+        animated: bool,
+    },
+    Toggle {
+        on: bool,
+        look: ToggleLook,
+    },
     /// Row of equal options with a highlight that slides to the selected one.
-    Segments { selected: usize, thumb: Fill, line: Color, radius: f32 },
-    Slider { value: f32, min: f32, max: f32, step: f32, change: Rc<dyn Fn(f32) -> M>, look: SliderLook },
+    Segments {
+        selected: usize,
+        thumb: Fill,
+        line: Color,
+        radius: f32,
+    },
+    Slider {
+        value: f32,
+        min: f32,
+        max: f32,
+        step: f32,
+        change: Rc<dyn Fn(f32) -> M>,
+        look: SliderLook,
+    },
     Field(FieldSpec<M>),
-    Select { options: Vec<(String, M)>, selected: usize, look: SelectLook },
-    Hotkey { value: String, record: Rc<dyn Fn(Chord) -> Option<M>>, look: FieldLook, prompt: String },
+    Select {
+        options: Vec<(String, M)>,
+        selected: usize,
+        look: SelectLook,
+    },
+    Hotkey {
+        value: String,
+        record: Rc<dyn Fn(Chord) -> Option<M>>,
+        look: FieldLook,
+        prompt: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -597,7 +640,8 @@ impl<M> Node<M> {
 
     /// Gives a name to the fields, sliders and choices inside that have none: usually the text beside them.
     pub fn name_controls(mut self, s: &str) -> Self {
-        let bare = matches!(self.kind, Kind::Slider { .. } | Kind::Field(_) | Kind::Select { .. } | Kind::Hotkey { .. });
+        let bare =
+            matches!(self.kind, Kind::Slider { .. } | Kind::Field(_) | Kind::Select { .. } | Kind::Hotkey { .. });
         if bare && self.label.is_none() {
             self.label = Some(s.into());
         }

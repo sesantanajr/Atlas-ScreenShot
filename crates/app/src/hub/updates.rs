@@ -35,7 +35,9 @@ pub fn page(cx: &Cx) -> Node<Msg> {
     })];
     if matches!(s.auto_update_mode, UpdateMode::Auto | UpdateMode::Notify) {
         rows.push(cx.row("UpdateCheckIntervalHours", Icon::Clock, T::UpdateEvery, "", {
-            cx.choice("UpdateCheckIntervalHours", s.update_check_interval_hours, &every, |s, v| s.update_check_interval_hours = v)
+            cx.choice("UpdateCheckIntervalHours", s.update_check_interval_hours, &every, |s, v| {
+                s.update_check_interval_hours = v
+            })
         }));
     }
     let fact = |ic: Icon, title: T, about: T| {
@@ -48,12 +50,11 @@ pub fn page(cx: &Cx) -> Node<Msg> {
             .child(small(th, t(about)))
     };
     col().gap(22.0).child(head).child(status(cx)).child(group(th, "", rows)).child(
-        col()
-            .fill_w()
-            .grid(280.0)
-            .gap(12.0)
-            .child(fact(Icon::ShieldCheck, T::SafeTitle, T::SafeText))
-            .child(fact(Icon::Moon, T::QuietTitle, T::QuietText)),
+        col().fill_w().grid(280.0).gap(12.0).child(fact(Icon::ShieldCheck, T::SafeTitle, T::SafeText)).child(fact(
+            Icon::Moon,
+            T::QuietTitle,
+            T::QuietText,
+        )),
     )
 }
 
@@ -77,7 +78,9 @@ fn status(cx: &Cx) -> Node<Msg> {
     let install = |label: T| primary(th, t(label), Some(Icon::Download), Msg::Do(Cmd::InstallUpdate));
     let mut progress = None;
     let (look, title, about, action) = match &cx.m.update {
-        UpdateStatus::Idle if off && governed => ((Icon::Building2, th.text2), t(T::UpdateManaged).to_owned(), t(T::UpdateManagedText).to_owned(), None),
+        UpdateStatus::Idle if off && governed => {
+            ((Icon::Building2, th.text2), t(T::UpdateManaged).to_owned(), t(T::UpdateManagedText).to_owned(), None)
+        }
         UpdateStatus::Idle if off => ((Icon::Power, th.text3), t(T::UpdateOff).to_owned(), version, Some(check(false))),
         UpdateStatus::Idle => (ok, t(T::UpdateIdle).to_owned(), idle_line, Some(check(false))),
         UpdateStatus::Checking => (busy, t(T::UpdateChecking).to_owned(), version, None),
@@ -92,9 +95,13 @@ fn status(cx: &Cx) -> Node<Msg> {
             progress = Some(*f);
             (busy, tf(T::UpdateDownloading, &[("v", v)]), format!("{:.0}%", f * 100.0), None)
         }
-        UpdateStatus::Installing(v) => (busy, tf(T::UpdateApplying, &[("v", v)]), t(T::UpdateApplyingText).to_owned(), None),
+        UpdateStatus::Installing(v) => {
+            (busy, tf(T::UpdateApplying, &[("v", v)]), t(T::UpdateApplyingText).to_owned(), None)
+        }
         UpdateStatus::CheckFailed(why) => (bad, t(T::UpdateCheckFailed).to_owned(), why.clone(), Some(check(false))),
-        UpdateStatus::InstallFailed(_, why) => (bad, t(T::UpdateFailed).to_owned(), why.clone(), Some(install(T::TryAgain))),
+        UpdateStatus::InstallFailed(_, why) => {
+            (bad, t(T::UpdateFailed).to_owned(), why.clone(), Some(install(T::TryAgain)))
+        }
     };
     let spin = look.0 == Icon::RefreshCw;
     let (glyph, color) = look;
@@ -125,29 +132,26 @@ fn status(cx: &Cx) -> Node<Msg> {
         UpdateStatus::Available(v) | UpdateStatus::InstallFailed(v, _) => Some(v.clone()),
         _ => None,
     };
-    card(th)
-        .fill_w()
-        .pad(22.0)
-        .child(
-            row()
-                .fill_w()
-                .gap(18.0)
-                .child(emblem)
-                .child(
-                    col()
-                        .fill_w()
-                        .gap(4.0)
-                        .child(text(title, 17.0, th.text).weight(620).face(Face::Display).role(Role::Heading))
-                        .child(small(th, about))
-                        .child_opt(bar),
-                )
-                .child_opt(newer.and_then(|v| {
-                    let source = atlas_core::update::Source::parse(&s.custom_update_url)?;
-                    let page = atlas_core::update::Release::new(&source, &v).page();
-                    Some(link(th, t(T::WhatsNew), Some(Icon::ExternalLink), Msg::Do(Cmd::Link(page))))
-                }))
-                .child_opt(action),
-        )
+    card(th).fill_w().pad(22.0).child(
+        row()
+            .fill_w()
+            .gap(18.0)
+            .child(emblem)
+            .child(
+                col()
+                    .fill_w()
+                    .gap(4.0)
+                    .child(text(title, 17.0, th.text).weight(620).face(Face::Display).role(Role::Heading))
+                    .child(small(th, about))
+                    .child_opt(bar),
+            )
+            .child_opt(newer.and_then(|v| {
+                let source = atlas_core::update::Source::parse(&s.custom_update_url)?;
+                let page = atlas_core::update::Release::new(&source, &v).page();
+                Some(link(th, t(T::WhatsNew), Some(Icon::ExternalLink), Msg::Do(Cmd::Link(page))))
+            }))
+            .child_opt(action),
+    )
 }
 
 /// Date and time in the local time zone.
