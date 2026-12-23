@@ -188,6 +188,32 @@ fn the_command_line_updates_an_open_program() {
     assert_eq!(files(&c.exe).iter().filter(|f| f.ends_with(".exe")).count(), 1);
 }
 
+/// What a portable copy from 1.1.0 to 1.2.3 does: it changes its own file, opens the new one with nothing but
+/// `--background` and only then closes.
+#[test]
+fn waits_for_the_first_versions_to_close() {
+    let _only = alone();
+    let c = case("antiga");
+    std::fs::write(c.lab.folder.join("settings.json"), r#"{"AutoUpdateMode":"Manual","JpegQuality":81}"#).unwrap();
+    let old = c.lab.start(&c.exe, "--background");
+    wait("the first copy to open", || instance::Primary::is_running().then_some(()));
+    let state = c.lab.folder.join("state.json");
+    // 1.x did not have this file.
+    let _ = std::fs::remove_file(&state);
+    std::fs::rename(&c.exe, c.exe.with_extension("exe.old")).unwrap();
+    std::fs::copy(real::exe(), &c.exe).unwrap();
+    let new = c.lab.start(&c.exe, "--background");
+    assert_eq!(new.ends(Duration::from_millis(1500)), None, "it gave up");
+    assert!(old.is_running());
+    // The first one closes without waiting for anybody.
+    instance::ask_to_quit();
+    assert_eq!(old.ends(LIMIT), Some(0));
+    wait("the new one to take its place", || instance::Primary::is_running().then_some(()));
+    assert!(new.is_running());
+    close();
+    assert_eq!(new.ends(LIMIT), Some(0));
+}
+
 #[test]
 fn damaged_downloads_change_nothing() {
     let _only = alone();

@@ -298,6 +298,11 @@ pub fn confirm(pid: u32) {
     }
 }
 
+/// Whether a portable copy of 1.x has just put this one in its place: it keeps itself beside, with this name.
+pub fn left_by_one(exe: &Path) -> bool {
+    exe.with_extension("exe.old").exists()
+}
+
 /// Deletes the files that earlier updates left beside the program, from 1.x too.
 pub fn clean_leftovers(exe: &Path) {
     let Some(list) = exe.parent().and_then(|d| std::fs::read_dir(d).ok()) else { return };

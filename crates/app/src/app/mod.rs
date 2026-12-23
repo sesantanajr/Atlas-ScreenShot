@@ -153,7 +153,11 @@ pub fn run(start: Start) -> i32 {
     {
         return 3;
     }
-    let patience = if start.after_update { Duration::from_secs(20) } else { Duration::ZERO };
+    let mut remembered = state::load();
+    // Portable copies up to 1.2.3 open their successor without telling it that they are still closing.
+    let after_update = start.after_update || (remembered.version != VERSION && updater::left_by_one(&proc::this_exe()));
+    let start = Start { after_update, ..start };
+    let patience = if after_update { Duration::from_secs(20) } else { Duration::ZERO };
     let Some(mut primary) = Primary::acquire(patience) else { return talk_to_the_other(&start, &now) };
 
     unsafe {
@@ -174,7 +178,6 @@ pub fn run(start: Start) -> i32 {
     window::set_window_icons(tray::app_icon(true), tray::app_icon(false));
 
     let installed = install::kind();
-    let mut remembered = state::load();
     // Settings without this file were written by a version that did not have it.
     if remembered.version.is_empty() && !loaded.first_run {
         remembered.version = ONE.into();
@@ -365,6 +368,7 @@ impl App {
         });
         if start.after_update {
             jobs::restore(&self.mail);
+            self.set_timer(timer::CLEAN, 15_000);
         } else {
             session::clear();
         }
