@@ -46,7 +46,7 @@ try {
     $d = Get-ItemProperty "$Key\Defaults"
     Assert ("$($d.DefaultLanguage) $($d.AutoStart)" -eq "es-ES 1") "the choices are the ones of the computer ($($d.DefaultLanguage) $($d.AutoStart))"
     Assert (-not (Test-Path "$env:PUBLIC\Desktop\Atlas ScreenShot.lnk")) "there is no shortcut on the desktop"
-    Assert (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Atlas ScreenShot.lnk") "it is in the Start menu"
+    Assert (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Atlas ScreenShot\Atlas ScreenShot.lnk") "it is in the Start menu"
     $end = (Get-Date).AddSeconds(30)
     while (-not ($window = Get-Process AtlasScreenShot -ErrorAction SilentlyContinue | Where-Object MainWindowTitle) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 300 }
     Assert $window "the window of the program is open"

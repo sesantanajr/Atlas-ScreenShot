@@ -72,7 +72,8 @@ function Wait-Setup([datetime]$since, [int]$minutes = 12) {
     # While Windows Installer works, the person is without the program. 1040 = it began.
     $began = Get-WinEvent -FilterHashtable @{ LogName = "Application"; ProviderName = "MsiInstaller"; Id = 1040; StartTime = $since } |
         Sort-Object TimeCreated | Select-Object -First 1
-    $seconds = [int]($done.TimeCreated - $began.TimeCreated).TotalSeconds
+    $script:Began = $began.TimeCreated
+    $seconds = [int]($done.TimeCreated - $script:Began).TotalSeconds
     Assert ($seconds -le 60) "Windows Installer did not need more than a minute ($seconds s)"
     # The last steps of the program that started it.
     Start-Sleep -Seconds 5
@@ -116,6 +117,10 @@ function Assert-Reopened([int]$before, [string]$version) {
     $end = (Get-Date).AddMinutes(1)
     while (-not ($p = Get-Program $before) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 500 }
     Assert $p "the program is open again, without anybody opening it"
+    # What somebody waits for. It also appears in the page of the run.
+    $away = [int]($p.CreationDate - $script:Began).TotalSeconds
+    Write-Host "::notice::$version was open $away s after Windows Installer began."
+    Assert ($away -le 60) "nobody was without the program for more than a minute ($away s)"
     Start-Sleep -Seconds 3
     $now = Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue
     Assert ($now -and $now.MainModule.FileVersionInfo.ProductVersion -eq $version) "it stays open, and it is $version"

@@ -23,8 +23,10 @@
 
     <SummaryInformation Description="Atlas ScreenShot - captura e anotação de tela para Windows" Manufacturer="Jornada 365" />
 
-    <!-- The previous version is removed inside the same transaction: if anything fails, Windows puts it back. -->
+    <!-- The previous version is removed inside the same transaction: if anything fails, Windows puts it back. 1.0.0 is a
+         package in English, so the language does not matter here. -->
     <MajorUpgrade Schedule="afterInstallInitialize"
+                  IgnoreLanguage="yes"
                   AllowSameVersionUpgrades="yes"
                   DowngradeErrorMessage="[[Lang]_Newer]" />
 

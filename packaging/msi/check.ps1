@@ -38,6 +38,9 @@ $property = @{}
 Get-Rows 'SELECT `Property`, `Value` FROM `Property`' 2 | ForEach-Object { $property[$_[0]] = $_[1] }
 Assert ($property.ProductVersion -eq $Version) "version $($property.ProductVersion), expected $Version"
 Assert ($property.UpgradeCode -eq "{8A365F40-7C91-4E2B-9A15-365A71A50001}") "UpgradeCode $($property.UpgradeCode): Windows would not replace the 1.x versions"
+# 1.0.0 is a package in English and the others are in Portuguese: all of them are replaced.
+Get-Rows 'SELECT `Language`, `ActionProperty` FROM `Upgrade`' 2 | Where-Object { $_[0] } |
+    ForEach-Object { Assert $false "$($_[1]) only looks at the versions in the language $($_[0]): the others would stay installed" }
 Assert ($property.ProductName -eq "Atlas ScreenShot") "name $($property.ProductName)"
 Assert ($property.ALLUSERS -eq "1") "it is not for the whole computer"
 Assert ([System.IO.Path]::GetFileName($Msi) -eq "Atlas-ScreenShot-$Version-x64.msi") "the 1.x versions look for the file Atlas-ScreenShot-$Version-x64.msi"
