@@ -106,6 +106,67 @@ fn every_tool_shows_on_the_screen_what_goes_to_the_file() {
 }
 
 #[test]
+fn a_monitor_with_another_scale_shows_what_goes_to_the_file() {
+    across_monitors("segundo", 2100.0, 1.0);
+}
+
+#[test]
+fn an_area_in_two_monitors_is_one_picture() {
+    across_monitors("entre", 1660.0, K);
+}
+
+/// The first monitor is at 125% and the second one, at its right, at 100%. The scale changes in the middle of the way from
+/// one to the other, and what is seen is still what goes to the file. `x` is where the area starts, in pixels.
+fn across_monitors(name: &str, x: f32, unit: f32) {
+    let g = software();
+    let (shared, d) = (model(|_| ()), desktop(&g, true));
+    let all = size(d.area().w / K, d.area().h / K);
+    let mut s = Stage::new(&g, Overlay::new(shared.clone(), 7, d, Purpose::Capture, Mode::Region), all, K);
+    s.opaque = true;
+    s.event(Event::Shown);
+    s.ui.set_reduced_motion(true);
+    // The mouse says pixels, and each point is in the scale of that moment.
+    let to = |s: &mut Stage<Overlay>, kind: PointerKind, x: f32, y: f32| {
+        let k = s.scale();
+        s.pointer(kind, pt(x / k, y / k), Mods::NONE);
+        s.frame(0.016);
+    };
+    let pull = |s: &mut Stage<Overlay>, a: (f32, f32), b: (f32, f32)| {
+        to(s, PointerKind::Move, a.0, a.1);
+        to(s, PointerKind::Down(Button::Left), a.0, a.1);
+        for i in 1..=8 {
+            let t = i as f32 / 8.0;
+            to(s, PointerKind::Move, a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+        }
+        to(s, PointerKind::Up(Button::Left), b.0, b.1);
+        s.settle();
+    };
+    pull(&mut s, (x, 200.0), (x + 479.0, 439.0));
+    assert_eq!(s.view.sel, Some(rect(x, 200.0, 480.0, 240.0)), "{name}");
+    assert_eq!(s.scale(), unit, "{name}: the bar has the size of the monitor where most of the area is");
+    to(&mut s, PointerKind::Move, 60.0, 1000.0);
+    let bare = s.settle();
+    for tool in [Tool::Pixelate, Tool::Blur, Tool::Spot, Tool::Arrow, Tool::Step, Tool::Redact] {
+        s.key(tool.info().2 as u16, Mods::NONE);
+        pull(&mut s, (x + 60.0, 250.0), if tool == Tool::Step { (x + 60.0, 250.0) } else { (x + 420.0, 390.0) });
+        s.view.markup.borrow_mut().selected = None;
+        to(&mut s, PointerKind::Move, 60.0, 1000.0);
+        let screen = s.settle();
+        keep(&format!("monitores-{name}-{tool:?}"), &screen);
+        let (doc, now) = (s.view.document().unwrap(), shared.get().now.clone());
+        let file = flatten_with(&g, &doc, &now, &Finish::nothing()).unwrap();
+        assert_eq!((file.w, file.h), (480, 240));
+        let what = format!("{name}-{tool:?}");
+        same_picture(&screen, &file, (x as u32, 200), rect(16.0, 16.0, 448.0, 208.0), &what);
+        let changed = |x: u32, y: u32| screen.get(x, y) != bare.get(x, y);
+        let x = x as u32;
+        assert!((x + 40..x + 420).any(|x| (230..390).any(|y| changed(x, y))), "{what} draws something");
+        s.key(b'Z' as u16, Mods::CTRL);
+        assert!(s.view.markup.borrow().items.is_empty());
+    }
+}
+
+#[test]
 fn the_region_of_an_effect_is_outlined_while_it_is_drawn() {
     let g = software();
     let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());

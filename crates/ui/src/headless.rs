@@ -56,6 +56,11 @@ impl<V: View> Stage<V> {
         Info { size: self.size, scale: self.scale, mica: false, maximized: false, active: true }
     }
 
+    /// Pixels in a DIP. The view may change it, like the capture that goes to another monitor.
+    pub fn scale(&self) -> f32 {
+        self.scale
+    }
+
     pub fn resize(&mut self, size: Size, scale: f32) {
         self.size = size;
         self.scale = scale;
