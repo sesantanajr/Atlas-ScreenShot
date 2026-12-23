@@ -232,7 +232,8 @@ strings! {
     BrandNameText: "Aparece no topo e pode ser usado no nome dos arquivos e na marca d'água.", "Aparece arriba y puede usarse en el nombre de los archivos y en la marca de agua.", "Shown at the top; can be used in file names and in the watermark.";
     BrandSubtitle: "Linha abaixo do nome", "Línea debajo del nombre", "Line below the name";
     BrandLogo: "Logotipo", "Logotipo", "Logo";
-    BrandLogoText: "PNG, JPEG ou ICO guardado neste computador.", "PNG, JPEG o ICO guardado en este equipo.", "PNG, JPEG or ICO stored on this computer.";
+    BrandLogoText: "PNG, JPEG ou ICO guardado neste computador, com até 5 MB.", "PNG, JPEG o ICO guardado en este equipo, de hasta 5 MB.", "PNG, JPEG or ICO stored on this computer, up to 5 MB.";
+    LogoRefused: "Esta imagem não pode ser usada", "Esta imagen no se puede usar", "This picture cannot be used";
     SupportLabel: "Botão de ajuda", "Botón de ayuda", "Help button";
     SupportLabelText: "Texto e link mostrados no menu lateral.", "Texto y enlace mostrados en el menú lateral.", "Text and link shown in the side menu.";
     StartWithWindows: "Abrir com o Windows", "Abrir con Windows", "Start with Windows";

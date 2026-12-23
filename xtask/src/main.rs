@@ -193,6 +193,17 @@ fn renumber(exe: &Path, out: &Path, version: &str) -> Done {
             i += 1;
         }
     }
+    // Windows Installer compares the version in numbers, not the texts.
+    let number = |s: &str| s.split('.').map(|p| p.parse().unwrap_or(0)).collect::<Vec<u32>>();
+    let [major, minor, patch] = number(version)[..] else {
+        return Err(format!("{version} is not a version"));
+    };
+    const FIXED_INFO: [u8; 4] = 0xFEEF_04BD_u32.to_le_bytes();
+    let at = b.windows(4).position(|w| w == FIXED_INFO).ok_or("the program has no version in numbers")?;
+    for place in [at + 8, at + 16] {
+        b[place..place + 4].copy_from_slice(&(major << 16 | minor).to_le_bytes());
+        b[place + 4..place + 8].copy_from_slice(&(patch << 16).to_le_bytes());
+    }
     write(out, &b)?;
     Ok(format!("{} is {version} in {n} places", out.display()))
 }

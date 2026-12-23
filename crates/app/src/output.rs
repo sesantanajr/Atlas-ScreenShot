@@ -307,6 +307,14 @@ pub fn ask_path(owner: HWND, shared: &Shared) -> Option<PathBuf> {
     }
 }
 
+/// Logo of the company: a picture of a sensible size on this computer. Nothing from the network is opened.
+pub fn read_logo(path: &str) -> Option<Pixels> {
+    const LARGEST: u64 = 5 << 20;
+    let path = paths::safe_local_image(path);
+    let usable = !path.is_empty() && std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() <= LARGEST);
+    usable.then(|| gfx::decode_image_file(Path::new(&path)).ok()).flatten()
+}
+
 pub fn ask_folder(owner: HWND, now: &Path) -> Option<PathBuf> {
     unsafe {
         let run = || -> Result<PathBuf> {
@@ -420,6 +428,26 @@ mod tests {
             }
         }
         px
+    }
+
+    #[test]
+    fn logos_are_local_and_small() {
+        gfx::init_com();
+        let folder = std::env::temp_dir().join(format!("atlas-logo-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let read = |name: &str| read_logo(&folder.join(name).to_string_lossy()).map(|px| (px.w, px.h));
+        let mut png = encode(&picture(true), ImageFormat::Png, 90).unwrap();
+        std::fs::write(folder.join("logo.png"), &png).unwrap();
+        assert_eq!(read("logo.png"), Some((37, 21)));
+        // What comes after the end of a PNG is ignored by the decoder: only the size refuses this one.
+        png.resize((5 << 20) + 1, 0);
+        std::fs::write(folder.join("large.png"), &png).unwrap();
+        assert_eq!(read("large.png"), None);
+        std::fs::write(folder.join("text.png"), "not a picture").unwrap();
+        assert_eq!(read("text.png"), None);
+        assert_eq!(read("missing.png"), None);
+        assert_eq!(read(""), None);
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

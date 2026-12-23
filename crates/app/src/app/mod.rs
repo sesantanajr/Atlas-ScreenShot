@@ -647,7 +647,12 @@ impl App {
             }
             Cmd::ChooseLogo => {
                 if let Some(p) = output::ask_picture(hub) {
-                    self.shared.set("CustomLogoPath", |s| s.custom_logo_path = p.to_string_lossy().into_owned());
+                    let p = p.to_string_lossy().into_owned();
+                    if output::read_logo(&p).is_some() {
+                        self.shared.set("CustomLogoPath", |s| s.custom_logo_path = p);
+                    } else {
+                        self.tell(Content::note(false, t(T::LogoRefused), t(T::BrandLogoText)));
+                    }
                 }
             }
             Cmd::Link(l) => {
@@ -861,8 +866,8 @@ impl App {
     }
 
     fn load_logo(&self) {
-        let path = paths::safe_local_image(&self.shared.get().now.custom_logo_path);
-        let logo = (!path.is_empty()).then(|| gfx::decode_image_file(path.as_ref()).ok()).flatten().map(|px| {
+        let path = self.shared.get().now.custom_logo_path.clone();
+        let logo = output::read_logo(&path).map(|px| {
             // A photo of many megapixels is not kept to be drawn with 34.
             let k = 256.0 / px.w.max(px.h) as f32;
             let side = |n: u32| ((n as f32 * k).round() as u32).max(1);
