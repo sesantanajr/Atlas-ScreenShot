@@ -31,7 +31,7 @@
 - **Apresenta bem.** O editor recorta e coloca a captura sobre um fundo, com margem, cantos arredondados e sombra.
 - **Leva para onde você quiser.** Área de transferência, arquivo, arrastar para o Teams ou o e-mail, ou fixar sobre as outras janelas.
 - **Fica fora do caminho.** Parado na bandeja, ocupa menos de 3 MB de memória privada. Sem conta, sem telemetria, sem nuvem.
-- **Fala a sua língua.** Português, inglês e espanhol, tema claro e escuro, contraste alto e leitor de tela.
+- **Fala a sua língua.** Português, inglês e espanhol, à escolha na instalação ou na janela. Tema claro e escuro, contraste alto e leitor de tela.
 
 <p align="center">
   <img src="docs/screenshots/pt-BR/capture.png" alt="Uma captura sendo anotada com seta, passos numerados, texto e tarja" width="94%">

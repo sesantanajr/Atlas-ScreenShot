@@ -58,6 +58,7 @@ The selection can still change: drag its handles, or hold `Alt` and drag to move
 | `Ctrl+P` | [Pins it to the screen](Annotations-Studio-OCR-and-QR#pin-to-the-screen) |
 | `Ctrl+R` | Selects another area |
 | Arrow keys | Move the selection 1 pixel. With `Ctrl`, 10. With `Shift`, they change the size |
+| `Esc` | Gives up. If you already drew something, Atlas asks for one more time |
 
 The tools of the bar are in [Mark up, edit and copy text](Annotations-Studio-OCR-and-QR).
 

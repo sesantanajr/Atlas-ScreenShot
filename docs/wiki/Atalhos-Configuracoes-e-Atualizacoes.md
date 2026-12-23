@@ -59,11 +59,11 @@ O que o atalho principal faz, o que acontece depois da captura, a contagem do at
 
 ### Anotações
 
-Cor e espessura iniciais, primeiro número dos passos, força do desfoque, escurecimento do foco, moldura e marca d'água. O texto da marca d'água aceita `{user}`, `{machine}`, `{date}`, `{time}` e `{company}`.
+Cor das anotações, espessura das linhas, intensidade dos efeitos, primeiro número dos passos, escurecimento do foco, moldura e marca d'água. As três primeiras também acompanham o que você escolhe durante a captura. O texto da marca d'água aceita `{user}`, `{machine}`, `{date}`, `{time}` e `{company}`.
 
 ### Aparência
 
-Idioma, tema claro ou escuro, cor de destaque e a sua identidade: nome, linha de apoio, logotipo e botão de ajuda. O Atlas também segue o contraste alto e a opção de reduzir animações do Windows.
+Idioma, que também fica no canto de baixo da janela, tema claro ou escuro, cor de destaque e a sua identidade: nome, linha de apoio, logotipo e botão de ajuda. O Atlas também segue o contraste alto e a opção de reduzir animações do Windows.
 
 ### Sistema
 

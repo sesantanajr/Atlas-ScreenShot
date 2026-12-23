@@ -31,7 +31,7 @@
 - **Queda presentable.** El editor recorta la captura y la coloca sobre un fondo, con margen, esquinas redondeadas y sombra.
 - **Va a donde quieras.** Portapapeles, archivo, arrastrar a Teams o al correo, o fijarla sobre las demás ventanas.
 - **No estorba.** En reposo en la bandeja ocupa menos de 3 MB de memoria privada. Sin cuenta, sin telemetría, sin nube.
-- **Habla tu idioma.** Español, inglés y portugués, tema claro y oscuro, contraste alto y lector de pantalla.
+- **Habla tu idioma.** Español, inglés y portugués, a elegir en la instalación o en la ventana. Tema claro y oscuro, contraste alto y lector de pantalla.
 
 <p align="center">
   <img src="docs/screenshots/es-ES/capture.png" alt="Una captura anotada con flecha, pasos numerados, texto y franja" width="94%">

@@ -58,6 +58,7 @@ A seleção ainda pode mudar: arraste as alças, ou segure `Alt` e arraste para 
 | `Ctrl+P` | [Fixa na tela](Anotacoes-Editor-Studio-OCR-e-QR#fixar-na-tela) |
 | `Ctrl+R` | Seleciona outra área |
 | Setas | Movem a seleção 1 pixel. Com `Ctrl`, 10. Com `Shift`, mudam o tamanho |
+| `Esc` | Desiste. Se você já desenhou algo, o Atlas pede mais uma vez |
 
 As ferramentas da barra estão em [Anotar, editar e copiar texto](Anotacoes-Editor-Studio-OCR-e-QR).
 

@@ -6,7 +6,7 @@
 
 # Anotar, editar y copiar texto
 
-Las mismas herramientas están en la captura y en el editor. Cada una tiene una letra.
+Las mismas herramientas están en la captura y en el editor. Cada una tiene una letra. Elige la herramienta y **arrastra** sobre la imagen; el texto y los números solo piden un clic.
 
 ## Herramientas
 
@@ -30,9 +30,17 @@ Las mismas herramientas están en la captura y en el editor. Cada una tiene una 
 > [!IMPORTANT]
 > Para ocultar datos sensibles, usa la **franja**. El desenfoque y el pixelado pueden revertirse con programas comunes; la franja sustituye los píxeles y no deja nada debajo.
 
+### Color y tamaño
+
+Los colores y el tamaño están en la barra, para la herramienta que tienes en la mano. Durante la captura, la rueda del ratón también cambia el tamaño, o la intensidad de desenfocar y pixelar.
+
+- El resaltador empieza en amarillo y la franja en negro, sea cual sea el color de las flechas.
+- Líneas, resaltador, texto, números y efectos guardan cada uno su tamaño.
+- Lo que cambias vale para las próximas capturas.
+
 ### Cambiar lo que ya hiciste
 
-Pulsa `V` y haz clic en la anotación. Arrastra para moverla, usa los tiradores para cambiar el tamaño y elige otro color o grosor en la barra. Haz doble clic en un texto para editarlo.
+Pulsa `V` y haz clic en la anotación. Arrastra para moverla, usa los tiradores para cambiar el tamaño y elige otro color u otro tamaño en la barra. Haz doble clic en un texto para editarlo.
 
 | Tecla | Qué hace |
 | --- | --- |
@@ -48,7 +56,7 @@ Usa el editor cuando la imagen necesita más cuidado. Ábrelo con `Ctrl+E` duran
 
 ![Editor con marco](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/es-ES/editor.png)
 
-- **Recortar** (`C`): ajusta los bordes y pulsa `Entrar`.
+- **Recortar** (`C`): ajusta los bordes y pulsa `Entrar`. Se puede deshacer y rehacer, como todo lo demás.
 - **Marco:** coloca la captura sobre uno de los seis fondos. Ajusta margen, esquinas y sombra, y añade una barra de ventana o la marca de agua.
 - **Zoom:** `Ctrl` con la rueda del ratón. `Ctrl+0` ajusta a la ventana y `Ctrl+1` muestra al 100%. Mantén `Espacio` y arrastra para recorrer la imagen.
 - **Guardar** y **Copiar** están abajo en el panel, a la derecha. Si hay cambios que no se copiaron ni guardaron, Atlas pregunta antes de cerrar.

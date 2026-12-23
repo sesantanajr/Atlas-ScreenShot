@@ -31,7 +31,7 @@
 - **Makes it presentable.** The editor crops the picture and puts it on a background with a margin, rounded corners and a shadow.
 - **Takes it where you want.** Clipboard, file, drag into Teams or an e-mail, or pin it above the other windows.
 - **Stays out of the way.** Idle in the tray it uses less than 3 MB of private memory. No account, no telemetry, no cloud.
-- **Speaks your language.** English, Portuguese and Spanish, light and dark, contrast themes and screen readers.
+- **Speaks your language.** English, Portuguese and Spanish, chosen in the setup or in the window. Light and dark, contrast themes and screen readers.
 
 <p align="center">
   <img src="docs/screenshots/en-US/capture.png" alt="A capture being marked up with an arrow, numbered steps, text and a redaction bar" width="94%">

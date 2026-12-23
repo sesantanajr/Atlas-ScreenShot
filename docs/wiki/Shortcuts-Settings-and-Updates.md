@@ -59,11 +59,11 @@ What the main shortcut does, what happens after the capture, the countdown of th
 
 ### Markup
 
-Starting color and thickness, first step number, blur strength, spotlight dimming, frame and watermark. The text of the watermark accepts `{user}`, `{machine}`, `{date}`, `{time}` and `{company}`.
+Color of the markup, thickness of the lines, strength of the effects, first step number, spotlight dimming, frame and watermark. The first three also follow what you choose while you capture. The text of the watermark accepts `{user}`, `{machine}`, `{date}`, `{time}` and `{company}`.
 
 ### Appearance
 
-Language, light or dark theme, accent color and your identity: name, line below it, logo and help button. Atlas also follows the contrast themes and the animation setting of Windows.
+Language, also in the lower left corner of the window, light or dark theme, accent color and your identity: name, line below it, logo and help button. Atlas also follows the contrast themes and the animation setting of Windows.
 
 ### System
 

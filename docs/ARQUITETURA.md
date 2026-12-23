@@ -94,7 +94,7 @@ Para repetir as medições da 2.0: `cargo test --workspace --release --test real
 | Arquivo | Conteúdo |
 |---|---|
 | `%APPDATA%\AtlasScreenShot\settings.json` | Escolhas da pessoa. Mesmo arquivo, nomes e valores da 1.x, com ou sem o BOM que ela gravava até a 1.2.6 |
-| `%APPDATA%\AtlasScreenShot\state.json` | O que o programa lembra sozinho: posição da janela, última área, contador `{seq}` |
+| `%APPDATA%\AtlasScreenShot\state.json` | O que o programa lembra sozinho: posição da janela, última área, ferramenta, cores e tamanhos em uso, contador `{seq}` |
 | `%LOCALAPPDATA%\AtlasScreenShot\Logs\atlas.log` | Registro de erros, até 256 KB. Sem nomes de arquivo nem teclas digitadas |
 | `%LOCALAPPDATA%\AtlasScreenShot\Updates` | Downloads de atualização, apagados depois de usados |
 | `HKLM\Software\AtlasScreenShot\Defaults` | Opções da instalação MSI |
@@ -151,12 +151,12 @@ pelo Windows Update. A lista completa, com licenças, está em [THIRD-PARTY-NOTI
 |---|---|---|
 | Regras (configurações, políticas, versões, atualização) | `crates/core` | `cargo test --workspace --lib` |
 | Modelos ADMX/ADML coerentes nos três idiomas | `crates/core/tests/admx.rs` | `cargo test --workspace` |
-| Interface sem abrir janelas, com mouse e teclado simulados | `crates/app/tests/{overlay,editor,shots,languages}.rs` | `cargo test --workspace` |
+| Interface sem abrir janelas, com mouse e teclado simulados | `crates/app/tests/{overlay,editor,hub,shots,languages}.rs` | `cargo test --workspace` |
 | O programa de verdade, em uma área de trabalho oculta | `crates/app/tests/real.rs` | `cargo test --workspace --test real` |
 | Atualização de ponta a ponta da cópia portátil | `crates/app/tests/update.rs` | `cargo test --workspace --test update` |
 | O atualizador original de cada versão 1.x aceita os pacotes novos | `tests/legacy` | `tests/legacy/run.ps1 -Release dist` |
-| Conteúdo do MSI, sem instalar | `packaging/msi/check.ps1` | `packaging/msi/check.ps1 -Msi … -Version …` |
-| Instalar, atualizar de 1.0.0, 1.2.6 e 1.2.7, falhar de propósito e remover | `tests/install` | Só na esteira do GitHub |
+| Conteúdo, textos e decisões do MSI, sem instalar | `packaging/msi/check.ps1` | `packaging/msi/check.ps1 -Msi … -Version …` |
+| Instalar em silêncio e pelas páginas, atualizar de 1.0.0, 1.2.6, 1.2.7 e 2.0.0, falhar de propósito e remover | `tests/install` | Só na esteira do GitHub |
 
 Os testes usam `ATLAS_SANDBOX=1`: nunca encontram o Atlas instalado nem mudam os atalhos ou as configurações do Windows
 de quem os executa.

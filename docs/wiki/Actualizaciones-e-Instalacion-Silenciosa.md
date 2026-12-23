@@ -13,7 +13,7 @@ Atlas se actualiza solo, sin ventanas ni preguntas. No tienes que hacer nada.
 1. Una vez al día, Atlas pregunta a GitHub si hay una versión nueva. No se envía nada sobre ti.
 2. Si la hay, espera a que no haya abiertos una captura, un editor ni una imagen fijada.
 3. El paquete se descarga por HTTPS y se comprueba. Si no es idéntico al publicado, se descarta.
-4. Atlas se cierra, se actualiza y vuelve a la bandeja en unos instantes. Las capturas recientes se conservan.
+4. Atlas se cierra, se actualiza y vuelve a la bandeja en pocos segundos. Las capturas recientes se conservan.
 
 Si la instalación falla, la versión anterior sigue funcionando, y la página **Actualizaciones** explica el motivo.
 
@@ -63,7 +63,7 @@ msiexec /i Atlas-ScreenShot-2.0.1-x64.msi /qn /norestart THEME=Dark DEFAULTLANG=
 
 ### Opciones del instalador
 
-Son **valores iniciales** para quien usa Atlas por primera vez en el equipo; cada persona puede cambiarlos después. Para imponer un valor, usa [directivas](Despliegue-Corporativo-Intune-y-ADMX).
+Son **valores iniciales** para quien usa Atlas por primera vez en el equipo; cada persona puede cambiarlos después. El idioma que alguien elige en las páginas de la instalación también vale para esa persona. Para imponer un valor, usa [directivas](Despliegue-Corporativo-Intune-y-ADMX).
 
 | Opción | Predeterminado | Valores |
 | --- | --- | --- |
@@ -123,6 +123,8 @@ La copia portátil también se instala por línea de comandos, solo para la pers
 | `--update` | Busca e instala una versión nueva. Con `--silent`, sin ventanas |
 | `--status` | Muestra un diagnóstico en JSON |
 | `--quit` | Cierra Atlas |
+| `--language pt-BR` | Cambia el idioma de Atlas para quien lo ejecuta: `es-ES`, `pt-BR`, `en-US` o `Auto` |
+| `--start-with-windows on` | Activa (`on`) o desactiva (`off`) el inicio con Windows para quien lo ejecuta |
 | `--version` | Muestra la versión |
 | `--help` | Muestra esta lista |
 

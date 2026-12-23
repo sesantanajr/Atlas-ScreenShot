@@ -6,7 +6,7 @@
 
 # Mark up, edit and copy text
 
-The same tools are in the capture and in the editor. Each one has a letter.
+The same tools are in the capture and in the editor. Each one has a letter. Choose the tool and **drag** over the picture; text and numbers need only a click.
 
 ## Tools
 
@@ -30,9 +30,17 @@ The same tools are in the capture and in the editor. Each one has a letter.
 > [!IMPORTANT]
 > To hide sensitive data, use **Redact**. Blur and pixelation can be reversed with common programs; the redaction bar replaces the pixels and leaves nothing underneath.
 
+### Color and size
+
+Colors and size are in the bar, for the tool in hand. During the capture, the mouse wheel also changes the size, or the strength of the blur and of the pixelation.
+
+- The highlighter starts yellow and the redaction bar starts black, whatever the color of the arrows.
+- Lines, highlighter, text, numbers and effects each keep their own size.
+- What you change is kept for the next captures.
+
 ### Change what you already did
 
-Press `V` and click the item. Drag to move it, use the handles to resize it, and pick another color or thickness in the bar. Double-click a text to edit it.
+Press `V` and click the item. Drag to move it, use the handles to resize it, and pick another color or size in the bar. Double-click a text to edit it.
 
 | Key | What it does |
 | --- | --- |
@@ -48,7 +56,7 @@ Use the editor when the picture needs more care. Open it with `Ctrl+E` during th
 
 ![Editor with a frame](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/en-US/editor.png)
 
-- **Crop** (`C`): adjust the edges and press `Enter`.
+- **Crop** (`C`): adjust the edges and press `Enter`. It can be undone and redone, like everything else.
 - **Frame:** puts the capture on one of six backgrounds. Set margin, corners and shadow, and add a window bar or the watermark.
 - **Zoom:** `Ctrl` with the mouse wheel. `Ctrl+0` fits the window and `Ctrl+1` shows 100%. Hold `Space` and drag to move around the picture.
 - **Save** and **Copy** are at the bottom of the panel, on the right. If something was neither copied nor saved, Atlas asks before it closes.

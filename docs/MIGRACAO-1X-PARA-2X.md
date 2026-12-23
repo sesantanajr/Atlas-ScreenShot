@@ -77,7 +77,8 @@ As opções da instalação MSI e as políticas não dependem desse arquivo e n�
 1. Publique primeiro para um grupo piloto: `AutoUpdateMode` = `Disabled` nos demais, ou um espelho com `CustomUpdateUrl`.
 2. Computadores na 1.2.6 ou anterior: envie o MSI pelo Intune. É o único caminho sem pedido de permissão.
 3. Permita `AtlasScreenShot.exe` 2.0 no antivírus e nas regras de execução antes da troca, pelo certificado ou pelo hash.
-4. A regra de detecção por versão continua igual: `C:\Program Files\Atlas ScreenShot\AtlasScreenShot.exe`, versão 2.0.0.
+4. A regra de detecção por versão continua igual, com o número novo: `C:\Program Files\Atlas ScreenShot\AtlasScreenShot.exe`,
+   versão 2.0.1.
 
 ## O contrato
 
@@ -102,6 +103,6 @@ A [ADR 0001](adr/0001-reescrita-em-rust.md) registra esse compromisso.
   alterar uma linha, e o faz atualizar para os arquivos da versão nova: 54 cenários, incluindo pacote adulterado.
 - **`crates/core`** lê os arquivos de preferências que o código original da 1.0.0, da 1.2.6 e da 1.2.7 gravou, com quase
   todas as opções alteradas, e confere cada valor. Também confere que a 1.2.7 aceita o arquivo gravado pela 2.0.
-- **`tests/install`**, na esteira do GitHub, instala a 1.0.0, a 1.2.6 e a 1.2.7 publicadas, deixa cada uma se atualizar e
-  confere o resultado, inclusive as escolhas da pessoa. Também usa um instalador que falha no último passo, para provar que
+- **`tests/install`**, na esteira do GitHub, instala a 1.0.0, a 1.2.6, a 1.2.7 e a 2.0.0 publicadas, deixa cada uma se
+  atualizar e confere o resultado, inclusive as escolhas da pessoa e quanto tempo ela ficou sem o programa. Também usa um instalador que falha no último passo, para provar que
   a versão antiga volta inteira.

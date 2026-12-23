@@ -18,10 +18,10 @@ Atlas works on Windows 10 (version 1809 or later) and Windows 11, 64-bit. Nothin
 ## Install
 
 1. On the [page of the latest version](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest), download the file that ends in `-x64.msi`.
-2. Open it and follow the wizard (in Portuguese). It lets you choose whether Atlas starts with Windows and whether it gets a desktop shortcut.
-3. Windows asks for an administrator once.
+2. Open it and choose **your language**: English, Portuguese or Spanish. The setup goes on in it, and so does Atlas.
+3. Choose whether Atlas starts with Windows and whether it gets a desktop shortcut. Windows asks for an administrator once.
 
-When it ends, Atlas is next to the clock, ready to use, in the language of your Windows.
+When it ends, Atlas is next to the clock, ready to use.
 
 > [!NOTE]
 > If Windows shows "Windows protected your PC", the installer does not have a recognized digital signature yet. [Check the download](#check-the-download) and, if it is right, choose **More info › Run anyway**.
@@ -74,6 +74,8 @@ Right-click the icon next to the clock and choose **Open this window**, or press
 | **Preferences** | Files, markup, appearance and starting with Windows |
 | **Updates** | Installed version and how to update |
 | **Organization** | Company policies and diagnostics |
+
+The **language** and the light or dark theme change at once, in the lower left corner of the window.
 
 Closing the window does not end Atlas: the shortcuts keep working. To end it, use **Exit Atlas** in the menu of the icon.
 

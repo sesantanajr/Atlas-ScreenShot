@@ -87,6 +87,10 @@ Security problems should not be reported in public: follow the [security policy]
 
 ## Frequently asked questions
 
+### How do I change the language?
+
+Click the name of the language, in the lower left corner of the Atlas window. It changes at once. If it has a padlock, your company chose it.
+
 ### Does Atlas send my captures anywhere?
 
 No. Captures, text and codes are processed on your computer. The only thing it does on the internet is look for a new version, and you can turn that off.

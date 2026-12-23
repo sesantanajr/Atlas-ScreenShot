@@ -18,10 +18,10 @@ Atlas funciona en Windows 10 (versión 1809 o posterior) y en Windows 11, de 64 
 ## Instalar
 
 1. En la [página de la última versión](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest), descarga el archivo que termina en `-x64.msi`.
-2. Ábrelo y sigue el asistente (en portugués). Permite elegir si Atlas se abre con Windows y si crea un acceso directo en el escritorio.
-3. Windows pide el permiso de un administrador una sola vez.
+2. Ábrelo y elige **tu idioma**: español, portugués o inglés. La instalación sigue en él, y Atlas también.
+3. Elige si Atlas se abre con Windows y si crea un acceso directo en el escritorio. Windows pide el permiso de un administrador una sola vez.
 
-Al terminar, Atlas queda junto al reloj, listo para usar, en el idioma de tu Windows.
+Al terminar, Atlas queda junto al reloj, listo para usar.
 
 > [!NOTE]
 > Si Windows muestra "Windows protegió su PC", el instalador aún no tiene una firma digital reconocida. [Comprueba la descarga](#comprobar-la-descarga) y, si es correcta, elige **Más información › Ejecutar de todas formas**.
@@ -74,6 +74,8 @@ Haz clic con el botón derecho en el icono junto al reloj y elige **Abrir esta v
 | **Preferencias** | Archivos, anotaciones, apariencia e inicio con Windows |
 | **Actualizaciones** | Versión instalada y cómo actualizar |
 | **Organización** | Directivas de la empresa y diagnóstico |
+
+El **idioma** y el tema claro u oscuro cambian al instante, en la esquina inferior izquierda de la ventana.
 
 Cerrar la ventana no cierra Atlas: los atajos siguen funcionando. Para cerrarlo, usa **Salir de Atlas** en el menú del icono.
 

@@ -58,6 +58,7 @@ La selección todavía puede cambiar: arrastra los tiradores, o mantén `Alt` y 
 | `Ctrl+P` | [Fija la captura en la pantalla](Anotaciones-Editor-Studio-OCR-y-QR#fijar-en-la-pantalla) |
 | `Ctrl+R` | Selecciona otra área |
 | Flechas | Mueven la selección 1 píxel. Con `Ctrl`, 10. Con `Mayús`, cambian el tamaño |
+| `Esc` | Abandona. Si ya dibujaste algo, Atlas lo pide una vez más |
 
 Las herramientas de la barra están en [Anotar, editar y copiar texto](Anotaciones-Editor-Studio-OCR-y-QR).
 

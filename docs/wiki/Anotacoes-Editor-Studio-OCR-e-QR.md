@@ -6,7 +6,7 @@
 
 # Anotar, editar e copiar texto
 
-As mesmas ferramentas existem na captura e no editor. Cada uma tem uma letra.
+As mesmas ferramentas existem na captura e no editor. Cada uma tem uma letra. Escolha a ferramenta e **arraste** sobre a imagem; texto e números pedem só um clique.
 
 ## Ferramentas
 
@@ -23,16 +23,24 @@ As mesmas ferramentas existem na captura e no editor. Cada uma tem uma letra.
 | `S` | **Passos numerados** | Montar um passo a passo: cada clique coloca o próximo número |
 | `K` | **Tarja (esconder)** | Apagar de verdade senhas, nomes e documentos |
 | `B` | **Desfocar** | Suavizar um fundo que distrai |
-| `X` | **Pixelizar** | O mesmo, em blocos |
+| `X` | **Pixelar** | O mesmo, em blocos |
 | `D` | **Foco de luz** | Escurecer tudo, menos uma parte |
 | `M` | **Régua** | Medir em pixels |
 
 > [!IMPORTANT]
-> Para esconder dados sigilosos, use a **tarja**. Desfoque e pixelização podem ser revertidos com programas comuns; a tarja substitui os pixels e não deixa nada embaixo.
+> Para esconder dados sigilosos, use a **tarja**. O que foi desfocado ou pixelado pode ser recuperado com programas comuns; a tarja substitui os pixels e não deixa nada embaixo.
+
+### Cor e tamanho
+
+As cores e o tamanho ficam na barra, para a ferramenta que está na mão. Durante a captura, a roda do mouse também muda o tamanho, ou a intensidade de desfocar e pixelar.
+
+- O marca-texto começa amarelo e a tarja começa preta, qualquer que seja a cor das setas.
+- Linhas, marca-texto, texto, números e efeitos guardam cada um o seu tamanho.
+- O que você muda vale para as próximas capturas.
 
 ### Mudar o que já foi feito
 
-Pressione `V` e clique na anotação. Arraste para mover, use as alças para mudar o tamanho e escolha outra cor ou espessura na barra. Clique duas vezes em um texto para editá-lo.
+Pressione `V` e clique na anotação. Arraste para mover, use as alças para mudar o tamanho e escolha outra cor ou outro tamanho na barra. Clique duas vezes em um texto para editá-lo.
 
 | Tecla | O que faz |
 | --- | --- |
@@ -48,7 +56,7 @@ Use o editor quando a imagem precisa de mais cuidado. Abra com `Ctrl+E` durante 
 
 ![Editor com moldura](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/pt-BR/editor.png)
 
-- **Recortar** (`C`): ajuste as bordas e pressione `Enter`.
+- **Recortar** (`C`): ajuste as bordas e pressione `Enter`. Dá para desfazer e refazer, como tudo o mais.
 - **Moldura:** coloca a captura sobre um dos seis fundos. Ajuste margem, cantos e sombra, e acrescente uma barra de janela ou a marca d'água.
 - **Zoom:** `Ctrl` com a roda do mouse. `Ctrl+0` ajusta à janela e `Ctrl+1` mostra em 100%. Segure `Espaço` e arraste para passear pela imagem.
 - **Salvar** e **Copiar** ficam no canto de baixo do painel, à direita. Se houver mudanças que não foram copiadas nem salvas, o Atlas pergunta antes de fechar.

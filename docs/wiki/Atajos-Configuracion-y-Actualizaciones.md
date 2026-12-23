@@ -59,11 +59,11 @@ Qué hace el atajo principal, qué ocurre después de la captura, la cuenta atr�
 
 ### Anotaciones
 
-Color y grosor iniciales, primer número de los pasos, intensidad del desenfoque, oscurecimiento del foco, marco y marca de agua. El texto de la marca de agua acepta `{user}`, `{machine}`, `{date}`, `{time}` y `{company}`.
+Color de las anotaciones, grosor de las líneas, intensidad de los efectos, primer número de los pasos, oscurecimiento del foco, marco y marca de agua. Los tres primeros también siguen lo que eliges durante la captura. El texto de la marca de agua acepta `{user}`, `{machine}`, `{date}`, `{time}` y `{company}`.
 
 ### Apariencia
 
-Idioma, tema claro u oscuro, color de énfasis y tu identidad: nombre, línea de apoyo, logotipo y botón de ayuda. Atlas también sigue el contraste alto y la opción de reducir animaciones de Windows.
+Idioma, que también está en la esquina inferior de la ventana, tema claro u oscuro, color de énfasis y tu identidad: nombre, línea de apoyo, logotipo y botón de ayuda. Atlas también sigue el contraste alto y la opción de reducir animaciones de Windows.
 
 ### Sistema
 

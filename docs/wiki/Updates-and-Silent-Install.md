@@ -13,7 +13,7 @@ Atlas updates itself, with no windows and no questions. There is nothing for you
 1. Once a day, Atlas asks GitHub whether there is a new version. Nothing about you is sent.
 2. If there is one, it waits until no capture, editor or pinned picture is open.
 3. The package comes over HTTPS and is checked. If it is not identical to the published one, it is thrown away.
-4. Atlas closes, is updated and comes back to the tray in a moment. Recent captures are kept.
+4. Atlas closes, is updated and comes back to the tray in a few seconds. Recent captures are kept.
 
 If the installation fails, the previous version keeps working, and the **Updates** page explains why.
 
@@ -63,7 +63,7 @@ msiexec /i Atlas-ScreenShot-2.0.1-x64.msi /qn /norestart THEME=Dark DEFAULTLANG=
 
 ### Installer options
 
-They are **starting values** for whoever uses Atlas for the first time on the computer; each person can change them later. To enforce a value, use [policies](Enterprise-Intune-and-ADMX-Policies).
+They are **starting values** for whoever uses Atlas for the first time on the computer; each person can change them later. The language that somebody chooses in the pages of the setup is also applied to them. To enforce a value, use [policies](Enterprise-Intune-and-ADMX-Policies).
 
 | Option | Default | Values |
 | --- | --- | --- |
@@ -123,6 +123,8 @@ The portable copy can also be installed from the command line, only for the pers
 | `--update` | Looks for a new version and installs it. With `--silent`, without windows |
 | `--status` | Shows a diagnosis in JSON |
 | `--quit` | Closes Atlas |
+| `--language es-ES` | Changes the language of Atlas for whoever runs it: `en-US`, `pt-BR`, `es-ES` or `Auto` |
+| `--start-with-windows on` | Turns the start with Windows `on` or `off` for whoever runs it |
 | `--version` | Shows the version |
 | `--help` | Shows this list |
 

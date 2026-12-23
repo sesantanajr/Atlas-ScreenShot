@@ -87,6 +87,10 @@ Falhas de segurança não devem ser relatadas em público: siga a [política de 
 
 ## Perguntas frequentes
 
+### Como mudo o idioma?
+
+Clique no nome do idioma, no canto de baixo da janela do Atlas, à esquerda. Ele muda na hora. Se houver um cadeado, a sua empresa escolheu o idioma.
+
 ### O Atlas envia minhas capturas para algum lugar?
 
 Não. Captura, texto e códigos são processados no seu computador. O único acesso à internet é a consulta de versão nova, que você pode desligar.
