@@ -523,7 +523,6 @@ impl App {
         {
             let mut m = self.shared.edit();
             m.update = UpdateStatus::Idle;
-            m.print_kept = keys::windows_keeps_the_key();
         }
         let kind = self.shared.get().installed;
         let _ = std::thread::Builder::new().name("atlas-tidy".into()).spawn(move || {
@@ -752,12 +751,12 @@ impl App {
             }
             timer::POLICY => {
                 self.kill_timer(id);
-                let (fresh, kept) = (guard::policies(), keys::windows_keeps_the_key());
+                let fresh = guard::policies();
                 let (changed, protection) = {
                     let mut m = self.shared.edit();
                     let protection = install::protects(&fresh) != install::protects(&m.policies);
-                    let changed = fresh != m.policies || kept != m.print_kept;
-                    (m.policies, m.print_kept) = (fresh, kept);
+                    let changed = fresh != m.policies;
+                    m.policies = fresh;
                     (changed, protection)
                 };
                 if changed {

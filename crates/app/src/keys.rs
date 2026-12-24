@@ -500,23 +500,6 @@ pub fn windows_opens_its_tool() -> Option<bool> {
     reg::get(Root::User, &keyboard(), SNIPPING).and_then(|v| v.as_bool())
 }
 
-/// The policy of Windows "Make Print Screen key yieldable", when disabled, does not let any application have the key.
-pub fn windows_keeps_the_key() -> bool {
-    const POLICIES: &str = "Software\\Policies\\Microsoft\\Windows\\Explorer";
-    const WINDOWS: &str = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
-    let (root, key) = match sandbox() {
-        true => (Root::User, format!("{}\\Explorer", guard::user_key())),
-        false => (Root::Machine, POLICIES.into()),
-    };
-    let build = reg::get_text(Root::Machine, WINDOWS, "CurrentBuildNumber").and_then(|b| b.parse().ok()).unwrap_or(0);
-    is_kept(build, reg::get(root, &key, "MakePrintScreenKeyYieldable").and_then(|v| v.as_int()))
-}
-
-fn is_kept(build: u32, policy: Option<i64>) -> bool {
-    const WINDOWS_11_24H2: u32 = 26100;
-    build >= WINDOWS_11_24H2 && policy == Some(0)
-}
-
 /// Tells Windows 11 who owns the Print Screen key. Returns the value to remember, so the key can be given back later, and
 /// if anything changed.
 pub fn give_print_key(replace: bool, previous: Option<i32>) -> (Option<i32>, bool) {
@@ -711,14 +694,6 @@ mod tests {
         assert_eq!(filter(&[]).decide(press("Win+Shift+S", true)), Verdict::Fire(Action::Primary));
         let mut f = Filter { table: table(|_| {}), ..Default::default() };
         assert_eq!(f.decide(press("Win+Shift+S", true)), Verdict::Pass);
-    }
-
-    /// The policy exists since Windows 11 24H2, and before that the value means nothing.
-    #[test]
-    fn windows_may_keep_the_key_for_itself() {
-        assert!(is_kept(26100, Some(0)) && is_kept(26300, Some(0)));
-        assert!(!is_kept(26100, Some(1)) && !is_kept(26100, None), "this is how Windows comes");
-        assert!(!is_kept(22631, Some(0)) && !is_kept(19045, Some(0)));
     }
 
     #[test]

@@ -140,8 +140,6 @@ strings! {
     PrintReplaceText: "Abre o Atlas no lugar da Ferramenta de Captura do Windows.", "Abre Atlas en lugar de la Herramienta Recortes de Windows.", "Opens Atlas instead of the Windows Snipping Tool.";
     PrintFallback: "Compatibilidade com notebooks", "Compatibilidad con portátiles", "Laptop compatibility";
     PrintFallbackText: "Reconhece Fn + Print e teclados que só avisam ao soltar a tecla.", "Reconoce Fn + Impr y teclados que solo avisan al soltar la tecla.", "Understands Fn + Print and keyboards that only report the key when released.";
-    PrintKept: "O Windows não entrega a tecla Print Screen", "Windows no entrega la tecla Imprimir pantalla", "Windows does not give the Print Screen key away";
-    PrintKeptText: "Uma política do Windows neste computador não deixa aplicativos usarem essa tecla. Use outro atalho ou fale com quem administra o computador.", "Una directiva de Windows en este equipo no deja que las aplicaciones usen esa tecla. Use otro atajo o hable con quien administra el equipo.", "A Windows policy on this computer does not let applications use that key. Use another shortcut or talk to whoever manages the computer.";
     PrintForce: "Print Screen sempre captura", "Imprimir pantalla siempre captura", "Print Screen always captures";
     PrintForceText: "Mesmo quando o atalho principal é outra combinação.", "Aunque el atajo principal sea otra combinación.", "Even when the main shortcut is a different combination.";
     PrintWinShiftS: "Capturar também com Win + Shift + S", "Capturar también con Win + Mayús + S", "Also capture with Win + Shift + S";
@@ -168,6 +166,7 @@ strings! {
     ProfileDesktop: "Teclado completo", "Teclado completo", "Full keyboard";
     ProfileFn: "Notebook com Fn + Print", "Portátil con Fn + Impr", "Laptop with Fn + Print";
     ProfileNoPrint: "Notebook sem Print", "Portátil sin Impr", "Laptop without Print";
+    ProfileCustom: "Personalizado", "Personalizado", "Custom";
     KeyTest: "Teste sua tecla", "Pruebe su tecla", "Test your key";
     KeyTestText: "Veja o que o Windows recebe quando você pressiona Print ou Fn + Print.", "Vea lo que recibe Windows cuando presiona Impr o Fn + Impr.", "See what Windows receives when you press Print or Fn + Print.";
     KeyTestStart: "Testar", "Probar", "Test";

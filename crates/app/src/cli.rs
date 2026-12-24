@@ -352,7 +352,6 @@ pub fn status() -> String {
         ("recommendedPolicyCount", policies.entries().iter().filter(|e| !e.enforced).count().into()),
         ("unknownPolicies", policies.unknown().into()),
         ("windowsOpensSnippingWithPrintScreen", keys::windows_opens_its_tool().into()),
-        ("windowsKeepsPrintScreen", keys::windows_keeps_the_key().into()),
         ("protectionTaskPresent", guardian.is_some().into()),
         ("protectionTaskEveryMinute", (guardian == Some(true)).into()),
     ];

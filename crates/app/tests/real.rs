@@ -651,7 +651,6 @@ fn the_inventory_tells_what_the_policies_do() {
         ("recommendedPolicyCount", 1.into()),
         ("unknownPolicies", serde_json::json!(["AppLanguag"])),
         ("windowsOpensSnippingWithPrintScreen", serde_json::Value::Null),
-        ("windowsKeepsPrintScreen", false.into()),
     ] {
         assert_eq!(s[name], value, "{name} in {s}");
     }

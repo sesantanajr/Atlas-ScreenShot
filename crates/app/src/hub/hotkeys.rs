@@ -122,7 +122,6 @@ pub fn page(cx: &Cx) -> Node<Msg> {
                 }),
         )
         .child_opt(away(cx))
-        .child_if(cx.m.print_kept, || warning(th, t(T::PrintKept), t(T::PrintKeptText)))
         .child(group(th, t(T::GroupPrint), print))
         .child(group(th, t(T::GroupCapture), rows))
 }
@@ -159,8 +158,13 @@ fn profile(cx: &Cx) -> Node<Msg> {
     }
     let names = [T::ProfileDesktop, T::ProfileFn, T::ProfileNoPrint];
     let list = names.iter().enumerate().map(|(k, n)| (t(*n).to_owned(), set("LockHotkeys", move |s| preset(s, k))));
+    let mut list: Vec<_> = list.collect();
+    if selected == usize::MAX {
+        selected = list.len();
+        list.push((t(T::ProfileCustom).to_owned(), set("LockHotkeys", |_| ())));
+    }
     setting(th, Icon::WandSparkles, t(T::KeyboardProfile), t(T::KeyboardProfileText), {
-        let n = select(th, list.collect(), selected).min_w(210.0).label(t(T::KeyboardProfile));
+        let n = select(th, list, selected).min_w(210.0).label(t(T::KeyboardProfile));
         cx.guard(&["PrimaryPrintHotkey"], n.disabled(cx.is_away()))
     })
 }

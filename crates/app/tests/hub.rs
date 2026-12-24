@@ -268,6 +268,29 @@ fn a_suggested_language_can_be_changed() {
     assert_eq!(shared.get().now.language, Language::Es);
 }
 
+/// The list of ready-made shortcuts was blank when what is in use is none of them.
+#[test]
+fn shortcuts_that_are_not_a_ready_made_set_have_a_name() {
+    let _only = alone();
+    let g = software();
+    let shared = model(|m| {
+        let v = [("ForcePrintScreenKey", Value::Int(1))];
+        m.policies = Policies::new(v.into_iter().collect(), Default::default());
+    });
+    let mut s = Stage::new(&g, Hub::new(shared.clone()), hub::MIN_SIZE, 1.0);
+    s.view.page = Page::Hotkeys;
+    let mut chosen = || {
+        s.event(Event::Resized);
+        s.settle();
+        let mut lists = s.ui.accessible().iter().filter(|a| a.role == Role::Select);
+        lists.find(|a| a.label == "Perfil do teclado").expect("the list is in the page").value.clone()
+    };
+    assert_eq!(chosen().as_deref(), Some("Personalizado"));
+    shared.edit().policies = Policies::default();
+    shared.resolve();
+    assert_eq!(chosen().as_deref(), Some("Teclado completo"));
+}
+
 /// A name written wrong in a script has no effect, and nobody would find out why.
 #[test]
 fn a_name_that_is_not_a_policy_is_shown() {
@@ -289,22 +312,6 @@ fn a_name_that_is_not_a_policy_is_shown() {
     s.event(Event::Resized);
     s.settle();
     assert!(s.find("Nome desconhecido").is_some() && s.find("JpegQuality").is_none());
-}
-
-/// The switch is on and the key does nothing: whoever looks for the reason finds it there.
-#[test]
-fn a_key_that_windows_keeps_is_explained() {
-    let _only = alone();
-    let g = software();
-    let shared = model(|_| ());
-    let mut s = Stage::new(&g, Hub::new(shared.clone()), hub::MIN_SIZE, 1.0);
-    s.view.page = Page::Hotkeys;
-    for kept in [false, true] {
-        shared.edit().print_kept = kept;
-        s.event(Event::Resized);
-        keep(&format!("tecla-retida-{kept}"), &s.settle());
-        assert_eq!(s.find("O Windows não entrega a tecla Print Screen").is_some(), kept, "{:?}", s.labels());
-    }
 }
 
 /// Until 2.0.1 nobody wrote down what was a choice.
