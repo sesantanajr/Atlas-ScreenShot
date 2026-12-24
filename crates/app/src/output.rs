@@ -271,11 +271,20 @@ fn shell_folder(p: &Path) -> Option<IShellItem> {
     unsafe { SHCreateItemFromParsingName(&HSTRING::from(p.as_os_str()), None).ok() }
 }
 
+/// Where the "Save as" dialog begins. Windows goes back to the last folder of the person, unless the company decides it.
+fn begin_in(d: &IFileSaveDialog, folder: &Path, required: bool) -> Result<()> {
+    match shell_folder(folder) {
+        Some(f) if required => unsafe { d.SetFolder(&f) },
+        Some(f) => unsafe { d.SetDefaultFolder(&f) },
+        None => Ok(()),
+    }
+}
+
 /// "Save as" dialog, already filled with the preferred folder, name and format.
 pub fn ask_path(owner: HWND, shared: &Shared) -> Option<PathBuf> {
-    let (s, seq) = {
+    let (s, seq, required) = {
         let m = shared.get();
-        (m.now.clone(), m.state.sequence)
+        (m.now.clone(), m.state.sequence, m.policies.locks("DefaultSaveFolder"))
     };
     let suggestion = next_path(&s, seq);
     let kinds = [
@@ -297,9 +306,7 @@ pub fn ask_path(owner: HWND, shared: &Shared) -> Option<PathBuf> {
             d.SetFileTypeIndex(kinds.iter().position(|k| k.0 == s.image_format).unwrap_or(0) as u32 + 1)?;
             d.SetDefaultExtension(&HSTRING::from(s.image_format.extension()))?;
             d.SetFileName(&HSTRING::from(suggestion.file_stem().unwrap_or_default()))?;
-            if let Some(f) = shell_folder(&folder) {
-                d.SetDefaultFolder(&f)?;
-            }
+            begin_in(&d, &folder, required)?;
             d.SetOptions(d.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT | FOS_PATHMUSTEXIST)?;
             d.Show(Some(owner))?;
             item_path(&d.GetResult()?).ok_or_else(windows::core::Error::empty)
@@ -450,6 +457,25 @@ mod tests {
         assert_eq!(read("missing.png"), None);
         assert_eq!(read(""), None);
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn the_company_decides_where_saving_begins() {
+        gfx::init_com();
+        let root = std::env::temp_dir().join(format!("atlas-begin-{}", std::process::id()));
+        let (last, company) = (root.join("last"), root.join("company"));
+        std::fs::create_dir_all(&last).unwrap();
+        std::fs::create_dir_all(&company).unwrap();
+        let begins = |required: bool| unsafe {
+            let d: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).unwrap();
+            // Where the person was the last time.
+            d.SetFolder(&shell_folder(&last).unwrap()).unwrap();
+            begin_in(&d, &company, required).unwrap();
+            item_path(&d.GetFolder().unwrap()).unwrap()
+        };
+        assert_eq!(begins(false), last);
+        assert_eq!(begins(true), company);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
