@@ -5,18 +5,11 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::files::parts;
-use crate::settings::Settings;
+use crate::settings::{ONLY_OF_THE_COMPANY, Settings};
 
-/// Names of `settings.json` that nobody changes in the program: they come from a policy or are written by itself.
-const NOT_CHOICES: [&str; 15] = [
+/// Names of `settings.json` that the program writes by itself, or that are left from 1.x.
+const NOT_CHOICES: [&str; 8] = [
     "ConfigSchemaVersion",
-    "CustomUpdateUrl",
-    "DisableOcr",
-    "DisablePinToScreen",
-    "DisableQrScanner",
-    "DisableSaveToDisk",
-    "HideAboutSection",
-    "HideUpdateSettings",
     "LastAttemptedAutoUpdateUtc",
     "LastAttemptedAutoUpdateVersion",
     "LastUpdateCheckUtc",
@@ -25,6 +18,11 @@ const NOT_CHOICES: [&str; 15] = [
     "ProtectionProfile",
     "UpdateChannel",
 ];
+
+/// Whether somebody can change this one in the program.
+pub(crate) fn is_a_choice(name: &str) -> bool {
+    !NOT_CHOICES.contains(&name) && !ONLY_OF_THE_COMPANY.contains(&name)
+}
 
 /// Names of `settings.json` that the person changed. They are not in that file because the 1.x versions share it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -76,7 +74,7 @@ impl Chosen {
 pub fn changed(before: &Settings, after: &Settings) -> Vec<String> {
     let before = parts(before);
     let other = |(name, v): (String, _)| (before.get(&name) != Some(&v)).then_some(name);
-    parts(after).into_iter().filter_map(other).filter(|n| !NOT_CHOICES.contains(&n.as_str())).collect()
+    parts(after).into_iter().filter_map(other).filter(|n| is_a_choice(n)).collect()
 }
 
 /// Names of the preferences that a decision changes in what the file has or in what is seen. A company may suggest
@@ -100,8 +98,8 @@ mod tests {
     #[test]
     fn only_preferences_are_choices() {
         let names = parts(&Settings::default());
-        for n in NOT_CHOICES {
-            assert!(names.contains_key(n), "{n} is not a name of the settings");
+        for n in NOT_CHOICES.iter().chain(&ONLY_OF_THE_COMPANY) {
+            assert!(names.contains_key(*n), "{n} is not a name of the settings");
         }
         let before = Settings::default();
         let after = Settings {

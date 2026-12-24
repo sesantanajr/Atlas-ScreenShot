@@ -164,17 +164,14 @@ struct Choices {
 impl Choices {
     fn of(file: settings::Loaded) -> Choices {
         let policies = guard::policies();
-        let chosen = guard::chosen(&policies);
+        let chosen = guard::chosen(&policies, &file);
         Choices::with(file, policies, chosen)
     }
 
-    fn with(file: settings::Loaded, policies: Policies, mut chosen: Chosen) -> Choices {
-        let settings::Loaded { settings: user, first_run, unread } = file;
-        if first_run {
-            chosen.begin();
-        }
-        let user = if first_run || unread.is_some() { policies.seed(&user) } else { user };
+    fn with(file: settings::Loaded, policies: Policies, chosen: Chosen) -> Choices {
+        let user = policies.user(&file);
         let now = policies.resolve_for(&user, &chosen);
+        let settings::Loaded { first_run, unread, .. } = file;
         Choices { first_run, unread, user, policies, now }
     }
 
@@ -368,12 +365,12 @@ fn wait_for_files(mail: Mailbox, mut settings: bool, mut state: bool) {
             pause = (pause * 2).min(Duration::from_secs(10));
             // They come first: they say whether this person is new.
             if settings {
-                let found = Choices::of(settings::load());
+                let found = settings::load();
                 if found.unread.is_some() {
                     continue;
                 }
                 (settings, first_run) = (false, found.first_run);
-                mail.post(Note::Settings(Box::new(found.user)));
+                mail.post(Note::Settings(Box::new(guard::policies().user(&found))));
             }
             if state && let Some(s) = state::load() {
                 state = false;
@@ -707,6 +704,9 @@ impl App {
             Note::State(file) => {
                 self.shared.edit().found_state(&file);
                 self.save_soon();
+                // It says what the person chose, which is worth more than what the company suggests.
+                self.shared.resolve();
+                self.apply();
             }
             Note::Policy => self.set_timer(timer::POLICY, 500),
             Note::Windows => self.set_timer(timer::WINDOWS, 700),
@@ -1206,9 +1206,9 @@ impl App {
 
     /// The settings were read again, if they are the ones of the person this time.
     fn found(&self, file: settings::Loaded) {
-        let file = Choices::of(file);
         if file.unread.is_none() {
-            self.shared.edit().found_settings(&file.user);
+            let user = guard::policies().user(&file);
+            self.shared.edit().found_settings(&user);
             self.unsaved.set(true);
         }
     }

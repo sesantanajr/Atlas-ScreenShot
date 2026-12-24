@@ -14,7 +14,7 @@ use windows::Win32::System::Threading::*;
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN};
 
 use crate::instance::{Lock, Owned, Primary, Signal, sandbox, sandbox_name, stop_watchdog_name, watchdog_name};
-use crate::proc;
+use crate::{install, proc};
 
 /// Marks of this person in the registry, shared with the 1.x versions.
 const UNTIL: &str = "MaintenanceUntilUtcTicks";
@@ -58,14 +58,27 @@ pub fn policies_of_the_tests() -> String {
 
 /// Settings in force for whoever runs this, read from the files and the registry.
 pub fn settings_in_force() -> Settings {
-    let policies = policies();
-    policies.resolve_for(&settings::load().settings, &chosen(&policies))
+    in_force(&policies(), &settings::load())
+}
+
+pub fn in_force(policies: &Policies, file: &settings::Loaded) -> Settings {
+    policies.resolve_for(&policies.user(file), &chosen(policies, file))
 }
 
 /// What the person decided. It is only read when something depends on it.
-pub fn chosen(policies: &Policies) -> Chosen {
-    let state = if policies.suggests() { state::load_now() } else { None };
-    state.unwrap_or_default().chosen
+pub fn chosen(policies: &Policies, file: &settings::Loaded) -> Chosen {
+    let mut chosen = match &file.unread {
+        _ if !policies.suggests() => None,
+        None => state::load(),
+        // One wait is enough for whoever has them.
+        Some(_) => state::load_now(),
+    }
+    .unwrap_or_default()
+    .chosen;
+    if file.first_run {
+        chosen.begin();
+    }
+    chosen
 }
 
 /// For this long, closing the application is expected and nothing brings it back.
@@ -141,16 +154,6 @@ pub fn works() {
     reg::delete_value(Root::User, user_key(), STARTS);
 }
 
-/// The administrator of the computer requires protection: what a person can write does not turn it off.
-fn machine_enforced(p: &Policies) -> bool {
-    p.entries().iter().any(|e| {
-        e.machine
-            && ["PreventUserExit", "EnableWatchdogGuardian", "ProtectionProfile"]
-                .iter()
-                .any(|n| n.eq_ignore_ascii_case(&e.name))
-    })
-}
-
 /// Closing is authorized: Windows is shutting down or an installer is working.
 pub fn may_close() -> bool {
     windows_ends() || maintenance()
@@ -165,7 +168,8 @@ fn maintenance() -> bool {
     let now = time::now_ticks();
     machine_maintenance()
         || closing_now(ticks(Root::Machine, MACHINE_KEY, UNTIL), now)
-        || (ticks(Root::User, user_key(), UNTIL) > now && !machine_enforced(&policies()))
+        // What a person can write does not turn off what the company requires.
+        || (ticks(Root::User, user_key(), UNTIL) > now && !install::protects(&policies()))
 }
 
 /// A setup finished since the last time this was asked.
@@ -239,8 +243,7 @@ pub fn ensure_running(at_logon: bool, reopen: bool, gave_up: bool) -> i32 {
     }
     let asked = after_setup && relaunch_asked();
     let file = settings::load();
-    let policies = policies();
-    let s = policies.resolve_for(&file.settings, &chosen(&policies));
+    let s = in_force(&policies(), &file);
     let p = s.protection();
     let args = decide(Facts {
         at_logon,
@@ -277,7 +280,7 @@ pub fn watch(pid: u32) -> i32 {
             return NOT_NEEDED as i32;
         }
         proc::harden(p.dacl);
-        let enforced = machine_enforced(&policies);
+        let enforced = install::protects(&policies);
         if may_close() || (!enforced && stop.as_ref().is_some_and(|s| s.wait(Duration::ZERO))) {
             return 0;
         }
@@ -527,6 +530,19 @@ mod tests {
         assert!(!relaunch_asked(), "too old");
         begin_maintenance(Duration::from_secs(60));
         assert!(ticks(Root::User, user_key(), UNTIL) > time::now_ticks());
+        // Not against the company, for a computer or for a person. When it wants no protection, the person decides.
+        for (level, policy, on) in [
+            ("Machine", "PreventUserExit", 1),
+            ("User", "PreventUserExit", 1),
+            ("Machine", "EnableWatchdogGuardian", 0),
+        ] {
+            let key = format!("{}\\{level}", policies_of_the_tests());
+            assert!(maintenance());
+            reg::set_u32(Root::User, &key, policy, on).unwrap();
+            let closes = maintenance();
+            reg::delete_value(Root::User, &key, policy);
+            assert_eq!(closes, on == 0, "{level}: {policy} = {on}");
+        }
         end_maintenance();
         assert_eq!(ticks(Root::User, user_key(), UNTIL), 0);
         for v in [UNTIL, RELAUNCH] {

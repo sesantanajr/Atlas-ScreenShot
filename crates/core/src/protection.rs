@@ -21,6 +21,13 @@ pub struct ProtectionPolicy {
     pub auto_start: Option<bool>,
 }
 
+impl ProtectionPolicy {
+    /// Nobody exits. Starting with Windows and staying in the tray come with it.
+    pub fn keeps_open(&self) -> bool {
+        self.prevent_exit.unwrap_or(self.profile.is_some_and(|v| v >= 1))
+    }
+}
+
 impl Protection {
     /// Machine defaults written by the installer. It writes every value, so a profile can only turn things on.
     pub fn from_machine_defaults(profile: i64, base: Protection) -> Protection {
@@ -53,7 +60,8 @@ impl Protection {
         }
         r.watchdog = p.watchdog.unwrap_or(r.watchdog);
         r.dacl = p.dacl.unwrap_or(r.dacl);
-        r.auto_start |= r.prevent_exit;
+        // What the person chose for this copy does not undo what the company says about starting with Windows.
+        r.auto_start |= p.keeps_open();
         r
     }
 }

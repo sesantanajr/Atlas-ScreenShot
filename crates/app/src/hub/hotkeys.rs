@@ -165,7 +165,9 @@ fn profile(cx: &Cx) -> Node<Msg> {
     }
     setting(th, Icon::WandSparkles, t(T::KeyboardProfile), t(T::KeyboardProfileText), {
         let n = select(th, list, selected).min_w(210.0).label(t(T::KeyboardProfile));
-        cx.guard(&["PrimaryPrintHotkey"], n.disabled(cx.is_away()))
+        // All of them give Print Screen to Atlas.
+        let without_print: &[&str] = if s.replace_print_screen { &[] } else { &["ReplacePrintScreen"] };
+        cx.guard(&[&["PrimaryPrintHotkey"], without_print].concat(), n.disabled(cx.is_away()))
     })
 }
 

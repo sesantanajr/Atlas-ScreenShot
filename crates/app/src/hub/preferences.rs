@@ -367,7 +367,7 @@ fn look(cx: &Cx) -> Vec<Node<Msg>> {
         )
     }));
     let (languages, language) = super::languages(s);
-    let accent = cx.guard(&["ThemeAccentPreset", "ThemeAccentColor"], accents);
+    let accent = cx.guard(&["ThemeAccentColor"], accents);
     let logo = row()
         .gap(8.0)
         .child_if(!s.custom_logo_path.is_empty(), || {

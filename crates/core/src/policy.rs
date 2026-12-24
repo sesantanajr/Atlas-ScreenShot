@@ -122,10 +122,15 @@ pub struct Policies {
 /// One list with the values of the computer on top of the ones of the user.
 fn on_top(machine: &Values, user: Values) -> Values {
     let mut merged = user;
-    // The list of ready-made shortcuts and the free text are one setting: a device value for either replaces both.
-    if machine.contains("PrimaryPrintHotkey") || machine.contains("PrimaryPrintHotkeyPreset") {
-        merged.remove("PrimaryPrintHotkey");
-        merged.remove("PrimaryPrintHotkeyPreset");
+    // A ready-made list and a free text are one setting: what the computer says in either replaces both.
+    for one in [["PrimaryPrintHotkey", "PrimaryPrintHotkeyPreset"], ["ThemeAccentColor", "ThemeAccentPreset"]] {
+        if one.iter().any(|n| machine.contains(n)) {
+            one.iter().for_each(|n| merged.remove(n));
+        }
+    }
+    // It would take the key that the computer leaves with Windows.
+    if machine.bool("ReplacePrintScreen") == Some(false) {
+        merged.remove("ForcePrintScreenKey");
     }
     for (n, v) in machine.iter() {
         merged.insert(n, v.clone());
@@ -149,7 +154,11 @@ fn understood(all: Values, unknown: &mut Vec<String>) -> Values {
     known
 }
 
-/// Protection and locks that anybody could undo would protect nothing.
+fn only_of_the_company(name: &str) -> bool {
+    ONLY_OF_THE_COMPANY.iter().any(|k| k.eq_ignore_ascii_case(name))
+}
+
+/// Protection and locks that anybody could undo would protect nothing, and the rest has no place to be changed.
 fn never_suggested(name: &str) -> bool {
     const NAMES: [&str; 6] = [
         "PolicyEnforcementMode",
@@ -159,9 +168,10 @@ fn never_suggested(name: &str) -> bool {
         "EnableWatchdogGuardian",
         "ProtectProcessDacl",
     ];
-    NAMES.iter().any(|k| k.eq_ignore_ascii_case(name))
+    only_of_the_company(name) || NAMES.iter().any(|k| k.eq_ignore_ascii_case(name))
 }
 
+/// Also in the mode of the initial values.
 fn always_enforced(name: &str) -> bool {
     const EXTRA: [&str; 10] = [
         "PrimaryPrintHotkeyPreset",
@@ -175,7 +185,7 @@ fn always_enforced(name: &str) -> bool {
         "EnableWatchdogGuardian",
         "ProtectProcessDacl",
     ];
-    is_hotkey(name) || EXTRA.iter().any(|k| k.eq_ignore_ascii_case(name))
+    is_hotkey(name) || only_of_the_company(name) || EXTRA.iter().any(|k| k.eq_ignore_ascii_case(name))
 }
 
 fn is_hotkey(name: &str) -> bool {
@@ -201,9 +211,15 @@ impl Policies {
         )
     }
 
-    /// Only what the administrator of the computer requires. Used by the updater that runs as SYSTEM.
+    /// Only what the administrator of the computer requires. Used by the updater that runs as SYSTEM, which does not know
+    /// what each person did with a default.
     pub fn read_machine() -> Policies {
-        Policies::new(reg::values(Root::Machine, POLICY_KEY), Values::default())
+        Policies::of_the_computer(reg::values(Root::Machine, POLICY_KEY))
+    }
+
+    fn of_the_computer(machine: Values) -> Policies {
+        let all = Policies::new(machine, Values::default());
+        Policies { suggested: Values::default(), suggested_machine: Values::default(), ..all }
     }
 
     pub fn new(machine: Values, user: Values) -> Policies {
@@ -219,20 +235,25 @@ impl Policies {
         let mut unknown = vec![];
         let [machine, user, suggested_machine, suggested_user] =
             [machine, user, suggested_machine, suggested_user].map(|all| understood(all, &mut unknown));
-        let mut merged = on_top(&machine, user);
+        let mut merged = on_top(&machine, user.clone());
         let mode = match merged.text("PolicyEnforcementMode").unwrap_or_default().to_lowercase().as_str() {
             "1" | "seeddefaults" => Enforcement::Seed,
             "2" | "enforcedlockedui" | "kiosk" => Enforcement::Kiosk,
             _ => Enforcement::Enforced,
         };
         merged.remove("PolicyEnforcementMode");
-        let mut suggested = on_top(&suggested_machine, suggested_user);
-        suggested.retain(|n| !never_suggested(n));
-        if mode == Enforcement::Seed {
-            let mut all = merged.clone();
-            all.retain(|n| !always_enforced(n));
-            suggested = on_top(&all, suggested);
-        }
+        // In the mode of the initial values, what is in the main key is one more default of its own level.
+        let defaults = |main: &Values, mut suggested: Values| {
+            suggested.retain(|n| !never_suggested(n));
+            if mode != Enforcement::Seed {
+                return suggested;
+            }
+            let mut main = main.clone();
+            main.retain(|n| !never_suggested(n) && !always_enforced(n));
+            on_top(&main, suggested)
+        };
+        let suggested_machine = defaults(&machine, suggested_machine);
+        let suggested = on_top(&suggested_machine, defaults(&user, suggested_user));
         Policies { machine, merged, suggested, suggested_machine, unknown, mode }
     }
 
@@ -271,7 +292,7 @@ impl Policies {
             enforced,
         };
         let required = self.enforced();
-        let machine = |n: &str| self.suggested_machine.contains(n) || self.machine.contains(n);
+        let machine = |n: &str| self.suggested_machine.contains(n);
         let mut all: Vec<Entry> = required.iter().map(|(n, v)| entry(n, v, self.machine.contains(n), true)).collect();
         let free = self.suggested.iter().filter(|(n, _)| !required.contains(n));
         all.extend(free.map(|(n, v)| entry(n, v, machine(n), false)));
@@ -289,25 +310,39 @@ impl Policies {
         let mut s = user.clone();
         if !self.suggested.is_empty() {
             apply(&mut s, &self.suggested);
-            s = chosen.keep(user, factory, s);
+            s = chosen.keep(user, || self.seed(&factory()), s);
+            settle(&mut s, user);
         }
         let v = self.enforced();
         if !v.is_empty() {
             apply(&mut s, &v);
         }
         s.normalize();
+        // 1.x had a switch and a list, and the list went on saying "automatic" while the switch was off.
+        if !s.enable_auto_update {
+            s.auto_update_mode = UpdateMode::Off;
+        }
         s
     }
 
-    /// First settings of a person in the mode of the initial values. They stay when the policy goes away.
+    /// First settings of a person in the mode of the initial values. They stay when the policy goes away, and then the
+    /// person can change them, so what has no control in the program is not one of them.
     pub fn seed(&self, user: &Settings) -> Settings {
         if self.mode != Enforcement::Seed {
             return user.clone();
         }
+        let mut v = self.merged.clone();
+        v.retain(|n| !only_of_the_company(n));
         let mut s = user.clone();
-        apply(&mut s, &self.merged);
+        apply(&mut s, &v);
         s.normalize();
         s
+    }
+
+    /// What this person has. Whoever has no file begins as somebody new, and so does, for now, whoever has one that is out
+    /// of reach.
+    pub fn user(&self, file: &Loaded) -> Settings {
+        if file.first_run || file.unread.is_some() { self.seed(&file.settings) } else { file.settings.clone() }
     }
 
     /// The control of this setting must be shown as managed by the organization.
@@ -319,46 +354,80 @@ impl Policies {
         if v.is_empty() {
             return false;
         }
-        if v.contains(name) {
-            return true;
-        }
+        // Some of them decide more than the preference with their name.
         let on = |n: &str| v.bool(n) == Some(true);
-        let is = |n: &str| name.eq_ignore_ascii_case(n);
-        let shortcut = is_hotkey(name)
-            || ["ReplacePrintScreen", "AllowPrintScreenFallbacks", "ForcePrintScreenKey", "InterceptWinShiftS"]
-                .iter()
-                .any(|n| is(n));
-        if on("LockHotkeys") && shortcut {
-            return true;
-        }
-        if is("ReplacePrintScreen") && (on("ForcePrintScreenKey") || primary_forces_print(&v)) {
-            return true;
-        }
-        if is("AutoSaveCaptures") && on("DisableSaveToDisk") {
-            return true;
-        }
+        let off = |n: &str| v.bool(n) == Some(false);
+        let one_of = |names: &[&str]| names.iter().any(|n| name.eq_ignore_ascii_case(n));
+        let print_key =
+            ["ReplacePrintScreen", "AllowPrintScreenFallbacks", "ForcePrintScreenKey", "InterceptWinShiftS"];
         let profile = v.int("ProtectionProfile").unwrap_or(0);
-        if (on("PreventUserExit") || profile >= 1)
-            && ["PreventUserExit", "AlwaysShowTrayIcon", "StartWithWindows", "CloseToTray"].iter().any(|n| is(n))
-        {
-            return true;
-        }
-        if (on("PreventUserExit") || profile >= 2) && (is("EnableWatchdogGuardian") || is("ProtectProcessDacl")) {
-            return true;
-        }
-        is("PrimaryPrintHotkey") && v.contains("PrimaryPrintHotkeyPreset")
+        v.contains(name)
+            || on("LockHotkeys") && (is_hotkey(name) || one_of(&print_key))
+            || v.contains("PrimaryPrintHotkeyPreset") && one_of(&["PrimaryPrintHotkey"])
+            || v.contains("ThemeAccentPreset") && one_of(&["ThemeAccentColor"])
+            || is_fn_print(&v) && one_of(&["AllowPrintScreenFallbacks", "InterceptWinShiftS"])
+            || (on("ForcePrintScreenKey") || primary_forces_print(&v)) && one_of(&["ReplacePrintScreen"])
+            || off("ReplacePrintScreen") && one_of(&["ForcePrintScreenKey"])
+            || off("EnableAutoUpdate") && one_of(&["AutoUpdateMode"])
+            || v.contains("AutoUpdateMode") && one_of(&["EnableAutoUpdate"])
+            || on("DisableSaveToDisk") && one_of(&["AutoSaveCaptures"])
+            || off("CloseToTray") && one_of(&["PreventUserExit"])
+            || protection(&v).keeps_open()
+                && one_of(&["PreventUserExit", "AlwaysShowTrayIcon", "StartWithWindows", "CloseToTray"])
+            || (profile >= 2 || on("PreventUserExit") && profile != 1)
+                && one_of(&["EnableWatchdogGuardian", "ProtectProcessDacl"])
     }
 }
 
-/// Primary shortcut chosen by policy that uses Print Screen (or its Fn variants): replacing the key cannot be turned off.
-fn primary_forces_print(v: &Values) -> bool {
-    let print = |s: &str| s.to_lowercase().contains("fn") || Binding::parse(s).is_some_and(|b| b.is_print());
+/// What the policies say about the primary shortcut: a ready-made one, a free text, or both, and then the text wins.
+fn primary(v: &Values) -> impl Iterator<Item = String> {
     let preset = v.text("PrimaryPrintHotkeyPreset").filter(|p| !p.eq_ignore_ascii_case("Custom"));
-    preset.is_some_and(|p| p.to_lowercase().contains("fn+") || Binding::parse(&p).is_some_and(|b| b.is_print()))
-        || v.text("PrimaryPrintHotkey").is_some_and(|p| print(&p))
+    preset.into_iter().chain(v.text("PrimaryPrintHotkey"))
+}
+
+/// The Print key of the laptops, which needs Fn.
+fn is_fn_print(v: &Values) -> bool {
+    primary(v).any(|p| p.to_lowercase().contains("fn"))
+}
+
+/// The primary shortcut uses Print Screen, with Fn or without it: replacing the key cannot be turned off.
+fn primary_forces_print(v: &Values) -> bool {
+    is_fn_print(v) || primary(v).any(|p| Binding::parse(&p).is_some_and(|b| b.is_print()))
+}
+
+fn protection(v: &Values) -> ProtectionPolicy {
+    ProtectionPolicy {
+        profile: v.int("ProtectionProfile"),
+        prevent_exit: v.bool("PreventUserExit"),
+        watchdog: v.bool("EnableWatchdogGuardian"),
+        dacl: v.bool("ProtectProcessDacl"),
+        auto_start: v.bool("StartWithWindows"),
+    }
+}
+
+/// Some preferences move another one. When the company suggests one and the person chose the other, the person has the last
+/// word about both.
+fn settle(s: &mut Settings, user: &Settings) {
+    if s.force_print_screen_key && !s.replace_print_screen {
+        s.force_print_screen_key = user.force_print_screen_key;
+        s.replace_print_screen = user.force_print_screen_key;
+    }
+    if !s.enable_auto_update && s.auto_update_mode != UpdateMode::Off {
+        s.enable_auto_update = user.enable_auto_update;
+    }
 }
 
 fn apply(s: &mut Settings, v: &Values) {
+    // These would undo by another way what is decided here. A policy of their own still has the last word.
+    if v.bool("ReplacePrintScreen") == Some(false) {
+        s.force_print_screen_key = false;
+    }
+    if v.contains("AutoUpdateMode") {
+        s.enable_auto_update = true;
+    }
+    if v.bool("CloseToTray") == Some(false) {
+        s.prevent_user_exit = false;
+    }
     let base = s.protection();
 
     // Print Screen and primary shortcut
@@ -366,20 +435,9 @@ fn apply(s: &mut Settings, v: &Values) {
     if let Some(b) = replace {
         s.replace_print_screen = b;
     }
-    let (mut by_policy, mut fn_print) = (false, false);
-    if let Some(p) = v.text("PrimaryPrintHotkeyPreset").filter(|p| !p.eq_ignore_ascii_case("Custom")) {
-        fn_print |= p.to_lowercase().contains("fn+");
-        if let Some(b) = Binding::parse(&p) {
-            s.primary_print_hotkey = b.to_string();
-            by_policy = true;
-        }
-    }
-    if let Some(p) = v.text("PrimaryPrintHotkey") {
-        fn_print |= p.to_lowercase().contains("fn");
-        if let Some(b) = Binding::parse(&p) {
-            s.primary_print_hotkey = b.to_string();
-            by_policy = true;
-        }
+    let shortcut = primary(v).filter_map(|p| Binding::parse(&p)).last();
+    if let Some(b) = &shortcut {
+        s.primary_print_hotkey = b.to_string();
     }
     let bools: [(&mut bool, &str); 28] = [
         (&mut s.force_print_screen_key, "ForcePrintScreenKey"),
@@ -419,12 +477,12 @@ fn apply(s: &mut Settings, v: &Values) {
     if s.force_print_screen_key {
         s.replace_print_screen = true;
     }
-    if fn_print {
+    if is_fn_print(v) {
         s.replace_print_screen |= replace.is_none();
         s.allow_print_screen_fallbacks = v.bool("AllowPrintScreenFallbacks").unwrap_or(true);
         s.intercept_win_shift_s |= !v.contains("InterceptWinShiftS");
     }
-    if by_policy && replace.is_none() && Binding::parse(&s.primary_print_hotkey).is_some_and(|b| b.is_print()) {
+    if replace.is_none() && shortcut.is_some_and(|b| b.is_print()) {
         s.replace_print_screen = true;
     }
     for a in &Action::ALL[1..] {
@@ -509,17 +567,9 @@ fn apply(s: &mut Settings, v: &Values) {
         }
     }
 
-    s.set_protection(Protection::resolve(
-        base,
-        ProtectionPolicy {
-            profile: v.int("ProtectionProfile"),
-            prevent_exit: v.bool("PreventUserExit"),
-            watchdog: v.bool("EnableWatchdogGuardian"),
-            dacl: v.bool("ProtectProcessDacl"),
-            auto_start: v.bool("StartWithWindows"),
-        },
-    ));
-    if s.prevent_user_exit {
+    let required = protection(v);
+    s.set_protection(Protection::resolve(base, required));
+    if required.keeps_open() {
         s.close_to_tray = true;
         s.always_show_tray_icon |= !v.contains("AlwaysShowTrayIcon");
     }
@@ -528,9 +578,6 @@ fn apply(s: &mut Settings, v: &Values) {
         if s.post_capture_workflow == Workflow::SaveAndCopy {
             s.post_capture_workflow = Workflow::Copy;
         }
-    }
-    if !s.enable_auto_update {
-        s.auto_update_mode = UpdateMode::Off;
     }
 }
 
@@ -643,13 +690,18 @@ mod tests {
     /// Until 2.0.1 nobody wrote down what was a choice. There, whatever is not as it came was chosen.
     #[test]
     fn settings_of_before_keep_what_is_not_as_it_came() {
-        let p = suggested(&[("AppLanguage", "es-ES"), ("JpegQuality", "70"), ("DisableOcr", "0")], &[]);
-        // A policy that is gone had left this one, and there is nowhere to choose it.
-        let old = Settings { language: Language::Pt, disable_ocr: true, ..Default::default() };
+        let p = suggested(&[("AppLanguage", "es-ES"), ("JpegQuality", "70")], &[]);
+        let old = Settings { language: Language::Pt, ..Default::default() };
         let mut chosen = Chosen::default();
         chosen.complete(&old, &Settings::default());
         let s = p.resolve_for(&old, &chosen);
-        assert_eq!((s.language, s.jpeg_quality, s.disable_ocr), (Language::Pt, 70, false));
+        assert_eq!((s.language, s.jpeg_quality), (Language::Pt, 70));
+    }
+
+    #[test]
+    fn updates_that_are_off_are_shown_as_off() {
+        let mine = Settings { enable_auto_update: false, auto_update_mode: UpdateMode::Notify, ..Default::default() };
+        assert_eq!(policies(&[], &[]).resolve(&mine).auto_update_mode, UpdateMode::Off);
     }
 
     #[test]
@@ -771,6 +823,284 @@ mod tests {
         assert_eq!(s.custom_update_url, "");
         let s = policies(&[("CustomUpdateUrl", "contoso/fork")], &[]).resolve(&Settings::default());
         assert_eq!(s.custom_update_url, "contoso/fork");
+    }
+
+    /// The name in `settings.json` of what a policy decides.
+    fn decides(policy: &str) -> &str {
+        match policy {
+            "AppLanguage" => "Language",
+            "AppThemeMode" => "ThemeMode",
+            "ThemeAccentPreset" | "ThemeAccentColor" => "AccentColor",
+            "PrimaryPrintHotkeyPreset" => "PrimaryPrintHotkey",
+            "DefaultSaveFolder" => "SaveFolder",
+            "DefaultFileNamePattern" => "FileNamePattern",
+            "DefaultImageFormat" => "ImageFormat",
+            "DefaultStrokeColor" => "StrokeColor",
+            "DefaultStrokeThickness" => "StrokeThickness",
+            "DimOpacityPercent" => "DimOpacity",
+            "EnforceWatermark" => "EnableWatermark",
+            same => same,
+        }
+    }
+
+    /// People who changed one preference, by its name.
+    fn people() -> Vec<(String, Settings)> {
+        use serde_json::{Value as Json, json};
+        let came = crate::files::parts(&Settings::default());
+        let texts = "Light Window QuickCopy NotifyOnly Disabled OpenHub JPEG es-ES F9 #123456 Aurora x".split(' ');
+        let texts: Vec<Json> = texts.map(|t| json!(t)).collect();
+        let mut all = vec![];
+        for (name, now) in came.iter().filter(|(name, _)| crate::chosen::is_a_choice(name)) {
+            let others = match now {
+                Json::Bool(b) => vec![json!(!b)],
+                Json::Number(_) => [1, 60].map(|n| json!(n)).to_vec(),
+                _ => texts.clone(),
+            };
+            let changed = others.into_iter().filter_map(|other| {
+                let mut mine = came.clone();
+                mine.insert(name.clone(), other);
+                serde_json::from_value::<Settings>(Json::Object(mine)).ok()
+            });
+            all.extend(changed.filter(|s| *s != Settings::default()).take(3).map(|s| (name.clone(), s)));
+        }
+        assert!(all.len() > 60, "{}", all.len());
+        all
+    }
+
+    const SAMPLES: [&str; 20] = [
+        "0",
+        "1",
+        "2",
+        "3",
+        "60",
+        "Dark",
+        "es-ES",
+        "F9",
+        "Fn+PrintScreen",
+        "Aurora",
+        "Monitor",
+        "QuickCopy",
+        "OpenStudio",
+        "AutoInstall",
+        "NotifyOnly",
+        "Disabled",
+        "OpenHub",
+        "JPEG",
+        "#123456",
+        "https://a.example/b.png",
+    ];
+
+    /// What is in force for a preference, by its name in the file.
+    fn seen(p: &Policies, s: &Settings, key: &str) -> Option<serde_json::Value> {
+        crate::files::parts(&p.resolve(s)).get(key).cloned()
+    }
+
+    /// Values with different effects that this policy understands: they decide also for whoever had changed the same thing.
+    fn samples(policy: &str, people: &[(String, Settings)]) -> Vec<&'static str> {
+        let key = decides(policy);
+        assert!(seen(&Policies::default(), &Settings::default(), key).is_some(), "{key} is not a name of the settings");
+        let mut found: Vec<(&str, _)> = vec![];
+        for value in SAMPLES {
+            let p = policies(&[(policy, value)], &[]);
+            let now = seen(&p, &Settings::default(), key);
+            let new = found.len() < 4 && found.iter().all(|(_, other)| *other != now);
+            if new && people.iter().filter(|(who, _)| who == key).all(|(_, s)| seen(&p, s, key) == now) {
+                found.push((value, now));
+            }
+        }
+        assert!(!found.is_empty(), "no sample for {policy}");
+        found.into_iter().map(|(value, _)| value).collect()
+    }
+
+    fn all_but_the_mode() -> impl Iterator<Item = &'static str> {
+        NAMES.into_iter().filter(|n| *n != "PolicyEnforcementMode")
+    }
+
+    #[test]
+    fn nothing_that_a_person_changes_undoes_a_policy() {
+        let people = people();
+        let mut undone = vec![];
+        for policy in all_but_the_mode() {
+            for value in samples(policy, &people) {
+                let (p, key) = (policies(&[(policy, value)], &[]), decides(policy));
+                let required = seen(&p, &Settings::default(), key);
+                let others = people.iter().filter(|(_, s)| seen(&p, s, key) != required);
+                undone.extend(others.map(|(who, _)| format!("{policy} = {value} by {who}")));
+            }
+        }
+        undone.dedup();
+        assert!(undone.is_empty(), "{} of them:\n{}", undone.len(), undone.join("\n"));
+    }
+
+    /// The policies that change more than the preference with their name.
+    const FAR_REACHING: [(&str, &str); 13] = [
+        ("DisableSaveToDisk", "1"),
+        ("EnableAutoUpdate", "0"),
+        ("EnableWatchdogGuardian", "0"),
+        ("ForcePrintScreenKey", "1"),
+        ("PreventUserExit", "0"),
+        ("PreventUserExit", "1"),
+        ("PrimaryPrintHotkey", "Fn+PrintScreen"),
+        ("PrimaryPrintHotkeyPreset", "Fn+PrintScreen"),
+        ("ProtectionProfile", "2"),
+        ("ProtectProcessDacl", "0"),
+        ("ThemeAccentColor", "#123456"),
+        ("ThemeAccentPreset", "Aurora"),
+        ("AutoUpdateMode", "Disabled"),
+    ];
+
+    #[test]
+    fn nothing_that_is_for_the_user_undoes_what_is_for_the_computer() {
+        // A ban holds for whoever it was written for, and protection brings more with it.
+        let stronger = [
+            ("AutoSaveCaptures", "DisableSaveToDisk"),
+            ("AutoUpdateMode", "EnableAutoUpdate"),
+            ("CloseToTray", "PreventUserExit"),
+            ("CloseToTray", "ProtectionProfile"),
+            ("StartWithWindows", "PreventUserExit"),
+            ("StartWithWindows", "ProtectionProfile"),
+        ];
+        let (people, mut undone) = (people(), vec![]);
+        for policy in all_but_the_mode() {
+            for value in samples(policy, &people) {
+                let seen =
+                    |user: &[_]| seen(&policies(&[(policy, value)], user), &Settings::default(), decides(policy));
+                let others = FAR_REACHING.iter().filter(|(n, _)| *n != policy && !stronger.contains(&(policy, n)));
+                let others = others.filter(|other| seen(&[**other]) != seen(&[]));
+                undone.extend(others.map(|(n, v)| format!("{policy} = {value} by {n} = {v}")));
+            }
+        }
+        assert!(undone.is_empty(), "{} of them:\n{}", undone.len(), undone.join("\n"));
+    }
+
+    /// What the person changed, one thing at a time, and any default of the company.
+    #[test]
+    fn no_default_undoes_a_choice() {
+        let free = Policies::default();
+        let people = people().into_iter().map(|(who, s)| {
+            let mut chosen = untouched();
+            chosen.add([who.clone()]);
+            (seen(&free, &s, &who), chosen, who, s)
+        });
+        let (people, mut undone): (Vec<_>, _) = (people.collect(), vec![]);
+        for policy in all_but_the_mode() {
+            for value in ["0", "1", "F9", "Fn+PrintScreen", "NotifyOnly", "Disabled", "QuickSaveAndCopy"] {
+                let p = suggested(&[(policy, value)], &[]);
+                if p.resolve_for(&Settings::default(), &untouched()) == Settings::default() {
+                    continue;
+                }
+                for (choice, chosen, who, mine) in &people {
+                    let s = p.resolve_for(mine, chosen);
+                    let agrees = s.replace_print_screen || !s.force_print_screen_key;
+                    if crate::files::parts(&s).get(who) != choice.as_ref() || !agrees {
+                        undone.push(format!("{who} by {policy} = {value}"));
+                    }
+                }
+            }
+        }
+        undone.dedup();
+        assert!(undone.is_empty(), "{} of them:\n{}", undone.len(), undone.join("\n"));
+    }
+
+    /// Each pair of preferences moves together, and the record may have only one of the two names.
+    #[test]
+    fn a_choice_that_moves_two_preferences_is_kept_whole() {
+        let seen = |suggestion: (&str, &str), mine: &Settings, name: &str| {
+            let mut chosen = untouched();
+            chosen.add([name]);
+            let s = suggested(&[suggestion], &[]).resolve_for(mine, &chosen);
+            (s.replace_print_screen, s.force_print_screen_key, s.enable_auto_update, s.auto_update_mode)
+        };
+        let came = Settings::default();
+        let auto = UpdateMode::Auto;
+        let mine = Settings { replace_print_screen: false, ..came.clone() };
+        assert_eq!(seen(("ForcePrintScreenKey", "1"), &mine, "ReplacePrintScreen"), (false, false, true, auto));
+        let mine = Settings { force_print_screen_key: true, ..came.clone() };
+        assert_eq!(seen(("ReplacePrintScreen", "0"), &mine, "ForcePrintScreenKey"), (true, true, true, auto));
+        let mine = Settings { auto_update_mode: UpdateMode::Notify, ..came.clone() };
+        let told = (true, false, true, UpdateMode::Notify);
+        assert_eq!(seen(("EnableAutoUpdate", "0"), &mine, "AutoUpdateMode"), told);
+        // The file of 1.x, where this was a switch of its own.
+        let mine = Settings { enable_auto_update: false, ..came };
+        let off = (true, false, false, UpdateMode::Off);
+        assert_eq!(seen(("AutoUpdateMode", "NotifyOnly"), &mine, "EnableAutoUpdate"), off);
+    }
+
+    /// Nobody can turn the updates on again for an updater that takes a default for an order.
+    #[test]
+    fn a_default_does_not_stop_the_updater_of_the_computer() {
+        let mode = |v: &[(&str, &str)]| Policies::of_the_computer(vals(v)).resolve(&Settings::default());
+        for off in [("EnableAutoUpdate", "0"), ("AutoUpdateMode", "Disabled")] {
+            assert_eq!(mode(&[off]).auto_update_mode, UpdateMode::Off, "{off:?} is an order");
+            let s = mode(&[("PolicyEnforcementMode", "1"), off]);
+            assert_eq!((s.enable_auto_update, s.auto_update_mode), (true, UpdateMode::Auto), "{off:?} is a default");
+        }
+        // Where the versions come from is not something that a person chooses.
+        let s = mode(&[("PolicyEnforcementMode", "1"), ("CustomUpdateUrl", "contoso/fork")]);
+        assert_eq!(s.custom_update_url, "contoso/fork");
+    }
+
+    /// The initial values are for what the program lets people change. For the rest there would be nowhere to change it.
+    #[test]
+    fn initial_values_that_nobody_can_change_are_orders() {
+        let v = [("DisableOcr", "1"), ("DisableSaveToDisk", "1"), ("HideAboutSection", "1"), ("MaxHistoryItems", "3")];
+        let mut all = v.to_vec();
+        all.push(("PolicyEnforcementMode", "1"));
+        let p = policies(&all, &[]);
+        assert!(p.entries().iter().all(|e| e.enforced), "{:?}", p.entries());
+        let s = p.resolve_for(&Settings::default(), &untouched());
+        assert!(s.disable_ocr && s.disable_save_to_disk && s.hide_about_section && s.max_history_items == 3);
+    }
+
+    #[test]
+    fn among_the_defaults_the_computer_also_wins() {
+        let seen = |mode: &str| {
+            let p = Policies::with_suggestions(
+                vals(&[("PolicyEnforcementMode", mode)]),
+                vals(&[("AppThemeMode", "Light")]),
+                vals(&[("AppThemeMode", "Dark"), ("JpegQuality", "70")]),
+                vals(&[("JpegQuality", "80")]),
+            );
+            let e = p.entries().into_iter().find(|e| e.name == "AppThemeMode").unwrap();
+            let s = p.resolve_for(&Settings::default(), &untouched());
+            (s.theme_mode, s.jpeg_quality, e.machine, e.enforced)
+        };
+        assert_eq!(seen("0"), (ThemeMode::Light, 70, false, true), "an order for the user beats any default");
+        assert_eq!(seen("1"), (ThemeMode::Dark, 70, true, false), "both are defaults");
+    }
+
+    /// The control would go back by itself, or look like it did something.
+    #[test]
+    fn what_another_policy_decides_is_also_locked() {
+        let locked = |v: (&str, &str), names: &[&str]| {
+            let p = policies(&[v], &[]);
+            names.iter().filter(|n| p.locks(n)).map(|n| n.to_string()).collect::<Vec<_>>()
+        };
+        let names = [
+            "AllowPrintScreenFallbacks",
+            "AutoSaveCaptures",
+            "AutoUpdateMode",
+            "CloseToTray",
+            "EnableAutoUpdate",
+            "ForcePrintScreenKey",
+            "InterceptWinShiftS",
+            "PreventUserExit",
+            "ReplacePrintScreen",
+            "StartWithWindows",
+        ];
+        assert_eq!(locked(("EnableAutoUpdate", "0"), &names), ["AutoUpdateMode", "EnableAutoUpdate"]);
+        assert_eq!(locked(("EnableAutoUpdate", "1"), &names), ["EnableAutoUpdate"]);
+        assert_eq!(locked(("AutoUpdateMode", "NotifyOnly"), &names), ["AutoUpdateMode", "EnableAutoUpdate"]);
+        assert_eq!(locked(("ReplacePrintScreen", "0"), &names), ["ForcePrintScreenKey", "ReplacePrintScreen"]);
+        assert_eq!(locked(("ReplacePrintScreen", "1"), &names), ["ReplacePrintScreen"]);
+        assert_eq!(locked(("CloseToTray", "0"), &names), ["CloseToTray", "PreventUserExit"]);
+        assert_eq!(locked(("CloseToTray", "1"), &names), ["CloseToTray"]);
+        let notebook = ["AllowPrintScreenFallbacks", "InterceptWinShiftS", "ReplacePrintScreen"];
+        assert_eq!(locked(("PrimaryPrintHotkeyPreset", "Fn+PrintScreen"), &names), notebook);
+        // A ready-made list and a free text are one setting.
+        let one = ["PrimaryPrintHotkey", "ThemeAccentColor"];
+        assert_eq!(locked(("PrimaryPrintHotkeyPreset", "F9"), &one), ["PrimaryPrintHotkey"]);
+        assert_eq!(locked(("ThemeAccentPreset", "Aurora"), &one), ["ThemeAccentColor"]);
     }
 
     /// Every policy of the administrative template must have an effect on the settings, or be a known exception.

@@ -286,9 +286,16 @@ pub fn protects(p: &Policies) -> bool {
 /// The same for the system, which looks at the policies of the computer and at the ones of everybody who is signed in. None
 /// of them can be written without rights.
 fn protection_required() -> bool {
-    let theirs =
-        |id: &String| Policies::new(Values::default(), reg::values(Root::People, &format!("{id}\\{POLICY_KEY}")));
-    protects(&Policies::read_machine()) || reg::subkeys(Root::People, "").iter().any(|id| protects(&theirs(id)))
+    let theirs = |id: &String| reg::values(Root::People, &format!("{id}\\{POLICY_KEY}"));
+    let people = reg::subkeys(Root::People, "").into_iter().map(|id| (theirs(&id), id));
+    required_for(&reg::values(Root::Machine, POLICY_KEY), people)
+}
+
+fn required_for(computer: &Values, people: impl Iterator<Item = (Values, String)>) -> bool {
+    // Each person also has a key for the programs, where anybody can write.
+    let people = people.filter(|(_, id)| !id.to_ascii_lowercase().ends_with("_classes"));
+    let nobody = (Values::default(), String::new());
+    people.chain([nobody]).any(|(theirs, _)| protects(&Policies::new(computer.clone(), theirs)))
 }
 
 const GUARDIAN: Task = Task::Guardian { every_minute: false };
@@ -319,8 +326,9 @@ pub fn ask_for_protection(required: bool, nothing_to_install: bool) {
     if let Err(e) = tasks::run(Task::Updater) {
         return log::write("guard", &format!("the system could not be asked for the task of the computer: {e}"));
     }
-    let end = Instant::now() + Duration::from_secs(15);
-    while Instant::now() < end && (late() || tasks::is_running(Task::Updater)) {
+    // It takes a moment to begin, and when it ends there is nothing else to wait for.
+    let (begun, moment) = (Instant::now(), Duration::from_secs(3));
+    while begun.elapsed() < 5 * moment && (tasks::is_running(Task::Updater) || late() && begun.elapsed() < moment) {
         std::thread::sleep(Duration::from_millis(300));
     }
 }
@@ -406,6 +414,21 @@ mod tests {
             "even with the MSI installed"
         );
         assert_eq!(kind_of(m, None, u), Installed::Portable, "copied by hand: there is no MSI to update it");
+    }
+
+    #[test]
+    fn the_computer_decides_who_is_protected() {
+        let asks = |on: i64| -> Values { [("PreventUserExit", Value::Int(on))].into_iter().collect() };
+        let nothing = Values::default;
+        let ana = |theirs: Values| std::iter::once((theirs, "S-1-5-21-1-2-3-1001".to_owned()));
+        assert!(!required_for(&nothing(), ana(nothing())));
+        assert!(required_for(&nothing(), ana(asks(1))));
+        assert!(required_for(&asks(1), ana(nothing())));
+        assert!(required_for(&asks(1), std::iter::empty()), "nobody is signed in");
+        assert!(!required_for(&asks(0), ana(asks(1))), "the computer wins");
+        // The programs of each person are in a key of their own, where anybody writes.
+        let programs = std::iter::once((asks(1), "S-1-5-21-1-2-3-1001_Classes".to_owned()));
+        assert!(!required_for(&nothing(), programs));
     }
 
     #[test]

@@ -335,8 +335,10 @@ fn the_watermark_of_the_company_is_in_everything_that_leaves() {
     std::thread::sleep(Duration::from_millis(300));
     drag(overlay, (100, 100), (900, 600));
     let editor = lab.wait_window("Editor");
-    let saved = wait("the file", || Some(std::fs::read_dir(&out).ok()?.next()?.ok()?.path()));
-    std::thread::sleep(Duration::from_millis(300));
+    // Until it is complete it has another name.
+    let saved = wait("the file", || {
+        std::fs::read_dir(&out).ok()?.flatten().map(|f| f.path()).find(|f| f.extension().is_some_and(|e| e == "png"))
+    });
     assert!(signed(&saved), "{saved:?}");
     unsafe { PostMessageW(Some(editor), WM_CLOSE, Default::default(), Default::default()).unwrap() };
     lab.wait_no_window("Editor");
@@ -712,6 +714,28 @@ fn the_inventory_tells_what_the_policies_do() {
     }
 }
 
+/// With the initial values of the company, somebody new begins with them, and an update changes nothing for the others.
+#[test]
+fn the_inventory_tells_who_is_new() {
+    let _only = alone();
+    let lab = Lab::new("novato");
+    let company = Company::new();
+    company.requires(&[("PolicyEnforcementMode", "1"), ("JpegQuality", "71"), ("AppThemeMode", "Dark")]);
+    let status = || -> serde_json::Value {
+        let out = std::process::Command::new(exe()).arg("--status").output().unwrap();
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let seen = |s: serde_json::Value| (s["jpegQuality"].as_i64().unwrap(), s["themeMode"].as_str().unwrap().to_owned());
+    assert_eq!(seen(status()), (71, "Dark".into()), "nobody has opened it yet");
+    // Until 2.0.1 nobody wrote down what was a choice, and the theme of this person is the one that everybody begins with.
+    std::fs::write(lab.folder.join("settings.json"), r#"{"JpegQuality":85,"ThemeMode":"System"}"#).unwrap();
+    assert_eq!(seen(status()), (85, "System".into()));
+    // From here on it is known that the person decided about the theme only.
+    let known = r#"{"version":"2.0.2","chosen":{"names":["ThemeMode"],"complete":true}}"#;
+    std::fs::write(lab.folder.join("state.json"), known).unwrap();
+    assert_eq!(seen(status()), (71, "System".into()));
+}
+
 /// The PowerShell of Windows writes in UTF-16 or in the encoding of the computer, and so do old editors.
 #[test]
 fn settings_written_by_other_programs_are_understood() {
@@ -811,6 +835,37 @@ fn what_it_remembers_may_be_out_of_reach_too() {
     assert_eq!(app.ends(SOON), Some(0));
     let state = std::fs::read_to_string(&state).unwrap();
     assert!(state.contains("41"), "{state}");
+}
+
+/// What the person chose is in that file, and nobody knows it from the settings when it is equal to how the program came.
+#[test]
+fn a_choice_that_is_known_later_is_seen_at_once() {
+    use atlas_app::strings::{T, set_language, t};
+    use atlas_core::settings::Language;
+    let _only = alone();
+    let lab = Lab::new("depois");
+    let state = lab.folder.join("state.json");
+    let choice = r#"{"ThemeMode":"System","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+    std::fs::write(lab.folder.join("settings.json"), choice).unwrap();
+    let known = r#"{"version":"2.0.2","welcomed":true,"chosen":{"names":["Language"],"complete":true}}"#;
+    std::fs::write(&state, known).unwrap();
+    // One that is not the language of this computer.
+    set_language(Language::Auto);
+    let mine = t(T::NavUpdates);
+    let other = [Language::Es, Language::Pt].into_iter().find(|l| {
+        set_language(*l);
+        t(T::NavUpdates) != mine
+    });
+    let company = Company::new();
+    company.suggests(&[("AppLanguage", other.unwrap().as_str())]);
+    let held = hold(&state, 0);
+    let app = lab.start(&exe(), "");
+    let hub = lab.wait_window("Window");
+    wait("the language of the company", || (!words(&lab, hub).contains(mine)).then_some(()));
+    drop(held);
+    wait("the language of the person", || words(&lab, hub).contains(mine).then_some(()));
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
 }
 
 /// Whoever leaves the key to Windows keeps it, and what it did before is remembered for whoever gives it to Atlas.

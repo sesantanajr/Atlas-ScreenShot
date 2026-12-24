@@ -192,6 +192,14 @@ fn languages(s: &Settings) -> (Vec<(String, Msg)>, usize) {
     (list.collect(), all.iter().position(|x| x.0 == s.language).unwrap_or(0))
 }
 
+fn theme_button(cx: &Cx) -> Node<Msg> {
+    let locked = cx.m.policies.locks("AppThemeMode");
+    let light = if cx.t.dark { Icon::Sun } else { Icon::Moon };
+    icon_button(cx.t, if locked { Icon::Lock } else { light }, t(T::ThemeToggle), Msg::Theme)
+        .tip(t(if locked { T::Managed } else { T::ThemeToggle }))
+        .disabled(locked)
+}
+
 /// Always in sight: whoever does not understand the language of the window does not look for it in the preferences.
 fn language_button(cx: &Cx) -> Node<Msg> {
     let th = cx.t;
@@ -461,7 +469,7 @@ fn sidebar(cx: &Cx, page: Page) -> Node<Msg> {
                 .fill_w()
                 .gap(2.0)
                 .pad_ltrb(4.0, 6.0, 0.0, 0.0)
-                .child(icon_button(th, if th.dark { Icon::Sun } else { Icon::Moon }, t(T::ThemeToggle), Msg::Theme))
+                .child(theme_button(cx))
                 .child(language_button(cx))
                 .child(spacer())
                 .child(text(format!("v{}", crate::model::VERSION), 12.0, th.text3).one_line().pad_xy(4.0, 0.0)),

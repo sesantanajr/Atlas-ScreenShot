@@ -7,11 +7,13 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use atlas_app::hub::{self, Hub, Page, Tab};
 use atlas_app::markup::Tool;
 use atlas_app::model::UpdateStatus;
-use atlas_core::policy::Policies;
+use atlas_core::chosen;
+use atlas_core::policy::{self, Policies};
 use atlas_core::reg::Value;
 use atlas_core::settings::*;
 use atlas_core::state::{Marks, State};
 use atlas_ui::headless::Stage;
+use atlas_ui::node::Kind;
 use atlas_ui::*;
 use common::*;
 
@@ -359,6 +361,131 @@ fn an_update_does_not_take_away_what_was_chosen_before() {
     let as_it_came = shared.get().user.jpeg_quality;
     shared.set("JpegQuality", move |s| s.jpeg_quality = as_it_came);
     assert_eq!(seen(), (Language::En, as_it_came));
+}
+
+/// 2.0.1 copied the initial values to the file of somebody new, and left everybody else as they were.
+#[test]
+fn an_update_changes_nothing_where_the_company_gives_initial_values() {
+    let _only = alone();
+    let company = |quality: i64| {
+        let v = [("PolicyEnforcementMode", Value::Int(1)), ("JpegQuality", Value::Int(quality))];
+        Policies::new(v.into_iter().collect(), Default::default())
+    };
+    let came = Settings::default().jpeg_quality;
+    assert_ne!(came, 70);
+    // Copied from the company, as it came with the program, and chosen.
+    for (mine, later) in [(70, 80), (came, came), (55, 55)] {
+        let shared = model(|m| {
+            m.policies = company(70);
+            m.user.jpeg_quality = mine;
+            m.note_choices(false);
+        });
+        assert_eq!(shared.get().now.jpeg_quality, mine);
+        shared.edit().policies = company(80);
+        shared.resolve();
+        assert_eq!(shared.get().now.jpeg_quality, later, "whoever had {mine}");
+    }
+}
+
+/// What the controls that are not locked would change, with the name that each one has in the policies.
+#[allow(clippy::type_complexity)]
+fn changes(n: &Node<hub::Msg>, locked: bool, all: &mut Vec<(String, Box<dyn Fn(&mut Settings)>)>) {
+    let locked = locked || n.act.disabled;
+    let list = matches!(n.kind, Kind::Select { .. });
+    let mut msgs = vec![];
+    if !locked {
+        msgs.extend(n.act.click.clone());
+        match &n.kind {
+            Kind::Select { options, .. } => msgs.extend(options.iter().map(|(_, m)| m.clone())),
+            Kind::Slider { value, min, max, change, .. } => msgs.push(change(if value == max { *min } else { *max })),
+            Kind::Field(f) => msgs.extend(
+                ["#123456", "https://a.example"].iter().flat_map(|v| f.commit.iter().map(|c| c(v.to_string()))),
+            ),
+            Kind::Hotkey { record, .. } => {
+                msgs.extend(record(Chord { vk: b'J' as u16, mods: Mods { ctrl: true, alt: true, ..Mods::NONE } }))
+            }
+            _ => {}
+        }
+    }
+    for msg in msgs {
+        let (name, change): (String, Box<dyn Fn(&mut Settings)>) = match msg {
+            hub::Msg::Set("LockHotkeys", f) if list => ("KeyboardProfile".into(), Box::new(move |s| f(s))),
+            hub::Msg::Set(name, f) => (name.into(), Box::new(move |s| f(s))),
+            hub::Msg::Hotkey(a, keys) => (a.policy().into(), Box::new(move |s| s.set_hotkey(a, &keys))),
+            hub::Msg::Theme => ("AppThemeMode".into(), Box::new(|s| s.theme_mode = ThemeMode::Light)),
+            hub::Msg::Do(atlas_app::model::Cmd::ChooseFolder) => {
+                ("DefaultSaveFolder".into(), Box::new(|s| s.save_folder = "D:\\x".into()))
+            }
+            hub::Msg::Do(atlas_app::model::Cmd::ChooseLogo) => {
+                ("CustomLogoPath".into(), Box::new(|s| s.custom_logo_path = "D:\\x.png".into()))
+            }
+            _ => continue,
+        };
+        all.push((name, change));
+    }
+    n.kids.iter().for_each(|k| changes(k, locked, all));
+}
+
+/// The controls that are not locked by this policy and do nothing because of it.
+fn hollow(policy: &'static str) -> Vec<String> {
+    let info = Info { size: size(1120.0, 1600.0), scale: 1.0, mica: false, maximized: false, active: true };
+    let tabs = [Tab::Capture, Tab::Files, Tab::Markup, Tab::Look, Tab::System].map(|t| (Page::Preferences, t));
+    let pages = [Page::Hotkeys, Page::Updates, Page::Organization].map(|p| (p, Tab::Capture));
+    let (free, mut seen, mut all) = (Policies::default(), vec![], vec![]);
+    for value in ["0", "1", "F9", "Fn+PrintScreen", "NotifyOnly", "Disabled"] {
+        let v = value.parse().map(Value::Int).unwrap_or(Value::Str(value.into()));
+        let shared = model(|m| {
+            m.policies = Policies::new([(policy, v)].into_iter().collect(), Default::default());
+            m.user.enable_watermark = true;
+            m.user.image_format = ImageFormat::Jpeg;
+        });
+        let m = shared.get();
+        if seen.contains(&m.now) {
+            continue;
+        }
+        seen.push(m.now.clone());
+        for (page, tab) in tabs.iter().chain(&pages) {
+            let mut hub = Hub::new(shared.clone());
+            (hub.page, hub.tab) = (*page, *tab);
+            let mut controls = vec![];
+            changes(&hub.view(&info), false, &mut controls);
+            for (name, change) in controls {
+                let mut mine = m.user.clone();
+                change(&mut mine);
+                let lost = chosen::changed(&free.resolve(&mine), &m.policies.resolve(&mine));
+                let mut about = chosen::changed(&m.user, &mine);
+                match name.as_str() {
+                    // Each of them says what Print Screen does.
+                    "KeyboardProfile" => {
+                        about = ["PrimaryPrintHotkey", "ReplacePrintScreen"].map(String::from).to_vec()
+                    }
+                    // It writes the switch of 1.x too, and what counts is the list.
+                    "AutoUpdateMode" => about.retain(|n| n != "EnableAutoUpdate"),
+                    _ => {}
+                }
+                let gone = about.iter().filter(|n| lost.contains(n)).count();
+                // The button that restores the shortcuts still does something when one of them is not free.
+                if gone > 0 && (name != "LockHotkeys" || gone == about.len()) {
+                    all.push(format!("{name} with {policy} = {value}"));
+                }
+            }
+        }
+    }
+    all.dedup();
+    all
+}
+
+/// A control that is not locked and does nothing, or goes back by itself, looks like a defect of the program.
+#[test]
+fn what_a_policy_decides_has_a_padlock_everywhere() {
+    let _only = alone();
+    let policies: Vec<_> = policy::NAMES.iter().filter(|n| **n != "PolicyEnforcementMode").collect();
+    let all: Vec<String> = std::thread::scope(|scope| {
+        let some = policies.chunks(policies.len().div_ceil(8));
+        let work: Vec<_> = some.map(|c| scope.spawn(|| c.iter().flat_map(|p| hollow(p)).collect::<Vec<_>>())).collect();
+        work.into_iter().flat_map(|w| w.join().unwrap()).collect()
+    });
+    assert!(all.is_empty(), "{} of them:\n{}", all.len(), all.join("\n"));
 }
 
 /// What was decided while the file with the record was out of reach goes on top of what it has.

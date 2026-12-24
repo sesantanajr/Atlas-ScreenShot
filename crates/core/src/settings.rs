@@ -488,6 +488,17 @@ impl Settings {
         Ok(s)
     }
 
+    /// Whatever only the company decides becomes as in `now`.
+    fn take_orders(&mut self, now: &Settings) {
+        self.disable_ocr = now.disable_ocr;
+        self.disable_pin_to_screen = now.disable_pin_to_screen;
+        self.disable_qr_scanner = now.disable_qr_scanner;
+        self.disable_save_to_disk = now.disable_save_to_disk;
+        self.hide_about_section = now.hide_about_section;
+        self.hide_update_settings = now.hide_update_settings;
+        self.max_history_items = now.max_history_items;
+    }
+
     pub fn to_json(&self) -> String {
         serde_json::to_string_pretty(self).unwrap_or_default()
     }
@@ -625,6 +636,18 @@ impl Action {
     }
 }
 
+/// The program has no control for these: the company decides them, or nobody. A policy and the file give them the same name.
+pub const ONLY_OF_THE_COMPANY: [&str; 8] = [
+    "CustomUpdateUrl",
+    "DisableOcr",
+    "DisablePinToScreen",
+    "DisableQrScanner",
+    "DisableSaveToDisk",
+    "HideAboutSection",
+    "HideUpdateSettings",
+    "MaxHistoryItems",
+];
+
 pub const MACHINE_KEY: &str = "Software\\AtlasScreenShot";
 pub const MACHINE_DEFAULTS_KEY: &str = "Software\\AtlasScreenShot\\Defaults";
 
@@ -656,7 +679,11 @@ fn load_from(path: &Path, patient: bool) -> Loaded {
     match if patient { files::read(path) } else { files::read_now(path) } {
         Ok(None) => {}
         Ok(Some(bytes)) => match Settings::from_json(&encoding::text(&bytes)) {
-            Ok(settings) => return Loaded { settings, first_run: false, unread },
+            Ok(mut settings) => {
+                // In the file they can only be of a policy, or of an installer, that may be gone.
+                settings.take_orders(&factory());
+                return Loaded { settings, first_run: false, unread };
+            }
             Err(e) => {
                 // The next save would replace it: keep a copy so the choices can still be recovered.
                 let _ = std::fs::copy(path, &aside);
@@ -709,6 +736,36 @@ mod tests {
         assert!(load_from(&path, true).unread.is_none());
         assert!(!path.exists() && aside.exists());
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// Up to 2.0.1 the first run copied them from the policies, and nobody can change them in the program.
+    #[test]
+    fn restrictions_do_not_stay_in_the_file() {
+        let folder = std::env::temp_dir().join(format!("AtlasTest-orders-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("settings.json");
+        let mine = Settings {
+            disable_ocr: true,
+            disable_pin_to_screen: true,
+            disable_qr_scanner: true,
+            disable_save_to_disk: true,
+            hide_about_section: true,
+            hide_update_settings: true,
+            max_history_items: 3,
+            language: Language::Es,
+            ..Default::default()
+        };
+        std::fs::write(&path, mine.to_json()).unwrap();
+        let read = load_from(&path, false).settings;
+        std::fs::remove_dir_all(&folder).unwrap();
+        // The installer of this computer may have its own.
+        let now = factory();
+        let orders = |s: &Settings| {
+            let hidden = (s.hide_about_section, s.hide_update_settings, s.max_history_items);
+            (s.disable_ocr, s.disable_pin_to_screen, s.disable_qr_scanner, s.disable_save_to_disk, hidden)
+        };
+        assert_eq!(orders(&read), orders(&now));
+        assert_eq!(read.language, Language::Es, "this one was chosen");
     }
 
     #[test]

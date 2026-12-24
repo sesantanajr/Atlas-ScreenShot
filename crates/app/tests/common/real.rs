@@ -11,9 +11,12 @@ use windows::Win32::System::Threading::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, HSTRING, PCWSTR, PWSTR};
 
-/// The program of this build, or another one, to compare them.
+/// The program of this build, or another one, to compare them. Never the one that somebody uses.
 pub fn exe() -> PathBuf {
-    std::env::var_os("ATLAS_TEST_EXE").map_or(env!("CARGO_BIN_EXE_AtlasScreenShot").into(), PathBuf::from)
+    let exe = std::env::var_os("ATLAS_TEST_EXE").map_or(env!("CARGO_BIN_EXE_AtlasScreenShot").into(), PathBuf::from);
+    let folder = exe.parent().and_then(|d| d.file_name()).unwrap_or_default();
+    assert!(!folder.eq_ignore_ascii_case("Atlas ScreenShot"), "{} is installed", exe.display());
+    exe
 }
 
 /// Desktop, folder and names of one test. Everything goes away with it.

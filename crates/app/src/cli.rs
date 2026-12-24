@@ -232,7 +232,7 @@ fn choose(c: Option<Choices>) -> i32 {
         eprintln!("{}", t(T::SettingsHeld));
         return 1;
     }
-    let mut s = if loaded.first_run { policies.seed(&loaded.settings) } else { loaded.settings };
+    let mut s = policies.user(&loaded);
     let remembered = state::load();
     let mut state = remembered.clone().unwrap_or_default();
     if loaded.first_run {
@@ -242,7 +242,7 @@ fn choose(c: Option<Choices>) -> i32 {
             state.version = VERSION.into();
         }
     } else {
-        state.chosen.complete(&s, &settings::factory());
+        state.chosen.complete(&s, &policies.seed(&settings::factory()));
     }
     let decide = |s: &mut Settings| {
         s.language = c.language.unwrap_or(s.language);
@@ -289,7 +289,7 @@ fn attach_console() {
 /// `--status`: inventory for Intune and support. Field names and order are the ones of 1.x; new ones go at the end.
 pub fn status() -> String {
     let policies = guard::policies();
-    let s = policies.resolve_for(&settings::load().settings, &guard::chosen(&policies));
+    let s = guard::in_force(&policies, &settings::load());
     let k = install::kind();
     let mut keys = keys::Table::build(&s, |_| false).lines();
     keys.sort();
