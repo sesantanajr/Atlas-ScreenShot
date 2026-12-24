@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Free and open-source screen capture and markup for Windows 10 and 11.</b><br>
-  A 2 MB program that opens at once, never sends your captures anywhere and updates itself, silently.
+  A 2 MB download. It opens at once, never sends your captures anywhere and updates itself, silently.
 </p>
 
 <p align="center">

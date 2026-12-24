@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Captura y anotación de pantalla gratuita y de código abierto para Windows 10 y 11.</b><br>
-  Un programa de 2 MB que abre al instante, nunca envía tus capturas a ningún sitio y se actualiza solo, en silencio.
+  Una descarga de 2 MB. Se abre al instante, nunca envía tus capturas a ningún sitio y se actualiza sola, en silencio.
 </p>
 
 <p align="center">
