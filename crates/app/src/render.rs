@@ -178,9 +178,6 @@ impl Scene<'_> {
         p.scaled(k, at.x + s.content.x * k, at.y + s.content.y * k, |p| {
             p.image(self.image, content, None, !whole);
             self.markup.paint(p, content, self.image);
-            if let Some(w) = self.watermark {
-                self.paint_watermark(p, content, w);
-            }
         });
         p.scaled(k, at.x, at.y, |p| {
             let all = rect(0.0, 0.0, s.size.w, s.size.h);
@@ -208,6 +205,10 @@ impl Scene<'_> {
                 (None, Outside::Keep) => {}
             }
         });
+        // Last of all: the outline of the capture may not pass where it goes.
+        if let Some(w) = self.watermark {
+            p.scaled(k, at.x + s.content.x * k, at.y + s.content.y * k, |p| self.paint_watermark(p, content, w));
+        }
     }
 
     fn paint_backdrop(&self, p: &mut Painter<'_>, f: &FrameStyle, s: &Sheet, all: Rect, radius: f32) {
@@ -295,7 +296,6 @@ impl Finish {
 pub fn watermark(s: &Settings) -> Option<String> {
     s.enable_watermark
         .then(|| names::watermark(&s.watermark_template, &Who::current(&s.company_name), time::local_now()))
-        .filter(|w| !w.is_empty())
 }
 
 /// Pixels of a finished picture.
@@ -399,6 +399,28 @@ mod tests {
         assert_eq!(out.get(144, 140).unwrap(), [200, 60, 30, 255], "the capture keeps its pixels");
         assert_ne!(out.get(46, 46).unwrap(), [0x16, 0x19, 0x22, 255], "rounded corner of the bar");
         assert_eq!(out.get(144, 60).unwrap(), [0x16, 0x19, 0x22, 255]);
+    }
+
+    /// The outline may not pass where the text goes.
+    #[test]
+    fn the_watermark_is_whole_in_a_capture_of_any_shape() {
+        let g = gfx();
+        // Nothing else is this light, neither in the capture nor in the background.
+        let letters = |cut: &Cut, frame: Option<FrameStyle>| {
+            let f = Finish { frame, watermark: Some("Contoso · PC-01 · 2026".into()) };
+            let out = flatten_with(&g, &doc(cut.clone()), &Settings::default(), &f).unwrap();
+            out.data.as_chunks::<4>().0.iter().filter(|p| p[..3].iter().all(|c| *c > 180)).count()
+        };
+        let whole = letters(&Cut::Rect, None);
+        assert!(whole > 60, "{whole}");
+        let arch = [(0, 0), (199, 0), (199, 119), (180, 119), (180, 20), (20, 20), (20, 119), (0, 119)];
+        let arch = Cut::Free(Rc::new(arch.map(|(x, y)| pt(x as f32, y as f32)).to_vec()));
+        for (name, cut) in [("ellipse", Cut::Ellipse), ("arch", arch)] {
+            for frame in [None, Some(FrameStyle::new(Backdrop::Obsidian))] {
+                let n = letters(&cut, frame);
+                assert!(n.abs_diff(whole) < whole / 5, "{name}, framed {}: {n} of {whole}", frame.is_some());
+            }
+        }
     }
 
     /// Part of a round capture has real transparent corners, and so has a picture opened from a file.

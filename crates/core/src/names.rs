@@ -59,16 +59,20 @@ pub fn free_path(folder: &Path, stem: &str, ext: &str) -> PathBuf {
     p
 }
 
-/// Watermark text. A missing company does not leave a separator behind.
+/// Watermark text. A missing company does not leave a separator behind. When nothing is left, it is the text that the
+/// program comes with, which always says something.
 pub fn watermark(template: &str, who: &Who, now: Date) -> String {
-    let t = if template.trim().is_empty() { crate::settings::DEFAULT_WATERMARK } else { template };
-    let s = t
-        .replace("{company}", &who.company)
-        .replace("{user}", &who.user)
-        .replace("{machine}", &who.machine)
-        .replace("{date}", &now.ymd())
-        .replace("{time}", &format!("{:02}:{:02}", now.hour, now.minute));
-    s.split('·').map(str::trim).filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" · ")
+    let fill = |t: &str| {
+        let s = t
+            .replace("{company}", &who.company)
+            .replace("{user}", &who.user)
+            .replace("{machine}", &who.machine)
+            .replace("{date}", &now.ymd())
+            .replace("{time}", &format!("{:02}:{:02}", now.hour, now.minute));
+        s.split('·').map(str::trim).filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" · ")
+    };
+    let s = fill(template);
+    if s.is_empty() { fill(crate::settings::DEFAULT_WATERMARK) } else { s }
 }
 
 #[cfg(test)]
@@ -104,6 +108,14 @@ mod tests {
         assert_eq!(watermark("", &who(), NOW), "ana · PC-01 · 2026-12-05 09:07");
         let w = Who { company: "Contoso".into(), ..who() };
         assert_eq!(watermark("{company} · {time}", &w, NOW), "Contoso · 09:07");
+    }
+
+    /// Whoever cannot turn it off must not get rid of it through its text.
+    #[test]
+    fn a_watermark_is_never_empty() {
+        for t in ["·", " · · ", "{company}", "{company} · "] {
+            assert_eq!(watermark(t, &who(), NOW), "ana · PC-01 · 2026-12-05 09:07", "{t:?}");
+        }
     }
 
     #[test]

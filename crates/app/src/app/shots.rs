@@ -563,6 +563,12 @@ impl App {
                 keep(i.px(), self.bare(&t.doc, finish).as_ref().map(|i| i.px()), t.mode, t.doc.unit);
             }
         }
+        // In the folder anybody could take the picture without the watermark that the company requires. The price is that
+        // whoever edits one of these again sees it twice.
+        let m = self.shared.get();
+        if m.now.enable_watermark && m.policies.locks("EnforceWatermark") {
+            list.iter_mut().for_each(|k| k.bare = None);
+        }
         session::put(&list);
     }
 

@@ -355,10 +355,12 @@ fn the_watermark_of_the_company_is_in_everything_that_leaves() {
     std::thread::sleep(Duration::from_millis(100));
     assert!(instance::ask_to_quit());
     assert_eq!(app.ends(SOON), Some(0));
-    let kept = |name: &str| lab.folder.join("Local/Session").join(name);
-    for i in 0..2 {
-        assert!(signed(&kept(&format!("{i:03}.png"))), "{i}");
-        assert!(!signed(&kept(&format!("{i:03}-bare.png"))), "{i}: what is edited again gets it only once");
+    let kept: Vec<_> =
+        std::fs::read_dir(lab.folder.join("Local/Session")).unwrap().flatten().map(|f| f.path()).collect();
+    let pictures: Vec<_> = kept.iter().filter(|f| f.extension().is_some_and(|e| e == "png")).collect();
+    assert_eq!(pictures.len(), 2, "{kept:?}");
+    for f in pictures {
+        assert!(signed(f), "{f:?}");
     }
 }
 
