@@ -242,7 +242,7 @@ fn choose(c: Option<Choices>) -> i32 {
             state.version = VERSION.into();
         }
     } else {
-        state.chosen.complete(&s, &policies.seed(&settings::factory()));
+        state.chosen.complete(&s, &policies.came());
     }
     let decide = |s: &mut Settings| {
         s.language = c.language.unwrap_or(s.language);

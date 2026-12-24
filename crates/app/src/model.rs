@@ -244,7 +244,7 @@ impl Model {
     /// Nobody did it until 2.0.1, so whatever is not as it came counts as chosen. Here it comes with the initial values of
     /// the company.
     fn note_what_was_chosen(&mut self, file: Settings) {
-        let came = self.policies.seed(&factory());
+        let came = self.policies.came();
         self.decide_state(move |s| s.chosen.complete(&file, &came));
     }
 

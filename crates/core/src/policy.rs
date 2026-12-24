@@ -111,7 +111,7 @@ pub struct Entry {
 pub struct Policies {
     machine: Values,
     merged: Values,
-    /// What gives way to the choices of the person, whatever key it came from.
+    /// What gives way to the choices of the person, whatever key it came from. Nothing that is also required.
     suggested: Values,
     /// The part of it that is of the computer.
     suggested_machine: Values,
@@ -119,19 +119,25 @@ pub struct Policies {
     pub mode: Enforcement,
 }
 
-/// One list with the values of the computer on top of the ones of the user.
-fn on_top(machine: &Values, user: Values) -> Values {
-    let mut merged = user;
-    // A ready-made list and a free text are one setting: what the computer says in either replaces both.
+/// What is left of a list for what the stronger one does not decide.
+fn under(stronger: &Values, mut weaker: Values) -> Values {
+    // A ready-made list and a free text are one setting: what the stronger one says in either replaces both.
     for one in [["PrimaryPrintHotkey", "PrimaryPrintHotkeyPreset"], ["ThemeAccentColor", "ThemeAccentPreset"]] {
-        if one.iter().any(|n| machine.contains(n)) {
-            one.iter().for_each(|n| merged.remove(n));
+        if one.iter().any(|n| stronger.contains(n)) {
+            one.iter().for_each(|n| weaker.remove(n));
         }
     }
-    // It would take the key that the computer leaves with Windows.
-    if machine.bool("ReplacePrintScreen") == Some(false) {
-        merged.remove("ForcePrintScreenKey");
+    // It would take the key that stays with Windows.
+    if stronger.bool("ReplacePrintScreen") == Some(false) {
+        weaker.remove("ForcePrintScreenKey");
     }
+    weaker.retain(|n| !stronger.contains(n));
+    weaker
+}
+
+/// One list with the values of the computer on top of the ones of the user.
+fn on_top(machine: &Values, user: Values) -> Values {
+    let mut merged = under(machine, user);
     for (n, v) in machine.iter() {
         merged.insert(n, v.clone());
     }
@@ -254,7 +260,9 @@ impl Policies {
         };
         let suggested_machine = defaults(&machine, suggested_machine);
         let suggested = on_top(&suggested_machine, defaults(&user, suggested_user));
-        Policies { machine, merged, suggested, suggested_machine, unknown, mode }
+        let mut all = Policies { machine, merged, suggested, suggested_machine, unknown, mode };
+        all.suggested = under(&all.enforced(), std::mem::take(&mut all.suggested));
+        all
     }
 
     /// Names that are not a policy, for whoever looks for the reason why one has no effect.
@@ -292,10 +300,8 @@ impl Policies {
             enforced,
         };
         let required = self.enforced();
-        let machine = |n: &str| self.suggested_machine.contains(n);
         let mut all: Vec<Entry> = required.iter().map(|(n, v)| entry(n, v, self.machine.contains(n), true)).collect();
-        let free = self.suggested.iter().filter(|(n, _)| !required.contains(n));
-        all.extend(free.map(|(n, v)| entry(n, v, machine(n), false)));
+        all.extend(self.suggested.iter().map(|(n, v)| entry(n, v, self.suggested_machine.contains(n), false)));
         all.sort_by_key(|e| e.name.to_lowercase());
         all
     }
@@ -310,7 +316,7 @@ impl Policies {
         let mut s = user.clone();
         if !self.suggested.is_empty() {
             apply(&mut s, &self.suggested);
-            s = chosen.keep(user, || self.seed(&factory()), s);
+            s = chosen.keep(user, || self.came(), s);
             settle(&mut s, user);
         }
         let v = self.enforced();
@@ -322,20 +328,35 @@ impl Policies {
         if !s.enable_auto_update {
             s.auto_update_mode = UpdateMode::Off;
         }
+        // What the person wants stays in the file for the day when it is allowed.
+        if s.disable_save_to_disk {
+            s.auto_save_captures = false;
+            if s.post_capture_workflow == Workflow::SaveAndCopy {
+                s.post_capture_workflow = Workflow::Copy;
+            }
+        }
         s
     }
 
     /// First settings of a person in the mode of the initial values. They stay when the policy goes away, and then the
-    /// person can change them, so what has no control in the program is not one of them.
+    /// person can change them. What is required also in that mode goes with the policy.
     pub fn seed(&self, user: &Settings) -> Settings {
-        if self.mode != Enforcement::Seed {
-            return user.clone();
+        self.begin(user, always_enforced)
+    }
+
+    /// How a new installation began here until 2.0.1.
+    pub fn came(&self) -> Settings {
+        self.begin(&factory(), only_of_the_company)
+    }
+
+    fn begin(&self, with: &Settings, but: fn(&str) -> bool) -> Settings {
+        let mut s = with.clone();
+        if self.mode == Enforcement::Seed {
+            let mut v = self.merged.clone();
+            v.retain(|n| !but(n));
+            apply(&mut s, &v);
+            s.normalize();
         }
-        let mut v = self.merged.clone();
-        v.retain(|n| !only_of_the_company(n));
-        let mut s = user.clone();
-        apply(&mut s, &v);
-        s.normalize();
         s
     }
 
@@ -539,6 +560,9 @@ fn apply(s: &mut Settings, v: &Values) {
     if let Some(t) = v.text("AutoUpdateMode") {
         s.auto_update_mode = UpdateMode::parse(&t).unwrap_or_default();
     }
+    if v.bool("EnableAutoUpdate") == Some(false) {
+        s.auto_update_mode = UpdateMode::Off;
+    }
     if let Some(n) = clamp("UpdateCheckIntervalHours", 1, 720) {
         s.update_check_interval_hours = n;
     }
@@ -572,12 +596,6 @@ fn apply(s: &mut Settings, v: &Values) {
     if required.keeps_open() {
         s.close_to_tray = true;
         s.always_show_tray_icon |= !v.contains("AlwaysShowTrayIcon");
-    }
-    if s.disable_save_to_disk {
-        s.auto_save_captures = false;
-        if s.post_capture_workflow == Workflow::SaveAndCopy {
-            s.post_capture_workflow = Workflow::Copy;
-        }
     }
 }
 
@@ -1000,6 +1018,104 @@ mod tests {
         }
         undone.dedup();
         assert!(undone.is_empty(), "{} of them:\n{}", undone.len(), undone.join("\n"));
+    }
+
+    /// Whoever already used the program and changed nothing also receives it.
+    #[test]
+    fn every_default_has_an_effect() {
+        let came = Settings::default();
+        let none = all_but_the_mode().filter(|n| !never_suggested(n)).filter(|policy| {
+            let same = |v: &&str| suggested(&[(policy, v)], &[]).resolve_for(&came, &untouched()) == came;
+            SAMPLES.iter().chain(&["C:\\x\\y.png"]).all(same)
+        });
+        assert_eq!(none.collect::<Vec<_>>(), [""; 0]);
+        let off = suggested(&[("EnableAutoUpdate", "0")], &[]).resolve_for(&came, &untouched());
+        assert_eq!((off.enable_auto_update, off.auto_update_mode), (false, UpdateMode::Off));
+    }
+
+    #[test]
+    fn a_default_for_what_is_also_required_has_no_effect() {
+        let came = Settings::default();
+        let values = ["0", "1", "F9", "Fn+PrintScreen", "NotifyOnly", "Disabled", "QuickSaveAndCopy"];
+        let same_thing = |a: &str, b: &str| a == b || decides(a) == decides(b);
+        let mut left = vec![];
+        for policy in all_but_the_mode() {
+            for other in NAMES.into_iter().filter(|n| same_thing(policy, n)) {
+                for (v, d) in values.iter().flat_map(|v| values.map(|d| (*v, d))) {
+                    let suggestion = vals(&[(other, d)]);
+                    let required = vals(&[(policy, v)]);
+                    let both = Policies::with_suggestions(required, Values::default(), suggestion, Values::default());
+                    let alone = policies(&[(policy, v)], &[]);
+                    if both.resolve_for(&came, &untouched()) != alone.resolve_for(&came, &untouched())
+                        || both.entries().len() != 1
+                    {
+                        left.push(format!("{other} = {d} under {policy} = {v}"));
+                    }
+                }
+            }
+        }
+        assert!(left.is_empty(), "{} of them:\n{}", left.len(), left.join("\n"));
+    }
+
+    /// Until 2.0.1 the first run wrote the initial values in the file, and nobody chose them.
+    #[test]
+    fn the_initial_values_of_before_are_not_choices() {
+        for one in [
+            ("EnableAutoUpdate", "0"),
+            ("AutoUpdateMode", "NotifyOnly"),
+            ("PreventUserExit", "1"),
+            ("RegionHotkey", "F9"),
+        ] {
+            let mut file = factory();
+            apply(&mut file, &vals(&[one]));
+            file.normalize();
+            if !file.enable_auto_update {
+                file.auto_update_mode = UpdateMode::Off;
+            }
+            let mut chosen = Chosen::default();
+            chosen.complete(&file, &policies(&[("PolicyEnforcementMode", "1"), one], &[]).came());
+            assert_eq!(chosen, untouched(), "{one:?}");
+        }
+    }
+
+    /// They are in force while the policy is there, and nobody may have to look for them in the file on the day it goes.
+    #[test]
+    fn a_new_file_has_the_initial_values_and_no_requirement() {
+        let p = policies(
+            &[
+                ("PolicyEnforcementMode", "1"),
+                ("AppThemeMode", "Dark"),
+                ("DisableOcr", "1"),
+                ("ForcePrintScreenKey", "1"),
+                ("LockHotkeys", "1"),
+                ("ProtectionProfile", "2"),
+                ("PreventUserExit", "1"),
+                ("RegionHotkey", "F9"),
+            ],
+            &[],
+        );
+        let file = p.seed(&Settings::default());
+        assert_eq!(file, Settings { theme_mode: ThemeMode::Dark, ..Settings::default() });
+        let s = p.resolve_for(&file, &untouched());
+        assert!(s.prevent_user_exit && s.force_print_screen_key && s.disable_ocr && s.region_hotkey == "F9");
+    }
+
+    /// The installer may forbid it for everybody, and a policy allow it for some.
+    #[test]
+    fn what_cannot_be_saved_now_is_still_what_the_person_wants() {
+        let mut mine = Settings {
+            disable_save_to_disk: true,
+            auto_save_captures: true,
+            post_capture_workflow: Workflow::SaveAndCopy,
+            ..Default::default()
+        };
+        mine.normalize();
+        let seen = |p: &[(&str, &str)]| {
+            let s = policies(p, &[]).resolve(&mine);
+            (s.auto_save_captures, s.post_capture_workflow)
+        };
+        assert_eq!(seen(&[]), (false, Workflow::Copy));
+        assert_eq!(seen(&[("DisableSaveToDisk", "0")]), (true, Workflow::SaveAndCopy));
     }
 
     /// Each pair of preferences moves together, and the record may have only one of the two names.

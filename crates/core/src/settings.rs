@@ -392,9 +392,6 @@ impl Settings {
         if crate::update::Source::parse(&self.custom_update_url).is_none() {
             self.custom_update_url.clear();
         }
-        if self.disable_save_to_disk {
-            self.auto_save_captures = false;
-        }
         self.primary_print_hotkey = match Binding::parse(&self.primary_print_hotkey) {
             Some(b) => b.to_string(),
             None => "PrintScreen".into(),
@@ -861,12 +858,9 @@ mod tests {
         let mut s = Settings { jpeg_quality: 5, blur_strength: 99, stroke_thickness: f64::NAN, ..Default::default() };
         s.region_hotkey = "nonsense".into();
         s.primary_print_hotkey = "nonsense".into();
-        s.disable_save_to_disk = true;
-        s.auto_save_captures = true;
         s.normalize();
         assert_eq!((s.jpeg_quality, s.blur_strength, s.stroke_thickness), (50, 32, 3.0));
         assert_eq!((s.region_hotkey.as_str(), s.primary_print_hotkey.as_str()), ("", "PrintScreen"));
-        assert!(!s.auto_save_captures);
     }
 
     #[test]
