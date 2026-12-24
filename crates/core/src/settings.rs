@@ -2,17 +2,13 @@
 //! forward (or back) never loses a choice.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use windows::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_CRC, ERROR_FILE_CORRUPT, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION,
-};
 
 use crate::hotkey::Binding;
 use crate::protection::Protection;
 use crate::reg::{self, Root, Values};
-use crate::{encoding, log, paths};
+use crate::{encoding, files, log, paths};
 
 macro_rules! text_enum {
     ($(#[$m:meta])* $name:ident { $($(#[$vm:meta])* $v:ident = $text:literal $(| $alias:literal)*),+ $(,)? }) => {
@@ -646,51 +642,33 @@ pub struct Loaded {
 }
 
 pub fn load() -> Loaded {
-    let path = file_path();
+    load_from(&file_path(), true)
+}
+
+/// The same, without waiting for whoever is using the file.
+pub fn load_now() -> Loaded {
+    load_from(&file_path(), false)
+}
+
+fn load_from(path: &Path, patient: bool) -> Loaded {
     let aside = path.with_file_name("settings.unreadable.json");
     let mut unread = None;
-    match read(&path) {
-        Ok(bytes) => match Settings::from_json(&encoding::text(&bytes)) {
+    match if patient { files::read(path) } else { files::read_now(path) } {
+        Ok(None) => {}
+        Ok(Some(bytes)) => match Settings::from_json(&encoding::text(&bytes)) {
             Ok(settings) => return Loaded { settings, first_run: false, unread },
             Err(e) => {
                 // The next save would replace it: keep a copy so the choices can still be recovered.
-                let _ = std::fs::copy(&path, &aside);
+                let _ = std::fs::copy(path, &aside);
                 log::write("settings", &format!("settings.json could not be read ({e}); a copy was kept"));
             }
         },
-        // A drive or a server that is not there does not have the file either.
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound && path.ancestors().last().is_some_and(Path::exists) => {}
-        // The permissions or the disk do not let anybody read it, and waiting would change nothing.
-        Err(e) if matches!(code(&e), DENIED | BAD_SECTOR | CORRUPT) && std::fs::rename(&path, &aside).is_ok() => {
+        Err(e) if patient && files::is_hopeless(&e) && std::fs::rename(path, &aside).is_ok() => {
             log::write("settings", &format!("settings.json could not be opened ({e}) and was put aside"));
         }
         Err(e) => unread = Some(e.to_string()),
     }
     Loaded { settings: factory(), first_run: unread.is_none(), unread }
-}
-
-const DENIED: u32 = ERROR_ACCESS_DENIED.0;
-const BAD_SECTOR: u32 = ERROR_CRC.0;
-const CORRUPT: u32 = ERROR_FILE_CORRUPT.0;
-const SHARED: u32 = ERROR_SHARING_VIOLATION.0;
-const LOCKED: u32 = ERROR_LOCK_VIOLATION.0;
-
-fn code(e: &std::io::Error) -> u32 {
-    e.raw_os_error().unwrap_or_default() as u32
-}
-
-/// Tries again, for a second, while another program holds the file: an antivirus or a backup only needs a moment.
-fn read(path: &Path) -> std::io::Result<Vec<u8>> {
-    let mut tries = 20;
-    loop {
-        match std::fs::read(path) {
-            Err(e) if tries > 0 && matches!(code(&e), DENIED | SHARED | LOCKED) => {
-                tries -= 1;
-                std::thread::sleep(Duration::from_millis(50));
-            }
-            r => return r,
-        }
-    }
 }
 
 /// Settings of a new installation: built-in values plus the defaults of the installer.
@@ -700,31 +678,8 @@ pub fn factory() -> Settings {
     s
 }
 
-/// Writes through a temporary file, so a power cut never leaves half a file behind.
-pub fn save(s: &Settings) -> Result<(), String> {
-    write_atomic(&file_path(), s.to_json().as_bytes())
-}
-
-pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    use std::io::Write;
-    let run = || -> std::io::Result<()> {
-        if let Some(d) = path.parent() {
-            std::fs::create_dir_all(d)?;
-        }
-        let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
-        let result = (|| {
-            let mut f = std::fs::File::create(&tmp)?;
-            f.write_all(bytes)?;
-            f.sync_all()?;
-            drop(f);
-            std::fs::rename(&tmp, path)
-        })();
-        if result.is_err() {
-            let _ = std::fs::remove_file(&tmp);
-        }
-        result
-    };
-    run().map_err(|e| e.to_string())
+pub fn save(s: &Settings) -> std::io::Result<()> {
+    files::write(&file_path(), s.to_json().as_bytes())
 }
 
 #[cfg(test)]
@@ -740,6 +695,21 @@ mod tests {
         "LastAttemptedAutoUpdateVersion":"1.2.7","MaxHistoryItems":24,"PostCaptureWorkflow":"QuickSaveAndCopy",
         "PreviousWindowsSnippingSetting":-1,"PrimaryPrintHotkey":"PrintScreen","StrokeThickness":3,
         "ThemeMode":"Dark","TrayClickAction":"OpenHub","WindowHotkey":"Alt+PrintScreen"}"##;
+
+    /// A file that is being replaced also says that nobody may read it. Only whoever insisted knows that it is for good.
+    #[test]
+    fn a_file_is_only_put_aside_after_insisting() {
+        let folder = std::env::temp_dir().join(format!("AtlasTest-aside-{}", std::process::id()));
+        let (path, aside) = (folder.join("settings.json"), folder.join("settings.unreadable.json"));
+        let _ = std::fs::remove_dir_all(&folder);
+        // Windows says the same about a folder in its place.
+        std::fs::create_dir_all(&path).unwrap();
+        assert!(load_from(&path, false).unread.is_some());
+        assert!(path.exists() && !aside.exists());
+        assert!(load_from(&path, true).unread.is_none());
+        assert!(!path.exists() && aside.exists());
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 
     #[test]
     fn reads_the_file_of_1x() {

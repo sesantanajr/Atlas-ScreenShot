@@ -123,6 +123,12 @@ impl Cx<'_> {
         &self.m.now
     }
 
+    /// These are not the choices of the person. What changes many of them at once waits: it would throw away, or be mixed
+    /// with, what nobody has seen yet.
+    fn is_away(&self) -> bool {
+        self.m.away.settings.is_some()
+    }
+
     /// Width of the pages.
     fn room(&self) -> f32 {
         let side = if self.m.policies.kiosk() { 0.0 } else { SIDEBAR };
@@ -209,6 +215,20 @@ fn language_button(cx: &Cx) -> Node<Msg> {
 
 fn page_head<M>(t: &Theme, title: &str, about: &str) -> Node<M> {
     col().gap(6.0).child(h1(t, title)).child_if(!about.is_empty(), || body(t, about))
+}
+
+/// What the page shows is not what the person chose, and it says so.
+fn away(cx: &Cx) -> Option<Node<Msg>> {
+    if !cx.is_away() {
+        return None;
+    }
+    let words = col()
+        .fill_w()
+        .gap(2.0)
+        .child(text(t(T::AwayTitle), 14.0, cx.t.text).weight(550))
+        .child(small(cx.t, t(T::AwayText)));
+    let line = row().fill_w().gap(14.0).child(icon(Icon::CircleAlert, 20.0, cx.t.warning)).child(words);
+    Some(card(cx.t).fill_w().pad_xy(18.0, 14.0).child(line))
 }
 
 impl View for Hub {

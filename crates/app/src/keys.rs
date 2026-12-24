@@ -19,6 +19,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
 
+use crate::guard;
 use crate::instance::{Mailbox, Note, sandbox};
 
 /// Which action each combination starts.
@@ -302,7 +303,10 @@ impl Drop for Hook {
     }
 }
 
-const KEYBOARD: &str = "Control Panel\\Keyboard";
+/// Where Windows keeps who owns the key. In the sandbox it is a place of the tests, that Windows does not read.
+fn keyboard() -> String {
+    if sandbox() { format!("{}\\Keyboard", guard::user_key()) } else { "Control Panel\\Keyboard".into() }
+}
 const SNIPPING: &str = "PrintScreenKeyForSnippingEnabled";
 /// The value did not exist, which is how Windows 11 comes.
 const ABSENT: i32 = -1;
@@ -493,19 +497,20 @@ pub fn engine(s: &Settings) -> &'static str {
 /// Tells Windows 11 who owns the Print Screen key. Returns the value to remember, so the key can be given back later, and
 /// if anything changed.
 pub fn give_print_key(replace: bool, previous: Option<i32>) -> (Option<i32>, bool) {
-    if sandbox() {
-        return (previous, false);
-    }
-    let now = reg::get(Root::User, KEYBOARD, SNIPPING).and_then(|v| v.as_int()).map(|v| v as i32);
+    let keyboard = keyboard();
+    let now = reg::get(Root::User, &keyboard, SNIPPING).and_then(|v| v.as_int()).map(|v| v as i32);
     let (remember, wanted) = plan_print_key(replace, previous, now);
     if wanted == now {
         return (remember, false);
     }
     match wanted {
         Some(v) => {
-            let _ = reg::set_u32(Root::User, KEYBOARD, SNIPPING, v as u32);
+            let _ = reg::set_u32(Root::User, &keyboard, SNIPPING, v as u32);
         }
-        None => reg::delete_value(Root::User, KEYBOARD, SNIPPING),
+        None => reg::delete_value(Root::User, &keyboard, SNIPPING),
+    }
+    if sandbox() {
+        return (remember, true);
     }
     unsafe {
         let area = w!("Control Panel\\Keyboard");
@@ -520,6 +525,13 @@ pub fn give_print_key(replace: bool, previous: Option<i32>) -> (Option<i32>, boo
         );
     }
     (remember, true)
+}
+
+/// For whoever is removing the program and cannot read what the key did before it. If Atlas has it, it goes back to what
+/// it does in a new Windows.
+pub fn as_in_a_new_windows() -> Option<i32> {
+    let now = reg::get(Root::User, &keyboard(), SNIPPING).and_then(|v| v.as_int());
+    (now == Some(0)).then_some(ABSENT)
 }
 
 /// What to remember and the value the registry should have (none: no value).

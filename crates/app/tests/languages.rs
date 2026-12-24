@@ -64,6 +64,13 @@ fn nothing_is_cut(l: Language, tag: &str) {
             keep(&format!("idioma-{tag}-{w}-pref-{tab:?}"), &s.settle());
             check(l, format!("{tab:?} {w}"), s.ui.misfits());
         }
+        let mut s = Stage::new(&g, Hub::new(new(&|m| m.stand_in(true, false))), size(w, 740.0), 1.0);
+        for page in [Page::Hotkeys, Page::Preferences, Page::Updates] {
+            s.view.page = page;
+            s.event(Event::Resized);
+            keep(&format!("idioma-{tag}-{w}-fora-{page:?}"), &s.settle());
+            check(l, format!("{page:?} without the settings {w}"), s.ui.misfits());
+        }
         for u in [
             UpdateStatus::Checking,
             UpdateStatus::UpToDate,

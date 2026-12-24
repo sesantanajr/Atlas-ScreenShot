@@ -1,7 +1,11 @@
 //! Things the application remembers that are not choices of the person. Kept apart from `settings.json`, which is shared
 //! with the 1.x versions.
 
+use std::path::PathBuf;
+
 use serde::{Deserialize, Serialize};
+
+use crate::{files, paths};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -44,16 +48,70 @@ impl Marks {
     }
 }
 
-fn path() -> std::path::PathBuf {
-    crate::paths::data_dir().join("state.json")
+impl State {
+    /// This one, which was in the file, with what happened here while it was out of reach: all that is not as in `before`.
+    /// Here the count began again.
+    pub fn rebase(&self, before: &files::Parts, now: &State) -> State {
+        State { sequence: self.sequence + now.sequence, ..files::rebase(self, before, now) }
+    }
 }
 
-pub fn load() -> State {
-    std::fs::read_to_string(path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+fn path() -> PathBuf {
+    paths::data_dir().join("state.json")
 }
 
-pub fn save(s: &State) {
-    if let Ok(j) = serde_json::to_string_pretty(s) {
-        let _ = crate::settings::write_atomic(&path(), j.as_bytes());
+/// Nothing means that the file is out of reach for now. Whoever writes another one loses what is in it.
+pub fn load() -> Option<State> {
+    let path = path();
+    match files::read(&path) {
+        // Whoever insisted knows that it is for good.
+        Err(e) if files::is_hopeless(&e) && std::fs::remove_file(&path).is_ok() => Some(State::default()),
+        file => understand(file),
+    }
+}
+
+/// The same, without waiting for whoever is using the file.
+pub fn load_now() -> Option<State> {
+    understand(files::read_now(&path()))
+}
+
+fn understand(file: std::io::Result<Option<Vec<u8>>>) -> Option<State> {
+    Some(file.ok()?.and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default())
+}
+
+pub fn save(s: &State) -> std::io::Result<()> {
+    files::write(&path(), serde_json::to_string_pretty(s)?.as_bytes())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_count_goes_on_from_the_file() {
+        let file = State { version: "2.0.0".into(), sequence: 41, last_tool: "Arrow".into(), ..State::default() };
+        let before = State { version: "2.0.1".into(), welcomed: true, ..State::default() };
+        let now = State { sequence: 3, window: Some([0, 0, 9, 9]), ..before.clone() };
+        assert_eq!(
+            file.rebase(&files::parts(&before), &now),
+            State { sequence: 44, window: now.window, ..file.clone() }
+        );
+    }
+
+    #[test]
+    fn a_state_that_cannot_be_read_now_is_not_an_empty_one() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let path = std::env::temp_dir().join(format!("AtlasTest-state-{}.json", std::process::id()));
+        let load = || understand(files::read_now(&path));
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(load(), Some(State::default()), "there is none yet");
+        std::fs::write(&path, r#"{"sequence":41,"something_of_later":true}"#).unwrap();
+        assert_eq!(load().unwrap().sequence, 41);
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&path).unwrap();
+        assert_eq!(load(), None);
+        drop(held);
+        std::fs::write(&path, "{").unwrap();
+        assert_eq!(load(), Some(State::default()), "nobody can use it");
+        std::fs::remove_file(&path).unwrap();
     }
 }

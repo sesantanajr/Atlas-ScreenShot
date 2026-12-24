@@ -12,7 +12,8 @@ use std::time::{Duration, Instant};
 use atlas_core::policy::Policies;
 use atlas_core::reg::{self, Root};
 use atlas_core::settings::{self, Action, Mode, Settings, TrayClick};
-use atlas_core::{log, paths, state};
+use atlas_core::state::{self, State};
+use atlas_core::{log, paths};
 use atlas_ui::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::{DWMWA_TRANSITIONS_FORCEDISABLED, DwmFlush, DwmSetWindowAttribute};
@@ -100,8 +101,10 @@ pub struct App {
     /// Settings that are applied, to see what changed.
     applied: RefCell<Settings>,
     unsaved: Cell<bool>,
-    /// The choices of the person are out of reach. Until they are known, nothing is saved over them.
-    unread: Cell<bool>,
+    /// Times in a row that the files could not be written.
+    refusals: Cell<u32>,
+    /// Windows opened it, at the sign-in, and nobody has used it.
+    by_windows: Cell<bool>,
 
     hub: RefCell<Option<Window<Hub>>>,
     overlay: RefCell<Option<Window<Overlay>>>,
@@ -154,20 +157,38 @@ struct Choices {
 }
 
 impl Choices {
-    fn read() -> Choices {
-        let settings::Loaded { settings: user, first_run, unread } = settings::load();
-        let policies = Policies::read();
+    fn of(file: settings::Loaded) -> Choices {
+        Choices::with(file, Policies::read())
+    }
+
+    fn with(file: settings::Loaded, policies: Policies) -> Choices {
+        let settings::Loaded { settings: user, first_run, unread } = file;
         let user = if first_run || unread.is_some() { policies.seed(&user) } else { user };
         let now = policies.resolve(&user);
         Choices { first_run, unread, user, policies, now }
     }
+
+    /// Windows starts the installed copy for everybody. Whoever does not want it sees nothing.
+    fn stays_closed(&self) -> bool {
+        let known = self.unread.is_none() || self.policies.locks("StartWithWindows");
+        known && !self.now.start_with_windows
+    }
+}
+
+/// Settings without this file were written by a version that did not have it.
+fn dated(s: State, first_run: bool) -> State {
+    let version = match s.version.as_str() {
+        "" if first_run => VERSION.into(),
+        "" => ONE.into(),
+        _ => s.version,
+    };
+    State { version, ..s }
 }
 
 /// Opens the application and stays in it until it closes.
 pub fn run(start: Start) -> i32 {
-    let now = Choices::read().now;
-    // Windows starts the installed copy for everybody. Whoever does not want it sees nothing.
-    if start.at_logon && !now.start_with_windows && !now.protection().auto_start {
+    let before = Choices::of(settings::load());
+    if start.at_logon && before.stays_closed() {
         return 0;
     }
     // The tests of the update need a version that does not open.
@@ -176,8 +197,8 @@ pub fn run(start: Start) -> i32 {
         return 3;
     }
     // Portable copies up to 1.2.3 open their successor without telling it that they are still closing.
-    let after_update =
-        start.after_update || (state::load().version != VERSION && updater::left_by_one(&proc::this_exe()));
+    let after_update = start.after_update
+        || (updater::left_by_one(&proc::this_exe()) && state::load().is_none_or(|s| s.version != VERSION));
     let start = Start { after_update, ..start };
     let patience = if after_update { Duration::from_secs(20) } else { Duration::ZERO };
     let mut tries = 0;
@@ -185,7 +206,7 @@ pub fn run(start: Start) -> i32 {
         if let Some(p) = Primary::acquire(patience) {
             break p;
         }
-        if let Some(code) = talk_to_the_other(&start, &now) {
+        if let Some(code) = talk_to_the_other(&start, &before.now) {
             return code;
         }
         // The other one has just closed, unless what has its name is something else.
@@ -197,9 +218,15 @@ pub fn run(start: Start) -> i32 {
         std::thread::sleep(Duration::from_millis(50));
     };
     // From here on, only this copy writes them. The one that has just closed, or the setup, may have done it meanwhile.
-    let Choices { first_run, unread, user, policies, now } = Choices::read();
-    let mut remembered = state::load();
-    if guard::starts_in_vain() && updater::rescue(&now, start.background) {
+    // One wait is enough for whoever has them.
+    let found = Choices::of(if before.unread.is_none() { settings::load() } else { settings::load_now() });
+    let remembered = if found.unread.is_none() { state::load() } else { state::load_now() };
+    if start.at_logon && found.stays_closed() {
+        return 0;
+    }
+    let Choices { first_run, unread, user, policies, now } = found;
+    // Whoever turned the updates off said so in the settings.
+    if guard::starts_in_vain() && unread.is_none() && updater::rescue(&now, start.background) {
         return 0;
     }
     // The same for one version only. The number stays out of the instructions: the tests change it in the program.
@@ -226,24 +253,28 @@ pub fn run(start: Start) -> i32 {
     window::set_window_icons(tray::app_icon(true), tray::app_icon(false));
 
     let installed = install::kind();
-    // Settings without this file were written by a version that did not have it.
-    if remembered.version.is_empty() {
-        remembered.version = if first_run || unread.is_some() { VERSION } else { ONE }.into();
-    }
+    let away = (unread.is_some(), remembered.is_none());
     if let Some(e) = &unread {
         log::write("settings", &format!("settings.json is out of reach for now: {e}"));
-        wait_for_settings(mail.clone());
+    }
+    if away.0 || away.1 {
+        wait_for_files(mail.clone(), away.0, away.1);
     }
     let model = Model {
         user,
         policies,
-        state: remembered,
+        state: match remembered {
+            Some(s) => dated(s, first_run || away.0),
+            // Nobody knows what this person has already seen: there is nothing to tell.
+            None => State { version: VERSION.into(), welcomed: true, ..State::default() },
+        },
         installed,
         system_dark: system_dark(),
         contrast: window::high_contrast().then(|| Rc::new(window::contrast_theme())),
         ..Model::default()
     };
     let shared = Shared::new(model);
+    shared.edit().stand_in(away.0, away.1);
     let now = shared.get().now.clone();
     let app = Rc::new(App {
         hwnd,
@@ -256,7 +287,8 @@ pub fn run(start: Start) -> i32 {
         notes,
         started: Instant::now(),
         unsaved: Cell::new(first_run),
-        unread: Cell::new(unread.is_some()),
+        refusals: Cell::new(0),
+        by_windows: Cell::new(start.at_logon),
         hub: RefCell::default(),
         overlay: RefCell::default(),
         overlay_id: Cell::new(0),
@@ -311,13 +343,27 @@ pub fn run(start: Start) -> i32 {
     }
 }
 
-/// Reads the settings again until they can be known: a backup is over, or the network of the company is there.
-fn wait_for_settings(mail: Mailbox) {
-    let body = move || loop {
-        std::thread::sleep(Duration::from_secs(2));
-        let found = Choices::read();
-        if found.unread.is_none() {
-            return mail.post(Note::Settings(Box::new(found.user)));
+/// Reads the files again until they can be known: a backup is over, or the network of the company is there.
+fn wait_for_files(mail: Mailbox, mut settings: bool, mut state: bool) {
+    let body = move || {
+        let mut first_run = false;
+        let mut pause = Duration::from_millis(500);
+        while settings || state {
+            std::thread::sleep(pause);
+            pause = (pause * 2).min(Duration::from_secs(10));
+            // They come first: they say whether this person is new.
+            if settings {
+                let found = Choices::of(settings::load());
+                if found.unread.is_some() {
+                    continue;
+                }
+                (settings, first_run) = (false, found.first_run);
+                mail.post(Note::Settings(Box::new(found.user)));
+            }
+            if state && let Some(s) = state::load() {
+                state = false;
+                mail.post(Note::State(Box::new(dated(s, first_run))));
+            }
         }
     };
     let _ = std::thread::Builder::new().name("atlas-settings".into()).stack_size(256 << 10).spawn(body);
@@ -459,13 +505,15 @@ impl App {
         } else if updater::test_releases().is_some() {
             self.set_timer(timer::UPDATE, 700);
         }
-        let kind = self.shared.get().installed;
+        let (kind, watchdog, known) = (self.shared.get().installed, now.protection().watchdog, !self.is_unread());
         self.shared.edit().update = UpdateStatus::Idle;
         // Registry and task scheduler: nobody waits for them.
         let _ = std::thread::Builder::new().name("atlas-settle".into()).spawn(move || {
             gfx::with_com(|| {
                 install::settle(kind);
-                settle_guardian(kind, now.protection().watchdog);
+                if watchdog || known {
+                    settle_guardian(kind, watchdog);
+                }
             });
             output::clean_drag_folder();
         });
@@ -495,6 +543,19 @@ impl App {
 
     fn now(&self) -> Settings {
         self.shared.get().now.clone()
+    }
+
+    /// The choices of the person are not known yet. Nothing that lasts is decided with the ones that take their place.
+    fn is_unread(&self) -> bool {
+        self.shared.get().away.settings.is_some()
+    }
+
+    /// It opened at the sign-in without knowing that this person does not want that, and nobody has used it.
+    fn is_unwanted(&self) -> bool {
+        self.by_windows.get()
+            && !self.shared.get().now.start_with_windows
+            && self.nothing_open()
+            && self.last_capture.get().is_none()
     }
 
     fn next_id(&self) -> u64 {
@@ -608,24 +669,32 @@ impl App {
                 self.capture(Plan { mode, purpose: Purpose::Capture, delay: 0, area: None, from_hub: false });
             }
             Note::GiveBack => {
-                let previous = self.shared.get().user.previous_windows_snipping_setting;
-                keys::give_print_key(false, previous);
+                if self.is_unread() {
+                    self.found(settings::load());
+                }
+                let known = self.shared.get().user.previous_windows_snipping_setting;
+                keys::give_print_key(false, if self.is_unread() { keys::as_in_a_new_windows() } else { known });
                 self.shared.edit().user.previous_windows_snipping_setting = None;
                 self.unsaved.set(true);
                 self.give_back_print.set(false);
             }
             Note::Language(l) => self.shared.set("AppLanguage", |s| s.language = l),
             Note::StartWithWindows(on) => self.shared.set("StartWithWindows", |s| s.start_with_windows = on),
-            Note::Settings(s) => {
-                {
-                    let mut m = self.shared.edit();
-                    m.user = *s;
-                    // It was in the same place.
-                    m.state = state::load();
-                }
-                self.unread.set(false);
+            Note::Settings(file) => {
+                self.shared.edit().found_settings(&file);
                 self.shared.resolve();
+                self.unsaved.set(true);
+                if self.is_unwanted() {
+                    return self.leave(Leave::Windows);
+                }
+                // These two waited for it.
+                self.apply_print_key();
+                self.protect(&self.now());
                 self.apply();
+            }
+            Note::State(file) => {
+                self.shared.edit().found_state(&file);
+                self.save_soon();
             }
             Note::Policy => self.set_timer(timer::POLICY, 500),
             Note::Hotkey(a) => self.pressed(a),
@@ -942,6 +1011,9 @@ impl App {
 
     /// Print Screen belongs to Atlas or to the Snipping Tool of Windows 11.
     fn apply_print_key(&self) {
+        if self.is_unread() {
+            return;
+        }
         let (replace, previous) = {
             let m = self.shared.get();
             (m.now.replace_print_screen, m.user.previous_windows_snipping_setting)
@@ -980,7 +1052,9 @@ impl App {
     /// Protection required by the company, and the start with Windows.
     fn protect(&self, s: &Settings) {
         let p = s.protection();
-        guard::sync_auto_start(s);
+        if !self.is_unread() {
+            guard::sync_auto_start(s);
+        }
         self.companion.borrow_mut().set(p.watchdog);
         if !sandbox() {
             proc::harden(p.dacl);
@@ -1039,16 +1113,67 @@ impl App {
         self.set_timer(timer::SAVE, 300);
     }
 
+    /// Writes what changed. Whoever holds a file lets it go sooner or later, so it tries again, less and less often.
     fn save(&self) {
         self.kill_timer(timer::SAVE);
-        if self.unread.get() || !self.unsaved.replace(false) {
+        if !self.unsaved.get() {
             return;
         }
-        let m = self.shared.get();
-        if let Err(e) = settings::save(&m.user) {
-            log::write("settings", &format!("could not save: {e}"));
+        let (settings, state) = {
+            let m = self.shared.get();
+            (
+                if m.away.settings.is_none() { settings::save(&m.user) } else { Ok(()) },
+                if m.away.state.is_none() { state::save(&m.state) } else { Ok(()) },
+            )
+        };
+        let Err(e) = settings.and(state) else {
+            self.refusals.set(0);
+            return self.unsaved.set(false);
+        };
+        let n = self.refusals.replace(self.refusals.get() + 1);
+        if n == 0 {
+            log::write("settings", &format!("could not save for now: {e}"));
         }
-        state::save(&m.state);
+        self.set_timer(timer::SAVE, 5_000 << n.min(6));
+    }
+
+    /// The settings were read again, if they are the ones of the person this time.
+    fn found(&self, file: settings::Loaded) {
+        let file = Choices::of(file);
+        if file.unread.is_none() {
+            self.shared.edit().found_settings(&file.user);
+            self.unsaved.set(true);
+        }
+    }
+
+    /// The program is about to end. A file that is still out of reach gets another chance, if there is something for it or
+    /// something that is only there: what Print Screen did before Atlas.
+    fn save_at_last(&self) {
+        let end = Instant::now() + Duration::from_secs(2);
+        loop {
+            let (settings, state) = self.shared.get().has_news();
+            if settings || self.is_unread() && self.give_back_print.get() {
+                self.found(settings::load_now());
+            }
+            if state && let Some(s) = state::load_now() {
+                self.shared.edit().found_state(&s);
+                self.unsaved.set(true);
+            }
+            if !self.is_unread() && self.give_back_print.take() {
+                let previous = self.shared.get().user.previous_windows_snipping_setting;
+                let (remember, _) = keys::give_print_key(false, previous);
+                if remember != previous {
+                    self.shared.edit().user.previous_windows_snipping_setting = remember;
+                    self.unsaved.set(true);
+                }
+            }
+            self.save();
+            let over = !self.unsaved.get() && !self.give_back_print.get();
+            if over && self.shared.get().has_news() == (false, false) || Instant::now() > end {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
     }
 
     /// Theme of Windows, contrast and accessibility.
@@ -1089,6 +1214,7 @@ impl App {
     }
 
     fn open_hub(self: &Rc<Self>, page: Option<Page>) {
+        self.by_windows.set(false);
         let open = self.hub.borrow().clone().filter(Window::is_open);
         if let Some(w) = open {
             if let Some(p) = page {
@@ -1324,7 +1450,10 @@ impl App {
                 self.give_back_print.set(false);
                 self.keep_session();
             }
-            Leave::Windows => self.give_back_print.set(false),
+            Leave::Windows => {
+                self.give_back_print.set(false);
+                self.save_at_last();
+            }
         }
         self.save();
         unsafe { PostQuitMessage(0) }
@@ -1333,15 +1462,7 @@ impl App {
     /// Last actions, after the messages end. Returns the new version that is waiting to take over.
     fn close_down(self: &Rc<Self>) -> Option<updater::Swap> {
         self.leaving.set(true);
-        if self.give_back_print.get() {
-            let previous = self.shared.get().user.previous_windows_snipping_setting;
-            let (remember, _) = keys::give_print_key(false, previous);
-            if remember != previous {
-                self.shared.edit().user.previous_windows_snipping_setting = remember;
-                self.unsaved.set(true);
-            }
-        }
-        self.save();
+        self.save_at_last();
         self.companion.take();
         self.shared.edit().wake = None;
         // Windows still open: their views may point to this structure.
@@ -1407,5 +1528,26 @@ fn hide_at_once(h: HWND, on: bool) {
     let v = windows::core::BOOL(on as i32);
     unsafe {
         let _ = DwmSetWindowAttribute(h, DWMWA_TRANSITIONS_FORCEDISABLED, &v as *const _ as _, 4);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn who_is_not_opened_at_the_sign_in() {
+        let choices = |away: bool, chosen: bool, policy: &[(&'static str, reg::Value)]| {
+            let policies = Policies::new(policy.iter().cloned().collect(), Default::default());
+            let settings = Settings { start_with_windows: chosen, ..Settings::default() };
+            let unread = away.then(|| "held".to_owned());
+            Choices::with(settings::Loaded { settings, first_run: false, unread }, policies).stays_closed()
+        };
+        assert!(!choices(false, true, &[]));
+        assert!(choices(false, false, &[]), "this person does not want it");
+        assert!(!choices(true, false, &[]), "nobody knows yet what this person wants");
+        let company = |on: i64| [("StartWithWindows", reg::Value::Int(on))];
+        assert!(choices(true, true, &company(0)), "the company decided, and that is known");
+        assert!(!choices(true, false, &company(1)));
     }
 }

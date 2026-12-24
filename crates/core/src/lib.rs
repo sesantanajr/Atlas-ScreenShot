@@ -2,6 +2,7 @@
 
 pub mod crypto;
 pub mod encoding;
+pub mod files;
 pub mod hotkey;
 pub mod http;
 pub mod log;

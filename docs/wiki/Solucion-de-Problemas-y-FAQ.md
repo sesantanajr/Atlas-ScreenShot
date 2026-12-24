@@ -53,6 +53,10 @@ Es un defecto de la versión 1. Hasta la 1.2.6, ocurría cada vez que se abría 
 3. Borra `settings.json` y cambia el nombre de `settings.unreadable.json` a `settings.json`.
 4. Abre Atlas. Si las opciones siguen en los valores predeterminados, la copia se hizo después de que la versión antigua las borrara.
 
+### La ventana dice que mis preferencias aún no se han podido leer
+
+El archivo existe, pero lo tiene otro programa, como una copia de seguridad, o está en una red que aún no ha respondido. Atlas lo intenta de nuevo solo y no se pierde nada: lo que cambies mientras tanto se conserva. Si el aviso no desaparece, comprueba si la carpeta `%APPDATA%\AtlasScreenShot` se abre en el Explorador de archivos.
+
 ### La ventana aparece en blanco, parpadea o tiene colores extraños
 
 Puede ser el controlador de vídeo. Para dibujar por software, ejecuta esto, sal de Atlas y ábrelo de nuevo:

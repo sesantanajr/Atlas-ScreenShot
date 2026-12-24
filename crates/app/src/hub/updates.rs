@@ -49,7 +49,7 @@ pub fn page(cx: &Cx) -> Node<Msg> {
             .child(text(t(title), 14.0, th.text).weight(600).pad_ltrb(0.0, 4.0, 0.0, 0.0))
             .child(small(th, t(about)))
     };
-    col().gap(22.0).child(head).child(status(cx)).child(group(th, "", rows)).child(
+    col().gap(22.0).child(head).child_opt(away(cx)).child(status(cx)).child(group(th, "", rows)).child(
         col().fill_w().grid(280.0).gap(12.0).child(fact(Icon::ShieldCheck, T::SafeTitle, T::SafeText)).child(fact(
             Icon::Moon,
             T::QuietTitle,

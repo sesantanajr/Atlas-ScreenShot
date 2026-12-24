@@ -33,6 +33,10 @@ impl App {
     pub(super) fn update_time(self: &Rc<Self>) {
         self.set_timer(timer::UPDATE, HALF_HOUR);
         guard::works();
+        // Whoever turned the updates off said so in the settings.
+        if self.is_unread() {
+            return self.set_timer(timer::UPDATE, RETRY);
+        }
         let s = self.shared.get().user.clone();
         let now = self.now();
         let merged = Settings { last_update_check_utc: s.last_update_check_utc, ..now };
@@ -75,7 +79,7 @@ impl App {
         };
         if !asked {
             let tired = !update::attempt_is_due(&s, &release.version, time::utc_now()) || broken == release.version;
-            if tired || self.updates.borrow().needs_admin {
+            if tired || self.updates.borrow().needs_admin || self.is_unread() {
                 return;
             }
             if !self.is_quiet() {

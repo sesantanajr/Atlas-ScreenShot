@@ -11,9 +11,10 @@ use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
 use windows::Win32::UI::Shell::*;
 use windows::core::{GUID, HSTRING};
 
+/// Where Windows keeps a folder, even if it is in a server that does not answer yet.
 pub fn known_folder(id: &GUID) -> Option<PathBuf> {
     unsafe {
-        let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, Some(HANDLE::default())).ok()?;
+        let p = SHGetKnownFolderPath(id, KF_FLAG_DONT_VERIFY, Some(HANDLE::default())).ok()?;
         let s = p.to_string().ok().map(PathBuf::from);
         CoTaskMemFree(Some(p.0 as _));
         s
@@ -139,6 +140,14 @@ mod tests {
             assert_eq!(safe_local_image(p), "", "{p}");
         }
         assert_eq!(safe_local_image("\"C:\\logo.png\""), "C:\\logo.png");
+    }
+
+    /// The folders of a company may be in a server that answers later. Without their place, others would take it.
+    #[test]
+    fn a_folder_that_is_not_there_has_a_place_all_the_same() {
+        // Windows only makes it for whoever shows a sequence of pictures.
+        let found = known_folder(&FOLDERID_PhotoAlbums).unwrap();
+        assert!(found.is_absolute(), "{}", found.display());
     }
 
     #[test]

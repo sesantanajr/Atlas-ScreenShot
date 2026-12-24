@@ -53,6 +53,10 @@ It is a defect of version 1. Up to 1.2.6, it happened each time the program open
 3. Delete `settings.json` and rename `settings.unreadable.json` to `settings.json`.
 4. Open Atlas. If the options are still the defaults, the copy was made after the old version erased them.
 
+### The window says that my preferences could not be read yet
+
+The file is there, but another program has it, such as a backup, or it is in a network that has not answered yet. Atlas tries again by itself and nothing is lost: what you change meanwhile is kept. If the notice does not go away, see whether the folder `%APPDATA%\AtlasScreenShot` opens in File Explorer.
+
 ### The window is blank, flickers or has odd colors
 
 It may be the video driver. To draw with software, run this, exit Atlas and open it again:

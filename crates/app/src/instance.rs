@@ -31,8 +31,9 @@ pub enum Note {
     /// The setup, or somebody at the command line, chose it.
     Language(Language),
     StartWithWindows(bool),
-    /// The choices of the person, which were out of reach when the program opened.
+    /// The files of the person, which were out of reach when the program opened.
     Settings(Box<atlas_core::settings::Settings>),
+    State(Box<atlas_core::state::State>),
     /// A policy changed in the registry.
     Policy,
     Hotkey(atlas_core::settings::Action),
@@ -528,6 +529,14 @@ fn send_to(name: &str, command: &str) -> bool {
     };
     done.store(true, std::sync::atomic::Ordering::Relaxed);
     ok
+}
+
+/// The program is being removed. The copy that is open knows what Print Screen did before it, even if it could not write it.
+/// Then it quits, and hears it by the same way: a request that comes by the other one may arrive first.
+pub fn ask_to_forget() {
+    if send("GIVEBACK") {
+        send("QUIT");
+    }
 }
 
 /// Asks the running copy to close, whatever its version. The events reach a copy of another integrity level; the pipe

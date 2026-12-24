@@ -438,6 +438,10 @@ strings! {
     CountdownTitle: "Capturando em", "Capturando en", "Capturing in";
     CountdownSkip: "Capturar agora", "Capturar ahora", "Capture now";
 
+    // Preferences, while their file is out of reach
+    AwayTitle: "Suas preferências ainda não puderam ser lidas", "Sus preferencias aún no se han podido leer", "Your preferences could not be read yet";
+    AwayText: "Outro programa está usando o arquivo, ou a rede em que ele fica ainda não respondeu. Por enquanto valem as opções padrão. O que você mudar aqui será mantido.", "Otro programa está usando el archivo, o la red en la que está aún no ha respondido. Por ahora valen las opciones predeterminadas. Lo que cambie aquí se conservará.", "Another program is using the file, or the network where it is has not answered yet. For now the default options are used. What you change here will be kept.";
+
     // Tray menu
     TrayDelayed: "Capturar com atraso", "Capturar con retardo", "Capture with a delay";
     TrayUpdate: "Atualizar para a versão {v}", "Actualizar a la versión {v}", "Update to version {v}";

@@ -16,9 +16,10 @@ use atlas_core::http::{Fetch, NetError, WinHttp};
 use atlas_core::policy::Policies;
 use atlas_core::reg::{self, Root};
 use atlas_core::settings::{Settings, UpdateMode, factory};
+use atlas_core::state::{self, State};
 use atlas_core::update::{self, Download, Package, Release, Source, UpdateError};
 use atlas_core::version::is_newer;
-use atlas_core::{crypto, log, paths, state, time};
+use atlas_core::{crypto, files, log, paths, time};
 use windows::Win32::Foundation::HWND;
 
 use crate::instance::{Signal, Turn, sandbox};
@@ -137,15 +138,8 @@ fn io(what: &str, e: std::io::Error) -> UpdateError {
 }
 
 /// Antivirus programs hold a new file for a moment to look at it.
-fn patiently<R>(mut f: impl FnMut() -> std::io::Result<R>) -> std::io::Result<R> {
-    for _ in 0..12 {
-        match f() {
-            // Access denied, sharing violation
-            Err(e) if matches!(e.raw_os_error(), Some(5 | 32)) => std::thread::sleep(Duration::from_millis(250)),
-            r => return r,
-        }
-    }
-    f()
+fn patiently<R>(f: impl FnMut() -> std::io::Result<R>) -> std::io::Result<R> {
+    files::patiently(12, Duration::from_millis(250), f)
 }
 
 // ---- Copy of one person -------------------------------------------------------------------------------------------
@@ -280,9 +274,9 @@ impl Swap {
         if let Err(e) = self.undo() {
             log::write("update", &format!("could not go back: {e}"));
         }
-        let mut s = state::load();
-        s.broken_version = self.version.clone();
-        state::save(&s);
+        if let Some(s) = state::load() {
+            let _ = state::save(&State { broken_version: self.version.clone(), ..s });
+        }
         proc::start(&self.exe, "--background --after-update");
         false
     }
@@ -329,7 +323,7 @@ pub fn rescue(s: &Settings, background: bool) -> bool {
     let found = if install::kind() == Installed::Machine {
         tasks::run(tasks::Task::Updater).map(|()| None).map_err(|e| UpdateError::Install(e.message(), true))
     } else {
-        let broken = state::load().broken_version;
+        let broken = state::load().unwrap_or_default().broken_version;
         network().and_then(|net| match check(&*net, s)?.filter(|r| r.version != broken) {
             None => Ok(None),
             Some(r) => swap(&*net, &r, &exe, &paths::updates_dir(), &update::trusted_keys(), &|_| {}).map(Some),

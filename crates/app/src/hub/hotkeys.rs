@@ -118,8 +118,10 @@ pub fn page(cx: &Cx) -> Node<Msg> {
                 .child(page_head(th, t(T::NavHotkeys), t(T::HotkeysSubtitle)).fill_w())
                 .child_if(!cx.m.policies.locks("RegionHotkey"), || {
                     secondary(th, t(T::RestoreHotkeys), Some(Icon::RotateCcw), set("LockHotkeys", |s| preset(s, 0)))
+                        .disabled(cx.is_away())
                 }),
         )
+        .child_opt(away(cx))
         .child(group(th, t(T::GroupPrint), print))
         .child(group(th, t(T::GroupCapture), rows))
 }
@@ -158,7 +160,7 @@ fn profile(cx: &Cx) -> Node<Msg> {
     let list = names.iter().enumerate().map(|(k, n)| (t(*n).to_owned(), set("LockHotkeys", move |s| preset(s, k))));
     setting(th, Icon::WandSparkles, t(T::KeyboardProfile), t(T::KeyboardProfileText), {
         let n = select(th, list.collect(), selected).min_w(210.0).label(t(T::KeyboardProfile));
-        cx.guard(&["PrimaryPrintHotkey"], n)
+        cx.guard(&["PrimaryPrintHotkey"], n.disabled(cx.is_away()))
     })
 }
 

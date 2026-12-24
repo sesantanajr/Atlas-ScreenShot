@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use atlas_core::policy::{Enforcement, Policies};
 use atlas_core::settings::{self, Language, Mode};
-use atlas_core::state;
+use atlas_core::state::{self, State};
 
 use crate::model::VERSION;
 use crate::strings::{self, T, t};
@@ -240,10 +240,8 @@ fn choose(c: Option<Choices>) -> i32 {
         return 1;
     }
     // Settings of somebody who never opened the program would be taken for the ones of a version 1.
-    let mut state = state::load();
-    if loaded.first_run && state.version.is_empty() {
-        state.version = VERSION.into();
-        state::save(&state);
+    if let Some(s) = state::load().filter(|s| loaded.first_run && s.version.is_empty()) {
+        let _ = state::save(&State { version: VERSION.into(), ..s });
     }
     // A copy that was opening may have read the file a moment before.
     if instance::Primary::is_running() {

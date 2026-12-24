@@ -252,6 +252,25 @@ fn waits_for_the_first_versions_to_close() {
     assert_eq!(new.ends(LIMIT), Some(0));
 }
 
+/// Somebody who does not want updates does not get one because the file that says so was out of reach.
+#[test]
+fn nothing_is_updated_before_the_settings_are_known() {
+    let _only = alone();
+    let c = case("aguarda");
+    let file = c.lab.folder.join("settings.json");
+    std::fs::write(&file, r#"{"AutoUpdateMode":"Off","EnableAutoUpdate":false,"JpegQuality":81}"#).unwrap();
+    let written = || std::fs::metadata(&file).unwrap().modified().unwrap();
+    let (held, before) = (hold(&file, 0), written());
+    let app = c.lab.start(&c.exe, "--background");
+    wait("the program to open", || instance::send("ANYBODY").then_some(()));
+    assert_eq!(app.ends(Duration::from_secs(5)), None, "{}", log(&c.lab));
+    drop(held);
+    wait("the program to read them", || (written() != before).then_some(()));
+    assert_eq!(app.ends(Duration::from_secs(2)), None, "{}", log(&c.lab));
+    assert_eq!(version_of(&c.exe), THIS);
+    close();
+}
+
 #[test]
 fn damaged_downloads_change_nothing() {
     let _only = alone();

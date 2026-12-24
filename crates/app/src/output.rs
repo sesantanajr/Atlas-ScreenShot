@@ -3,8 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use atlas_core::names::{self, Who};
-use atlas_core::settings::{ImageFormat, Settings, write_atomic};
-use atlas_core::{paths, time};
+use atlas_core::settings::{ImageFormat, Settings};
+use atlas_core::{files, paths, time};
 use atlas_ui::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -232,10 +232,11 @@ pub fn next_path(s: &Settings, sequence: u32) -> PathBuf {
 /// Writes a picture in the format of the extension. The file only appears when it is complete.
 pub fn save(px: &Pixels, png: Option<&[u8]>, path: &Path, quality: u32) -> std::result::Result<(), String> {
     let format = ImageFormat::from_path(path).unwrap_or(ImageFormat::Png);
-    match png {
-        Some(b) if format == ImageFormat::Png => write_atomic(path, b),
-        _ => write_atomic(path, &encode(px, format, quality)?),
-    }
+    let written = match png {
+        Some(b) if format == ImageFormat::Png => files::write(path, b),
+        _ => files::write(path, &encode(px, format, quality)?),
+    };
+    written.map_err(|e| e.to_string())
 }
 
 /// Folder of the files made only to be dragged to other programs.

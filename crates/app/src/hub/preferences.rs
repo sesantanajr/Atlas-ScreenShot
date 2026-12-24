@@ -32,6 +32,7 @@ pub fn page(cx: &Cx) -> Node<Msg> {
     col()
         .gap(22.0)
         .child(page_head(th, t(T::NavPreferences), t(T::PrefSubtitle)))
+        .child_opt(away(cx))
         .child(row().child(bar))
         .children(content)
 }
@@ -480,7 +481,7 @@ fn system(cx: &Cx) -> Vec<Node<Msg>> {
                 Icon::RotateCcw,
                 t(T::ResetAll),
                 t(T::ResetAllText),
-                secondary(th, t(T::RestoreAction), None, Msg::AskReset),
+                secondary(th, t(T::RestoreAction), None, Msg::AskReset).disabled(cx.is_away()),
             )],
         ),
     ]

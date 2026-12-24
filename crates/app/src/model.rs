@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use atlas_core::files::{self, Parts};
 use atlas_core::policy::Policies;
 use atlas_core::settings::{Action, Mode, Settings, ThemeMode};
 use atlas_core::state::State;
@@ -139,6 +140,14 @@ pub enum Installed {
     Portable,
 }
 
+/// The files that are out of reach, with what stands in for each of them and nobody has changed. Nobody writes one before
+/// reading it, and then all the rest, which was decided here, goes on top of what it has.
+#[derive(Default)]
+pub struct Away {
+    pub settings: Option<Parts>,
+    pub state: Option<Parts>,
+}
+
 #[derive(Default)]
 pub struct Model {
     /// Choices of the person, as saved.
@@ -147,6 +156,7 @@ pub struct Model {
     /// Choices with the policies on top. This is what the application obeys.
     pub now: Settings,
     pub state: State,
+    pub away: Away,
     pub shots: Vec<Shot>,
     pub update: UpdateStatus,
     pub installed: Installed,
@@ -161,6 +171,45 @@ pub struct Model {
     pub asks: Vec<Ask>,
     /// Wakes the application after a command is queued. Absent in tests.
     pub wake: Option<Box<dyn Fn()>>,
+}
+
+impl Model {
+    /// These files are out of reach, and what is here only stands in for them.
+    pub fn stand_in(&mut self, settings: bool, state: bool) {
+        self.away = Away {
+            settings: settings.then(|| files::parts(&self.user)),
+            state: state.then(|| files::parts(&self.state)),
+        };
+    }
+
+    /// The settings that were out of reach can be read again.
+    pub fn found_settings(&mut self, file: &Settings) {
+        if let Some(before) = self.away.settings.take() {
+            self.user = files::rebase(file, &before, &self.user);
+        }
+    }
+
+    pub fn found_state(&mut self, file: &State) {
+        if let Some(before) = self.away.state.take() {
+            self.state = file.rebase(&before, &self.state);
+        }
+    }
+
+    /// Whether something was decided here for the files that are out of reach.
+    pub fn has_news(&self) -> (bool, bool) {
+        let settings = self.away.settings.as_ref().is_some_and(|before| *before != files::parts(&self.user));
+        (settings, self.away.state.as_ref().is_some_and(|before| *before != files::parts(&self.state)))
+    }
+
+    /// The person has just changed something. It is a choice, even if it changes back before the files can be read.
+    fn decided(&mut self) {
+        if let Some(before) = &mut self.away.settings {
+            files::keep_what_is_the_same(before, &self.user);
+        }
+        if let Some(before) = &mut self.away.state {
+            files::keep_what_is_the_same(before, &self.state);
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -218,6 +267,7 @@ impl Shared {
             if m.user.stroke_thickness != before {
                 m.state.marks.forget_sizes();
             }
+            m.decided();
         }
         self.resolve();
         self.send(Cmd::Apply);
@@ -233,6 +283,11 @@ impl Shared {
             // The tools of the capture also begin as they came.
             m.state.marks = Default::default();
             m.state.last_tool.clear();
+            if let Some(before) = &mut m.away.state {
+                // Here they may already be like that. In the file they are not.
+                before.remove("marks");
+                before.remove("last_tool");
+            }
         }
         self.resolve();
     }
@@ -261,6 +316,7 @@ impl Shared {
             let mut x = self.edit();
             x.state.last_tool = tool;
             x.state.marks = now.marks();
+            x.decided();
         }
         self.send(Cmd::Apply);
     }

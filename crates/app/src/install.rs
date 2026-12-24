@@ -174,7 +174,7 @@ pub fn uninstall() -> i32 {
     }
     guard::begin_maintenance(Duration::from_secs(120));
     if Primary::is_running() {
-        instance::send("GIVEBACK");
+        instance::ask_to_forget();
         instance::ask_to_quit();
         instance::wait_gone(Duration::from_secs(10));
     }
@@ -209,8 +209,12 @@ fn start_hidden(exe: &Path, args: &str) {
 /// Print Screen goes back to what it did before Atlas.
 fn give_key_back() {
     let mut l = settings::load();
+    if l.unread.is_some() {
+        keys::give_print_key(false, keys::as_in_a_new_windows());
+        return;
+    }
     let (previous, _) = keys::give_print_key(false, l.settings.previous_windows_snipping_setting);
-    if previous != l.settings.previous_windows_snipping_setting && !l.first_run && l.unread.is_none() {
+    if previous != l.settings.previous_windows_snipping_setting && !l.first_run {
         l.settings.previous_windows_snipping_setting = previous;
         let _ = settings::save(&l.settings);
     }
@@ -233,13 +237,13 @@ pub fn quit(forget: bool) -> i32 {
         proc::start_for_everyone(&exe, if forget { "--quit --forget" } else { "--quit" });
     }
     if forget {
-        instance::send("GIVEBACK");
+        instance::ask_to_forget();
     }
     instance::ask_to_quit();
     instance::wait_gone(Duration::from_secs(10));
     // The setup is about to look for whoever uses the files, and a program lasts a little longer than its last word.
     proc::wait_copies_in(folder, Duration::from_secs(if system { 10 } else { 2 }));
-    if forget && !sandbox() && !system {
+    if forget && !system {
         give_key_back();
     }
     0

@@ -10,6 +10,7 @@ use atlas_app::model::UpdateStatus;
 use atlas_core::policy::Policies;
 use atlas_core::reg::Value;
 use atlas_core::settings::*;
+use atlas_core::state::{Marks, State};
 use atlas_ui::headless::Stage;
 use atlas_ui::*;
 use common::*;
@@ -87,6 +88,67 @@ fn a_version_that_did_not_open_is_explained() {
     assert_eq!(page(""), (true, false));
     assert_eq!(page("9.9.8"), (true, false), "that was another one");
     assert_eq!(page("9.9.9"), (false, true));
+}
+
+/// Nobody should think that what they chose is gone, nor choose it all again.
+#[test]
+fn preferences_that_cannot_be_read_yet_are_explained() {
+    let _only = alone();
+    let g = software();
+    let shared = model(|m| m.stand_in(true, false));
+    let mut s = Stage::new(&g, Hub::new(shared.clone()), hub::MIN_SIZE, 1.0);
+    let mut explained = |page: Page| {
+        s.view.page = page;
+        s.event(Event::Resized);
+        keep(&format!("fora-de-alcance-{page:?}"), &s.settle());
+        s.find("Suas preferências ainda não puderam ser lidas").is_some()
+    };
+    for page in [Page::Preferences, Page::Hotkeys, Page::Updates] {
+        assert!(explained(page), "{page:?}");
+    }
+    assert!(!explained(Page::Capture), "nothing there depends on it");
+    // To go back to the beginning would throw away what nobody has seen yet, and a ready-made set would be mixed with it.
+    let mut works = |page: Page, role: Role, name: &str| {
+        (s.view.page, s.view.tab) = (page, Tab::System);
+        s.event(Event::Resized);
+        s.settle();
+        let mut all = s.ui.accessible().iter().filter(|a| a.role == role && a.label == name);
+        !all.next().unwrap_or_else(|| panic!("no control {name}")).disabled
+    };
+    let whole = [
+        (Page::Preferences, Role::Button, "Restaurar"),
+        (Page::Hotkeys, Role::Button, "Restaurar atalhos padrão"),
+        (Page::Hotkeys, Role::Select, "Perfil do teclado"),
+    ];
+    assert_eq!(whole.map(|(page, role, name)| works(page, role, name)), [false; 3]);
+    shared.edit().away.settings = None;
+    assert_eq!(whole.map(|(page, role, name)| works(page, role, name)), [true; 3]);
+    s.view.page = Page::Preferences;
+    s.event(Event::Resized);
+    s.settle();
+    assert!(s.find("Suas preferências ainda não puderam ser lidas").is_none());
+}
+
+/// It is on the screen, and the program says that what changes there is kept.
+#[test]
+fn what_is_changed_back_was_also_decided() {
+    let _only = alone();
+    let shared = model(|m| m.stand_in(true, true));
+    for on in [false, true] {
+        shared.set("StartWithWindows", |s| s.start_with_windows = on);
+    }
+    let file = Settings { start_with_windows: false, jpeg_quality: 71, ..Default::default() };
+    shared.edit().found_settings(&file);
+    assert!(shared.get().user.start_with_windows);
+    assert_eq!(shared.get().user.jpeg_quality, 71, "nobody touched this one");
+
+    // The settings came first, and with them the button that brings everything back.
+    shared.reset();
+    let marks = Marks { filled: true, ..Default::default() };
+    shared.edit().found_state(&State { sequence: 41, last_tool: "Pixelate".into(), marks, ..Default::default() });
+    let state = shared.get().state.clone();
+    assert_eq!((state.sequence, state.last_tool.as_str()), (41, ""));
+    assert_eq!(state.marks, Marks::default());
 }
 
 #[test]

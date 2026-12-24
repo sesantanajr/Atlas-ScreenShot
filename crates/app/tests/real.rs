@@ -6,6 +6,7 @@ mod real;
 use std::time::{Duration, Instant};
 
 use atlas_app::instance;
+use atlas_app::tray::WM_TRAY;
 use atlas_core::reg;
 use real::*;
 use windows::Win32::Foundation::{LPARAM, WPARAM};
@@ -331,10 +332,17 @@ fn captures_leave_no_memory_behind() {
             key(overlay, 0x1B);
             std::thread::sleep(Duration::from_millis(80));
         }
-        // The graphics rest a while after the last window closes.
+        // The graphics rest two seconds after the last window closes, and a busy video card gives a part back later.
         if i % 3 == 2 {
-            std::thread::sleep(Duration::from_millis(3000));
-            after.push(app.memory().0);
+            let limit = after.first().map_or(0.0, |first| first + 12.0);
+            let end = Instant::now() + Duration::from_secs(if after.is_empty() { 4 } else { 15 });
+            after.push(loop {
+                std::thread::sleep(Duration::from_millis(200));
+                let now = app.memory().0;
+                if now < limit || Instant::now() > end {
+                    break now;
+                }
+            });
         }
     }
     println!("after every three captures: {after:.1?} MB private, {:.1} MB in use", app.memory().1);
@@ -600,23 +608,21 @@ fn settings_written_by_other_programs_are_understood() {
 /// the person. What was chosen is still there.
 #[test]
 fn settings_that_cannot_be_read_now_are_not_lost() {
-    use std::os::windows::fs::OpenOptionsExt;
     let _only = alone();
     let lab = Lab::new("presa");
     let file = lab.folder.join("settings.json");
     std::fs::write(&file, r#"{"JpegQuality":71,"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#).unwrap();
-    let hold = || std::fs::OpenOptions::new().read(true).share_mode(0).open(&file).unwrap();
     let choices = || Some((saved(&lab, "JpegQuality")?, saved(&lab, "Language")?));
     let written = || std::fs::metadata(&file).unwrap().modified().unwrap();
 
-    let held = hold();
+    let held = hold(&file, 0);
     let change = lab.start(&exe(), "--language es-ES");
     std::thread::sleep(Duration::from_millis(400));
     drop(held);
     assert_eq!(change.ends(SOON), Some(0), "a moment is not a problem");
     assert_eq!(choices(), Some((71.into(), "es-ES".into())));
 
-    let (held, before) = (hold(), written());
+    let (held, before) = (hold(&file, 0), written());
     assert_eq!(lab.start(&exe(), "--language en-US").ends(SOON), Some(1));
     let app = lab.start(&exe(), "--background");
     // It listens after it has looked for them. What it does not understand changes nothing.
@@ -629,6 +635,227 @@ fn settings_that_cannot_be_read_now_are_not_lost() {
     wait("the change to be saved", || (choices()? == (71.into(), "en-US".into())).then_some(()));
     assert!(instance::ask_to_quit());
     assert_eq!(app.ends(SOON), Some(0));
+}
+
+/// They go on top of what the file has, also when the program closes before it looks for it again. What it counts is in
+/// another file, and does not begin again either.
+#[test]
+fn choices_made_before_the_settings_are_known_are_not_lost() {
+    let _only = alone();
+    let lab = Lab::new("antes");
+    let (file, state) = (lab.folder.join("settings.json"), lab.folder.join("state.json"));
+    let choice = r#"{"JpegQuality":71,"Language":"es-ES","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+    std::fs::write(&file, choice).unwrap();
+    std::fs::write(&state, r#"{"version":"2.0.0","sequence":41}"#).unwrap();
+    let choices = || Some((saved(&lab, "JpegQuality")?, saved(&lab, "Language")?));
+    for (language, in_time) in [("en-US", true), ("pt-BR", false)] {
+        let held = [hold(&file, 0), hold(&state, 0)];
+        let app = lab.start(&exe(), "--background");
+        wait("the program to hear", || instance::send(&format!("LANGUAGE:{language}")).then_some(()));
+        std::thread::sleep(Duration::from_millis(500));
+        drop(held);
+        if in_time {
+            wait("the choice to be saved", || (choices()? == (71.into(), language.into())).then_some(()));
+        }
+        assert!(instance::ask_to_quit());
+        assert_eq!(app.ends(SOON), Some(0));
+        assert_eq!(choices(), Some((71.into(), language.into())));
+        let state = std::fs::read_to_string(&state).unwrap();
+        assert!(state.contains("41") && state.contains("2.0.0"), "{state}");
+    }
+}
+
+/// Without it, this would look like somebody who comes from the version 1. The settings do not wait for it.
+#[test]
+fn what_it_remembers_may_be_out_of_reach_too() {
+    let _only = alone();
+    let lab = Lab::new("lembranca");
+    let state = lab.folder.join("state.json");
+    let choice = r#"{"Language":"pt-BR","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+    std::fs::write(lab.folder.join("settings.json"), choice).unwrap();
+    std::fs::write(&state, r#"{"version":"2.0.1","welcomed":true,"sequence":41}"#).unwrap();
+    let held = hold(&state, 0);
+    let app = lab.start(&exe(), "");
+    let hub = lab.wait_window("Window");
+    std::thread::sleep(Duration::from_millis(500));
+    let seen = words(&lab, hub);
+    assert!(!seen.contains("Este é o Atlas 2"), "{seen}");
+    assert!(instance::send("LANGUAGE:es-ES"));
+    wait("the choice to be saved", || (saved(&lab, "Language")? == "es-ES").then_some(()));
+    drop(held);
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
+    let state = std::fs::read_to_string(&state).unwrap();
+    assert!(state.contains("41"), "{state}");
+}
+
+/// Whoever leaves the key to Windows keeps it, and what it did before is remembered for whoever gives it to Atlas.
+#[test]
+fn print_screen_waits_for_the_settings() {
+    const OWNER: &str = "PrintScreenKeyForSnippingEnabled";
+    let _only = alone();
+    let lab = Lab::new("tecla");
+    let file = lab.folder.join("settings.json");
+    let keyboard = format!("Software\\AtlasScreenShotTests\\{}\\Keyboard", instance::sandbox_name());
+    let owner = || reg::get(reg::Root::User, &keyboard, OWNER).and_then(|v| v.as_int());
+    let written = || std::fs::metadata(&file).unwrap().modified().unwrap();
+    for (replace, then) in [("false", 1), ("true", 0)] {
+        reg::set_u32(reg::Root::User, &keyboard, OWNER, 1).unwrap();
+        let choice = format!(r#"{{"ReplacePrintScreen":{replace},"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}}"#);
+        std::fs::write(&file, choice).unwrap();
+        let (held, before) = (hold(&file, 0), written());
+        let app = lab.start(&exe(), "--background");
+        wait("the program to be ready", || instance::send("ANYBODY").then_some(()));
+        std::thread::sleep(Duration::from_millis(500));
+        assert_eq!(owner(), Some(1), "nobody knows yet what the person wants");
+        drop(held);
+        wait("the program to read them", || (written() != before).then_some(()));
+        assert_eq!(owner(), Some(then), "replace: {replace}");
+        let previous = saved(&lab, "PreviousWindowsSnippingSetting").unwrap();
+        assert_eq!(previous.as_i64(), (then == 0).then_some(1));
+        assert!(instance::ask_to_quit());
+        assert_eq!(app.ends(SOON), Some(0));
+        assert_eq!(owner(), Some(then), "whoever asks is a setup, and Atlas comes back");
+    }
+}
+
+/// Print Screen opened the tool of Windows, and Atlas has it now. This is in the settings.
+const OWNED: &str = r#"{"PreviousWindowsSnippingSetting":1,"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+
+/// What Windows does with Print Screen, in the place of the tests: 1 = opens its own tool.
+struct PrintScreen(String);
+
+impl PrintScreen {
+    const NAME: &str = "PrintScreenKeyForSnippingEnabled";
+
+    /// Opens the program with these settings. Another program may have the file, and let the others do this much with it.
+    fn taken_by(lab: &Lab, settings: &str, now: u32, others: Option<u32>) -> (Self, Running, Option<std::fs::File>) {
+        let key = format!("Software\\AtlasScreenShotTests\\{}\\Keyboard", instance::sandbox_name());
+        reg::set_u32(reg::Root::User, &key, Self::NAME, now).unwrap();
+        let file = lab.folder.join("settings.json");
+        std::fs::write(&file, settings).unwrap();
+        let held = others.map(|n| hold(&file, n));
+        let app = lab.start(&exe(), "--background");
+        wait("the program to be ready", || instance::send("ANYBODY").then_some(()));
+        std::thread::sleep(Duration::from_millis(500));
+        let k = PrintScreen(key);
+        assert_eq!(k.now(), Some(0), "Atlas has it");
+        (k, app, held)
+    }
+
+    fn now(&self) -> Option<i64> {
+        reg::get(reg::Root::User, &self.0, Self::NAME).and_then(|v| v.as_int())
+    }
+}
+
+/// What the key did before Atlas is in the settings, and somebody may leave while they are out of reach.
+#[test]
+fn print_screen_goes_back_to_windows_when_the_person_leaves() {
+    use atlas_app::strings::{T, t};
+    let _only = alone();
+    let lab = Lab::new("sair");
+    for others in [None, Some(0)] {
+        let (key, app, held) = PrintScreen::taken_by(&lab, OWNED, 0, others);
+        unsafe { PostMessageW(Some(lab.host()), WM_TRAY, WPARAM(0), LPARAM(WM_CONTEXTMENU as isize)).unwrap() };
+        press(&lab, lab.wait_window("Menu"), t(T::TrayExit));
+        std::thread::sleep(Duration::from_millis(500));
+        drop(held);
+        assert_eq!(app.ends(SOON), Some(0));
+        assert_eq!(key.now(), Some(1), "held: {others:?}");
+        assert_eq!(saved(&lab, "PreviousWindowsSnippingSetting"), Some(serde_json::Value::Null));
+    }
+}
+
+#[test]
+fn print_screen_goes_back_to_windows_when_the_program_is_removed() {
+    let _only = alone();
+    let lab = Lab::new("remover");
+    let new = r#"{"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+    for (settings, before, others, after) in [
+        (OWNED, 0, None, Some(1)),
+        // Nobody can write the file: only the copy that is open knows what the key did.
+        (new, 1, Some(1), Some(1)),
+        // Nobody can read it, and nobody can wait: the key is as in a new Windows.
+        (OWNED, 0, Some(0), None),
+    ] {
+        let (key, app, held) = PrintScreen::taken_by(&lab, settings, before, others);
+        assert_eq!(lab.start(&exe(), "--quit --forget").ends(SOON), Some(0));
+        assert_eq!(app.ends(SOON), Some(0));
+        assert_eq!(key.now(), after, "held: {others:?}");
+        drop(held);
+    }
+}
+
+/// Windows opens the copy of the whole computer for everybody. Whoever does not want that may have the settings in a
+/// network that comes a little later.
+#[test]
+fn at_the_sign_in_it_leaves_as_soon_as_it_knows_that_nobody_wants_it() {
+    let _only = alone();
+    let lab = Lab::new("entrada");
+    let file = lab.folder.join("settings.json");
+    let choice = r#"{"StartWithWindows":false,"JpegQuality":71,"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+    std::fs::write(&file, choice).unwrap();
+    let list = format!("Software\\AtlasScreenShotTests\\{}\\Run", instance::sandbox_name());
+    let start = || lab.start(&exe(), "--background --at-logon");
+    assert_eq!(start().ends(SOON), Some(0));
+    assert!(!lab.folder.join("state.json").exists(), "it did not even open");
+
+    let held = hold(&file, 0);
+    let app = start();
+    wait("the program to be ready", || instance::send("ANYBODY").then_some(()));
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(reg::get_text(reg::Root::User, &list, "AtlasScreenShot"), None, "nobody asked for it");
+    drop(held);
+    assert_eq!(app.ends(SOON), Some(0), "it leaves by itself");
+    assert_eq!(saved(&lab, "JpegQuality"), Some(71.into()));
+
+    // The file may also come while the program is opening, between one reading and the next.
+    let held = hold(&file, 0);
+    let app = start();
+    std::thread::sleep(Duration::from_millis(1500));
+    drop(held);
+    assert_eq!(app.ends(Duration::from_secs(6)), Some(0), "nobody asked for it");
+
+    // Somebody who has already opened it is using it, with the window or without it.
+    let held = hold(&file, 0);
+    let app = start();
+    wait("the program to open", || instance::send("ACTIVATE").then_some(()));
+    let hub = lab.wait_window("Window");
+    std::thread::sleep(Duration::from_millis(300));
+    unsafe { PostMessageW(Some(hub), WM_CLOSE, Default::default(), Default::default()).unwrap() };
+    lab.wait_no_window("Window");
+    drop(held);
+    assert_eq!(app.ends(Duration::from_secs(4)), None);
+    assert_eq!(saved(&lab, "StartWithWindows"), Some(false.into()));
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
+}
+
+/// Others may read the file and not let anybody change it. The change waits, also when the program is closing.
+#[test]
+fn what_cannot_be_written_now_is_written_later() {
+    let _only = alone();
+    let lab = Lab::new("gravar");
+    let file = lab.folder.join("settings.json");
+    std::fs::write(&file, r#"{"Language":"pt-BR","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#).unwrap();
+    let app = lab.start(&exe(), "--background");
+    wait("the program to be ready", || instance::send("ANYBODY").then_some(()));
+    std::thread::sleep(Duration::from_millis(500));
+    let held = hold(&file, 1);
+    assert!(instance::send("LANGUAGE:en-US"));
+    std::thread::sleep(Duration::from_millis(1500));
+    assert_eq!(saved(&lab, "Language"), Some("pt-BR".into()));
+    drop(held);
+    wait("the change to be saved", || (saved(&lab, "Language")? == "en-US").then_some(()));
+
+    let held = hold(&file, 1);
+    assert!(instance::send("LANGUAGE:es-ES"));
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(instance::ask_to_quit());
+    std::thread::sleep(Duration::from_millis(600));
+    drop(held);
+    assert_eq!(app.ends(SOON), Some(0));
+    assert_eq!(saved(&lab, "Language"), Some("es-ES".into()));
 }
 
 /// Waiting for a file that will never open would leave the program without memory. It stays aside, for whoever can.

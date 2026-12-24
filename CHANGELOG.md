@@ -7,9 +7,11 @@ Fixes and finishing touches, after the first day of 2.0.0. It arrives by itself,
 
 ### Fixed
 - **Blur and pixelate did nothing on the screen.** They only showed up in the file that was copied or saved. Now they appear while you drag, in the capture and in the editor.
-- **An update could leave Atlas closed for up to two minutes.** The setup made Windows look for the programs that use its files in an old and slow way. In the tests of this version, Atlas is open again 3 to 6 seconds after the installation begins, coming from 1.2.6, 1.2.7 and 2.0.0.
+- **An update could leave Atlas closed for up to two minutes.** The setup made Windows look for the programs that use its files in an old and slow way. In the tests of this version, Atlas is open again 2 to 7 seconds after the installation begins, coming from 1.2.6, 1.2.7 and 2.0.0. Leaving from this version, it takes 1 second.
 - One key or one click threw away everything that was drawn in a capture. Now the first one only warns, and the second one gives it up.
-- Preferences went back to the default when their file could not be read as the program opened: a backup was holding it, it was in a network that came after the person, or a script had written it in another encoding.
+- A drawing was also lost when something else closed the capture. Now it goes on in the editor when Windows is locked or a monitor comes or goes, and it is among the recent captures after an installation.
+- Preferences went back to the default when their file could not be read as the program opened: a backup was holding it, it was in a network that came after the person, or a script had written it in another encoding. Now Atlas says so in its window and tries again until it can. What is changed meanwhile is kept, and there is no update until it knows what the person chose.
+- A change that could not be written to the disk was forgotten. Now it is written as soon as it can be.
 - The spotlight also darkened the arrows and texts that were already there.
 - In the editor, a crop that was undone could not be redone.
 - Opening, closing or capturing could be ignored while Atlas was opening or being updated.
@@ -29,7 +31,7 @@ Fixes and finishing touches, after the first day of 2.0.0. It arrives by itself,
 
 ### For administrators
 - Same files, options, policies and folders. In Intune, only the package and the version of the detection rule change.
-- An update closes Atlas for everybody before Windows looks at its files, also where a policy keeps it open. Windows does not have to end it, and has no reason to ask for a restart.
+- From this version on, an update closes Atlas for everybody before Windows looks at its files, also where a policy keeps it open. Windows does not have to end it, and has no reason to ask for a restart.
 - Whoever installs in silence sees nothing new: the language still comes from `DEFAULTLANG`, or from Windows.
 
 ## [2.0.0] - 2026-12-23
