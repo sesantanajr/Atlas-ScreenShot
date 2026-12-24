@@ -11,9 +11,13 @@ param(
     [Parameter(Mandatory)][string]$Broken,
     [Parameter(Mandatory)][string]$NextVersion,
     # The policy ProtectionProfile. With 2 nobody can close the program, and a companion opens it again.
-    [int]$Protection = 0
+    [int]$Protection = 0,
+    # The program of the person stops answering when the update is about to begin.
+    [switch]$Hung
 )
 . "$PSScriptRoot\common.ps1"
+Add-Type -Namespace Atlas -Name Native -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr process);'
+$Crowd = $null
 
 try {
     Invoke-Msi "install-$Version" @("/i", "`"$((Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path)`"", "THEME=Light", "PROTECTIONPROFILE=1")
@@ -33,12 +37,28 @@ try {
     # A company that made the list again on its own server: the PowerShell of Windows writes it in UTF-16.
     $list = Join-Path (Resolve-Path $Next).Path "SHA256SUMS.txt"
     [System.IO.File]::WriteAllText($list, [System.IO.File]::ReadAllText($list), [System.Text.Encoding]::Unicode)
+    # A computer in use has hundreds of programs open, and the ones of GitHub are almost empty. The package of 2.0.0 looks at
+    # all of them before it leaves, and nothing in the next version can change that.
+    if ($Version -ne "2.0.0") {
+        $Crowd = 1..200 | ForEach-Object { Start-Process ping.exe -ArgumentList "-n", "900", "127.0.0.1" -WindowStyle Hidden -PassThru }
+    }
     Start-Releases $Next $NextVersion
     $since = Get-Date
-    $program = Open-Program
+    # Somebody who does not want to close it by mistake. The setup is not a mistake.
+    $program = Open-Program '{"PreventUserExit":true}'
+    if ($Hung) {
+        $end = (Get-Date).AddMinutes(2)
+        while (-not (Select-String -Path $ServerLog -Pattern "GET .*\.msi 200" -Quiet) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 100 }
+        Assert ([Atlas.Native]::NtSuspendProcess((Get-Process -Id $program).Handle) -eq 0) "the program stopped answering"
+    }
     Write-Host (Wait-Setup $since)
-    # 2.0.0 went on without waiting for the program of the person to leave.
-    if ($Version -ne "2.0.0") { Assert (-not $InUse) "the program had left when Windows Installer looked at the files" }
+    if ($Version -ne "2.0.0") {
+        Assert (-not $InUse) "the program had left when Windows Installer looked at the files"
+        $look = Get-LongestLook $since
+        Assert ($look -le 3000) "it did not look at every program of the computer ($look ms)"
+        $refused = Get-Logs | Where-Object LastWriteTime -ge $since | Select-String -Pattern "a request to close was refused"
+        Assert (-not $refused) "nobody told the setup that the program would stay open ($refused)"
+    }
     $end = (Get-Date).AddMinutes(3)
     do { Start-Sleep -Seconds 1; $s = Get-Updater } while ($s.State -ne "installed" -and (Get-Date) -lt $end)
     Assert ($s.State -eq "installed" -and $s.Version -eq $NextVersion) "the update was written ($($s.State) $($s.Message))"
@@ -49,5 +69,8 @@ try {
     Remove-Everything
 }
 catch { Show-Evidence; throw }
-finally { Stop-Releases }
+finally {
+    Stop-Releases
+    if ($Crowd) { Stop-Process -InputObject $Crowd -Force -ErrorAction SilentlyContinue }
+}
 Write-Host "From $Version to $NextVersion in silence: ok"

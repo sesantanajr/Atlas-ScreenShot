@@ -173,7 +173,9 @@ jobs:
   install:
     name: Install (${{ matrix.name }})
     needs: package
-    runs-on: windows-latest
+    # Windows Server 2025, which is Windows 11 24H2 inside. Windows 11 itself is only offered on Arm, where this program
+    # runs by emulation, and the closest to Windows 10 is Windows Server 2022.
+    runs-on: ${{ matrix.on || 'windows-latest' }}
     timeout-minutes: 45
     env:
       VERSION: ${{ needs.package.outputs.version }}
@@ -183,12 +185,32 @@ jobs:
       matrix:
         include:
           - name: new
+          - name: new, on Windows 11
+            on: windows-11-arm
           - name: with the mouse
           - name: with the mouse from 1.0.0
             from: 1.0.0
             how: Pages
           - name: silent update to the next version
           - name: silent update to the next version, protected
+            protection: 2
+          - name: silent update to the next version, with a program that does not answer
+            hung: true
+          - name: silent update to the next version, on Windows 11
+            on: windows-11-arm
+          - name: silent update to the next version, on Windows Server 2022
+            on: windows-2022
+          - name: policies
+          - name: policies, on Windows 11
+            on: windows-11-arm
+          - name: policies, on Windows Server 2022
+            on: windows-2022
+          - name: silent update from 2.0.1
+            from: 2.0.1
+            how: Silent
+          - name: silent update from 2.0.1, protected
+            from: 2.0.1
+            how: Silent
             protection: 2
           - name: silent update from 2.0.0
             from: 2.0.0
@@ -224,7 +246,7 @@ jobs:
           path: test-packages
 
       - name: Install, check and remove
-        if: matrix.name == 'new'
+        if: startsWith(matrix.name, 'new')
         run: node tools/ci.mjs pwsh -NoProfile -File tests/install/install.ps1 -Release dist -Version $env:VERSION
 
       - name: Use the pages of the setup
@@ -233,7 +255,13 @@ jobs:
 
       - name: Update this version in silence
         if: startsWith(matrix.name, 'silent update to the next version')
-        run: node tools/ci.mjs pwsh -NoProfile -File tests/install/silent.ps1 -Release dist -Version $env:VERSION -Next test-packages/next -Broken test-packages/next-broken -NextVersion (Get-Content test-packages/next.txt) -Protection $env:PROTECTION
+        run: |
+          $hung = @(if ("${{ matrix.hung }}" -eq "true") { "-Hung" })
+          node tools/ci.mjs pwsh -NoProfile -File tests/install/silent.ps1 -Release dist -Version $env:VERSION -Next test-packages/next -Broken test-packages/next-broken -NextVersion (Get-Content test-packages/next.txt) -Protection $env:PROTECTION @hung
+
+      - name: Follow the policies of a company
+        if: startsWith(matrix.name, 'policies')
+        run: node tools/ci.mjs pwsh -NoProfile -File tests/install/policies.ps1 -Release dist -Version $env:VERSION
 
       - name: Update a published version
         if: matrix.from
