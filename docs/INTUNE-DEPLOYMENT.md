@@ -45,6 +45,8 @@ Simpler: no script and no detection rule. This type [accepts only one argument](
 
 **Apps › All Apps › Create › Line-of-business app.** Upload `Atlas-ScreenShot-<version>-x64.msi`, write `/qn` in **Command-line arguments**, and set **Ignore app version** to **Yes**, because the program updates itself and Intune would otherwise report a different version as a failure.
 
+**Choose Win32 if you may want to remove Atlas through Intune one day.** With this type, Windows only finds the exact version that it installed: after Atlas updates itself, an **Uninstall** assignment removes nothing. If you have already published it this way, take the assignments of the app away and send `Uninstall-AtlasScreenShot.ps1` as a [platform script](https://learn.microsoft.com/intune/device-management/tools/run-powershell-scripts-windows), with **No** in the logged-on credentials and in the signature check. Delete the script from Intune afterwards.
+
 Do not mix line-of-business and Win32 apps on computers that go through Autopilot: [Microsoft warns](https://learn.microsoft.com/intune/device-enrollment/windows/setup-status-page) that installations can fail.
 
 ## Remediations

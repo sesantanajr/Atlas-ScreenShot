@@ -64,5 +64,6 @@ if ($status.State -eq "up-to-date") {
 }
 
 $logs = Join-Path $env:WINDIR "System32\config\systemprofile\AppData\Local\AtlasScreenShot\Logs"
-Write-Output "The update did not finish (before=$before, after=$after, exit code $($p.ExitCode)). Updater: $($status.State) $($status.Version) - $($status.Message). Logs: $logs"
+$why = "$($status.Message)".TrimEnd(".")
+Write-Output "The update did not finish (before=$before, after=$after, exit code $($p.ExitCode)). Updater: $($status.State) $($status.Version) - $why. Logs: $logs"
 exit 1

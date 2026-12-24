@@ -75,6 +75,8 @@ Simpler: upload the MSI itself. Use it when you need none of the [installer opti
 2. In **Command-line arguments**, write `/qn`, to install without windows. Atlas never restarts the computer, so nothing else is needed.
 3. In **Ignore app version**, choose **Yes**, because Atlas updates itself.
 
+**Choose Win32 if you may want to remove Atlas through Intune one day.** With this type, Windows only finds the exact version that it installed: after Atlas updates itself, the **Uninstall** assignment removes nothing. If you have already published it this way, take the assignments of the app away and send `Uninstall-AtlasScreenShot.ps1` in **Devices › Manage devices › Scripts and remediations › Platform scripts**, with **No** in the logged-on credentials and in the [signature check](https://learn.microsoft.com/intune/device-management/tools/run-powershell-scripts-windows). Delete the script from Intune afterwards.
+
 Do not mix the two types on computers that go through Autopilot: Microsoft [warns](https://learn.microsoft.com/intune/device-enrollment/windows/setup-status-page) that installations can fail.
 
 ### Remediations

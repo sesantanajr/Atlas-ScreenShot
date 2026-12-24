@@ -75,6 +75,8 @@ Mais simples: envie o próprio MSI. Use quando não precisar de nenhuma [opção
 2. Em **Argumentos de linha de comando**, escreva `/qn`, para instalar sem janelas. O Atlas nunca reinicia o computador, então nada mais é preciso.
 3. Em **Ignorar versão do aplicativo**, escolha **Sim**, porque o Atlas se atualiza sozinho.
 
+**Prefira o Win32 se um dia puder querer remover o Atlas pelo Intune.** Neste tipo, o Windows só encontra a versão exata que ele instalou: depois que o Atlas se atualiza sozinho, a atribuição **Desinstalar** não remove nada. Se você já publicou assim, retire as atribuições do aplicativo e envie `Uninstall-AtlasScreenShot.ps1` em **Dispositivos › Gerenciar dispositivos › Scripts e correções › Scripts de plataforma**, com **Não** nas credenciais conectadas e na [verificação de assinatura](https://learn.microsoft.com/pt-br/intune/device-management/tools/run-powershell-scripts-windows). Depois, exclua o script do Intune.
+
 Não misture os dois tipos em computadores que passam pelo Autopilot: a Microsoft [avisa](https://learn.microsoft.com/pt-br/intune/device-enrollment/windows/setup-status-page) que as instalações podem falhar.
 
 ### Correções
