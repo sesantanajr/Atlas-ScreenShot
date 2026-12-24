@@ -612,9 +612,9 @@ export const policies = [
       "Stamps a text in the corner of the picture. As long as the policy “Text of the watermark” does not set the text, each person can change it.",
     ],
     on: [
-      "Toda captura leva o carimbo, e ninguém o tira no editor. Só uma imagem menor que 90 × 50 pontos não tem espaço para ele.",
-      "Cada captura lleva el texto, y nadie lo quita en el editor. Solo una imagen de menos de 90 × 50 puntos no tiene espacio para él.",
-      "Every capture has the stamp, and nobody removes it in the editor. Only a picture smaller than 90 × 50 points has no room for it.",
+      "Toda captura leva o carimbo, e ninguém o tira no editor. Só não há espaço para ele em uma imagem com menos de 90 pontos de largura e menos de 50 de altura.",
+      "Cada captura lleva el texto, y nadie lo quita en el editor. Solo no hay espacio para él en una imagen de menos de 90 puntos de ancho y menos de 50 de alto.",
+      "Every capture has the stamp, and nobody removes it in the editor. Only a picture with less than 90 points of width and less than 50 of height has no room for it.",
     ],
     off: ["Nenhuma captura leva o carimbo.", "Ninguna captura lleva el texto.", "No capture has the stamp."],
     unset: ["Cada pessoa decide. Vem desligado.", "Cada persona decide. Viene desactivado.", "Each person decides. It comes turned off."],

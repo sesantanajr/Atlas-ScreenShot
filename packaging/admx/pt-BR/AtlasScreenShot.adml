@@ -328,7 +328,7 @@ Registro: Software\Policies\AtlasScreenShot, DisableSaveToDisk = 1 ou 0 (REG_DWO
       <string id="Pol_EnforceWatermark">Marca d'água em toda captura</string>
       <string id="Pol_EnforceWatermark_Explain">Carimba um texto no canto da imagem. Enquanto a política “Texto da marca d'água” não definir o texto, cada pessoa pode mudá-lo.
 
-Habilitado: Toda captura leva o carimbo, e ninguém o tira no editor. Só uma imagem menor que 90 × 50 pontos não tem espaço para ele.
+Habilitado: Toda captura leva o carimbo, e ninguém o tira no editor. Só não há espaço para ele em uma imagem com menos de 90 pontos de largura e menos de 50 de altura.
 Desabilitado: Nenhuma captura leva o carimbo.
 Não configurado: Cada pessoa decide. Vem desligado.
 

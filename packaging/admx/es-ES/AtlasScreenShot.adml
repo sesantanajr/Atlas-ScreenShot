@@ -328,7 +328,7 @@ Registro: Software\Policies\AtlasScreenShot, DisableSaveToDisk = 1 o 0 (REG_DWOR
       <string id="Pol_EnforceWatermark">Marca de agua en cada captura</string>
       <string id="Pol_EnforceWatermark_Explain">Estampa un texto en la esquina de la imagen. Mientras la directiva “Texto de la marca de agua” no defina el texto, cada persona puede cambiarlo.
 
-Habilitada: Cada captura lleva el texto, y nadie lo quita en el editor. Solo una imagen de menos de 90 × 50 puntos no tiene espacio para él.
+Habilitada: Cada captura lleva el texto, y nadie lo quita en el editor. Solo no hay espacio para él en una imagen de menos de 90 puntos de ancho y menos de 50 de alto.
 Deshabilitada: Ninguna captura lleva el texto.
 No configurada: Cada persona decide. Viene desactivado.
 

@@ -1447,7 +1447,7 @@ Estampa un texto en la esquina de la imagen. Mientras la directiva “Texto de l
 
 | Estado | Qué ocurre |
 | --- | --- |
-| Habilitada | Cada captura lleva el texto, y nadie lo quita en el editor. Solo una imagen de menos de 90 × 50 puntos no tiene espacio para él. |
+| Habilitada | Cada captura lleva el texto, y nadie lo quita en el editor. Solo no hay espacio para él en una imagen de menos de 90 puntos de ancho y menos de 50 de alto. |
 | Deshabilitada | Ninguna captura lleva el texto. |
 | No configurada | Cada persona decide. Viene desactivado. |
 

@@ -1440,7 +1440,7 @@ Stamps a text in the corner of the picture. As long as the policy “Text of the
 
 | State | What happens |
 | --- | --- |
-| Enabled | Every capture has the stamp, and nobody removes it in the editor. Only a picture smaller than 90 × 50 points has no room for it. |
+| Enabled | Every capture has the stamp, and nobody removes it in the editor. Only a picture with less than 90 points of width and less than 50 of height has no room for it. |
 | Disabled | No capture has the stamp. |
 | Not configured | Each person decides. It comes turned off. |
 

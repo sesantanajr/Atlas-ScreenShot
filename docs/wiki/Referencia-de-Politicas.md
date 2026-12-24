@@ -1447,7 +1447,7 @@ Carimba um texto no canto da imagem. Enquanto a política “Texto da marca d'á
 
 | Estado | O que acontece |
 | --- | --- |
-| Habilitado | Toda captura leva o carimbo, e ninguém o tira no editor. Só uma imagem menor que 90 × 50 pontos não tem espaço para ele. |
+| Habilitado | Toda captura leva o carimbo, e ninguém o tira no editor. Só não há espaço para ele em uma imagem com menos de 90 pontos de largura e menos de 50 de altura. |
 | Desabilitado | Nenhuma captura leva o carimbo. |
 | Não configurado | Cada pessoa decide. Vem desligado. |
 

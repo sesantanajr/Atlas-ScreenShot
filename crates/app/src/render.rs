@@ -236,21 +236,28 @@ impl Scene<'_> {
     }
 
     fn paint_watermark(&self, p: &mut Painter<'_>, r: Rect, s: &str) {
-        let u = self.unit;
-        let style = TextStyle { max_lines: 1, ..TextStyle::new(12.0 * u, 600) };
-        let b = p.block(s, &style, (r.w - 44.0 * u).max(20.0));
-        let (w, h) = (b.size.w + 20.0 * u, b.size.h + 10.0 * u);
-        let q = match self.cut {
-            Cut::Rect => rect(r.right() - w - 12.0 * u, r.bottom() - h - 12.0 * u, w, h),
-            // Round and free captures have no corners: use the middle.
-            _ => rect(r.center().x - w / 2.0, r.bottom() - h - r.h * 0.12, w, h),
-        };
-        if r.w < 90.0 * u || r.h < 50.0 * u {
+        let room = size(r.w / self.unit, r.h / self.unit);
+        let narrow = room.w < 90.0;
+        // There is no room for a word.
+        if narrow && room.h < 50.0 {
             return;
         }
+        // In a thin picture the letters are smaller, and in a narrow one they take as many lines as they need.
+        let u = self.unit * (room.h / 28.0).min(room.w / 70.0).clamp(0.4, 1.0);
+        let (side, pad, lines) =
+            if narrow { (2.0 * u, 4.0 * u, ((r.h / u - 24.0) / 16.0) as u32) } else { (12.0 * u, 10.0 * u, 1) };
+        let style = TextStyle { max_lines: lines, ..TextStyle::new(12.0 * u, 600) };
+        let b = p.block(s, &style, (r.w - 2.0 * (side + pad)).max(20.0));
+        let (w, h) = (b.size.w + 2.0 * pad, b.size.h + 10.0 * u);
+        let middle = (r.h - h) / 2.0;
+        let q = match self.cut {
+            Cut::Rect => rect(r.right() - w - side, r.bottom() - h - middle.min(12.0 * u), w, h),
+            // Round and free captures have no corners: use the middle.
+            _ => rect(r.center().x - w / 2.0, r.bottom() - h - middle.min(r.h * 0.12), w, h),
+        };
         p.fill_round(q, 7.0 * u, Color::rgba(0x0A1122, 0.62));
         p.stroke_round(q, 7.0 * u, u, Color::rgba(0xFFFFFF, 0.2));
-        p.text_block(&b, pt(q.x + 10.0 * u, q.y + 5.0 * u), Color::rgba(0xF1F5F9, 0.95));
+        p.text_block(&b, pt(q.x + pad, q.y + 5.0 * u), Color::rgba(0xF1F5F9, 0.95));
     }
 }
 
@@ -419,6 +426,48 @@ mod tests {
             for frame in [None, Some(FrameStyle::new(Backdrop::Obsidian))] {
                 let n = letters(&cut, frame);
                 assert!(n.abs_diff(whole) < whole / 5, "{name}, framed {}: {n} of {whole}", frame.is_some());
+            }
+        }
+    }
+
+    /// A line of a table is as thin as this, and the company wants its watermark there too.
+    #[test]
+    fn a_thin_capture_also_has_the_watermark() {
+        let g = gfx();
+        let blue = [30, 60, 200, 255];
+        for (w, h, cut) in [
+            (300, 40, Cut::Rect),
+            (300, 24, Cut::Rect),
+            (300, 14, Cut::Rect),
+            (300, 40, Cut::Ellipse),
+            (70, 200, Cut::Rect),
+            (40, 200, Cut::Rect),
+            (40, 200, Cut::Ellipse),
+        ] {
+            for unit in [1.0, 1.5] {
+                let px = |v: u32| (v as f32 * unit) as u32;
+                let image = solid(px(w), px(h), blue);
+                let d = Document { image, cut: cut.clone(), items: Vec::new(), unit };
+                let with = |year: u32| {
+                    let f = Finish { frame: None, watermark: Some(format!("Contoso · PC-01 · {year}")) };
+                    flatten_with(&g, &d, &Settings::default(), &f).unwrap()
+                };
+                let out = with(2026);
+                let light = |x: u32, y: u32| out.get(x, y).unwrap()[..3].iter().all(|c| *c > 150);
+                let all = (0..out.h).flat_map(|y| (0..out.w).map(move |x| (x, y)));
+                let letters: Vec<_> = all.filter(|(x, y)| light(*x, *y)).collect();
+                let case = format!("{w} × {h}, {cut:?}, {unit}: {} points", letters.len());
+                assert!(letters.len() > 40, "{case}");
+                // The letters are whole: none goes on beyond the picture.
+                let edge = |(x, y): &(u32, u32)| *x == 0 || *y == 0 || *x + 1 == out.w || *y + 1 == out.h;
+                assert!(!letters.iter().any(edge), "{case}");
+                assert!(out != with(2027), "{case}: the end of the text is not there");
+                if let Some(d) = std::env::var_os("ATLAS_SHOTS") {
+                    let name =
+                        format!("marca-{w}x{h}-{}-{unit}.png", if cut == Cut::Rect { "reto" } else { "redondo" });
+                    std::fs::write(std::path::PathBuf::from(d).join(name), atlas_ui::gfx::encode_png(&out).unwrap())
+                        .unwrap();
+                }
             }
         }
     }
