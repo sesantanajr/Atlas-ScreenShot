@@ -78,6 +78,13 @@
 
     <UIRef Id="Wizard" />
 
+    <!-- AGAIN=1 comes from the updater of the program, when this number is in the list of programs and the program is still
+         the one of before: what waited for Windows to start again never took its place. If it is this same package, Windows
+         would find nothing to do. Any other one with that number is installed as always, and with REINSTALL it would fail. -->
+    <Property Id="AGAIN" Secure="yes" />
+    <SetProperty Id="REINSTALL" Action="RepairThis" Value="ALL" Before="CostInitialize" Sequence="execute"
+                 Condition="AGAIN AND Installed" />
+
     <!-- Atlas closes itself, and the other programs are not ours to close. Where nobody can be asked, Windows Installer
          ends whoever is reading one of our files at that moment, such as an inventory or a script of the company, and with
          a command goes everything else in the same window. 2 = only programs that Windows can open again, and only if all

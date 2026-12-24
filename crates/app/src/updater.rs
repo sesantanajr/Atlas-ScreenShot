@@ -564,14 +564,14 @@ fn wait_for_installer(say: impl Fn()) {
 }
 
 /// The number is the one of this version and the program is not: what waited for Windows to start never took its place.
-/// Windows Installer has it already, and without being told it would copy nothing.
+/// Windows Installer has it already, and without being told it would copy nothing. See AGAIN in the package.
 fn install_again(version: &str) -> bool {
     install::registered().as_deref() == Some(version)
 }
 
 fn msi_args(msi: &Path, quiet: bool, log_file: &Path, again: bool) -> String {
     let ui = if quiet { "/qn" } else { "/passive" };
-    let again = if again { " REINSTALL=ALL REINSTALLMODE=amus" } else { "" };
+    let again = if again { " AGAIN=1 REINSTALLMODE=amus" } else { "" };
     format!("/i \"{}\" {ui} /norestart /l*v \"{}\"{again}", msi.display(), log_file.display())
 }
 
@@ -1027,8 +1027,8 @@ mod tests {
         let args = msi_args(msi, true, log, false);
         assert_eq!(args, r#"/i "C:\a b\x.msi" /qn /norestart /l*v "C:\l\x.log""#);
         assert!(msi_args(msi, false, log, false).contains(" /passive "));
-        // Windows Installer has this version already, and would copy nothing.
-        assert_eq!(msi_args(msi, true, log, true), args + " REINSTALL=ALL REINSTALLMODE=amus");
+        // Windows Installer has this number already, maybe from another package.
+        assert_eq!(msi_args(msi, true, log, true), args + " AGAIN=1 REINSTALLMODE=amus");
     }
 
     #[test]

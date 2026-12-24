@@ -142,15 +142,15 @@ jobs:
 
       - name: Packages for the tests of the installation
         run: |
-          # The next version, one package that works and one that breaks at the end, and this version in one that breaks.
+          # The next version, two packages that work and one that breaks at the end, and this version in one that breaks.
           $major, $rest = $env:VERSION -split "\.", 2
           $next = "$([int]$major + 1).$rest"
           cargo xtask renumber program/AtlasScreenShot.exe "$env:RUNNER_TEMP/AtlasScreenShot.exe" $next
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          ./packaging/build.ps1 -Program "$env:RUNNER_TEMP/AtlasScreenShot.exe" -Version $next -Only Msi -Out test-packages/next
+          foreach ($f in "next", "next-again") { ./packaging/build.ps1 -Program "$env:RUNNER_TEMP/AtlasScreenShot.exe" -Version $next -Only Msi -Out "test-packages/$f" }
           ./packaging/build.ps1 -Program "$env:RUNNER_TEMP/AtlasScreenShot.exe" -Version $next -Only Msi -Out test-packages/next-broken -Define FailAtTheEnd=1
           ./packaging/build.ps1 -Program program/AtlasScreenShot.exe -Only Msi -Out test-packages/broken -Define FailAtTheEnd=1
-          foreach ($f in "next", "next-broken", "broken") { cargo xtask sums "test-packages/$f" }
+          foreach ($f in "next", "next-again", "next-broken", "broken") { cargo xtask sums "test-packages/$f" }
           Set-Content test-packages/next.txt $next
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -268,7 +268,7 @@ jobs:
 
       - name: Update and remove it while another program reads it
         if: startsWith(matrix.name, 'while another program')
-        run: node tools/ci.mjs pwsh -NoProfile -File tests/install/restart.ps1 -Release dist -Version $env:VERSION -Next test-packages/next -Broken test-packages/next-broken -NextVersion (Get-Content test-packages/next.txt)
+        run: node tools/ci.mjs pwsh -NoProfile -File tests/install/restart.ps1 -Release dist -Version $env:VERSION -Next test-packages/next -Again test-packages/next-again -Broken test-packages/next-broken -NextVersion (Get-Content test-packages/next.txt)
 
       - name: Follow the policies of a company
         if: startsWith(matrix.name, 'policies')

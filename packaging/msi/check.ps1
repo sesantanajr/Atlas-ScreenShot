@@ -96,7 +96,7 @@ Assert ($number -eq "$Version.0") "the file AtlasScreenShot.exe has the version 
 
 $at = @{}
 Get-Rows 'SELECT `Action`, `Sequence` FROM `InstallExecuteSequence`' 2 | ForEach-Object { $at[$_[0]] = [int]$_[1] }
-$order = "LeaveOthersOpen", "AskToClose", "AskAgain", "InstallValidate", "InstallInitialize", "RemoveExistingProducts", "UndoMaintenance", "SetupRollback",
+$order = "RepairThis", "CostInitialize", "LeaveOthersOpen", "AskToClose", "AskAgain", "InstallValidate", "InstallInitialize", "RemoveExistingProducts", "UndoMaintenance", "SetupRollback",
     "SetupPrepare", "RemoveFiles", "InstallFiles", "WriteRegistryValues", "SetupFinish", "InstallFinalize"
 for ($i = 1; $i -lt $order.Count; $i++) {
     Assert ($at[$order[$i - 1]] -lt $at[$order[$i]]) "$($order[$i - 1]) ($($at[$order[$i - 1]])) should come before $($order[$i]) ($($at[$order[$i]]))"
@@ -128,6 +128,11 @@ Assert ($leave -eq "LeaveOthersOpen = 2 when (UILevel = 2 OR MsiUIProgressOnly) 
 # Except for whoever leaves 1.x, which would not open until Windows starts again. 256 = msidbUpgradeAttributesVersionMinInclusive, 2 = OnlyDetect.
 $from = Get-Rows 'SELECT `VersionMin`, `VersionMax`, `Attributes`, `ActionProperty` FROM `Upgrade`' 4 | Where-Object { $_[3] -eq "FROM_1X" } | ForEach-Object { $_ -join " " }
 Assert ($from -eq "1.0.0 2.0.0 258 FROM_1X") "the versions 1.x are not recognized ($from)"
+
+# The updater asks for this version again when it is in the list of programs and the old program is still there. See RepairThis.
+$when = Get-Rows 'SELECT `Action`, `Condition` FROM `InstallExecuteSequence`' 2 | Where-Object { $_[0] -eq "RepairThis" } | ForEach-Object { $_[1] }
+$repair = $actions.Values | Where-Object { $_[2] -eq "REINSTALL" } | ForEach-Object { "$($_[0]) = $($_[3]) when $when" }
+Assert ($repair -eq "RepairThis = ALL when AGAIN AND Installed" -and $secure -contains "AGAIN") "this version is not repaired when the updater asks for it again ($repair)"
 
 # ---- Pages ----------------------------------------------------------------------------------------------------------
 

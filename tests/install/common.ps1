@@ -306,11 +306,23 @@ function Show-Evidence {
 
 # ---- What has to be true --------------------------------------------------------------------------------------------
 
+$Manager = "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager"
+$Moves = "PendingFileRenameOperations"
+
+# What Windows is going to do when it starts: each file and its new name, or a blank if it only goes away.
+function Get-Moves {
+    $all = @((Get-ItemProperty $Manager).$Moves)
+    for ($i = 0; $i -lt $all.Count - 1; $i += 2) { "$($all[$i]) > $($all[$i + 1])" }
+}
+
 function Assert-Installed([string]$version) {
     $all = @(Get-Installed)
     Assert ($all.Count -eq 1 -and $all[0].DisplayVersion -eq $version) "only $version is installed (found: $($all.DisplayVersion -join ', '))"
     Assert ((Get-Item $Exe).VersionInfo.ProductVersion -eq $version) "the program is $version"
     Assert ((Get-Status).version -eq $version) "the program answers"
+    # Whoever lets go of the file after Windows Installer has finished changes nothing.
+    $about = @(Get-Moves) -match "Atlas ScreenShot\\AtlasScreenShot\.exe"
+    Assert (-not $about) "Windows is not going to delete or replace the program when it starts ($($about -join '; '))"
     $root = Get-ItemProperty $Key
     Assert ("$($root.PSObject.Properties['MaintenanceMode'].Value)" -ne "1") "the computer is not in maintenance"
     Assert (-not $root.PSObject.Properties["MaintenanceUntilUtcTicks"]) "nobody else is let close the program"

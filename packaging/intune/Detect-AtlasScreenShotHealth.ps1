@@ -30,10 +30,12 @@ try {
     $version = [version]$status.version
     if ($version -lt $MinVersion) {
         # Another program was reading the file while the new version was installed (code 3010). Windows replaces it when it
-        # starts again, and there is nothing else to do until then.
+        # starts again, and there is nothing else to do until then. If Windows no longer has it in its list, the remediation
+        # installs it again.
         $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey("LocalMachine", "Registry64").OpenSubKey("Software\AtlasScreenShot\Defaults")
         $installed = if ($key) { [version]$key.GetValue("InstalledVersion") }
-        if ($installed -ge $MinVersion) {
+        $list = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager").PendingFileRenameOperations
+        if ($installed -ge $MinVersion -and $list -like "*\$exe") {
             Write-Output "Compliant: Atlas ScreenShot $installed is installed. Until Windows restarts, $version is in use."
             exit 0
         }

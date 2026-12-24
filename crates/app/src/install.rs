@@ -71,6 +71,16 @@ fn replaced_at_start(moves: &[OsString], exe: &Path) -> bool {
     moves.as_chunks::<2>().0.iter().any(|[_, name]| plain(name) == lower(exe))
 }
 
+/// The last thing that Windows would do with the program is to take it away or to bring this same one back. The list is
+/// like that when an installation fails while a new version waits.
+fn nothing_new_comes(moves: &[OsString], exe: &Path) -> bool {
+    let about = |pair: &&[OsString]| pair.iter().any(|p| plain(p) == lower(exe));
+    let Some(last) = moves.chunks(2).rfind(about) else { return false };
+    let file = PathBuf::from(plain(&last[0]));
+    let is_this_one = || std::fs::read(&file).is_ok_and(|new| std::fs::read(exe).is_ok_and(|now| now == new));
+    same(&file, exe) || !file.exists() || is_this_one()
+}
+
 /// The same list without what an installation of before left there about the program, which would undo the one that has
 /// just ended: it goes away, or an older one takes its place.
 fn without_old_moves(moves: &[OsString], exe: &Path) -> Vec<OsString> {
@@ -94,11 +104,12 @@ fn forgotten(moves: &[OsString], folder: &Path) -> Vec<PathBuf> {
 
 /// True when there was something of before.
 fn drop_moves(
-    moves: &[OsString],
     folder: &Path,
+    read: impl Fn() -> Result<Vec<OsString>, String>,
     write: impl Fn(&[OsString]) -> Result<(), String>,
 ) -> Result<bool, String> {
-    let left = without_old_moves(moves, &folder.join(EXE));
+    let moves = read()?;
+    let left = without_old_moves(&moves, &folder.join(EXE));
     if left != moves {
         write(&left)?;
     }
@@ -106,17 +117,19 @@ fn drop_moves(
     // comes in its place. The ones that somebody reads stay in the list, and go away when Windows starts.
     let files = forgotten(&left, folder).into_iter().filter(|f| std::fs::remove_file(f).is_ok());
     let gone: Vec<String> = files.map(|f| lower(&f)).collect();
-    let last = left.chunks(2).filter(|pair| !gone.contains(&plain(&pair[0]))).collect::<Vec<_>>().concat();
-    if last != left {
+    // It takes a moment, and others write in the same list.
+    let now = read()?;
+    let last = now.chunks(2).filter(|pair| !gone.contains(&plain(&pair[0]))).collect::<Vec<_>>().concat();
+    if last != now {
         write(&last)?;
     }
-    Ok(last != moves)
+    Ok(left != moves || last != now)
 }
 
 fn drop_old_moves() {
     let Some(folder) = machine_folder() else { return };
     let write = |left: &[OsString]| reg::set_list(Root::Machine, SESSION_MANAGER, MOVES, left);
-    let r = moves().and_then(|moves| drop_moves(&moves, &folder, write));
+    let r = drop_moves(&folder, moves, write);
     if r != Ok(false) {
         log::write("setup", &format!("an installation of before was waiting for Windows to start again: {r:?}"));
     }
@@ -449,7 +462,9 @@ fn is_the_installed_one() -> bool {
 /// Registers the tasks again and brings the application back for whoever had it open or starts it with Windows.
 fn end_setup() {
     let exe = proc::this_exe();
-    if is_the_installed_one() {
+    // With the number of another version, this program stays until that one arrives. If it is not going to, what the list
+    // says would only take this one away, and the next update installs that version again.
+    if is_the_installed_one() || moves().is_ok_and(|m| nothing_new_comes(&m, &exe)) {
         drop_old_moves();
     }
     guard::end_setup();
@@ -565,6 +580,32 @@ mod tests {
         }
     }
 
+    /// A new version waited, and another installation failed. Windows Installer puts the program of before back after the
+    /// new one in the list, or takes the wrong line away from it.
+    #[test]
+    fn knows_when_nothing_new_comes_with_the_restart() {
+        let dir = std::env::temp_dir().join(format!("atlas-comes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, what) in [(EXE, "this one"), ("TBM1.tmp", "a new one"), ("TBM2.tmp", "this one")] {
+            std::fs::write(dir.join(name), what).unwrap();
+        }
+        let ours = |s: &str| OsString::from(format!("*1\\??\\{}", dir.join(s).display()));
+        let goes = [ours("ATLASSCREENSHOT.exe"), "".into()];
+        let comes = |file: &str| [ours(file), ours(EXE)];
+        let (new, same, other) = (comes("TBM1.tmp"), comes("TBM2.tmp"), [ours("TBM2.tmp"), ours("LICENSE")]);
+        let nothing_new = |all: &[&[OsString]]| nothing_new_comes(&all.concat(), &dir.join(EXE));
+        assert!(!nothing_new(&[&goes, &new]) && !nothing_new(&[&goes, &same, &goes, &new, &other]));
+        assert!(nothing_new(&[&goes, &new, &goes, &same]), "it is the program that is there already");
+        assert!(nothing_new(&[&new, &goes, &other]) && nothing_new(&[&goes]), "it goes away");
+        assert!(nothing_new(&[&goes, &comes("TBM9.tmp")]), "it goes away, and what would come is not there");
+        assert!(!nothing_new(&[&other]) && !nothing_new(&[]), "Windows does nothing with it");
+        let held = std::fs::OpenOptions::new().write(true).share_mode(0).open(dir.join("TBM1.tmp")).unwrap();
+        assert!(!nothing_new(&[&goes, &new]), "nobody can tell which one it is");
+        drop(held);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// An installation that is undone leaves the new program there, with another name, and nothing ever takes it away.
     #[test]
     fn what_waited_beside_the_program_goes_away() {
@@ -580,13 +621,13 @@ mod tests {
         let license = [ours("TBM1.tmp"), ours("LICENSE")];
         let program = [ours(EXE), "".into(), ours("TBM23BD.tmp"), ours(EXE), ours("TBM242C.tmp"), "".into()];
         let clean = |moves: &[OsString]| {
-            let written = std::cell::RefCell::new(moves.to_vec());
+            let list = std::cell::RefCell::new(moves.to_vec());
             let write = |left: &[OsString]| {
-                written.replace(left.to_vec());
+                list.replace(left.to_vec());
                 Ok(())
             };
-            drop_moves(moves, &dir, write).unwrap();
-            written.into_inner()
+            drop_moves(&dir, || Ok(list.borrow().clone()), write).unwrap();
+            list.into_inner()
         };
         // Somebody reads this one, so it goes away later.
         let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(dir.join("TBM242C.tmp")).unwrap();
@@ -614,17 +655,22 @@ mod tests {
         let ours = |s: &str| OsString::from(format!("*1\\??\\{}", dir.join(s).display()));
         let moves = [ours(EXE), "".into(), ours("TBM1.tmp"), ours(EXE)];
         let waits = || dir.join("TBM1.tmp").exists();
-        assert_eq!(drop_moves(&moves, &dir, |_| Err("no".into())), Err("no".into()));
+        assert_eq!(drop_moves(&dir, || Ok(moves.to_vec()), |_| Err("no".into())), Err("no".into()));
         assert!(waits(), "somebody did not let the list be written");
+        let list = std::cell::RefCell::new(moves.to_vec());
         let written = std::cell::RefCell::new(vec![]);
+        // Somebody else writes there too, while the file goes away.
+        let others = [OsString::from("\\??\\C:\\Windows\\Temp\\a.tmp"), "".into()];
+        let read = || Ok(if waits() { list.borrow().clone() } else { [&list.borrow()[..], &others].concat() });
         let write = |left: &[OsString]| {
             written.borrow_mut().push((left.to_vec(), waits()));
+            list.replace(left.to_vec());
             Ok(())
         };
-        assert_eq!(drop_moves(&moves, &dir, write), Ok(true));
+        assert_eq!(drop_moves(&dir, read, write), Ok(true));
         // If the program ended here, Windows would take it away.
-        assert_eq!(written.into_inner(), [(vec![ours("TBM1.tmp"), "".into()], true), (vec![], false)]);
-        assert_eq!(drop_moves(&[], &dir, |_| Err("nothing to write".into())), Ok(false));
+        assert_eq!(written.into_inner(), [(vec![ours("TBM1.tmp"), "".into()], true), (others.to_vec(), false)]);
+        assert_eq!(drop_moves(&dir, || Ok(vec![]), |_| Err("nothing to write".into())), Ok(false));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
