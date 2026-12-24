@@ -207,7 +207,12 @@ impl Scene<'_> {
         });
         // Last of all: the outline of the capture may not pass where it goes.
         if let Some(w) = self.watermark {
-            p.scaled(k, at.x + s.content.x * k, at.y + s.content.y * k, |p| self.paint_watermark(p, content, w));
+            // A capture that is too small for it may have a frame around.
+            let on_the_frame = self.frame.is_some() && !has_room(size(s.content.w / u, s.content.h / u));
+            let r = if on_the_frame { rect(0.0, 0.0, s.size.w, s.size.h) } else { s.content };
+            p.scaled(k, at.x + r.x * k, at.y + r.y * k, |p| {
+                self.paint_watermark(p, rect(0.0, 0.0, r.w, r.h), w);
+            });
         }
     }
 
@@ -237,17 +242,16 @@ impl Scene<'_> {
 
     fn paint_watermark(&self, p: &mut Painter<'_>, r: Rect, s: &str) {
         let room = size(r.w / self.unit, r.h / self.unit);
-        let narrow = room.w < 90.0;
-        // There is no room for a word.
-        if narrow && room.h < 50.0 {
+        if !has_room(room) {
             return;
         }
+        let narrow = room.w < WORD;
         // In a thin picture the letters are smaller, and in a narrow one they take as many lines as they need.
         let u = self.unit * (room.h / 28.0).min(room.w / 70.0).clamp(0.4, 1.0);
         let (side, pad, lines) =
             if narrow { (2.0 * u, 4.0 * u, ((r.h / u - 24.0) / 16.0) as u32) } else { (12.0 * u, 10.0 * u, 1) };
         let style = TextStyle { max_lines: lines, ..TextStyle::new(12.0 * u, 600) };
-        let b = p.block(s, &style, (r.w - 2.0 * (side + pad)).max(20.0));
+        let b = p.block(s, &style, (r.w - 2.0 * (side + pad)).max(u));
         let (w, h) = (b.size.w + 2.0 * pad, b.size.h + 10.0 * u);
         let middle = (r.h - h) / 2.0;
         let q = match self.cut {
@@ -259,6 +263,14 @@ impl Scene<'_> {
         p.stroke_round(q, 7.0 * u, u, Color::rgba(0xFFFFFF, 0.2));
         p.text_block(&b, pt(q.x + pad, q.y + 5.0 * u), Color::rgba(0xF1F5F9, 0.95));
     }
+}
+
+/// Points that a word of the watermark takes, from side to side.
+const WORD: f32 = 90.0;
+
+/// Whether a picture with these points has where to put the watermark: a word at least, or some lines of letters.
+fn has_room(points: Size) -> bool {
+    points.w >= WORD || points.h >= 50.0
 }
 
 fn paint_fill(p: &mut Painter<'_>, b: Backdrop, all: Rect) {
@@ -443,6 +455,8 @@ mod tests {
             (70, 200, Cut::Rect),
             (40, 200, Cut::Rect),
             (40, 200, Cut::Ellipse),
+            (20, 200, Cut::Rect),
+            (12, 300, Cut::Rect),
         ] {
             for unit in [1.0, 1.5] {
                 let px = |v: u32| (v as f32 * unit) as u32;
@@ -469,6 +483,29 @@ mod tests {
                         .unwrap();
                 }
             }
+        }
+    }
+
+    /// Alone it has no room for the text. With a frame around, the picture that leaves has.
+    #[test]
+    fn a_small_capture_has_the_watermark_on_its_frame() {
+        let g = gfx();
+        let d = Document { image: solid(60, 30, [30, 60, 200, 255]), ..doc(Cut::Rect) };
+        let with = |s: &str| {
+            let f = Finish { frame: Some(FrameStyle::new(Backdrop::Obsidian)), watermark: Some(s.into()) };
+            flatten_with(&g, &d, &Settings::default(), &f).unwrap()
+        };
+        let out = with("PC-01");
+        assert!(out.w >= 90 && out.h >= 50, "{} × {}", out.w, out.h);
+        assert!(out != with("PC-02"));
+        let light = |p: &&[u8; 4]| p[..3].iter().all(|c| *c > 150);
+        let letters = out.data.as_chunks::<4>().0.iter().filter(light).count();
+        assert!(letters > 40, "{letters}");
+        let m = ((out.w - 60) / 2, (out.h - 30) / 2);
+        assert_eq!(out.get(m.0 + 30, m.1 + 10).unwrap(), [200, 60, 30, 255], "the capture is still seen");
+        if let Some(d) = std::env::var_os("ATLAS_SHOTS") {
+            let name = std::path::PathBuf::from(d).join("marca-na-moldura.png");
+            std::fs::write(name, atlas_ui::gfx::encode_png(&out).unwrap()).unwrap();
         }
     }
 
