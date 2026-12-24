@@ -155,6 +155,8 @@ pub enum UpdateStatus {
     InPlace(String),
     /// The installer should have closed this program by now.
     Delayed(String),
+    /// Installed, but another program was reading this one: it is replaced when Windows starts again.
+    AfterRestart(String),
     CheckFailed(String),
     InstallFailed(String, String),
 }

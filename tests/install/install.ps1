@@ -92,8 +92,20 @@ try {
     Assert-Settled $Version
 
     $others = Open-OthersWindow
+    # This other one does not let the program be replaced while it reads it. The update waits, with Atlas open.
+    $held = [System.IO.File]::Open($Exe, "Open", "Read", "Read")
+    $reader = Start-ThreadJob -ArgumentList $held, "$Key\Updater" {
+        param($held, $key)
+        $end = (Get-Date).AddMinutes(4)
+        do { Start-Sleep -Milliseconds 300; $s = Get-ItemProperty $key } while ($s.State -ne "waiting" -and (Get-Date) -lt $end)
+        Start-Sleep -Seconds 3
+        $held.Dispose()
+        "$($s.State) $($s.Version) $($s.Message)"
+    }
     Start-Releases $Next $NextVersion
     $a = Invoke-Intune "Remediate-AtlasScreenShot" "-TimeoutMinutes", "5"
+    $waited = $reader | Receive-Job -Wait -AutoRemoveJob
+    Assert ($waited -like "waiting $NextVersion Another program is reading*") "the update waited for who was reading the program ($waited)"
     Assert ($a.Code -eq 0 -and $a.Said -match "updated from $Version to $NextVersion") "the remediation of Intune updates it"
     Assert-Settled $NextVersion
     foreach ($p in $others) { Assert (-not $p.HasExited) "$($p.Name), in the window of somebody else, is still open" }

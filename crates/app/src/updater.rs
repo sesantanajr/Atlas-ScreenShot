@@ -20,7 +20,8 @@ use atlas_core::state::{self, State};
 use atlas_core::update::{self, Download, Package, Release, Source, UpdateError};
 use atlas_core::version::is_newer;
 use atlas_core::{crypto, files, log, paths, time};
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{ERROR_SHARING_VIOLATION, HWND};
+use windows::Win32::Storage::FileSystem::{DELETE, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE};
 
 use crate::instance::{Lock, Signal, Turn, sandbox};
 use crate::model::{Installed, Model, VERSION};
@@ -40,6 +41,8 @@ pub enum Step {
     Installing,
     /// The new program is in its place: this one has to leave and hand over to it.
     Swapped(Swap),
+    /// This version is installed. The file of this program is only replaced when Windows starts again.
+    AfterRestart(String),
     Failed {
         why: String,
         retry: bool,
@@ -459,6 +462,8 @@ fn read_status(s: &Status, asked_at: i64) -> Option<Step> {
         "checking" => Step::Progress(0.0),
         "downloading" => Step::Progress(s.percent.min(100) as f32 / 100.0),
         "waiting" => Step::Waiting,
+        // The setup ended and left something to say.
+        "installed" if !s.message.is_empty() => Step::AfterRestart(s.version.clone()),
         "installing" | "installed" => Step::Installing,
         "failed" => failed(true),
         "skipped" | "up-to-date" => failed(false),
@@ -501,7 +506,7 @@ fn follow(hear: impl Fn() -> Option<Step>, ask_again: impl Fn(), say: &dyn Fn(St
             && let Some(step) = now.clone()
         {
             heard = Instant::now();
-            if matches!(step, Step::Failed { .. }) {
+            if matches!(step, Step::Failed { .. } | Step::AfterRestart(_)) {
                 return step;
             }
             say(step);
@@ -537,6 +542,20 @@ fn wait_for_turn(busy: impl Fn() -> bool, say: impl Fn(), pause: Duration, limit
         std::thread::sleep(pause);
     }
     true
+}
+
+/// Somebody is reading the program and lets nobody replace it, as an inventory or a script of the company does.
+fn is_held(exe: &Path) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+    let all = (FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE).0;
+    let as_the_installer = std::fs::OpenOptions::new().access_mode(DELETE.0).share_mode(all).open(exe);
+    as_the_installer.is_err_and(|e| e.raw_os_error() == Some(ERROR_SHARING_VIOLATION.0 as i32))
+}
+
+const AFTER_RESTART: &str = "It takes the place of the previous version when Windows restarts.";
+
+fn after_restart(version: &str) -> String {
+    format!("v{version} is installed. {AFTER_RESTART}")
 }
 
 /// This program only closes when the package that is being installed is its own.
@@ -586,6 +605,7 @@ pub fn with_permission(owner: isize, release: &Release, say: &dyn Fn(Step)) -> S
     }
     let (why, retry) = match started {
         Elevated::Started(c) => match c.wait(Duration::from_secs(45 * 60)) {
+            Some(3010) => return Step::AfterRestart(release.version.clone()),
             // The setup closes this program before it ends, so this line is rarely reached.
             Some(code) if update::msi_result(code).0 => return Step::Installing,
             Some(code) => (format!("msiexec {code}"), update::msi_result(code).1),
@@ -642,6 +662,10 @@ pub fn command(silent: bool, asked_by_task: bool) -> i32 {
         note("disabled", VERSION, "Updates disabled by policy.");
         return say_line(true, "Updates disabled by policy.");
     }
+    if for_everyone && let Some(v) = install::after_restart() {
+        note("installed", &v, AFTER_RESTART);
+        return say_line(true, &after_restart(&v));
+    }
     note("checking", VERSION, "");
     let found = network().and_then(|n| check(&*n, &s).map(|r| (n, r)));
     let (net, release) = match found {
@@ -680,9 +704,11 @@ pub fn command(silent: bool, asked_by_task: bool) -> i32 {
         return match by_task(&|_| {}) {
             Step::Failed { needs_admin: true, .. } if !silent => match with_permission(0, &release, &|_| {}) {
                 Step::Failed { why, .. } => say_line(false, &why),
+                Step::AfterRestart(v) => say_line(true, &after_restart(&v)),
                 _ => say_line(true, &format!("Updated to v{target}.")),
             },
             Step::Failed { why, .. } => say_line(false, &why),
+            Step::AfterRestart(v) => say_line(true, &after_restart(&v)),
             _ => say_line(true, &format!("Updated to v{target}.")),
         };
     }
@@ -770,6 +796,7 @@ fn apply(_held_open: &File, msi: &Path, version: &str) -> i32 {
     enum No {
         Program,
         Answer,
+        Restart(String),
     }
     let log_file = msi_log(version);
     let run = || {
@@ -780,6 +807,13 @@ fn apply(_held_open: &File, msi: &Path, version: &str) -> i32 {
         if answers(&exe, version).is_ok() {
             return Ok(0);
         }
+        if let Some(v) = install::after_restart() {
+            return Err(No::Restart(v));
+        }
+        // Reading takes a moment. If the setup begins before it ends, the new version waits for Windows to start again.
+        let reading = "Another program is reading AtlasScreenShot.exe. This version goes next.";
+        let say = || record("waiting", version, reading, Some(&log_file));
+        wait_for_turn(|| is_held(&exe), say, Duration::from_secs(1), Duration::from_secs(10 * 60));
         let now = "msiexec started; the setup closes Atlas ScreenShot and installs the new version.";
         record("installing", version, now, Some(&log_file));
         let setup = proc::start(&msiexec(), &msi_args(msi, true, &log_file));
@@ -800,13 +834,22 @@ fn apply(_held_open: &File, msi: &Path, version: &str) -> i32 {
             if !ok && !retry {
                 block(version);
             }
-            let m = if ok { String::new() } else { format!("msiexec {c}. Log: {}", log_file.display()) };
+            let m = match c {
+                3010 => AFTER_RESTART.into(),
+                _ if ok => String::new(),
+                _ => format!("msiexec {c}. Log: {}", log_file.display()),
+            };
             record(if ok { "installed" } else { "failed" }, version, &m, Some(&log_file));
             ok
         }
         // What was being installed took this program away: somebody removed it, and does not want it back.
         Err(No::Program) => {
             forget();
+            return 0;
+        }
+        // Whoever manages the computer installed one while this one waited.
+        Err(No::Restart(v)) => {
+            record("installed", &v, AFTER_RESTART, Some(&log_file));
             return 0;
         }
         Err(No::Answer) => {
@@ -865,6 +908,11 @@ mod tests {
         for state in ["skipped", "up-to-date"] {
             assert_eq!(read_status(&s(state, 0, now), asked), failed(false), "{state}");
         }
+        // Another program was reading the file of this one.
+        let mut later = s("installed", 0, now);
+        assert_eq!(read_status(&later, asked), Some(Step::AfterRestart("2.1.0".into())));
+        later.message.clear();
+        assert_eq!(read_status(&later, asked), Some(Step::Installing), "the setup is about to close this one");
         // The setup was told that the system does not update by itself. An administrator still can.
         let ask_somebody = Step::Failed { why: "why".into(), retry: false, needs_admin: true };
         assert_eq!(read_status(&s("disabled", 0, now), asked), Some(ask_somebody));
@@ -926,6 +974,28 @@ mod tests {
         assert!(wait_for_turn(busy(5), say, moment, long));
         assert_eq!((asked.get(), said.get()), (6, 5), "whoever begins to look later hears it too");
         assert!(!wait_for_turn(busy(u32::MAX), say, moment, Duration::from_millis(20)), "not for ever");
+    }
+
+    #[test]
+    fn knows_when_somebody_lets_nobody_replace_the_program() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let file = std::env::temp_dir().join(format!("atlas-held-{}.exe", std::process::id()));
+        std::fs::copy(std::env::current_exe().unwrap(), &file).unwrap();
+        let read = |share| std::fs::OpenOptions::new().read(true).share_mode(share).open(&file).unwrap();
+        let (reads, writes, goes_away) = (1, 2, 4);
+        assert!(!is_held(&file), "nobody has it");
+        for (share, held) in [(reads, true), (reads | writes, true), (reads | writes | goes_away, false)] {
+            let _reader = read(share);
+            assert_eq!(is_held(&file), held, "{share}");
+        }
+        // Windows lets the file of an open program change its name.
+        let mut open = Command::new(&file).arg("--list").stdout(Stdio::piped()).spawn().unwrap();
+        let held = is_held(&file);
+        open.kill().unwrap();
+        open.wait().unwrap();
+        assert!(!held, "only because it is open");
+        files::patiently(20, Duration::from_millis(50), || std::fs::remove_file(&file)).unwrap();
+        assert!(!is_held(&file), "it is not there");
     }
 
     #[test]

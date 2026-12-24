@@ -120,6 +120,12 @@ fn status(cx: &Cx) -> Node<Msg> {
         UpdateStatus::Delayed(v) => {
             (busy, tf(T::UpdateApplying, &[("v", v)]), t(T::UpdateDelayedText).to_owned(), None)
         }
+        UpdateStatus::AfterRestart(v) => (
+            (Icon::RotateCcw, th.accent_text),
+            tf(T::UpdateAfterRestart, &[("v", v)]),
+            t(T::UpdateAfterRestartText).to_owned(),
+            None,
+        ),
         UpdateStatus::CheckFailed(why) => (bad, t(T::UpdateCheckFailed).to_owned(), why.clone(), Some(check(false))),
         UpdateStatus::InstallFailed(_, why) => {
             (bad, t(T::UpdateFailed).to_owned(), why.clone(), Some(install(T::TryAgain)))

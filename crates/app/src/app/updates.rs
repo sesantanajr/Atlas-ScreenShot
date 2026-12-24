@@ -34,6 +34,9 @@ impl App {
     pub(super) fn update_time(self: &Rc<Self>) {
         self.set_timer(timer::UPDATE, HALF_HOUR);
         guard::works();
+        if self.waits_for_windows() {
+            return;
+        }
         // Whoever turned the updates off said so in the settings.
         if self.is_unread() {
             return self.set_timer(timer::UPDATE, RETRY);
@@ -55,8 +58,23 @@ impl App {
         }
     }
 
+    /// A version is installed, and takes the place of this one when Windows starts again. Until then there is nothing to
+    /// look for, and nothing that this program could install over it.
+    fn waits_for_windows(&self) -> bool {
+        if self.shared.get().installed != Installed::Machine {
+            return false;
+        }
+        let Some(v) = install::after_restart() else { return false };
+        let news = UpdateStatus::AfterRestart(v);
+        if self.shared.get().update != news {
+            log::write("update", &format!("waiting for Windows to start again: {news:?}"));
+            self.show_update(news);
+        }
+        true
+    }
+
     pub(super) fn check_updates(self: &Rc<Self>, asked: bool) {
-        if updater::is_forbidden(&self.shared.get()) {
+        if updater::is_forbidden(&self.shared.get()) || self.waits_for_windows() {
             return;
         }
         {
@@ -90,7 +108,7 @@ impl App {
             return self.give_way(s);
         }
         // The policy may have arrived after the version was found. The one that is already in its place only has to open.
-        if updater::is_forbidden(&self.shared.get()) {
+        if updater::is_forbidden(&self.shared.get()) || self.waits_for_windows() {
             return;
         }
         let Some(release) = self.updates.borrow().release.clone() else {
@@ -240,6 +258,12 @@ impl App {
                 self.show_update(UpdateStatus::InPlace(version));
                 self.updates.borrow_mut().ready = Some(s);
                 self.wait_for_quiet(true);
+            }
+            Step::AfterRestart(v) => {
+                let mut u = self.updates.borrow_mut();
+                (u.busy, u.asked) = (false, false);
+                drop(u);
+                self.show_update(UpdateStatus::AfterRestart(v));
             }
             Step::Failed { why, retry, needs_admin } => {
                 // The policy may have arrived after the person asked.

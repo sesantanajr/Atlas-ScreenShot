@@ -357,6 +357,7 @@ pub fn status() -> String {
         ("windowsOpensSnippingWithPrintScreen", keys::windows_opens_its_tool().into()),
         ("protectionTaskPresent", guardian.is_some().into()),
         ("protectionTaskEveryMinute", (guardian == Some(true)).into()),
+        ("versionAfterRestart", install::after_restart().unwrap_or_default().into()),
     ];
     let body: Vec<String> = fields.iter().map(|(k, v)| format!("  \"{k}\": {v}")).collect();
     format!("{{\n{}\n}}", body.join(",\n"))

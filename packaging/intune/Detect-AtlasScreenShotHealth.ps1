@@ -29,6 +29,14 @@ try {
     }
     $version = [version]$status.version
     if ($version -lt $MinVersion) {
+        # Another program was reading the file while the new version was installed (code 3010). Windows replaces it when it
+        # starts again, and there is nothing else to do until then.
+        $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey("LocalMachine", "Registry64").OpenSubKey("Software\AtlasScreenShot\Defaults")
+        $installed = if ($key) { [version]$key.GetValue("InstalledVersion") }
+        if ($installed -ge $MinVersion) {
+            Write-Output "Compliant: Atlas ScreenShot $installed is installed. Until Windows restarts, $version is in use."
+            exit 0
+        }
         Write-Output "Non-compliant: version $version is older than $MinVersion."
         exit 1
     }

@@ -487,6 +487,7 @@ fn update_pill(cx: &Cx) -> Option<Node<Msg>> {
         Available(v) => tf(T::UpdateReady, &[("v", v)]),
         InPlace(v) => tf(T::UpdateInPlace, &[("v", v)]),
         Waiting(v) => tf(T::UpdateWaiting, &[("v", v)]),
+        AfterRestart(v) => tf(T::UpdateAfterRestart, &[("v", v)]),
         Downloading(v, _) | Installing(v) | Delayed(v) => tf(T::UpdateInstalling, &[("v", v)]),
         _ => return None,
     };

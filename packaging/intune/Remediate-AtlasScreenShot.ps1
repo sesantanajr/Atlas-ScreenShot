@@ -62,6 +62,11 @@ if ($status.State -eq "up-to-date") {
     Write-Output "Atlas ScreenShot $after is already up to date."
     exit 0
 }
+# With the same file as before: another program was reading it, and the message says that Windows has to restart.
+if ($status.State -eq "installed") {
+    Write-Output "Atlas ScreenShot $($status.Version) is installed. $($status.Message)"
+    exit 0
+}
 
 $logs = Join-Path $env:WINDIR "System32\config\systemprofile\AppData\Local\AtlasScreenShot\Logs"
 $why = "$($status.Message)".TrimEnd(".")

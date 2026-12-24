@@ -1,5 +1,6 @@
 //! How this copy got here, installation for one person and the steps that the installer of Windows (MSI) asks for.
 
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -20,6 +21,8 @@ use crate::{guard, keys, updater};
 const NAME: &str = "Atlas ScreenShot";
 const PAGE: &str = "https://github.com/sesantanajr/Atlas-ScreenShot";
 const UNINSTALL: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AtlasScreenShot";
+const SESSION_MANAGER: &str = "SYSTEM\\CurrentControlSet\\Control\\Session Manager";
+const MOVES: &str = "PendingFileRenameOperations";
 
 fn same(a: &Path, b: &Path) -> bool {
     let norm = |p: &Path| p.to_string_lossy().trim_end_matches('\\').to_lowercase();
@@ -35,6 +38,65 @@ fn machine_folder() -> Option<PathBuf> {
 
 pub fn machine_exe() -> Option<PathBuf> {
     machine_folder().map(|f| f.join(EXE)).filter(|e| e.is_file())
+}
+
+/// The version that takes the place of the one of the whole computer when Windows starts again: another program was
+/// reading the file while it was installed. Whatever is installed over it until then could be undone.
+pub fn after_restart() -> Option<String> {
+    let exe = machine_exe()?;
+    let waits = replaced_at_start(&reg::get_list(Root::Machine, SESSION_MANAGER, MOVES), &exe);
+    let v = reg::get_text(Root::Machine, MACHINE_DEFAULTS_KEY, "InstalledVersion")?;
+    (waits && v != VERSION).then_some(v)
+}
+
+/// A path in the list of what Windows moves when it starts: \??\C:\…, after a mark or two that depend on the version.
+fn plain(moved: &OsStr) -> String {
+    moved.to_string_lossy().rsplit("\\??\\").next().unwrap_or_default().to_lowercase()
+}
+
+/// The list has each file and its new name, or a blank if it only goes away.
+fn replaced_at_start(moves: &[OsString], exe: &Path) -> bool {
+    let exe = exe.to_string_lossy().to_lowercase();
+    moves.as_chunks::<2>().0.iter().any(|[_, name]| plain(name) == exe)
+}
+
+/// The same list without what an installation of before left there about the program, which would undo the one that has
+/// just ended: it goes away, or an older one takes its place. The files that waited for that go away now.
+fn without_old_moves(moves: &[OsString], folder: &Path) -> Vec<OsString> {
+    let lower = |p: &Path| p.to_string_lossy().to_lowercase();
+    let exe = lower(&folder.join(EXE));
+    let mut left: Vec<Vec<OsString>> =
+        moves.chunks(2).filter(|pair| plain(&pair[0]) != exe).map(<[OsString]>::to_vec).collect();
+    for name in left.iter_mut().filter_map(|pair| pair.get_mut(1)).filter(|name| plain(name) == exe) {
+        name.clear();
+    }
+    for file in std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path()) {
+        let path = lower(&file);
+        let moved = |pair: &Vec<OsString>| plain(&pair[0]) == path;
+        // Windows Installer gives this name to what waits, and leaves the file there when the installation is undone.
+        let waited = path.rsplit('\\').next().is_some_and(|n| n.starts_with("tbm") && n.ends_with(".tmp"));
+        let wanted = left.iter().any(|pair| moved(pair) && pair.get(1).is_some_and(|name| !name.is_empty()));
+        if waited && !wanted && std::fs::remove_file(&file).is_ok() {
+            left.retain(|pair| !moved(pair));
+        }
+    }
+    left.concat()
+}
+
+fn drop_old_moves() {
+    let Some(folder) = machine_folder() else { return };
+    let moves = reg::get_list(Root::Machine, SESSION_MANAGER, MOVES);
+    let left = without_old_moves(&moves, &folder);
+    if left == moves {
+        return;
+    }
+    let r = if left.is_empty() {
+        reg::delete_value(Root::Machine, SESSION_MANAGER, MOVES);
+        Ok(())
+    } else {
+        reg::set_list(Root::Machine, SESSION_MANAGER, MOVES, &left)
+    };
+    log::write("setup", &format!("an installation of before was waiting for Windows to start again: {r:?}"));
 }
 
 /// Folder of the installation for one person.
@@ -357,6 +419,10 @@ pub fn setup_rollback() -> i32 {
 /// Registers the tasks again and brings the application back for whoever had it open or starts it with Windows.
 fn end_setup() {
     let exe = proc::this_exe();
+    // With another number there, this copy is the one of before and the new one waits for Windows: nothing is old.
+    if reg::get_text(Root::Machine, MACHINE_DEFAULTS_KEY, "InstalledVersion").as_deref() == Some(VERSION) {
+        drop_old_moves();
+    }
     guard::end_setup();
     let guardian = Task::Guardian { every_minute: protection_required() };
     let mut wanted = vec![Task::Updater];
@@ -383,6 +449,7 @@ pub fn setup_remove() -> i32 {
     }
     tasks::remove(Task::Updater);
     tasks::remove(GUARDIAN);
+    drop_old_moves();
     updater::forget();
     guard::end_setup();
     reg::delete_value(Root::Machine, MACHINE_KEY, "LastSetupUtcTicks");
@@ -400,6 +467,7 @@ pub fn starts_for_everyone() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::windows::fs::OpenOptionsExt;
 
     #[test]
     fn the_folder_decides_how_it_was_installed() {
@@ -415,6 +483,86 @@ mod tests {
             "even with the MSI installed"
         );
         assert_eq!(kind_of(m, None, u), Installed::Portable, "copied by hand: there is no MSI to update it");
+    }
+
+    /// Another program was reading the old one, and Windows Installer left the new one beside it, with another name.
+    #[test]
+    fn knows_the_program_that_waits_for_windows_to_start_again() {
+        let folder = "C:\\Program Files\\Atlas ScreenShot";
+        let exe = Path::new(folder).join(EXE);
+        let waits = |moves: &[String]| replaced_at_start(&moves.iter().map(OsString::from).collect::<Vec<_>>(), &exe);
+        // Each version of Windows has its marks: this is the one of 24H2, and the other one is of the versions of before.
+        for mark in ["*1", "!", ""] {
+            let ours = |s: &str| format!("{mark}\\??\\{folder}\\{s}");
+            let moves = [ours(EXE), "".into(), ours("TBM5F93.tmp"), ours("ATLASSCREENSHOT.EXE")];
+            assert!(waits(&moves), "{mark}");
+            assert!(!waits(&moves[..2]), "it only goes away");
+            assert!(!waits(&[ours("a.tmp"), ours("LICENSE")]), "another file");
+            assert!(!waits(&[ours(EXE), ours("a.tmp")]), "another name");
+        }
+        assert!(!waits(&["\\??\\D:\\x.tmp".into(), format!("!\\??\\D:\\{EXE}")]), "another folder");
+        assert!(!waits(&[]));
+    }
+
+    /// Windows Installer leaves the list as it is when another version arrives before Windows starts again.
+    #[test]
+    fn what_waited_for_windows_to_start_again_does_not_undo_a_newer_installation() {
+        // It does not exist: files are deleted there.
+        let folder = "C:\\No such folder\\Atlas ScreenShot";
+        let ours = |s: &str| format!("*1\\??\\{folder}\\{s}");
+        let list = |all: &[String]| all.iter().map(OsString::from).collect::<Vec<_>>();
+        let left = |all: &[String]| without_old_moves(&list(all), Path::new(folder));
+        // Of other programs, and of this one: what the installation that has just ended left there about its other files.
+        let others: [String; 8] = [
+            "\\??\\C:\\Windows\\Temp\\a.tmp".into(),
+            "".into(),
+            "\\??\\C:\\Other\\new.dll".into(),
+            "!\\??\\C:\\Other\\old.dll".into(),
+            format!("\\??\\{folder} 2\\{EXE}"),
+            "".into(),
+            ours("TBM1.tmp"),
+            ours("LICENSE"),
+        ];
+        // As they are after a replacement and after a removal.
+        let replaced = [ours(EXE), "".into(), ours(EXE), "".into(), ours("TBMC7E.tmp"), ours(EXE)];
+        let removed = [ours("atlasscreenshot.exe"), "".into()];
+        let file_goes = [ours("TBMC7E.tmp"), "".into()];
+        let all = [&others[..2], &replaced, &others[2..], &removed].concat();
+        assert_eq!(left(&all), list(&[&others[..2], &file_goes, &others[2..]].concat()));
+        // What stays of a rollback, which is kept in another folder.
+        let back = ["\\??\\C:\\Config.Msi\\12ab.rbf".into(), ours(EXE)];
+        assert_eq!(left(&back), list(&[back[0].clone(), "".into()]));
+        for nothing in [&others[..], &file_goes, &[], &others[..1]] {
+            assert_eq!(left(nothing), list(nothing));
+        }
+    }
+
+    /// An installation that is undone leaves the new program there, with another name, and nothing ever takes it away.
+    #[test]
+    fn what_waited_beside_the_program_goes_away() {
+        let dir = std::env::temp_dir().join(format!("atlas-moves-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Policies")).unwrap();
+        let stay = [EXE, "LICENSE", "TBM1.tmp", "TBM5.txt", "other.tmp"];
+        for f in stay.iter().chain(&["TBM2292.tmp", "tbm23bd.TMP", "TBM242C.tmp"]) {
+            std::fs::write(dir.join(f), f).unwrap();
+        }
+        let ours = |s: &str| OsString::from(format!("*1\\??\\{}", dir.join(s).display()));
+        // The first one still takes the place of the license when Windows starts.
+        let license = [ours("TBM1.tmp"), ours("LICENSE")];
+        let program = [ours(EXE), "".into(), ours("TBM23BD.tmp"), ours(EXE), ours("TBM242C.tmp"), "".into()];
+        // Somebody reads this one, so it goes away later.
+        let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(dir.join("TBM242C.tmp")).unwrap();
+        assert_eq!(without_old_moves(&[&license[..], &program].concat(), &dir), [&license[..], &program[4..]].concat());
+        assert!(!dir.join("TBM2292.tmp").exists() && dir.join("TBM242C.tmp").exists());
+        drop(held);
+        assert_eq!(without_old_moves(&[&license[..], &program[4..]].concat(), &dir), license);
+        let mut left: Vec<_> =
+            std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().into_string().unwrap()).collect();
+        left.retain(|f| f != "Policies");
+        left.sort();
+        assert_eq!(left, stay);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

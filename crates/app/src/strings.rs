@@ -277,7 +277,9 @@ strings! {
     UpdateInPlace: "A versão {v} está pronta", "La versión {v} está lista", "Version {v} is ready";
     UpdateInPlaceText: "Ela abre assim que você fechar as janelas do Atlas.", "Se abre en cuanto cierre las ventanas de Atlas.", "It opens as soon as you close the windows of Atlas.";
     UpdateWaiting: "A versão {v} é a próxima da fila", "La versión {v} es la siguiente", "Version {v} is next in line";
-    UpdateWaitingText: "O Windows está terminando outra instalação. O Atlas continua aberto e se atualiza em seguida.", "Windows está terminando otra instalación. Atlas sigue abierto y se actualiza a continuación.", "Windows is finishing another installation. Atlas stays open and updates right after it.";
+    UpdateWaitingText: "Outro programa precisa terminar antes. O Atlas continua aberto e se atualiza em seguida.", "Antes tiene que terminar otro programa. Atlas sigue abierto y se actualiza a continuación.", "Another program has to finish first. Atlas stays open and updates right after it.";
+    UpdateAfterRestart: "A versão {v} já está instalada", "La versión {v} ya está instalada", "Version {v} is already installed";
+    UpdateAfterRestartText: "Ela entra em uso quando o Windows for reiniciado. Até lá, esta continua funcionando.", "Empieza a usarse cuando se reinicie Windows. Hasta entonces, esta sigue funcionando.", "It comes into use when Windows restarts. Until then, this one keeps working.";
     UpdateFailed: "Não foi possível atualizar", "No fue posible actualizar", "The update did not work";
     UpdateRefused: "A permissão do Windows foi recusada.", "Se rechazó el permiso de Windows.", "The Windows permission was refused.";
     UpdateBroken: "A versão {v} não abriu neste computador. A anterior foi mantida.", "La versión {v} no se abrió en este equipo. Se mantuvo la anterior.", "Version {v} did not open on this computer. The previous one was kept.";

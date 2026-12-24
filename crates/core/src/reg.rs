@@ -1,6 +1,8 @@
 //! Small, safe wrapper over the Windows registry.
 
 use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 
 use windows::Win32::Foundation::{
     CloseHandle, ERROR_MORE_DATA, ERROR_SUCCESS, FILETIME, HANDLE, WAIT_OBJECT_0, WIN32_ERROR,
@@ -155,12 +157,16 @@ fn check(r: WIN32_ERROR) -> Result<(), String> {
     if r == ERROR_SUCCESS { Ok(()) } else { Err(windows::core::Error::from(r.to_hresult()).message()) }
 }
 
+fn units(data: &[u8]) -> Vec<u16> {
+    data.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect()
+}
+
 fn decode(kind: REG_VALUE_TYPE, data: &[u8]) -> Option<Value> {
     match kind {
         REG_DWORD if data.len() >= 4 => Some(Value::Int(u32::from_le_bytes(data[..4].try_into().unwrap()) as i64)),
         REG_QWORD if data.len() >= 8 => Some(Value::Int(i64::from_le_bytes(data[..8].try_into().unwrap()))),
         REG_SZ | REG_EXPAND_SZ | REG_MULTI_SZ => {
-            let units: Vec<u16> = data.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+            let units = units(data);
             let end = units.iter().position(|c| *c == 0).unwrap_or(units.len());
             Some(Value::Str(String::from_utf16_lossy(&units[..end])))
         }
@@ -221,7 +227,7 @@ pub fn values(root: Root, path: &str) -> Values {
     }
 }
 
-pub fn get(root: Root, path: &str, name: &str) -> Option<Value> {
+fn read(root: Root, path: &str, name: &str) -> Option<(REG_VALUE_TYPE, Vec<u8>)> {
     let k = open(root, path, KEY_READ)?;
     let mut data = vec![0u8; 1024];
     loop {
@@ -234,8 +240,40 @@ pub fn get(root: Root, path: &str, name: &str) -> Option<Value> {
             data.resize(len as usize + 2, 0);
             continue;
         }
-        return if r == ERROR_SUCCESS { decode(kind, &data[..len as usize]) } else { None };
+        data.truncate(len as usize);
+        return (r == ERROR_SUCCESS).then_some((kind, data));
     }
+}
+
+pub fn get(root: Root, path: &str, name: &str) -> Option<Value> {
+    let (kind, data) = read(root, path, name)?;
+    decode(kind, &data)
+}
+
+/// A list of texts, with its blanks. Empty when there is none.
+pub fn get_list(root: Root, path: &str, name: &str) -> Vec<OsString> {
+    match read(root, path, name) {
+        Some((REG_MULTI_SZ, data)) => list(&data),
+        _ => vec![],
+    }
+}
+
+pub fn set_list(root: Root, path: &str, name: &str, all: &[OsString]) -> Result<(), String> {
+    let k = create(root, path)?;
+    let units = all.iter().flat_map(|s| s.encode_wide().chain(Some(0))).chain(Some(0));
+    let bytes: Vec<u8> = units.flat_map(u16::to_le_bytes).collect();
+    check(unsafe { RegSetValueExW(k.0, &HSTRING::from(name), None, REG_MULTI_SZ, Some(&bytes)) })
+}
+
+fn list(data: &[u8]) -> Vec<OsString> {
+    let mut all: Vec<_> = units(data).split(|c| *c == 0).map(OsString::from_wide).collect();
+    // Each text ends with a zero, and one more ends the list: that is what comes after them.
+    for _ in 0..2 {
+        if all.last().is_some_and(|s| s.is_empty()) {
+            all.pop();
+        }
+    }
+    all
 }
 
 pub fn get_text(root: Root, path: &str, name: &str) -> Option<String> {
@@ -400,6 +438,28 @@ mod tests {
         assert!(get(Root::User, &path, "Flag").is_none());
         delete_tree(Root::User, &path);
         assert!(!exists(Root::User, &path));
+    }
+
+    /// The one of what Windows moves when it starts has a blank for each file that only goes away.
+    #[test]
+    fn a_list_keeps_its_blanks() {
+        let path = format!("Software\\AtlasScreenShotTests\\list-{}", std::process::id());
+        // A name of a file may be no text at all, and it is of somebody else.
+        let strange = OsString::from_wide(&[0x61, 0xD800, 0x62]);
+        for all in [vec!["a".into(), "".into(), strange], vec!["a".into(), "".into()], vec!["".into(), "b".into()]] {
+            set_list(Root::User, &path, "Moves", &all).unwrap();
+            assert_eq!(get_list(Root::User, &path, "Moves"), all);
+        }
+        delete_tree(Root::User, &path);
+        let read = |s: &str| list(&s.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>());
+        assert_eq!(read("a\0\0b\0c\0\0"), ["a", "", "b", "c"]);
+        assert_eq!(read("a\0\0\0"), ["a", ""]);
+        assert_eq!(read("a\0b\0"), ["a", "b"], "without the zero that ends the list");
+        assert!(read("\0").is_empty() && read("").is_empty());
+        // Every Windows checks its disks when it starts.
+        let checks = get_list(Root::Machine, "SYSTEM\\CurrentControlSet\\Control\\Session Manager", "BootExecute");
+        assert!(checks.iter().any(|c| c.to_string_lossy().starts_with("autocheck ")), "{checks:?}");
+        assert!(get_list(Root::Machine, "SYSTEM\\CurrentControlSet\\Control\\Session Manager", "Nothing").is_empty());
     }
 
     #[test]

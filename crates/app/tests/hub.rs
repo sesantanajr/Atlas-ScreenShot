@@ -157,6 +157,31 @@ fn an_update_that_waits_for_its_turn_is_not_being_installed() {
     assert!(s.find("A versão 9.9.9 é a próxima da fila").is_some(), "{:?}", s.labels());
 }
 
+/// It is installed. There is nothing to look for, to install or to try again, also for whoever has no say in it.
+#[test]
+fn a_version_that_waits_for_windows_to_start_again_has_no_buttons() {
+    let _only = alone();
+    let g = software();
+    for mode in ["AutoInstall", "Off"] {
+        let shared = model(|m| {
+            let company = [("AutoUpdateMode", Value::Str(mode.into()))];
+            m.policies = Policies::new(company.into_iter().collect(), Default::default());
+            m.update = UpdateStatus::AfterRestart("9.9.9".into());
+        });
+        let mut s = Stage::new(&g, Hub::new(shared), hub::MIN_SIZE, 1.0);
+        s.view.page = Page::Updates;
+        s.event(Event::Resized);
+        s.settle();
+        let said = s.labels().iter().filter(|l| l.contains("A versão 9.9.9 já está instalada")).count();
+        assert_eq!(said, 2, "{mode}: on the page and on the side of the window: {:?}", s.labels());
+        let why = "Ela entra em uso quando o Windows for reiniciado. Até lá, esta continua funcionando.";
+        assert!(s.find(why).is_some(), "{mode}: {:?}", s.labels());
+        for button in ["Verificar agora", "Atualizar agora", "Tentar de novo"] {
+            assert!(s.find(button).is_none(), "{mode}: {button} in {:?}", s.labels());
+        }
+    }
+}
+
 /// There is only one page, and a link to another one would do nothing.
 #[test]
 fn a_kiosk_has_no_link_to_the_other_pages() {

@@ -209,6 +209,7 @@ jobs:
             on: windows-11-arm
           - name: policies, on Windows Server 2022
             on: windows-2022
+          - name: while another program reads it
           - name: silent update from 2.0.1
             from: 2.0.1
             how: Silent
@@ -262,6 +263,10 @@ jobs:
         run: |
           $hung = @(if ("${{ matrix.hung }}" -eq "true") { "-Hung" })
           node tools/ci.mjs pwsh -NoProfile -File tests/install/silent.ps1 -Release dist -Version $env:VERSION -Next test-packages/next -Broken test-packages/next-broken -NextVersion (Get-Content test-packages/next.txt) -Protection $env:PROTECTION @hung
+
+      - name: Update and remove it while another program reads it
+        if: startsWith(matrix.name, 'while another program')
+        run: node tools/ci.mjs pwsh -NoProfile -File tests/install/restart.ps1 -Release dist -Version $env:VERSION -Next test-packages/next -Broken test-packages/next-broken -NextVersion (Get-Content test-packages/next.txt)
 
       - name: Follow the policies of a company
         if: startsWith(matrix.name, 'policies')

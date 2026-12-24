@@ -79,6 +79,7 @@ fn nothing_is_cut(l: Language, tag: &str) {
             UpdateStatus::Waiting("2.10.0".into()),
             UpdateStatus::Installing("2.10.0".into()),
             UpdateStatus::Delayed("2.10.0".into()),
+            UpdateStatus::AfterRestart("2.10.0".into()),
             UpdateStatus::InstallFailed("2.10.0".into(), "HTTP 404".into()),
         ] {
             let name = format!("{u:?}");

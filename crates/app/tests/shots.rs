@@ -238,6 +238,7 @@ fn hub_states() {
         ("naFila", UpdateStatus::Waiting("2.1.0".into())),
         ("instalando", UpdateStatus::Installing("2.1.0".into())),
         ("demorando", UpdateStatus::Delayed("2.1.0".into())),
+        ("depoisDeReiniciar", UpdateStatus::AfterRestart("2.1.0".into())),
         (
             "falhou",
             UpdateStatus::InstallFailed(
