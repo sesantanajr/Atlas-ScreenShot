@@ -447,8 +447,9 @@ fn what_was_required_leaves_the_file_once_it_is_known_that_nobody_chose_it() {
     let company = || Policies::new(v.clone().into_iter().collect(), Default::default());
     let mine = |s: Settings| Settings { jpeg_quality: 60, ..s };
     let began = || mine(company().resolve(&Settings::default()));
+    let before = || State { version: "2.0.1".into(), ..State::default() };
     let known = |names: &[&str]| {
-        let mut s = State::default();
+        let mut s = before();
         s.chosen.begin();
         s.chosen.add(names.iter().copied());
         s
@@ -456,7 +457,7 @@ fn what_was_required_leaves_the_file_once_it_is_known_that_nobody_chose_it() {
     let same = || mine(Settings { language: Language::Es, ..Settings::default() });
     // What is in the record, what is in the file and what stays there.
     for (record, file, stays) in [
-        (State::default(), began(), mine(Settings::default())),
+        (before(), began(), mine(Settings::default())),
         (known(&["JpegQuality", "Language"]), same(), same()),
         (known(&["JpegQuality", "Language", "PreventUserExit"]), began(), began()),
     ] {
@@ -467,7 +468,7 @@ fn what_was_required_leaves_the_file_once_it_is_known_that_nobody_chose_it() {
             let shared = model(|m| {
                 m.policies = company();
                 m.user = if no_settings { Settings::default() } else { file.clone() };
-                m.state = if no_record { State::default() } else { record.clone() };
+                m.state = if no_record { before() } else { record.clone() };
                 m.stand_in(no_settings, no_record);
                 if !no_settings {
                     m.note_choices(false);
@@ -493,6 +494,27 @@ fn what_was_required_leaves_the_file_once_it_is_known_that_nobody_chose_it() {
             shared.resolve();
             assert_eq!(shared.get().now, stays, "{case:?} without the policy");
         }
+    }
+}
+
+/// 1.x kept apart what the company required. What is in its file was chosen, also what the company requires today.
+#[test]
+fn whoever_comes_from_1x_keeps_everything_that_was_chosen() {
+    let _only = alone();
+    let v = [("AppLanguage", Value::Str("es-ES".into())), ("PreventUserExit", Value::Int(1))];
+    let file = Policies::new(v.clone().into_iter().collect(), Default::default()).resolve(&Settings::default());
+    // Without a number until the main window opens for the first time.
+    for (version, stays) in [("", true), ("1", true), ("2.0.1", false)] {
+        let shared = model(|m| {
+            m.policies = Policies::new(v.clone().into_iter().collect(), Default::default());
+            m.user = file.clone();
+            m.state.version = version.into();
+            assert!(m.note_choices(false), "there is something to write down");
+        });
+        shared.edit().policies = Policies::default();
+        shared.resolve();
+        assert_eq!(shared.get().now, if stays { file.clone() } else { Settings::default() }, "{version:?}");
+        assert_eq!(shared.get().state.chosen.has("Language"), stays, "{version:?}");
     }
 }
 

@@ -354,30 +354,46 @@ impl Policies {
 
     /// How this file began here, for whoever has it from a version that did not write down what the person chose.
     pub fn came(&self, file: &Settings) -> Settings {
-        let orders = self.orders(file);
-        with_these(&self.seed(&factory()), file, |n| orders.contains(n))
+        self.came_from(&factory(), file)
+    }
+
+    fn came_from(&self, new: &Settings, file: &Settings) -> Settings {
+        let orders = self.orders(new, file);
+        with_these(&self.seed(new), file, |n| orders.contains(n))
     }
 
     /// The same file without what is there only because the company requires it, which is to leave with the policy.
     pub fn without_orders(&self, file: &Settings) -> Settings {
-        let orders = self.orders(file);
-        with_these(file, &factory(), |n| orders.contains(n))
+        self.without_orders_from(&factory(), file)
     }
 
-    /// Names of what the company requires that are also in the file. Until 2.0.1 the first run wrote there everything that was
-    /// required. Whoever has something else in one of them began before the policies, and what is there was chosen.
-    fn orders(&self, file: &Settings) -> BTreeSet<String> {
-        let before = factory();
-        let mut after = before.clone();
-        apply(&mut after, &self.enforced());
-        save_nothing_if_forbidden(&mut after);
-        after.normalize();
-        after.take_orders(&before);
-        let (before, file) = (parts(&before), parts(file));
-        let mut required = parts(&after);
-        required.retain(|n, v| before.get(n) != Some(v));
-        let here = required.iter().all(|(n, v)| file.get(n) == Some(v));
-        if here { required.into_iter().map(|(n, _)| n).collect() } else { BTreeSet::new() }
+    fn without_orders_from(&self, new: &Settings, file: &Settings) -> Settings {
+        let orders = self.orders(new, file);
+        with_these(file, new, |n| orders.contains(n))
+    }
+
+    /// Names of what is in the file only because the company requires it. Until 2.0.1 the first run wrote there everything
+    /// that was required. Whoever has something else in as many of them began before the policies, and what is there was
+    /// chosen.
+    fn orders(&self, new: &Settings, file: &Settings) -> BTreeSet<String> {
+        let v = self.enforced();
+        let with_the_policies = |s: &Settings| {
+            let mut all = s.clone();
+            write(&mut all, &v);
+            save_nothing_if_forbidden(&mut all);
+            all.normalize();
+            all.take_orders(s);
+            parts(&all)
+        };
+        let (required, now) = (with_the_policies(new), with_the_policies(file));
+        let (new, file) = (parts(new), parts(file));
+        let here: BTreeSet<String> = required
+            .into_iter()
+            .filter(|(n, v)| new.get(n) != Some(v) && file.get(n) == Some(v))
+            .map(|(n, _)| n)
+            .collect();
+        let others = now.iter().filter(|(n, v)| file.get(*n) != Some(*v)).count();
+        if here.len() > others { here } else { BTreeSet::new() }
     }
 
     /// What this person has. Whoever has no file begins as somebody new, and so does, for now, whoever has one that is out
@@ -468,7 +484,12 @@ fn settle(s: &mut Settings, user: &Settings) {
 }
 
 fn apply(s: &mut Settings, v: &Values) {
-    // These would undo by another way what is decided here. A policy of their own still has the last word.
+    make_way(s, v);
+    write(s, v);
+}
+
+/// These would undo by another way what is decided here. A policy of their own still has the last word.
+fn make_way(s: &mut Settings, v: &Values) {
     if v.bool("ReplacePrintScreen") == Some(false) {
         s.force_print_screen_key = false;
     }
@@ -478,6 +499,10 @@ fn apply(s: &mut Settings, v: &Values) {
     if v.bool("CloseToTray") == Some(false) {
         s.prevent_user_exit = false;
     }
+}
+
+/// Only what the policies say. It is what the first run did until 2.0.1.
+fn write(s: &mut Settings, v: &Values) {
     let base = s.protection();
 
     // Print Screen and primary shortcut
@@ -1107,47 +1132,158 @@ mod tests {
         }
     }
 
-    /// The file of whoever opened the program for the first time in 2.0.1, with these policies.
-    fn began_in_2_0_1(p: &Policies) -> Settings {
-        let mut file = factory();
-        apply(&mut file, &p.merged);
-        save_nothing_if_forbidden(&mut file);
-        file.normalize();
-        // As when it is read.
-        file.take_orders(&factory());
+    /// How a new file begins where the setup had these options.
+    fn new_file(setup: &[(&str, &str)]) -> Settings {
+        let mut s = Settings::default();
+        s.apply_machine_defaults(&vals(setup));
+        s
+    }
+
+    /// The file of whoever opened 2.0.1 for the first time, as it is read now. The text is what 2.0.1 wrote and a file without
+    /// options nor policies does not have.
+    fn began_in_2_0_1(new: &Settings, written: &str) -> Settings {
+        let mut file = Settings::from_json(written).unwrap();
+        file.take_orders(new);
         file
     }
 
     /// Until 2.0.1 it did not leave with the policy: it was in the file, as if the person had chosen it.
     #[test]
     fn what_was_required_when_somebody_began_leaves_with_the_policy() {
-        let all: [&[(&str, &str)]; 9] = [
-            &[("PreventUserExit", "1")],
-            &[("ProtectionProfile", "2")],
-            &[("ProtectionProfile", "1"), ("StartWithWindows", "1"), ("CloseToTray", "1")],
-            &[("LockHotkeys", "1"), ("RegionHotkey", "F9"), ("PrimaryPrintHotkeyPreset", "Ctrl+PrintScreen")],
-            &[("ForcePrintScreenKey", "1"), ("InterceptWinShiftS", "1")],
-            &[("AppLanguage", "pt-BR"), ("AppThemeMode", "Dark"), ("ThemeAccentColor", "#22C55E")],
-            &[("EnforceWatermark", "1"), ("WatermarkTemplate", "{company}"), ("CompanyName", "Contoso")],
-            &[
-                ("DisableSaveToDisk", "1"),
-                ("PostCaptureWorkflow", "SaveAndCopy"),
-                ("DefaultSaveFolder", "C:\\Pictures"),
-            ],
-            &[("EnableAutoUpdate", "0"), ("UpdateCheckIntervalHours", "72"), ("DimOpacityPercent", "70")],
+        // The options of the setup, the policies and what 2.0.1 wrote.
+        let all: [(&[(&str, &str)], &[(&str, &str)], &str); 15] = [
+            (
+                &[],
+                &[("PreventUserExit", "1")],
+                r#"{"EnableWatchdogGuardian":true,"PreventUserExit":true,"ProtectProcessDacl":true}"#,
+            ),
+            (
+                &[],
+                &[("ProtectionProfile", "2")],
+                r#"{"EnableWatchdogGuardian":true,"PreventUserExit":true,"ProtectProcessDacl":true,"ProtectionProfile":2}"#,
+            ),
+            (
+                &[],
+                &[("ProtectionProfile", "1"), ("StartWithWindows", "1"), ("CloseToTray", "1")],
+                r#"{"PreventUserExit":true,"ProtectionProfile":1}"#,
+            ),
+            (
+                &[],
+                &[("LockHotkeys", "1"), ("RegionHotkey", "F9"), ("PrimaryPrintHotkeyPreset", "Ctrl+PrintScreen")],
+                r#"{"LockHotkeys":true,"PrimaryPrintHotkey":"Ctrl+PrintScreen","RegionHotkey":"F9"}"#,
+            ),
+            (
+                &[],
+                &[("ForcePrintScreenKey", "1"), ("InterceptWinShiftS", "1")],
+                r#"{"ForcePrintScreenKey":true,"InterceptWinShiftS":true}"#,
+            ),
+            (
+                &[],
+                &[("AppLanguage", "pt-BR"), ("AppThemeMode", "Dark"), ("ThemeAccentColor", "#22C55E")],
+                r##"{"AccentColor":"#22C55E","Language":"pt-BR","ThemeMode":"Dark"}"##,
+            ),
+            (
+                &[],
+                &[("EnforceWatermark", "1"), ("WatermarkTemplate", "{company}"), ("CompanyName", "Contoso")],
+                r#"{"CompanyName":"Contoso","EnableWatermark":true,"WatermarkTemplate":"{company}"}"#,
+            ),
+            (
+                &[],
+                &[
+                    ("DisableSaveToDisk", "1"),
+                    ("PostCaptureWorkflow", "SaveAndCopy"),
+                    ("DefaultSaveFolder", "C:\\Pictures"),
+                ],
+                r#"{"DisableSaveToDisk":true,"SaveFolder":"C:\\Pictures"}"#,
+            ),
+            (
+                &[],
+                &[("EnableAutoUpdate", "0"), ("UpdateCheckIntervalHours", "72"), ("DimOpacityPercent", "70")],
+                r#"{"AutoUpdateMode":"Disabled","DimOpacity":0.7,"EnableAutoUpdate":false,"UpdateCheckIntervalHours":72}"#,
+            ),
+            (
+                &[],
+                &[("CustomUpdateUrl", "contoso/atlas"), ("ProtectionProfile", "2")],
+                r#"{"EnableWatchdogGuardian":true,"PreventUserExit":true,"ProtectProcessDacl":true,"ProtectionProfile":2}"#,
+            ),
+            (
+                &[],
+                &[("DisableOcr", "1"), ("MaxHistoryItems", "0"), ("HideUpdateSettings", "1"), ("PreventUserExit", "1")],
+                r#"{"DisableOcr":true,"EnableWatchdogGuardian":true,"HideUpdateSettings":true,"MaxHistoryItems":0,
+                    "PreventUserExit":true,"ProtectProcessDacl":true}"#,
+            ),
+            // The setup had said something else.
+            (
+                &[("EnableAutoUpdate", "0")],
+                &[("AutoUpdateMode", "Disabled"), ("ProtectionProfile", "2")],
+                r#"{"AutoUpdateMode":"Disabled","EnableAutoUpdate":false,"EnableWatchdogGuardian":true,
+                    "PreventUserExit":true,"ProtectProcessDacl":true,"ProtectionProfile":2}"#,
+            ),
+            (
+                &[("ForcePrintScreenKey", "1")],
+                &[("ReplacePrintScreen", "0"), ("AppLanguage", "pt-BR"), ("AppThemeMode", "Dark")],
+                r#"{"ForcePrintScreenKey":true,"Language":"pt-BR","ThemeMode":"Dark"}"#,
+            ),
+            (
+                &[("PreventUserExit", "1")],
+                &[("CloseToTray", "0"), ("AppLanguage", "pt-BR"), ("AppThemeMode", "Dark")],
+                r#"{"Language":"pt-BR","PreventUserExit":true,"ThemeMode":"Dark"}"#,
+            ),
+            (
+                &[("PreventUserExit", "1")],
+                &[("StartWithWindows", "0"), ("AppLanguage", "pt-BR"), ("AppThemeMode", "Dark")],
+                r#"{"Language":"pt-BR","PreventUserExit":true,"ThemeMode":"Dark"}"#,
+            ),
         ];
-        for one in all {
+        let mut wrong = vec![];
+        for (setup, one, written) in all {
+            let new = new_file(setup);
+            let file = began_in_2_0_1(&new, written);
             for mode in ["0", "2"] {
                 let p = policies(&[one, &[("PolicyEnforcementMode", mode)]].concat(), &[]);
-                let file = began_in_2_0_1(&p);
-                assert_ne!(file, factory(), "{one:?}");
                 let mut chosen = Chosen::default();
-                chosen.complete(&file, &p.came(&file));
-                assert_eq!(chosen, untouched(), "{one:?}");
-                assert_eq!(p.without_orders(&file), factory(), "{one:?}");
-                assert_eq!(p.resolve_for(&factory(), &chosen), p.resolve_for(&file, &chosen), "{one:?} today");
+                chosen.complete(&file, &p.came_from(&new, &file));
+                let left = p.without_orders_from(&new, &file);
+                assert_eq!(
+                    p.resolve_for(&left, &chosen),
+                    p.resolve_for(&file, &chosen),
+                    "{one:?} changes something today"
+                );
+                if (&chosen, &left) != (&untouched(), &new) {
+                    wrong.push(format!("{setup:?} {one:?} {mode}: {chosen:?}"));
+                }
             }
         }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    /// The company goes on changing its policies, and some controls of 2.0.1 were free under one of them. What is no longer as
+    /// required stays, as if it had been chosen, and does not keep the rest.
+    #[test]
+    fn most_of_what_was_required_is_enough_to_know_it() {
+        let new = Settings::default();
+        let began = began_in_2_0_1(
+            &new,
+            r#"{"EnableWatchdogGuardian":true,"Language":"pt-BR","PreventUserExit":true,"ProtectProcessDacl":true,
+                "RegionHotkey":"F9","ThemeMode":"Dark"}"#,
+        );
+        let today = |other: &[(&str, &str)], file: &Settings| {
+            let same = [("PreventUserExit", "1"), ("AppLanguage", "pt-BR")];
+            let p = policies(&[&same, other].concat(), &[]);
+            let mut chosen = Chosen::default();
+            chosen.complete(file, &p.came_from(&new, file));
+            let names = ["Language", "PreventUserExit", "RegionHotkey", "ThemeMode"];
+            (p.without_orders_from(&new, file), names.into_iter().filter(|n| chosen.has(n)).collect::<Vec<_>>())
+        };
+        let dark = Settings { theme_mode: ThemeMode::Dark, ..new.clone() };
+        // Another value now, and one policy that nobody had that day.
+        let other = [("RegionHotkey", "F9"), ("AppThemeMode", "Light"), ("JpegQuality", "80")];
+        assert_eq!(today(&other, &began), (dark, vec!["ThemeMode"]));
+        // One of the profiles of shortcuts.
+        let changed = Settings { region_hotkey: "Ctrl+Shift+4".into(), ..began };
+        let mine = Settings { region_hotkey: "Ctrl+Shift+4".into(), ..new.clone() };
+        let same = [("RegionHotkey", "F9"), ("AppThemeMode", "Dark")];
+        assert_eq!(today(&same, &changed), (mine, vec!["RegionHotkey"]));
     }
 
     /// In the mode of the initial values, these stay, and only the shortcuts and the protection are required.
@@ -1162,11 +1298,16 @@ mod tests {
             ],
             &[],
         );
-        let file = began_in_2_0_1(&p);
+        let new = Settings::default();
+        let file = began_in_2_0_1(
+            &new,
+            r#"{"EnableWatchdogGuardian":true,"PreventUserExit":true,"ProtectProcessDacl":true,"ProtectionProfile":2,
+                "RegionHotkey":"F9","ThemeMode":"Dark"}"#,
+        );
         let mut chosen = Chosen::default();
-        chosen.complete(&file, &p.came(&file));
+        chosen.complete(&file, &p.came_from(&new, &file));
         assert_eq!(chosen, untouched());
-        assert_eq!(p.without_orders(&file), Settings { theme_mode: ThemeMode::Dark, ..factory() });
+        assert_eq!(p.without_orders_from(&new, &file), Settings { theme_mode: ThemeMode::Dark, ..new });
     }
 
     /// The policies may have come later. What somebody chose may be the same as one of them, and is still a choice.
@@ -1178,6 +1319,10 @@ mod tests {
         chosen.complete(&file, &p.came(&file));
         assert!(["Language", "PreventUserExit", "JpegQuality"].iter().all(|n| chosen.has(n)));
         assert_eq!(p.without_orders(&file), file);
+        // Also when the company requires what everybody begins with: nobody could have turned it off afterwards.
+        let p = policies(&[("AppLanguage", "pt-BR"), ("StartWithWindows", "1")], &[]);
+        let file = Settings { language: Language::Pt, start_with_windows: false, ..Settings::default() };
+        assert_eq!(p.without_orders_from(&Settings::default(), &file), file);
     }
 
     /// They are in force while the policy is there, and nobody may have to look for them in the file on the day it goes.

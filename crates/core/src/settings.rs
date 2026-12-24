@@ -487,6 +487,7 @@ impl Settings {
 
     /// Whatever only the company decides becomes as in `now`.
     pub(crate) fn take_orders(&mut self, now: &Settings) {
+        self.custom_update_url.clone_from(&now.custom_update_url);
         self.disable_ocr = now.disable_ocr;
         self.disable_pin_to_screen = now.disable_pin_to_screen;
         self.disable_qr_scanner = now.disable_qr_scanner;
@@ -733,6 +734,29 @@ mod tests {
         assert!(load_from(&path, true).unread.is_none());
         assert!(!path.exists() && aside.exists());
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// Whoever takes them out of a file takes all of them.
+    #[test]
+    fn nothing_that_only_the_company_decides_is_forgotten() {
+        let new = Settings::default();
+        let mut other = crate::files::parts(&new);
+        for name in ONLY_OF_THE_COMPANY {
+            let v = other.get_mut(name).unwrap();
+            *v = match v.take() {
+                serde_json::Value::Bool(b) => (!b).into(),
+                serde_json::Value::Number(_) => 3.into(),
+                _ => "contoso/atlas".into(),
+            };
+        }
+        let mut other: Settings = serde_json::from_value(serde_json::Value::Object(other)).unwrap();
+        let changed = |s: &Settings| {
+            let (a, b) = (crate::files::parts(&new), crate::files::parts(s));
+            a.into_iter().filter(|(n, v)| b.get(n) != Some(v)).map(|(n, _)| n).collect::<Vec<_>>()
+        };
+        assert_eq!(changed(&other), ONLY_OF_THE_COMPANY);
+        other.take_orders(&new);
+        assert!(changed(&other).is_empty(), "{:?}", changed(&other));
     }
 
     /// Up to 2.0.1 the first run copied them from the policies, and nobody can change them in the program.

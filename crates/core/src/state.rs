@@ -51,7 +51,16 @@ impl Marks {
     }
 }
 
+/// Stands for any version 1.x, which did not write its number.
+pub const ONE: &str = "1";
+
 impl State {
+    /// The settings of this person may have what the company required, as if it had been chosen. The first run of 2.0.0 and
+    /// 2.0.1 wrote it there; 1.x kept it apart.
+    pub fn may_have_orders(&self) -> bool {
+        !self.chosen.is_complete() && !matches!(self.version.as_str(), "" | ONE)
+    }
+
     /// This one, which was in the file, with what happened here while it was out of reach. Here the count began again.
     pub fn with(&self, here: &StandIn<State>, now: &State) -> State {
         State { sequence: self.sequence + now.sequence, ..here.onto(self, now) }

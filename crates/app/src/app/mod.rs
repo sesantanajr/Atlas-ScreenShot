@@ -13,7 +13,7 @@ use atlas_core::chosen::Chosen;
 use atlas_core::policy::Policies;
 use atlas_core::reg::{self, Root};
 use atlas_core::settings::{self, Action, Mode, Settings, TrayClick};
-use atlas_core::state::{self, State};
+use atlas_core::state::{self, ONE, State};
 use atlas_core::{log, paths};
 use atlas_ui::*;
 use windows::Win32::Foundation::*;
@@ -144,9 +144,6 @@ thread_local! {
 fn app() -> Option<Rc<App>> {
     APP.with_borrow(|a| a.clone())
 }
-
-/// Stands for any version 1.x, which did not write its number.
-const ONE: &str = "1";
 
 /// Moments, after the start, to check that the icon is there: Explorer may still be opening.
 const TRAY_CHECKS: [u32; 4] = [700, 1500, 2800, 6000];

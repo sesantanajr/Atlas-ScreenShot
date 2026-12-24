@@ -225,7 +225,7 @@ impl Model {
     pub fn found_state(&mut self, file: &State) {
         if let Some(here) = self.away.state.take() {
             self.state = file.with(&here, &self.state);
-            if self.away.settings.is_none() && !file.chosen.is_complete() {
+            if self.away.settings.is_none() && file.may_have_orders() {
                 self.user = self.policies.without_orders(&self.user);
             }
         }
@@ -252,12 +252,15 @@ impl Model {
     /// the company, and what it required in the first run is in the file too: it is taken out, because the day when the
     /// policy goes nobody would know why it is there.
     fn note_what_was_chosen(&mut self, file: Settings) {
-        let came = self.policies.came(&file);
+        let (mixed, apart) = (self.policies.came(&file), self.policies.seed(&factory()));
         // A record that is out of reach may say that the person chose the same as the company.
-        if self.away.state.is_none() && !self.state.chosen.is_complete() {
+        if self.away.state.is_none() && self.state.may_have_orders() {
             self.user = self.policies.without_orders(&self.user);
         }
-        self.decide_state(move |s| s.chosen.complete(&file, &came));
+        self.decide_state(move |s| {
+            let came = if s.may_have_orders() { &mixed } else { &apart };
+            s.chosen.complete(&file, came);
+        });
     }
 
     /// The person decides something, and it is decided again on top of the file when it can be read.
