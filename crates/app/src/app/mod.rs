@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
+use atlas_core::chosen::Chosen;
 use atlas_core::policy::Policies;
 use atlas_core::reg::{self, Root};
 use atlas_core::settings::{self, Action, Mode, Settings, TrayClick};
@@ -161,13 +162,18 @@ struct Choices {
 
 impl Choices {
     fn of(file: settings::Loaded) -> Choices {
-        Choices::with(file, Policies::read())
+        let policies = Policies::read();
+        let chosen = guard::chosen(&policies);
+        Choices::with(file, policies, chosen)
     }
 
-    fn with(file: settings::Loaded, policies: Policies) -> Choices {
+    fn with(file: settings::Loaded, policies: Policies, mut chosen: Chosen) -> Choices {
         let settings::Loaded { settings: user, first_run, unread } = file;
+        if first_run {
+            chosen.begin();
+        }
         let user = if first_run || unread.is_some() { policies.seed(&user) } else { user };
-        let now = policies.resolve(&user);
+        let now = policies.resolve_for(&user, &chosen);
         Choices { first_run, unread, user, policies, now }
     }
 
@@ -278,6 +284,10 @@ pub fn run(start: Start) -> i32 {
     };
     let shared = Shared::new(model);
     shared.edit().stand_in(away.0, away.1);
+    if !away.0 {
+        shared.edit().note_choices(first_run);
+        shared.resolve();
+    }
     let now = shared.get().now.clone();
     let app = Rc::new(App {
         hwnd,
@@ -1549,7 +1559,8 @@ mod tests {
             let policies = Policies::new(policy.iter().cloned().collect(), Default::default());
             let settings = Settings { start_with_windows: chosen, ..Settings::default() };
             let unread = away.then(|| "held".to_owned());
-            Choices::with(settings::Loaded { settings, first_run: false, unread }, policies).stays_closed()
+            Choices::with(settings::Loaded { settings, first_run: false, unread }, policies, Chosen::default())
+                .stays_closed()
         };
         assert!(!choices(false, true, &[]));
         assert!(choices(false, false, &[]), "this person does not want it");

@@ -5,9 +5,10 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use atlas_core::chosen;
 use atlas_core::files::StandIn;
 use atlas_core::policy::Policies;
-use atlas_core::settings::{Action, Mode, Settings, ThemeMode};
+use atlas_core::settings::{Action, Mode, Settings, ThemeMode, factory};
 use atlas_core::state::State;
 use atlas_core::time::Date;
 use atlas_ui::{Color, Image, Pixels, Theme};
@@ -190,6 +191,7 @@ impl Model {
     pub fn found_settings(&mut self, file: &Settings) {
         if let Some(here) = self.away.settings.take() {
             self.user = here.onto(file, &self.user);
+            self.note_what_was_chosen(file.clone());
         }
     }
 
@@ -203,6 +205,21 @@ impl Model {
     pub fn has_news(&self) -> (bool, bool) {
         let settings = self.away.settings.as_ref().is_some_and(|here| here.has_news(&self.user));
         (settings, self.away.state.as_ref().is_some_and(|here| here.has_news(&self.state)))
+    }
+
+    /// From here on, what the person changes is written down.
+    pub fn note_choices(&mut self, first_run: bool) {
+        if first_run {
+            self.decide_state(|s| s.chosen.begin());
+        } else {
+            self.note_what_was_chosen(self.user.clone());
+        }
+    }
+
+    /// Nobody did it until 2.0.1, so whatever is not as it came counts as chosen.
+    fn note_what_was_chosen(&mut self, file: Settings) {
+        let came = factory();
+        self.decide_state(move |s| s.chosen.complete(&file, &came));
     }
 
     /// The person decides something, and it is decided again on top of the file when it can be read.
@@ -260,7 +277,7 @@ impl Shared {
     pub fn resolve(&self) {
         let mut m = self.0.borrow_mut();
         m.user.normalize();
-        m.now = m.policies.resolve(&m.user);
+        m.now = m.policies.resolve_for(&m.user, &m.state.chosen);
         crate::strings::set_language(m.now.language);
     }
 
@@ -281,22 +298,27 @@ impl Shared {
             if m.policies.locks(name) {
                 return;
             }
+            let names = chosen::touched(&m.user, &m.now, &f);
+            m.decide_state(move |s| s.chosen.add(names.clone()));
             m.decide(f);
         }
         self.resolve();
         self.send(Cmd::Apply);
     }
 
-    /// As in a new installation. What Windows had before Atlas is not a preference.
+    /// As in a new installation, with what the company suggests. What Windows had before Atlas is not a preference.
     pub fn reset(&self) {
         {
             let mut m = self.0.borrow_mut();
             m.decide(|s| {
                 let previous = s.previous_windows_snipping_setting;
-                *s = Settings { previous_windows_snipping_setting: previous, ..atlas_core::settings::factory() };
+                *s = Settings { previous_windows_snipping_setting: previous, ..factory() };
             });
             // The tools of the capture also begin as they came.
-            m.decide_state(|s| (s.marks, s.last_tool) = Default::default());
+            m.decide_state(|s| {
+                (s.marks, s.last_tool) = Default::default();
+                s.chosen.begin();
+            });
         }
         self.resolve();
     }

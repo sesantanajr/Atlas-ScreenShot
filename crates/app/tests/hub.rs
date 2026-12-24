@@ -229,3 +229,79 @@ fn the_language_is_changed_from_any_page() {
     s.click(at.rect.center());
     assert!(s.find("English").is_none(), "the menu does not open");
 }
+
+fn suggestions(v: &[(&'static str, &str)]) -> Policies {
+    let v = v.iter().map(|(n, v)| (*n, Value::Str((*v).into()))).collect();
+    Policies::with_suggestions(Default::default(), Default::default(), v, Default::default())
+}
+
+/// The company can say where everybody begins and leave the choice to each one.
+#[test]
+fn a_suggested_language_can_be_changed() {
+    let _only = alone();
+    let g = software();
+    let shared = model(|m| {
+        m.policies = suggestions(&[("AppLanguage", "es-ES")]);
+        m.note_choices(true);
+    });
+    let mut s = Stage::new(&g, Hub::new(shared.clone()), hub::MIN_SIZE, 1.0);
+    assert_eq!(shared.get().now.language, Language::Es);
+    // The second one is how the file already was, and it is a choice all the same.
+    shared.edit().user.language = Language::Pt;
+    for (choice, l) in [("English", Language::En), ("Português (Brasil)", Language::Pt)] {
+        let at = language(&mut s);
+        assert!(!at.disabled);
+        s.click(at.rect.center());
+        s.settle();
+        s.press(choice);
+        assert_eq!(shared.get().now.language, l, "{choice}");
+    }
+    // Whoever looks for it knows where it came from, and that it can be changed.
+    s.view.page = Page::Organization;
+    s.event(Event::Resized);
+    keep("politica-sugerida", &s.settle());
+    for word in ["AppLanguage", "es-ES", "Pode ser mudado"] {
+        assert!(s.find(word).is_some(), "{word} in {:?}", s.labels());
+    }
+    // Back to how everything came, which is how the company wants it to come.
+    shared.reset();
+    assert_eq!(shared.get().now.language, Language::Es);
+}
+
+/// Until 2.0.1 nobody wrote down what was a choice.
+#[test]
+fn an_update_does_not_take_away_what_was_chosen_before() {
+    let _only = alone();
+    let shared = model(|m| {
+        m.user.language = Language::En;
+        m.policies = suggestions(&[("AppLanguage", "es-ES"), ("JpegQuality", "70")]);
+        m.note_choices(false);
+    });
+    let seen = || (shared.get().now.language, shared.get().now.jpeg_quality);
+    assert_eq!(seen(), (Language::En, 70));
+    // From here on it is not a guess: choosing what is already in the file is a choice.
+    let as_it_came = shared.get().user.jpeg_quality;
+    shared.set("JpegQuality", move |s| s.jpeg_quality = as_it_came);
+    assert_eq!(seen(), (Language::En, as_it_came));
+}
+
+/// What was decided while the file with the record was out of reach goes on top of what it has.
+#[test]
+fn a_choice_is_written_down_when_it_can_be() {
+    let _only = alone();
+    let shared = model(|m| {
+        m.policies = suggestions(&[("AppLanguage", "es-ES"), ("JpegQuality", "70"), ("DefaultCaptureMode", "Window")]);
+        m.stand_in(true, true);
+    });
+    shared.set("JpegQuality", |s| s.jpeg_quality = 60);
+    let mut file = State::default();
+    file.chosen.begin();
+    file.chosen.add(["Language"]);
+    shared.edit().found_state(&file);
+    shared.edit().found_settings(&Settings { language: Language::Pt, ..Default::default() });
+    shared.resolve();
+    let m = shared.get();
+    assert_eq!((m.now.language, m.now.jpeg_quality), (Language::Pt, 60));
+    assert_eq!(m.now.default_capture_mode, Mode::Window);
+    assert!(m.state.chosen.has("JpegQuality") && !m.state.chosen.has("DefaultCaptureMode"));
+}

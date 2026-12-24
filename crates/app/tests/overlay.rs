@@ -421,6 +421,7 @@ fn a_capture_only_leaves_what_changed_in_it() {
 
     let mut expected = State { last_tool: "Arrow".into(), ..file.clone() };
     expected.marks.number_size = Some(3.0);
+    expected.chosen.add(["StrokeThickness"]);
     assert_eq!(after(Tool::Arrow, &[Edit::Width(7.0)]), expected, "the others do not become thicker");
 }
 

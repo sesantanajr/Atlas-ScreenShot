@@ -3,11 +3,12 @@
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
+use atlas_core::chosen::Chosen;
 use atlas_core::policy::Policies;
 use atlas_core::protection::RespawnBreaker;
 use atlas_core::reg::{self, Root};
 use atlas_core::settings::{self, MACHINE_KEY, Settings};
-use atlas_core::{log, time};
+use atlas_core::{log, state, time};
 use windows::Win32::Foundation::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN};
@@ -43,7 +44,14 @@ fn mark(name: &str, value: i64) {
 
 /// Settings in force for whoever runs this, read from the files and the registry.
 pub fn settings_in_force() -> Settings {
-    Policies::read().resolve(&settings::load().settings)
+    let policies = Policies::read();
+    policies.resolve_for(&settings::load().settings, &chosen(&policies))
+}
+
+/// What the person decided. It is only read when something depends on it.
+pub fn chosen(policies: &Policies) -> Chosen {
+    let state = if policies.suggests() { state::load_now() } else { None };
+    state.unwrap_or_default().chosen
 }
 
 /// For this long, closing the application is expected and nothing brings it back.
@@ -217,7 +225,8 @@ pub fn ensure_running(at_logon: bool, reopen: bool, gave_up: bool) -> i32 {
     }
     let asked = after_setup && relaunch_asked();
     let file = settings::load();
-    let s = Policies::read().resolve(&file.settings);
+    let policies = Policies::read();
+    let s = policies.resolve_for(&file.settings, &chosen(&policies));
     let p = s.protection();
     let args = decide(Facts {
         at_logon,

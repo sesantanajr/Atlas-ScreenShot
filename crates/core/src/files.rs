@@ -71,7 +71,8 @@ pub fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     result
 }
 
-fn parts(v: &impl Serialize) -> Map<String, Value> {
+/// Each value with its name.
+pub(crate) fn parts(v: &impl Serialize) -> Map<String, Value> {
     if let Ok(Value::Object(m)) = serde_json::to_value(v) { m } else { Map::default() }
 }
 

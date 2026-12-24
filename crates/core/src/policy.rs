@@ -1,18 +1,24 @@
 //! Group Policy / Intune settings (`Software\Policies\AtlasScreenShot`). The computer (HKLM) wins over the user (HKCU).
+//!
+//! What the company requires is worth more than what the person chose, and that is worth more than what the company only
+//! suggests, which is in a key of its own, as in the browsers.
 
+use crate::chosen::Chosen;
 use crate::hotkey::Binding;
 use crate::protection::{Protection, ProtectionPolicy};
 use crate::reg::{self, Root, Values};
 use crate::settings::*;
 
 pub const POLICY_KEY: &str = "Software\\Policies\\AtlasScreenShot";
+/// The same names, as values that the person can change.
+pub const SUGGESTIONS_KEY: &str = "Software\\Policies\\AtlasScreenShot\\Recommended";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Enforcement {
     /// Policies override the choices of the person and lock the controls.
     #[default]
     Enforced,
-    /// Policies only fill the first settings; shortcuts and protection are still enforced.
+    /// Policies are values that the person can change; shortcuts and protection are still enforced.
     Seed,
     /// Every control is locked and only the start page is shown.
     Kiosk,
@@ -30,7 +36,39 @@ pub struct Entry {
 pub struct Policies {
     machine: Values,
     merged: Values,
+    /// What gives way to the choices of the person, whatever key it came from.
+    suggested: Values,
+    /// The part of it that is of the computer.
+    suggested_machine: Values,
     pub mode: Enforcement,
+}
+
+/// One list with the values of the computer on top of the ones of the user.
+fn on_top(machine: &Values, user: Values) -> Values {
+    let mut merged = user;
+    // The list of ready-made shortcuts and the free text are one setting: a device value for either replaces both.
+    if machine.contains("PrimaryPrintHotkey") || machine.contains("PrimaryPrintHotkeyPreset") {
+        merged.remove("PrimaryPrintHotkey");
+        merged.remove("PrimaryPrintHotkeyPreset");
+    }
+    for (n, v) in machine.iter() {
+        merged.insert(n, v.clone());
+    }
+    merged.remove("UpdateChannel"); // obsolete since 1.2.6
+    merged
+}
+
+/// Protection and locks that anybody could undo would protect nothing.
+fn never_suggested(name: &str) -> bool {
+    const NAMES: [&str; 6] = [
+        "PolicyEnforcementMode",
+        "LockHotkeys",
+        "ProtectionProfile",
+        "PreventUserExit",
+        "EnableWatchdogGuardian",
+        "ProtectProcessDacl",
+    ];
+    NAMES.iter().any(|k| k.eq_ignore_ascii_case(name))
 }
 
 fn always_enforced(name: &str) -> bool {
@@ -55,40 +93,55 @@ fn is_hotkey(name: &str) -> bool {
 
 impl Policies {
     pub fn read() -> Policies {
-        Policies::new(reg::values(Root::Machine, POLICY_KEY), reg::values(Root::User, POLICY_KEY))
+        let both = |key: &str| (reg::values(Root::Machine, key), reg::values(Root::User, key));
+        let (machine, user) = both(POLICY_KEY);
+        let (suggested_machine, suggested_user) = both(SUGGESTIONS_KEY);
+        Policies::with_suggestions(machine, user, suggested_machine, suggested_user)
     }
 
-    /// Only what the administrator of the computer configured. Used by the updater that runs as SYSTEM.
+    /// Only what the administrator of the computer requires. Used by the updater that runs as SYSTEM.
     pub fn read_machine() -> Policies {
         Policies::new(reg::values(Root::Machine, POLICY_KEY), Values::default())
     }
 
     pub fn new(machine: Values, user: Values) -> Policies {
-        let mut merged = user;
-        // The list of ready-made shortcuts and the free text are one setting: a device value for either replaces both.
-        if machine.contains("PrimaryPrintHotkey") || machine.contains("PrimaryPrintHotkeyPreset") {
-            merged.remove("PrimaryPrintHotkey");
-            merged.remove("PrimaryPrintHotkeyPreset");
-        }
-        for (n, v) in machine.iter() {
-            merged.insert(n, v.clone());
-        }
-        merged.remove("UpdateChannel"); // obsolete since 1.2.6
+        Policies::with_suggestions(machine, user, Values::default(), Values::default())
+    }
+
+    pub fn with_suggestions(
+        machine: Values,
+        user: Values,
+        suggested_machine: Values,
+        suggested_user: Values,
+    ) -> Policies {
+        let mut merged = on_top(&machine, user);
         let mode = match merged.text("PolicyEnforcementMode").unwrap_or_default().to_lowercase().as_str() {
             "1" | "seeddefaults" => Enforcement::Seed,
             "2" | "enforcedlockedui" | "kiosk" => Enforcement::Kiosk,
             _ => Enforcement::Enforced,
         };
         merged.remove("PolicyEnforcementMode");
-        Policies { machine, merged, mode }
+        let mut suggested = on_top(&suggested_machine, suggested_user);
+        suggested.retain(|n| !never_suggested(n));
+        if mode == Enforcement::Seed {
+            let mut all = merged.clone();
+            all.retain(|n| !always_enforced(n));
+            suggested = on_top(&all, suggested);
+        }
+        Policies { machine, merged, suggested, suggested_machine, mode }
     }
 
     pub fn any(&self) -> bool {
-        !self.merged.is_empty()
+        !self.merged.is_empty() || !self.suggested.is_empty()
+    }
+
+    /// Whether something depends on what the person chose.
+    pub fn suggests(&self) -> bool {
+        !self.suggested.is_empty()
     }
 
     pub fn kiosk(&self) -> bool {
-        self.mode == Enforcement::Kiosk && self.any()
+        self.mode == Enforcement::Kiosk && !self.merged.is_empty()
     }
 
     fn enforced(&self) -> Values {
@@ -99,21 +152,35 @@ impl Policies {
         v
     }
 
+    /// Every policy with an effect, in alphabetical order.
     pub fn entries(&self) -> Vec<Entry> {
-        self.merged
-            .iter()
-            .map(|(n, v)| Entry {
-                name: n.to_owned(),
-                value: v.to_string(),
-                machine: self.machine.contains(n),
-                enforced: self.mode != Enforcement::Seed || always_enforced(n),
-            })
-            .collect()
+        let entry = |n: &str, v: &reg::Value, machine: bool, enforced: bool| Entry {
+            name: n.to_owned(),
+            value: v.to_string(),
+            machine,
+            enforced,
+        };
+        let required = self.enforced();
+        let machine = |n: &str| self.suggested_machine.contains(n) || self.machine.contains(n);
+        let mut all: Vec<Entry> = required.iter().map(|(n, v)| entry(n, v, self.machine.contains(n), true)).collect();
+        let free = self.suggested.iter().filter(|(n, _)| !required.contains(n));
+        all.extend(free.map(|(n, v)| entry(n, v, machine(n), false)));
+        all.sort_by_key(|e| e.name.to_lowercase());
+        all
     }
 
-    /// Settings in force: the choices of the person with the policies on top.
+    /// Settings in force for whoever has no record of what the person chose.
     pub fn resolve(&self, user: &Settings) -> Settings {
+        self.resolve_for(user, &Chosen::default())
+    }
+
+    /// Settings in force: what the company suggests, the choices of the person on top, and what it requires above all.
+    pub fn resolve_for(&self, user: &Settings, chosen: &Chosen) -> Settings {
         let mut s = user.clone();
+        if !self.suggested.is_empty() {
+            apply(&mut s, &self.suggested);
+            s = chosen.keep(user, factory, s);
+        }
         let v = self.enforced();
         if !v.is_empty() {
             apply(&mut s, &v);
@@ -122,8 +189,11 @@ impl Policies {
         s
     }
 
-    /// First settings of a person when the policies are only suggestions.
+    /// First settings of a person in the mode of the initial values. They stay when the policy goes away.
     pub fn seed(&self, user: &Settings) -> Settings {
+        if self.mode != Enforcement::Seed {
+            return user.clone();
+        }
         let mut s = user.clone();
         apply(&mut s, &self.merged);
         s.normalize();
@@ -405,6 +475,99 @@ mod tests {
         assert!(s.prevent_user_exit && s.start_with_windows);
         assert!(!p.locks("AppThemeMode") && p.locks("RegionHotkey") && p.locks("StartWithWindows"));
         assert_eq!(p.seed(&Settings::default()).theme_mode, ThemeMode::Dark);
+    }
+
+    fn suggested(machine: &[(&str, &str)], user: &[(&str, &str)]) -> Policies {
+        Policies::with_suggestions(Values::default(), Values::default(), vals(machine), vals(user))
+    }
+
+    /// Nothing was changed since the first day.
+    fn untouched() -> Chosen {
+        let mut c = Chosen::default();
+        c.begin();
+        c
+    }
+
+    #[test]
+    fn what_the_company_suggests_gives_way_to_the_person() {
+        let p = suggested(
+            &[("AppLanguage", "es-ES"), ("JpegQuality", "70")],
+            &[("AppLanguage", "en-US"), ("DefaultCaptureMode", "Window")],
+        );
+        let seen = |user: &Settings, chosen: &Chosen| {
+            let s = p.resolve_for(user, chosen);
+            (s.language, s.jpeg_quality, s.default_capture_mode)
+        };
+        let user = Settings::default();
+        assert_eq!(seen(&user, &untouched()), (Language::Es, 70, Mode::Window), "the computer wins over the user");
+        // Back to the language of Windows, which is also how it came. It is a choice all the same.
+        let mut chosen = untouched();
+        chosen.add(["Language"]);
+        assert_eq!(seen(&user, &chosen), (Language::Auto, 70, Mode::Window));
+        let mine = Settings { jpeg_quality: 88, ..Default::default() };
+        chosen.add(["JpegQuality"]);
+        assert_eq!(seen(&mine, &chosen), (Language::Auto, 88, Mode::Window));
+        assert!(!p.locks("AppLanguage") && p.any() && !p.kiosk());
+        assert!(p.entries().iter().all(|e| !e.enforced));
+        assert_eq!(p.entries().len(), 3);
+    }
+
+    #[test]
+    fn what_the_company_requires_wins_over_everything() {
+        let p = Policies::with_suggestions(
+            vals(&[("AppLanguage", "pt-BR")]),
+            Values::default(),
+            vals(&[("AppLanguage", "es-ES"), ("AppThemeMode", "Dark")]),
+            Values::default(),
+        );
+        let mut chosen = untouched();
+        chosen.add(["Language", "ThemeMode"]);
+        let mine = Settings { language: Language::En, theme_mode: ThemeMode::Light, ..Default::default() };
+        let s = p.resolve_for(&mine, &chosen);
+        assert_eq!((s.language, s.theme_mode), (Language::Pt, ThemeMode::Light));
+        assert!(p.locks("AppLanguage") && !p.locks("AppThemeMode"));
+        let e = p.entries();
+        assert_eq!(e.iter().filter(|e| e.name == "AppLanguage").count(), 1, "the suggestion has no effect: {e:?}");
+    }
+
+    /// Until 2.0.1 nobody wrote down what was a choice. There, whatever is not as it came was chosen.
+    #[test]
+    fn settings_of_before_keep_what_is_not_as_it_came() {
+        let p = suggested(&[("AppLanguage", "es-ES"), ("JpegQuality", "70"), ("DisableOcr", "0")], &[]);
+        // A policy that is gone had left this one, and there is nowhere to choose it.
+        let old = Settings { language: Language::Pt, disable_ocr: true, ..Default::default() };
+        let mut chosen = Chosen::default();
+        chosen.complete(&old, &Settings::default());
+        let s = p.resolve_for(&old, &chosen);
+        assert_eq!((s.language, s.jpeg_quality, s.disable_ocr), (Language::Pt, 70, false));
+    }
+
+    #[test]
+    fn a_suggestion_does_not_undo_a_choice_that_it_touches_on_the_way() {
+        let p = suggested(&[("PrimaryPrintHotkeyPreset", "Fn+PrintScreen")], &[]);
+        assert!(p.resolve_for(&Settings::default(), &untouched()).intercept_win_shift_s);
+        let mut chosen = untouched();
+        chosen.add(["InterceptWinShiftS"]);
+        assert!(!p.resolve_for(&Settings::default(), &chosen).intercept_win_shift_s);
+    }
+
+    /// Nobody protects a computer with a suggestion.
+    #[test]
+    fn protection_is_never_a_suggestion() {
+        let p = suggested(&[("PreventUserExit", "1"), ("ProtectionProfile", "2"), ("LockHotkeys", "1")], &[]);
+        assert!(!p.any() && p.entries().is_empty());
+        assert_eq!(p.resolve_for(&Settings::default(), &untouched()), policies(&[], &[]).resolve(&Settings::default()));
+    }
+
+    /// The mode "initial values" reaches whoever already used the program and never touched the option.
+    #[test]
+    fn seed_mode_follows_the_policy_until_the_person_decides() {
+        let p = policies(&[("PolicyEnforcementMode", "1"), ("AppThemeMode", "Dark")], &[]);
+        assert_eq!(p.resolve_for(&Settings::default(), &untouched()).theme_mode, ThemeMode::Dark);
+        let mut chosen = untouched();
+        chosen.add(["ThemeMode"]);
+        assert_eq!(p.resolve_for(&Settings::default(), &chosen).theme_mode, ThemeMode::System);
+        assert!(!p.locks("AppThemeMode"));
     }
 
     #[test]

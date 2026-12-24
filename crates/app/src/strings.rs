@@ -309,7 +309,7 @@ strings! {
     OrgSubtitle: "Políticas aplicadas pela TI, proteção do aplicativo e diagnóstico.", "Políticas aplicadas por TI, protección de la aplicación y diagnóstico.", "Policies set by IT, application protection and diagnostics.";
     Policies: "Políticas em vigor", "Políticas en vigor", "Policies in effect";
     PoliciesNone: "Nenhuma política neste computador. Todas as opções estão livres.", "Ninguna política en este equipo. Todas las opciones están libres.", "No policies on this computer. Every option is free to change.";
-    PolicySeed: "Só valor inicial", "Solo valor inicial", "Starting value only";
+    PolicySuggested: "Pode ser mudado", "Se puede cambiar", "Can be changed";
     PolicyMachine: "Computador", "Equipo", "Computer";
     PolicyUser: "Usuário", "Usuario", "User";
     Protection: "Proteção", "Protección", "Protection";

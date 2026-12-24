@@ -19,7 +19,7 @@ pub fn page(cx: &Cx) -> Node<Msg> {
                 .gap(12.0)
                 .child(text(e.name.clone(), 13.0, th.text).weight(550).fill_w())
                 .child(text(e.value.clone(), 13.0, th.text2).face(Face::Mono).font_size(12.0).one_line().max_w(260.0))
-                .child_if(!e.enforced, || badge(t(T::PolicySeed), th.text2, th.field))
+                .child_if(!e.enforced, || badge(t(T::PolicySuggested), th.text2, th.field))
                 .child(badge(
                     t(if e.machine { T::PolicyMachine } else { T::PolicyUser }),
                     th.accent_text,

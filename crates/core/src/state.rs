@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::chosen::Chosen;
 use crate::files::{self, StandIn};
 use crate::paths;
 
@@ -27,6 +28,7 @@ pub struct State {
     pub tray_promoted: bool,
     /// Version that was installed, did not open and was undone. It is not installed by itself again.
     pub broken_version: String,
+    pub chosen: Chosen,
 }
 
 /// How the marks of the last capture looked, for what is not a preference. What is missing starts like the preferences.

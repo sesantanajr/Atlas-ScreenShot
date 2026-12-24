@@ -543,9 +543,14 @@ fn the_command_line_changes_what_the_setup_asks() {
     std::fs::write(&settings, choice).unwrap();
     let saved = |key: &str| saved(&lab, key);
     let change = |l: &str| lab.start(&exe(), &format!("--language {l}")).ends(SOON);
+    let chosen = |name: &str| {
+        let state = std::fs::read(lab.folder.join("state.json")).unwrap_or_default();
+        serde_json::from_slice::<atlas_core::state::State>(&state).is_ok_and(|s| s.chosen.has(name))
+    };
 
     assert_eq!(change("es-ES"), Some(0));
     assert_eq!((saved("Language"), saved("JpegQuality")), (Some("es-ES".into()), Some(71.into())));
+    assert!(chosen("Language"), "what a company suggests gives way to it");
     assert!(!instance::Primary::is_running(), "it only changes the language");
     assert_eq!(change("xx"), Some(1));
     assert_eq!(saved("Language"), Some("es-ES".into()));
@@ -568,6 +573,7 @@ fn the_command_line_changes_what_the_setup_asks() {
     let start = |on: &str| lab.start(&exe(), &format!("--start-with-windows {on}")).ends(SOON);
     assert_eq!(start("off"), Some(0));
     assert_eq!((saved("StartWithWindows"), saved("Language")), (Some(false.into()), Some("en-US".into())));
+    assert!(chosen("StartWithWindows"));
     assert_eq!(entry(), "");
     for _ in 0..2 {
         // Nobody opens the program before the next sign-in, and it has to be there.

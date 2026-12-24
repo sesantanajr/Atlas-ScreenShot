@@ -4,8 +4,8 @@
 use std::path::PathBuf;
 
 use atlas_core::policy::{Enforcement, Policies};
-use atlas_core::settings::{self, Language, Mode};
-use atlas_core::state::{self, State};
+use atlas_core::settings::{self, Language, Mode, Settings};
+use atlas_core::{chosen, state};
 
 use crate::model::VERSION;
 use crate::strings::{self, T, t};
@@ -230,25 +230,41 @@ fn choose(c: Option<Choices>) -> i32 {
         eprintln!("{}", t(T::SettingsHeld));
         return 1;
     }
-    let before = if loaded.first_run { policies.seed(&loaded.settings) } else { loaded.settings };
-    let mut s = before.clone();
-    s.language = c.language.unwrap_or(s.language);
-    s.start_with_windows = c.start_with_windows.unwrap_or(s.start_with_windows);
+    let mut s = if loaded.first_run { policies.seed(&loaded.settings) } else { loaded.settings };
+    let remembered = state::load();
+    let mut state = remembered.clone().unwrap_or_default();
+    if loaded.first_run {
+        state.chosen.begin();
+        // Settings of somebody who never opened the program would be taken for the ones of a version 1.
+        if state.version.is_empty() {
+            state.version = VERSION.into();
+        }
+    } else {
+        state.chosen.complete(&s, &settings::factory());
+    }
+    let decide = |s: &mut Settings| {
+        s.language = c.language.unwrap_or(s.language);
+        s.start_with_windows = c.start_with_windows.unwrap_or(s.start_with_windows);
+    };
+    let names = chosen::touched(&s, &policies.resolve_for(&s, &state.chosen), decide);
+    decide(&mut s);
+    // What was chosen in the setup is also the default of the computer. Without a file, the person gets the first run.
+    let news = !names.is_empty();
+    state.chosen.add(names);
     // Nobody may open the program before the next sign-in.
     if c.start_with_windows.is_some() {
-        guard::sync_auto_start(&policies.resolve(&s));
+        guard::sync_auto_start(&policies.resolve_for(&s, &state.chosen));
     }
-    // What was chosen in the setup is also the default of the computer. Without a file, the person gets the first run.
-    if s == before {
+    if !news {
         return 0;
     }
     if let Err(e) = settings::save(&s) {
         eprintln!("{e}");
         return 1;
     }
-    // Settings of somebody who never opened the program would be taken for the ones of a version 1.
-    if let Some(s) = state::load().filter(|s| loaded.first_run && s.version.is_empty()) {
-        let _ = state::save(&State { version: VERSION.into(), ..s });
+    // Whoever cannot read it now would write another one over what it has.
+    if remembered.is_some() {
+        let _ = state::save(&state);
     }
     // A copy that was opening may have read the file a moment before.
     if instance::Primary::is_running() {
@@ -271,8 +287,7 @@ fn attach_console() {
 /// `--status`: inventory for Intune and support. Field names and order are the ones of 1.x; new ones go at the end.
 pub fn status() -> String {
     let policies = Policies::read();
-    let user = settings::load().settings;
-    let s = policies.resolve(&user);
+    let s = policies.resolve_for(&settings::load().settings, &guard::chosen(&policies));
     let k = install::kind();
     let mut keys = keys::Table::build(&s, |_| false).lines();
     keys.sort();
