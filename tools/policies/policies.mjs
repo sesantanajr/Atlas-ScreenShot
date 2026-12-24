@@ -94,9 +94,9 @@ export const policies = [
       "Decides whether the policies of this folder are mandatory. To choose option by option, leave it as Mandatory and also use the folder “Default values (people can change them)”.",
     ],
     more: [
-      "Com Valor padrão, continuam obrigatórios os atalhos, a proteção e o que não tem opção no programa, como impedir salvar em disco. Quem abre o Atlas pela primeira vez leva os valores consigo: eles ficam mesmo depois que a política sai.",
-      "Con Valor predeterminado, siguen siendo obligatorios los atajos, la protección y lo que no tiene opción en el programa, como impedir guardar en disco. Quien abre Atlas por primera vez se queda con los valores, incluso después de retirar la directiva.",
-      "With Default value, the shortcuts, the protection and what has no option in the program, such as blocking saving to disk, are still mandatory. Whoever opens Atlas for the first time keeps the values, even after the policy goes away.",
+      "Com Valor padrão, continuam obrigatórios os atalhos, a proteção e o que não tem opção no programa, como impedir salvar em disco. Quem abre o Atlas pela primeira vez leva consigo os valores que pode mudar: eles ficam mesmo depois que a política sai.",
+      "Con Valor predeterminado, siguen siendo obligatorios los atajos, la protección y lo que no tiene opción en el programa, como impedir guardar en disco. Quien abre Atlas por primera vez se queda con los valores que puede cambiar, incluso después de retirar la directiva.",
+      "With Default value, the shortcuts, the protection and what has no option in the program, such as blocking saving to disk, are still mandatory. Whoever opens Atlas for the first time keeps the values that they can change, even after the policy goes away.",
     ],
     unset: ["Vale Obrigatório.", "Se aplica Obligatorio.", "Mandatory is used."],
     fields: [
@@ -607,9 +607,9 @@ export const policies = [
     suggest: true,
     title: ["Marca d'água em toda captura", "Marca de agua en cada captura", "Watermark on every capture"],
     about: [
-      "Carimba um texto no canto da imagem. O texto está em “Texto da marca d'água”.",
-      "Estampa un texto en la esquina de la imagen. El texto está en “Texto de la marca de agua”.",
-      "Stamps a text in the corner of the picture. The text is in “Text of the watermark”.",
+      "Carimba um texto no canto da imagem. Enquanto a política “Texto da marca d'água” não definir o texto, cada pessoa pode mudá-lo.",
+      "Estampa un texto en la esquina de la imagen. Mientras la directiva “Texto de la marca de agua” no defina el texto, cada persona puede cambiarlo.",
+      "Stamps a text in the corner of the picture. As long as the policy “Text of the watermark” does not set the text, each person can change it.",
     ],
     on: [
       "Toda captura leva o carimbo, e ninguém o tira no editor. Só uma imagem menor que 90 × 50 pontos não tem espaço para ele.",
@@ -801,9 +801,9 @@ export const policies = [
       "Turns on the protections below all at once. Use Maximum to have Atlas always open. A single policy of this folder is worth more than the profile.",
     ],
     more: [
-      "Nenhum não desfaz a proteção que veio do instalador ou que a pessoa ligou. Para desfazer, desabilite “Tirar a opção de sair”.",
-      "Ninguno no deshace la protección que vino del instalador o que la persona activó. Para deshacerla, deshabilite “Quitar la opción de salir”.",
-      "None does not undo the protection that came from the setup or that the person turned on. To undo it, disable “Remove the way to exit”.",
+      "O perfil Nenhum não desfaz a proteção que veio do instalador ou que a pessoa ligou. Para desfazer, desabilite “Tirar a opção de sair”.",
+      "El perfil Ninguno no deshace la protección que vino del instalador o que la persona activó. Para deshacerla, deshabilite “Quitar la opción de salir”.",
+      "The profile None does not undo the protection that came from the setup or that the person turned on. To undo it, disable “Remove the way to exit”.",
     ],
     unset: ["O mesmo que Nenhum.", "Lo mismo que Ninguno.", "The same as None."],
     fields: [

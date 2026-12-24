@@ -56,7 +56,7 @@ There are 53 policies. The 36 marked with ✓ also exist as a default value.
 
 Decides whether the policies of this folder are mandatory. To choose option by option, leave it as Mandatory and also use the folder “Default values (people can change them)”.
 
-With Default value, the shortcuts, the protection and what has no option in the program, such as blocking saving to disk, are still mandatory. Whoever opens Atlas for the first time keeps the values, even after the policy goes away.
+With Default value, the shortcuts, the protection and what has no option in the program, such as blocking saving to disk, are still mandatory. Whoever opens Atlas for the first time keeps the values that they can change, even after the policy goes away.
 
 | Choice (`PolicyEnforcementMode`) | Registry value |
 | --- | --- |
@@ -1436,7 +1436,7 @@ Value (string):
 
 It also exists as a default value, which people can change.
 
-Stamps a text in the corner of the picture. The text is in “Text of the watermark”.
+Stamps a text in the corner of the picture. As long as the policy “Text of the watermark” does not set the text, each person can change it.
 
 | State | What happens |
 | --- | --- |
@@ -1964,7 +1964,7 @@ Keeps people from closing Atlas and brings it back when it is ended. Shutting Wi
 
 Turns on the protections below all at once. Use Maximum to have Atlas always open. A single policy of this folder is worth more than the profile.
 
-None does not undo the protection that came from the setup or that the person turned on. To undo it, disable “Remove the way to exit”.
+The profile None does not undo the protection that came from the setup or that the person turned on. To undo it, disable “Remove the way to exit”.
 
 | Choice (`ProtectionProfile`) | Registry value |
 | --- | --- |

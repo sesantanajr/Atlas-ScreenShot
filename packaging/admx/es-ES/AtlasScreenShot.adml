@@ -31,7 +31,7 @@
       <string id="Cat_AtlasScreenShot_Recommended_Explain">Las mismas opciones, como sugerencia: se aplican a quien nunca las cambió, y la elección de la persona vale más. Si la misma opción también está definida como obligatoria, se aplica la obligatoria.</string>
       <string id="Pol_PolicyEnforcementMode">Qué significan las directivas</string>
       <string id="Pol_PolicyEnforcementMode_Explain">Decide si las directivas de esta carpeta son obligatorias. Para elegir opción por opción, deje Obligatorio y use también la carpeta “Valores predeterminados (la persona puede cambiarlos)”.
-Con Valor predeterminado, siguen siendo obligatorios los atajos, la protección y lo que no tiene opción en el programa, como impedir guardar en disco. Quien abre Atlas por primera vez se queda con los valores, incluso después de retirar la directiva.
+Con Valor predeterminado, siguen siendo obligatorios los atajos, la protección y lo que no tiene opción en el programa, como impedir guardar en disco. Quien abre Atlas por primera vez se queda con los valores que puede cambiar, incluso después de retirar la directiva.
 
 Habilitada: Se aplica lo que esté en los campos.
 Deshabilitada: Lo mismo que No configurada.
@@ -326,7 +326,7 @@ No configurada: Lo mismo que Deshabilitada.
 
 Registro: Software\Policies\AtlasScreenShot, DisableSaveToDisk = 1 o 0 (REG_DWORD)</string>
       <string id="Pol_EnforceWatermark">Marca de agua en cada captura</string>
-      <string id="Pol_EnforceWatermark_Explain">Estampa un texto en la esquina de la imagen. El texto está en “Texto de la marca de agua”.
+      <string id="Pol_EnforceWatermark_Explain">Estampa un texto en la esquina de la imagen. Mientras la directiva “Texto de la marca de agua” no defina el texto, cada persona puede cambiarlo.
 
 Habilitada: Cada captura lleva el texto, y nadie lo quita en el editor. Solo una imagen de menos de 90 × 50 puntos no tiene espacio para él.
 Deshabilitada: Ninguna captura lleva el texto.
@@ -435,7 +435,7 @@ No configurada: Atlas usa la página oficial en GitHub.
 Registro: Software\Policies\AtlasScreenShot, CustomUpdateUrl (REG_SZ)</string>
       <string id="Pol_ProtectionProfile">Perfil de protección</string>
       <string id="Pol_ProtectionProfile_Explain">Activa de una vez las protecciones de abajo. Use Máximo para que Atlas esté siempre abierto. Una directiva individual de esta carpeta vale más que el perfil.
-Ninguno no deshace la protección que vino del instalador o que la persona activó. Para deshacerla, deshabilite “Quitar la opción de salir”.
+El perfil Ninguno no deshace la protección que vino del instalador o que la persona activó. Para deshacerla, deshabilite “Quitar la opción de salir”.
 
 Habilitada: Se aplica lo que esté en los campos.
 Deshabilitada: Lo mismo que No configurada.
@@ -766,7 +766,7 @@ No configurada: Cada persona decide. Viene con 94.
 Registro: Software\Policies\AtlasScreenShot\Recommended, JpegQuality = 50-100 (REG_DWORD)</string>
       <string id="Pol_EnforceWatermark_Recommended">Marca de agua en cada captura (la persona puede cambiarlo)</string>
       <string id="Pol_EnforceWatermark_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
-Estampa un texto en la esquina de la imagen. El texto está en “Texto de la marca de agua”.
+Estampa un texto en la esquina de la imagen. Mientras la directiva “Texto de la marca de agua” no defina el texto, cada persona puede cambiarlo.
 
 Habilitada: La opción viene activada.
 Deshabilitada: La opción viene desactivada.

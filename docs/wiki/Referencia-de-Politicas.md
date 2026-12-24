@@ -59,7 +59,7 @@ No Intune: **What the policies mean**.
 
 Decide se as políticas desta pasta são obrigatórias. Para escolher opção por opção, deixe em Obrigatório e use também a pasta “Valores padrão (a pessoa pode mudar)”.
 
-Com Valor padrão, continuam obrigatórios os atalhos, a proteção e o que não tem opção no programa, como impedir salvar em disco. Quem abre o Atlas pela primeira vez leva os valores consigo: eles ficam mesmo depois que a política sai.
+Com Valor padrão, continuam obrigatórios os atalhos, a proteção e o que não tem opção no programa, como impedir salvar em disco. Quem abre o Atlas pela primeira vez leva consigo os valores que pode mudar: eles ficam mesmo depois que a política sai.
 
 | Opção (`PolicyEnforcementMode`) | Valor no registro |
 | --- | --- |
@@ -1443,7 +1443,7 @@ Valor (cadeia de caracteres):
 
 No Intune: **Watermark on every capture**. Também existe como valor padrão, que a pessoa pode mudar.
 
-Carimba um texto no canto da imagem. O texto está em “Texto da marca d'água”.
+Carimba um texto no canto da imagem. Enquanto a política “Texto da marca d'água” não definir o texto, cada pessoa pode mudá-lo.
 
 | Estado | O que acontece |
 | --- | --- |
@@ -1985,7 +1985,7 @@ No Intune: **Protection profile**.
 
 Liga de uma vez as proteções abaixo. Use Máximo para que o Atlas esteja sempre aberto. Uma política individual desta pasta vale mais do que o perfil.
 
-Nenhum não desfaz a proteção que veio do instalador ou que a pessoa ligou. Para desfazer, desabilite “Tirar a opção de sair”.
+O perfil Nenhum não desfaz a proteção que veio do instalador ou que a pessoa ligou. Para desfazer, desabilite “Tirar a opção de sair”.
 
 | Opção (`ProtectionProfile`) | Valor no registro |
 | --- | --- |

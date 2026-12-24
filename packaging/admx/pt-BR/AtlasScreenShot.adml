@@ -31,7 +31,7 @@
       <string id="Cat_AtlasScreenShot_Recommended_Explain">As mesmas opções, como sugestão: valem para quem nunca mexeu nelas, e a escolha da pessoa vale mais. Se a mesma opção também estiver definida como obrigatória, a obrigatória vale.</string>
       <string id="Pol_PolicyEnforcementMode">O que as políticas significam</string>
       <string id="Pol_PolicyEnforcementMode_Explain">Decide se as políticas desta pasta são obrigatórias. Para escolher opção por opção, deixe em Obrigatório e use também a pasta “Valores padrão (a pessoa pode mudar)”.
-Com Valor padrão, continuam obrigatórios os atalhos, a proteção e o que não tem opção no programa, como impedir salvar em disco. Quem abre o Atlas pela primeira vez leva os valores consigo: eles ficam mesmo depois que a política sai.
+Com Valor padrão, continuam obrigatórios os atalhos, a proteção e o que não tem opção no programa, como impedir salvar em disco. Quem abre o Atlas pela primeira vez leva consigo os valores que pode mudar: eles ficam mesmo depois que a política sai.
 
 Habilitado: Vale o que estiver nos campos.
 Desabilitado: O mesmo que Não configurado.
@@ -326,7 +326,7 @@ Não configurado: O mesmo que Desabilitado.
 
 Registro: Software\Policies\AtlasScreenShot, DisableSaveToDisk = 1 ou 0 (REG_DWORD)</string>
       <string id="Pol_EnforceWatermark">Marca d'água em toda captura</string>
-      <string id="Pol_EnforceWatermark_Explain">Carimba um texto no canto da imagem. O texto está em “Texto da marca d'água”.
+      <string id="Pol_EnforceWatermark_Explain">Carimba um texto no canto da imagem. Enquanto a política “Texto da marca d'água” não definir o texto, cada pessoa pode mudá-lo.
 
 Habilitado: Toda captura leva o carimbo, e ninguém o tira no editor. Só uma imagem menor que 90 × 50 pontos não tem espaço para ele.
 Desabilitado: Nenhuma captura leva o carimbo.
@@ -435,7 +435,7 @@ Não configurado: O Atlas usa a página oficial no GitHub.
 Registro: Software\Policies\AtlasScreenShot, CustomUpdateUrl (REG_SZ)</string>
       <string id="Pol_ProtectionProfile">Perfil de proteção</string>
       <string id="Pol_ProtectionProfile_Explain">Liga de uma vez as proteções abaixo. Use Máximo para que o Atlas esteja sempre aberto. Uma política individual desta pasta vale mais do que o perfil.
-Nenhum não desfaz a proteção que veio do instalador ou que a pessoa ligou. Para desfazer, desabilite “Tirar a opção de sair”.
+O perfil Nenhum não desfaz a proteção que veio do instalador ou que a pessoa ligou. Para desfazer, desabilite “Tirar a opção de sair”.
 
 Habilitado: Vale o que estiver nos campos.
 Desabilitado: O mesmo que Não configurado.
@@ -766,7 +766,7 @@ Não configurado: Cada pessoa decide. Vem com 94.
 Registro: Software\Policies\AtlasScreenShot\Recommended, JpegQuality = 50-100 (REG_DWORD)</string>
       <string id="Pol_EnforceWatermark_Recommended">Marca d'água em toda captura (a pessoa pode mudar)</string>
       <string id="Pol_EnforceWatermark_Recommended_Explain">Valor de quem nunca mexeu nesta opção. A pessoa pode mudar, e a escolha dela fica.
-Carimba um texto no canto da imagem. O texto está em “Texto da marca d'água”.
+Carimba um texto no canto da imagem. Enquanto a política “Texto da marca d'água” não definir o texto, cada pessoa pode mudá-lo.
 
 Habilitado: A opção vem ligada.
 Desabilitado: A opção vem desligada.

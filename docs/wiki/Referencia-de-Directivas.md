@@ -59,7 +59,7 @@ En Intune: **What the policies mean**.
 
 Decide si las directivas de esta carpeta son obligatorias. Para elegir opción por opción, deje Obligatorio y use también la carpeta “Valores predeterminados (la persona puede cambiarlos)”.
 
-Con Valor predeterminado, siguen siendo obligatorios los atajos, la protección y lo que no tiene opción en el programa, como impedir guardar en disco. Quien abre Atlas por primera vez se queda con los valores, incluso después de retirar la directiva.
+Con Valor predeterminado, siguen siendo obligatorios los atajos, la protección y lo que no tiene opción en el programa, como impedir guardar en disco. Quien abre Atlas por primera vez se queda con los valores que puede cambiar, incluso después de retirar la directiva.
 
 | Opción (`PolicyEnforcementMode`) | Valor en el registro |
 | --- | --- |
@@ -1443,7 +1443,7 @@ Valor (cadena):
 
 En Intune: **Watermark on every capture**. También existe como valor predeterminado, que la persona puede cambiar.
 
-Estampa un texto en la esquina de la imagen. El texto está en “Texto de la marca de agua”.
+Estampa un texto en la esquina de la imagen. Mientras la directiva “Texto de la marca de agua” no defina el texto, cada persona puede cambiarlo.
 
 | Estado | Qué ocurre |
 | --- | --- |
@@ -1985,7 +1985,7 @@ En Intune: **Protection profile**.
 
 Activa de una vez las protecciones de abajo. Use Máximo para que Atlas esté siempre abierto. Una directiva individual de esta carpeta vale más que el perfil.
 
-Ninguno no deshace la protección que vino del instalador o que la persona activó. Para deshacerla, deshabilite “Quitar la opción de salir”.
+El perfil Ninguno no deshace la protección que vino del instalador o que la persona activó. Para deshacerla, deshabilite “Quitar la opción de salir”.
 
 | Opción (`ProtectionProfile`) | Valor en el registro |
 | --- | --- |
