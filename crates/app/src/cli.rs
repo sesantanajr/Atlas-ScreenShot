@@ -26,6 +26,13 @@ pub struct Start {
     pub confirm: Option<u32>,
 }
 
+impl Start {
+    /// The start with Windows only opens the window for whoever prefers it, and an update never does.
+    pub fn opens_window(&self, minimized: bool) -> bool {
+        !self.background || self.at_logon && !self.after_update && !minimized
+    }
+}
+
 /// What a person decides in the setup, before the program opens.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Choices {
@@ -334,6 +341,16 @@ mod tests {
 
     fn open(s: Start) -> Order {
         Order::Open(s)
+    }
+
+    #[test]
+    fn the_window_only_opens_by_itself_for_whoever_prefers_it() {
+        let opens = |line: &str, minimized| matches!(p(line), Order::Open(s) if s.opens_window(minimized));
+        assert!(opens("", true), "somebody opened the program");
+        assert!(!opens("--background", false));
+        assert!(!opens("--background --at-logon", true));
+        assert!(opens("--background --at-logon", false));
+        assert!(!opens("--background --after-update --at-logon", false), "nobody asked for an update");
     }
 
     #[test]

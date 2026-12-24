@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use windows::Win32::Foundation::*;
 
 fn code(e: &io::Error) -> WIN32_ERROR {
@@ -71,24 +71,43 @@ pub fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     result
 }
 
-/// What one of these files has, by name.
-pub type Parts = serde_json::Map<String, Value>;
-
-pub fn parts(v: &impl Serialize) -> Parts {
-    if let Ok(Value::Object(m)) = serde_json::to_value(v) { m } else { Parts::default() }
+fn parts(v: &impl Serialize) -> Map<String, Value> {
+    if let Ok(Value::Object(m)) = serde_json::to_value(v) { m } else { Map::default() }
 }
 
-/// Takes out of `before` what is no longer like that. It was decided here, even if it changes back.
-pub fn keep_what_is_the_same(before: &mut Parts, now: &impl Serialize) {
-    let now = parts(now);
-    before.retain(|name, v| now.get(name) == Some(v));
+/// Something that the person decided. On top of the file it may change more than it did here.
+type Decision<T> = Box<dyn Fn(&mut T)>;
+
+/// What is used in the place of a file that is out of reach.
+pub struct StandIn<T> {
+    /// As it was, to know what changed since then.
+    before: Map<String, Value>,
+    /// In order: the last one wins.
+    decisions: Vec<Decision<T>>,
 }
 
-/// What is in the file, with what was decided here on top: all that is not as in `before`, when it could not be read.
-pub fn rebase<T: Serialize + DeserializeOwned + Clone>(file: &T, before: &Parts, now: &T) -> T {
-    let mut all = parts(file);
-    all.extend(parts(now).into_iter().filter(|(name, v)| before.get(name) != Some(v)));
-    serde_json::from_value(Value::Object(all)).unwrap_or_else(|_| file.clone())
+impl<T: Serialize + DeserializeOwned + Clone> StandIn<T> {
+    pub fn new(now: &T) -> StandIn<T> {
+        StandIn { before: parts(now), decisions: Vec::new() }
+    }
+
+    pub fn decide(&mut self, f: impl Fn(&mut T) + 'static) {
+        self.decisions.push(Box::new(f));
+    }
+
+    /// Whether something happened here that the file does not have.
+    pub fn has_news(&self, now: &T) -> bool {
+        !self.decisions.is_empty() || self.before != parts(now)
+    }
+
+    /// What is in the file, with what happened here on top.
+    pub fn onto(&self, file: &T, now: &T) -> T {
+        let mut all = parts(file);
+        all.extend(parts(now).into_iter().filter(|(name, v)| self.before.get(name) != Some(v)));
+        let mut all = serde_json::from_value(Value::Object(all)).unwrap_or_else(|_| file.clone());
+        self.decisions.iter().for_each(|f| f(&mut all));
+        all
+    }
 }
 
 #[cfg(test)]
@@ -185,11 +204,15 @@ mod tests {
             Settings { jpeg_quality: 71, language: Language::Es, theme_mode: ThemeMode::Dark, ..Default::default() };
         let before = Settings { jpeg_quality: 80, ..Default::default() };
         let now = Settings { language: Language::Pt, ..before.clone() };
-        let mut parts = parts(&before);
-        assert_eq!(rebase(&file, &parts, &now), Settings { language: Language::Pt, ..file.clone() });
-        assert_eq!(rebase(&file, &parts, &before), file);
+        let mut here = StandIn::new(&before);
+        assert_eq!(here.onto(&file, &now), Settings { language: Language::Pt, ..file.clone() });
+        assert_eq!(here.onto(&file, &before), file);
+        assert_eq!([here.has_news(&before), here.has_news(&now)], [false, true]);
         // Somebody changed it here, and then changed it back.
-        keep_what_is_the_same(&mut parts, &now);
-        assert_eq!(rebase(&file, &parts, &before), Settings { language: before.language, ..file.clone() });
+        for language in [Language::Pt, before.language] {
+            here.decide(move |s: &mut Settings| s.language = language);
+        }
+        assert!(here.has_news(&before));
+        assert_eq!(here.onto(&file, &before), Settings { language: before.language, ..file.clone() });
     }
 }

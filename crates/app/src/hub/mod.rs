@@ -123,8 +123,8 @@ impl Cx<'_> {
         &self.m.now
     }
 
-    /// These are not the choices of the person. What changes many of them at once waits: it would throw away, or be mixed
-    /// with, what nobody has seen yet.
+    /// These are not the choices of the person. What changes many of them at once waits: it would throw away what nobody has
+    /// seen yet.
     fn is_away(&self) -> bool {
         self.m.away.settings.is_some()
     }
@@ -293,7 +293,7 @@ impl View for Hub {
             }
             Msg::Tab(x) => self.tab = x,
             Msg::Do(c) => self.shared.send(c),
-            Msg::Set(name, f) => self.shared.set(name, |s| f(s)),
+            Msg::Set(name, f) => self.shared.set(name, move |s| f(s)),
             Msg::Draft(..) => {}
             Msg::Hotkey(a, v) => {
                 let b = atlas_core::hotkey::Binding::parse(&v);
@@ -301,7 +301,7 @@ impl View for Hub {
                     self.refused = Some((a, T::HkUnsafe));
                 } else {
                     self.refused = None;
-                    self.shared.set(a.policy(), |s| s.set_hotkey(a, &v));
+                    self.shared.set(a.policy(), move |s| s.set_hotkey(a, &v));
                     host.unfocus();
                 }
             }
@@ -309,7 +309,7 @@ impl View for Hub {
                 use atlas_core::settings::ThemeMode;
                 let dark = self.shared.get().dark();
                 let next = if dark { ThemeMode::Light } else { ThemeMode::Dark };
-                self.shared.set("AppThemeMode", |s| s.theme_mode = next);
+                self.shared.set("AppThemeMode", move |s| s.theme_mode = next);
             }
             Msg::AskReset => self.confirm_reset = true,
             Msg::Reset => {

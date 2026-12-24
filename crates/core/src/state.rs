@@ -5,7 +5,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{files, paths};
+use crate::files::{self, StandIn};
+use crate::paths;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -49,10 +50,9 @@ impl Marks {
 }
 
 impl State {
-    /// This one, which was in the file, with what happened here while it was out of reach: all that is not as in `before`.
-    /// Here the count began again.
-    pub fn rebase(&self, before: &files::Parts, now: &State) -> State {
-        State { sequence: self.sequence + now.sequence, ..files::rebase(self, before, now) }
+    /// This one, which was in the file, with what happened here while it was out of reach. Here the count began again.
+    pub fn with(&self, here: &StandIn<State>, now: &State) -> State {
+        State { sequence: self.sequence + now.sequence, ..here.onto(self, now) }
     }
 }
 
@@ -92,10 +92,8 @@ mod tests {
         let file = State { version: "2.0.0".into(), sequence: 41, last_tool: "Arrow".into(), ..State::default() };
         let before = State { version: "2.0.1".into(), welcomed: true, ..State::default() };
         let now = State { sequence: 3, window: Some([0, 0, 9, 9]), ..before.clone() };
-        assert_eq!(
-            file.rebase(&files::parts(&before), &now),
-            State { sequence: 44, window: now.window, ..file.clone() }
-        );
+        let expected = State { sequence: 44, window: now.window, ..file.clone() };
+        assert_eq!(file.with(&StandIn::new(&before), &now), expected);
     }
 
     #[test]

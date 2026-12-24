@@ -527,8 +527,8 @@ pub fn give_print_key(replace: bool, previous: Option<i32>) -> (Option<i32>, boo
     (remember, true)
 }
 
-/// For whoever is removing the program and cannot read what the key did before it. If Atlas has it, it goes back to what
-/// it does in a new Windows.
+/// For when the program goes away and nobody can read what the key did before it. If Atlas has it, it goes back to what it
+/// does in a new Windows.
 pub fn as_in_a_new_windows() -> Option<i32> {
     let now = reg::get(Root::User, &keyboard(), SNIPPING).and_then(|v| v.as_int());
     (now == Some(0)).then_some(ABSENT)

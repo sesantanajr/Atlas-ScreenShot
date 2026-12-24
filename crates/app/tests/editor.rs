@@ -305,7 +305,7 @@ fn only_the_look_that_changed_here_is_remembered() {
     let (blue, green) = (Color::rgb(0x3B82F6), Color::rgb(0x22C55E));
     b.s.send(Msg::Edit(Edit::Tool(Tool::Marker)));
     b.s.send(Msg::Edit(Edit::Color(green)));
-    b.shared.set("DefaultStrokeColor", |s| s.stroke_color = blue.to_hex());
+    b.shared.set("DefaultStrokeColor", move |s| s.stroke_color = blue.to_hex());
     b.s.key(b'C' as u16, Mods::CTRL);
     assert!(!b.s.closed, "what was copied is already remembered");
     let next = |b: &Bench| {

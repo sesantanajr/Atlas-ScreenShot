@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use atlas_core::files::{self, Parts};
+use atlas_core::files::StandIn;
 use atlas_core::policy::Policies;
 use atlas_core::settings::{Action, Mode, Settings, ThemeMode};
 use atlas_core::state::State;
@@ -140,12 +140,12 @@ pub enum Installed {
     Portable,
 }
 
-/// The files that are out of reach, with what stands in for each of them and nobody has changed. Nobody writes one before
-/// reading it, and then all the rest, which was decided here, goes on top of what it has.
+/// The files that are out of reach, and what stands in for each of them. Nobody writes one before reading it, and then
+/// what happened here goes on top of what it has.
 #[derive(Default)]
 pub struct Away {
-    pub settings: Option<Parts>,
-    pub state: Option<Parts>,
+    pub settings: Option<StandIn<Settings>>,
+    pub state: Option<StandIn<State>>,
 }
 
 #[derive(Default)]
@@ -177,37 +177,43 @@ impl Model {
     /// These files are out of reach, and what is here only stands in for them.
     pub fn stand_in(&mut self, settings: bool, state: bool) {
         self.away = Away {
-            settings: settings.then(|| files::parts(&self.user)),
-            state: state.then(|| files::parts(&self.state)),
+            settings: settings.then(|| StandIn::new(&self.user)),
+            state: state.then(|| StandIn::new(&self.state)),
         };
     }
 
     /// The settings that were out of reach can be read again.
     pub fn found_settings(&mut self, file: &Settings) {
-        if let Some(before) = self.away.settings.take() {
-            self.user = files::rebase(file, &before, &self.user);
+        if let Some(here) = self.away.settings.take() {
+            self.user = here.onto(file, &self.user);
         }
     }
 
     pub fn found_state(&mut self, file: &State) {
-        if let Some(before) = self.away.state.take() {
-            self.state = file.rebase(&before, &self.state);
+        if let Some(here) = self.away.state.take() {
+            self.state = file.with(&here, &self.state);
         }
     }
 
-    /// Whether something was decided here for the files that are out of reach.
+    /// Whether there is something here for the files that are out of reach.
     pub fn has_news(&self) -> (bool, bool) {
-        let settings = self.away.settings.as_ref().is_some_and(|before| *before != files::parts(&self.user));
-        (settings, self.away.state.as_ref().is_some_and(|before| *before != files::parts(&self.state)))
+        let settings = self.away.settings.as_ref().is_some_and(|here| here.has_news(&self.user));
+        (settings, self.away.state.as_ref().is_some_and(|here| here.has_news(&self.state)))
     }
 
-    /// The person has just changed something. It is a choice, even if it changes back before the files can be read.
-    fn decided(&mut self) {
-        if let Some(before) = &mut self.away.settings {
-            files::keep_what_is_the_same(before, &self.user);
+    /// The person decides something, and it is decided again on top of the file when it can be read.
+    fn decide(&mut self, f: impl Fn(&mut Settings) + 'static) {
+        f(&mut self.user);
+        if let Some(here) = &mut self.away.settings {
+            here.decide(f);
         }
-        if let Some(before) = &mut self.away.state {
-            files::keep_what_is_the_same(before, &self.state);
+    }
+
+    /// The same, for what the program remembers.
+    fn decide_state(&mut self, f: impl Fn(&mut State) + 'static) {
+        f(&mut self.state);
+        if let Some(here) = &mut self.away.state {
+            here.decide(f);
         }
     }
 }
@@ -255,19 +261,18 @@ impl Shared {
     }
 
     /// Changes one preference of the person, unless a policy decides it.
-    pub fn set(&self, name: &str, f: impl FnOnce(&mut Settings)) {
+    pub fn set(&self, name: &str, f: impl Fn(&mut Settings) + 'static) {
         {
             let mut m = self.0.borrow_mut();
             if m.policies.locks(name) {
                 return;
             }
             let before = m.user.stroke_thickness;
-            f(&mut m.user);
+            m.decide(f);
             // It is for every tool. What a capture changed in one of them is written after this.
             if m.user.stroke_thickness != before {
-                m.state.marks.forget_sizes();
+                m.decide_state(|s| s.marks.forget_sizes());
             }
-            m.decided();
         }
         self.resolve();
         self.send(Cmd::Apply);
@@ -277,17 +282,12 @@ impl Shared {
     pub fn reset(&self) {
         {
             let mut m = self.0.borrow_mut();
-            let previous = m.user.previous_windows_snipping_setting;
-            m.user = atlas_core::settings::factory();
-            m.user.previous_windows_snipping_setting = previous;
+            m.decide(|s| {
+                let previous = s.previous_windows_snipping_setting;
+                *s = Settings { previous_windows_snipping_setting: previous, ..atlas_core::settings::factory() };
+            });
             // The tools of the capture also begin as they came.
-            m.state.marks = Default::default();
-            m.state.last_tool.clear();
-            if let Some(before) = &mut m.away.state {
-                // Here they may already be like that. In the file they are not.
-                before.remove("marks");
-                before.remove("last_tool");
-            }
+            m.decide_state(|s| (s.marks, s.last_tool) = Default::default());
         }
         self.resolve();
     }
@@ -304,20 +304,15 @@ impl Shared {
         let (color, line, effect) =
             (|s: Style| s.color(Tool::Pen), |s: Style| s.size(Tool::Pen), |s: Style| s.size(Tool::Blur));
         if color(now) != color(others) {
-            self.set("DefaultStrokeColor", |s| s.stroke_color = color(now).to_hex());
+            self.set("DefaultStrokeColor", move |s| s.stroke_color = color(now).to_hex());
         }
         if line(now) != line(others) {
-            self.set("DefaultStrokeThickness", |s| s.stroke_thickness = line(now).into());
+            self.set("DefaultStrokeThickness", move |s| s.stroke_thickness = line(now).into());
         }
         if effect(now) != effect(others) {
-            self.set("BlurStrength", |s| s.blur_strength = effect(now) as i32);
+            self.set("BlurStrength", move |s| s.blur_strength = effect(now) as i32);
         }
-        {
-            let mut x = self.edit();
-            x.state.last_tool = tool;
-            x.state.marks = now.marks();
-            x.decided();
-        }
+        self.edit().decide_state(move |s| (s.last_tool, s.marks) = (tool.clone(), now.marks()));
         self.send(Cmd::Apply);
     }
 

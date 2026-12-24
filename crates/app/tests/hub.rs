@@ -107,7 +107,7 @@ fn preferences_that_cannot_be_read_yet_are_explained() {
         assert!(explained(page), "{page:?}");
     }
     assert!(!explained(Page::Capture), "nothing there depends on it");
-    // To go back to the beginning would throw away what nobody has seen yet, and a ready-made set would be mixed with it.
+    // What changes many of them at once would throw away what nobody has seen yet.
     let mut works = |page: Page, role: Role, name: &str| {
         (s.view.page, s.view.tab) = (page, Tab::System);
         s.event(Event::Resized);
@@ -129,13 +129,46 @@ fn preferences_that_cannot_be_read_yet_are_explained() {
     assert!(s.find("Suas preferências ainda não puderam ser lidas").is_none());
 }
 
+/// Some controls write two preferences, and one of the two may already look like that here.
+#[test]
+fn a_choice_is_kept_whole() {
+    let _only = alone();
+    let g = software();
+    // What the person presses before the settings can be read, and what is in them.
+    let choose = |page: Page, names: &[&str], file: Settings| {
+        let shared = model(|m| m.stand_in(true, false));
+        let mut s = Stage::new(&g, Hub::new(shared.clone()), size(1120.0, 1600.0), 1.0);
+        s.view.page = page;
+        s.event(Event::Resized);
+        for name in names {
+            s.settle();
+            s.press(name);
+        }
+        shared.edit().found_settings(&file);
+        shared.get().user.clone()
+    };
+    let notebook = Settings { force_print_screen_key: true, ..Default::default() };
+    let s = choose(Page::Hotkeys, &["Capturar com a tecla Print Screen"], notebook);
+    assert_eq!((s.replace_print_screen, s.force_print_screen_key), (false, false), "the key belongs to Windows again");
+    let off = Settings { enable_auto_update: false, auto_update_mode: UpdateMode::Off, ..Default::default() };
+    let s = choose(Page::Updates, &["Quando houver uma versão nova", "Só avisar"], off);
+    assert_eq!((s.enable_auto_update, s.auto_update_mode), (true, UpdateMode::Notify), "it tells about them again");
+
+    // The thickness is for every tool, also for the ones that a capture had changed.
+    let shared = model(|m| m.stand_in(false, true));
+    shared.set("DefaultStrokeThickness", |s| s.stroke_thickness = 7.0);
+    let marks = Marks { text_size: Some(40.0), bar_color: "#FF0000".into(), ..Default::default() };
+    shared.edit().found_state(&State { marks: marks.clone(), ..Default::default() });
+    assert_eq!(shared.get().state.marks, Marks { text_size: None, ..marks });
+}
+
 /// It is on the screen, and the program says that what changes there is kept.
 #[test]
 fn what_is_changed_back_was_also_decided() {
     let _only = alone();
     let shared = model(|m| m.stand_in(true, true));
     for on in [false, true] {
-        shared.set("StartWithWindows", |s| s.start_with_windows = on);
+        shared.set("StartWithWindows", move |s| s.start_with_windows = on);
     }
     let file = Settings { start_with_windows: false, jpeg_quality: 71, ..Default::default() };
     shared.edit().found_settings(&file);

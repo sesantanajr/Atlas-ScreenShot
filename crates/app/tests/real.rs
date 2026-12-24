@@ -754,16 +754,50 @@ fn print_screen_goes_back_to_windows_when_the_person_leaves() {
     use atlas_app::strings::{T, t};
     let _only = alone();
     let lab = Lab::new("sair");
+    let menu = || {
+        unsafe { PostMessageW(Some(lab.host()), WM_TRAY, WPARAM(0), LPARAM(WM_CONTEXTMENU as isize)).unwrap() };
+        lab.wait_window("Menu")
+    };
     for others in [None, Some(0)] {
         let (key, app, held) = PrintScreen::taken_by(&lab, OWNED, 0, others);
-        unsafe { PostMessageW(Some(lab.host()), WM_TRAY, WPARAM(0), LPARAM(WM_CONTEXTMENU as isize)).unwrap() };
-        press(&lab, lab.wait_window("Menu"), t(T::TrayExit));
-        std::thread::sleep(Duration::from_millis(500));
-        drop(held);
+        let menu = menu();
+        // The click may only return when the program has stopped waiting for the file.
+        let free = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(700));
+            drop(held);
+        });
+        press(&lab, menu, t(T::TrayExit));
         assert_eq!(app.ends(SOON), Some(0));
+        free.join().unwrap();
         assert_eq!(key.now(), Some(1), "held: {others:?}");
         assert_eq!(saved(&lab, "PreviousWindowsSnippingSetting"), Some(serde_json::Value::Null));
     }
+
+    // Nobody can wait for ever: the key is as in a new Windows, and the file knows the rest for the next time.
+    let (key, app, held) = PrintScreen::taken_by(&lab, OWNED, 0, Some(0));
+    press(&lab, menu(), t(T::TrayExit));
+    assert_eq!(app.ends(SOON), Some(0));
+    assert_eq!(key.now(), None);
+    drop(held);
+    assert_eq!(saved(&lab, "PreviousWindowsSnippingSetting"), Some(1.into()));
+}
+
+/// Windows ends whoever takes long, and the person is watching.
+#[test]
+fn the_end_of_the_session_waits_only_once_for_the_files() {
+    let _only = alone();
+    let lab = Lab::new("sessao");
+    let files = ["settings.json", "state.json"].map(|name| lab.folder.join(name));
+    files.iter().for_each(|f| std::fs::write(f, "{}").unwrap());
+    let held = files.each_ref().map(|f| hold(f, 0));
+    let app = lab.start(&exe(), "--background");
+    wait("the program to be ready", || instance::send("STARTWITHWINDOWS:0").then_some(()));
+    std::thread::sleep(Duration::from_millis(500));
+    let start = Instant::now();
+    unsafe { PostMessageW(Some(lab.host()), WM_ENDSESSION, WPARAM(1), LPARAM(0)).unwrap() };
+    assert_eq!(app.ends(SOON), Some(0));
+    assert!(start.elapsed() < Duration::from_millis(3500), "{:?}", start.elapsed());
+    drop(held);
 }
 
 #[test]

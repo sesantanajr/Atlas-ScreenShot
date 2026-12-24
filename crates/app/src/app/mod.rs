@@ -4,7 +4,7 @@
 mod shots;
 mod updates;
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
@@ -128,6 +128,8 @@ pub struct App {
     tray_checks: Cell<usize>,
     confirm: Cell<Option<u32>>,
     leaving: Cell<bool>,
+    /// Until when the program waits, at the end, for a file that is out of reach.
+    patience: OnceCell<Instant>,
     give_back_print: Cell<bool>,
     updates: RefCell<updates::Updates>,
 }
@@ -308,6 +310,7 @@ pub fn run(start: Start) -> i32 {
         tray_checks: Cell::new(0),
         confirm: Cell::new(start.confirm),
         leaving: Cell::new(false),
+        patience: OnceCell::new(),
         give_back_print: Cell::new(true),
         updates: RefCell::default(),
     });
@@ -535,9 +538,8 @@ impl App {
                 area: None,
                 from_hub: false,
             }),
-            // The start with Windows only opens the window for whoever prefers it.
-            None if start.background && !(start.at_logon && !s.start_minimized_in_tray) => {}
-            None => self.open_hub(None),
+            None if start.opens_window(s.start_minimized_in_tray) => self.open_hub(None),
+            None => {}
         }
     }
 
@@ -678,8 +680,8 @@ impl App {
                 self.unsaved.set(true);
                 self.give_back_print.set(false);
             }
-            Note::Language(l) => self.shared.set("AppLanguage", |s| s.language = l),
-            Note::StartWithWindows(on) => self.shared.set("StartWithWindows", |s| s.start_with_windows = on),
+            Note::Language(l) => self.shared.set("AppLanguage", move |s| s.language = l),
+            Note::StartWithWindows(on) => self.shared.set("StartWithWindows", move |s| s.start_with_windows = on),
             Note::Settings(file) => {
                 self.shared.edit().found_settings(&file);
                 self.shared.resolve();
@@ -816,14 +818,14 @@ impl App {
             Cmd::ChooseFolder => {
                 let now = paths::save_folder(&self.shared.get().now.save_folder);
                 if let Some(p) = output::ask_folder(hub, &now) {
-                    self.shared.set("DefaultSaveFolder", |s| s.save_folder = p.to_string_lossy().into_owned());
+                    self.shared.set("DefaultSaveFolder", move |s| s.save_folder = p.to_string_lossy().into_owned());
                 }
             }
             Cmd::ChooseLogo => {
                 if let Some(p) = output::ask_picture(hub) {
                     let p = p.to_string_lossy().into_owned();
                     if output::read_logo(&p).is_some() {
-                        self.shared.set("CustomLogoPath", |s| s.custom_logo_path = p);
+                        self.shared.set("CustomLogoPath", move |s| s.custom_logo_path.clone_from(&p));
                     } else {
                         self.tell(Content::note(false, t(T::LogoRefused), t(T::BrandLogoText)));
                     }
@@ -1149,7 +1151,7 @@ impl App {
     /// The program is about to end. A file that is still out of reach gets another chance, if there is something for it or
     /// something that is only there: what Print Screen did before Atlas.
     fn save_at_last(&self) {
-        let end = Instant::now() + Duration::from_secs(2);
+        let end = *self.patience.get_or_init(|| Instant::now() + Duration::from_secs(2));
         loop {
             let (settings, state) = self.shared.get().has_news();
             if settings || self.is_unread() && self.give_back_print.get() {
@@ -1169,7 +1171,14 @@ impl App {
             }
             self.save();
             let over = !self.unsaved.get() && !self.give_back_print.get();
-            if over && self.shared.get().has_news() == (false, false) || Instant::now() > end {
+            if over && self.shared.get().has_news() == (false, false) {
+                return;
+            }
+            if Instant::now() > end {
+                // The file still knows what the key did before Atlas, for the next time.
+                if self.give_back_print.take() {
+                    keys::give_print_key(false, keys::as_in_a_new_windows());
+                }
                 return;
             }
             std::thread::sleep(Duration::from_millis(100));
