@@ -478,7 +478,7 @@ fn update_pill(cx: &Cx) -> Option<Node<Msg>> {
     }
     let label = match &cx.m.update {
         Available(v) => tf(T::UpdateReady, &[("v", v)]),
-        Downloading(v, _) | Installing(v) => tf(T::UpdateInstalling, &[("v", v)]),
+        Downloading(v, _) | Waiting(v) | Installing(v) | Delayed(v) => tf(T::UpdateInstalling, &[("v", v)]),
         _ => return None,
     };
     Some(

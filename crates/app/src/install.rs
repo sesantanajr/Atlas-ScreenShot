@@ -241,12 +241,24 @@ pub fn quit(forget: bool) -> i32 {
     }
     instance::ask_to_quit();
     instance::wait_gone(Duration::from_secs(10));
-    // The setup is about to look for whoever uses the files, and a program lasts a little longer than its last word.
+    // The setup is about to look for whoever uses the files, and a program lasts a little longer than its last word. With
+    // one still there, Windows may spend minutes looking at every program of the computer.
     proc::wait_copies_in(folder, Duration::from_secs(if system { 10 } else { 2 }));
+    if system {
+        end_the_rest(folder);
+    }
     if forget && !system {
         give_key_back();
     }
     0
+}
+
+/// One that stopped answering does not leave when it is asked to.
+fn end_the_rest(folder: &Path) {
+    let left = proc::end_copies_in(folder);
+    if left > 0 {
+        log::write("setup", &format!("{left} copies did not close by themselves"));
+    }
 }
 
 // ---- Steps of the MSI ---------------------------------------------------------------------------------------------
@@ -260,10 +272,7 @@ pub fn setup_prepare(forget: bool) -> i32 {
     tasks::remove(Task::Guardian { every_minute: false });
     quit(forget);
     if let Some(folder) = proc::this_exe().parent() {
-        let left = proc::end_copies_in(folder);
-        if left > 0 {
-            log::write("setup", &format!("{left} copies did not close by themselves"));
-        }
+        end_the_rest(folder);
     }
     0
 }

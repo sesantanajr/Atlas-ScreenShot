@@ -60,6 +60,7 @@ mod timer {
     pub const CONFIRM: usize = 9;
     pub const POLICY: usize = 10;
     pub const REST: usize = 11;
+    pub const LATE: usize = 12;
 }
 
 /// Capture about to happen.
@@ -769,6 +770,7 @@ impl App {
             }
             timer::UPDATE => self.update_time(),
             timer::IDLE => self.idle_time(),
+            timer::LATE => self.late_time(),
             _ => self.kill_timer(id),
         }
     }
@@ -1439,7 +1441,7 @@ impl App {
 
     fn asked_to_quit(self: &Rc<Self>) {
         if self.shared.get().now.prevent_user_exit && !guard::may_close() {
-            log::write("app", "a request to close was refused by the policy of the organization");
+            log::write("app", "a request to close was refused, because this copy is set to stay open");
             return;
         }
         self.leave(Leave::Setup);

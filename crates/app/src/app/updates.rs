@@ -25,6 +25,8 @@ pub struct Updates {
 
 const HALF_HOUR: u32 = 30 * 60 * 1000;
 const RETRY: u32 = 30_000;
+/// The installer closes this program in a second or two. After this long, the page stops saying that it is about to.
+const LATE: u32 = 20_000;
 /// Somebody who has just captured something may capture again.
 const QUIET: Duration = Duration::from_secs(60);
 
@@ -160,6 +162,17 @@ impl App {
         unsafe { PostQuitMessage(0) }
     }
 
+    pub(super) fn late_time(&self) {
+        self.kill_timer(timer::LATE);
+        let status = self.shared.get().update.clone();
+        if let UpdateStatus::Installing(v) = status
+            && self.updates.borrow().busy
+        {
+            log::write("update", &format!("{v}: the installer has not closed this program yet"));
+            self.show_update(UpdateStatus::Delayed(v));
+        }
+    }
+
     pub(super) fn show_update(&self, u: UpdateStatus) {
         self.shared.edit().update = u;
         self.refresh();
@@ -169,7 +182,11 @@ impl App {
         let version = self.updates.borrow().release.as_ref().map(|r| r.version.clone()).unwrap_or_default();
         match step {
             Step::Progress(f) => self.show_update(UpdateStatus::Downloading(version, f)),
-            Step::Installing => self.show_update(UpdateStatus::Installing(version)),
+            Step::Waiting => self.show_update(UpdateStatus::Waiting(version)),
+            Step::Installing => {
+                self.set_timer(timer::LATE, LATE);
+                self.show_update(UpdateStatus::Installing(version));
+            }
             Step::Checked(result) => {
                 let asked = {
                     let mut u = self.updates.borrow_mut();

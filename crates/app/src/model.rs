@@ -124,7 +124,11 @@ pub enum UpdateStatus {
     UpToDate,
     Available(String),
     Downloading(String, f32),
+    /// Windows is installing something else. This program stays open until it is its turn.
+    Waiting(String),
     Installing(String),
+    /// The installer should have closed this program by now.
+    Delayed(String),
     CheckFailed(String),
     InstallFailed(String, String),
 }

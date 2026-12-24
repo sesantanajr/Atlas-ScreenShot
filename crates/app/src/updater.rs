@@ -22,7 +22,7 @@ use atlas_core::version::is_newer;
 use atlas_core::{crypto, files, log, paths, time};
 use windows::Win32::Foundation::HWND;
 
-use crate::instance::{Signal, Turn, sandbox};
+use crate::instance::{Lock, Signal, Turn, sandbox};
 use crate::model::{Installed, VERSION};
 use crate::proc::{self, EXE, Elevated};
 use crate::{guard, install, tasks, zip};
@@ -34,6 +34,8 @@ pub enum Step {
     Checked(Result<Option<Release>, String>),
     /// Part of the download that is done, from 0 to 1.
     Progress(f32),
+    /// Windows is installing something else and this version goes next. Nobody has to be without the program until then.
+    Waiting,
     /// The installer of Windows took over; it asks this program to close when it needs to.
     Installing,
     /// The new program is in its place: this one has to leave and hand over to it.
@@ -436,6 +438,7 @@ fn read_status(s: &Status, asked_at: i64) -> Option<Step> {
     Some(match s.state.as_str() {
         "checking" => Step::Progress(0.0),
         "downloading" => Step::Progress(s.percent.min(100) as f32 / 100.0),
+        "waiting" => Step::Waiting,
         "installing" | "installed" => Step::Installing,
         "failed" => failed(true),
         "skipped" | "disabled" | "up-to-date" => failed(false),
@@ -464,7 +467,7 @@ pub fn by_task(say: &dyn Fn(Step)) -> Step {
             say(step);
             last = now;
         }
-        let limit = if last == Some(Step::Installing) { 45 * 60 } else { 5 * 60 };
+        let limit = if matches!(last, Some(Step::Waiting | Step::Installing)) { 45 * 60 } else { 5 * 60 };
         if heard.elapsed() > Duration::from_secs(limit) {
             return Step::Failed {
                 why: "the updater of the system stopped answering".into(),
@@ -477,6 +480,30 @@ pub fn by_task(say: &dyn Fn(Step)) -> Step {
 
 fn msiexec() -> PathBuf {
     PathBuf::from(std::env::var_os("SystemRoot").unwrap_or("C:\\Windows".into())).join("System32\\msiexec.exe")
+}
+
+/// Windows Installer holds it while it changes the computer, for whoever asked.
+const INSTALLER: &str = "Global\\_MSIExecute";
+
+/// Waits while `busy`, looking every `pause`, and says so once. False when the time ends before our turn comes.
+fn wait_for_turn(busy: impl Fn() -> bool, say: impl FnOnce(), pause: Duration, limit: Duration) -> bool {
+    if !busy() {
+        return true;
+    }
+    say();
+    let end = Instant::now() + limit;
+    while Instant::now() < end {
+        std::thread::sleep(pause);
+        if !busy() {
+            return true;
+        }
+    }
+    false
+}
+
+/// This program only closes when the package that is being installed is its own.
+fn wait_for_installer(say: impl FnOnce()) {
+    wait_for_turn(|| Lock::is_held(INSTALLER), say, Duration::from_millis(500), Duration::from_secs(30 * 60));
 }
 
 fn msi_args(msi: &Path, quiet: bool, log_file: &Path) -> String {
@@ -504,6 +531,7 @@ pub fn with_permission(owner: isize, release: &Release, say: &dyn Fn(Step)) -> S
         Ok(d) => d,
         Err(e) => return Step::failed(&e),
     };
+    wait_for_installer(|| say(Step::Waiting));
     say(Step::Installing);
     guard::begin_maintenance(Duration::from_secs(30 * 60));
     guard::ask_relaunch();
@@ -689,21 +717,20 @@ pub fn apply_setup(msi: &Path, version: &str, sha256: &str) -> i32 {
 /// Runs the installer, records how it went and makes sure that the application comes back.
 fn apply(_held_open: &File, msi: &Path, version: &str) -> i32 {
     let log_file = msi_log(version);
-    record(
-        "installing",
-        version,
-        "msiexec started; the setup closes Atlas ScreenShot and installs the new version.",
-        Some(&log_file),
-    );
-    let run =
-        || proc::start(&msiexec(), &msi_args(msi, true, &log_file)).and_then(|c| c.wait(Duration::from_secs(45 * 60)));
+    let run = || {
+        let next = "Windows is installing something else. This version goes next.";
+        wait_for_installer(|| record("waiting", version, next, Some(&log_file)));
+        let now = "msiexec started; the setup closes Atlas ScreenShot and installs the new version.";
+        record("installing", version, now, Some(&log_file));
+        proc::start(&msiexec(), &msi_args(msi, true, &log_file))?.wait(Duration::from_secs(45 * 60))
+    };
     let mut code = run();
-    // Another installation was in progress: it usually ends soon.
+    // Another installation began between one thing and the other.
     for _ in 0..10 {
         if code != Some(1618) {
             break;
         }
-        std::thread::sleep(Duration::from_secs(30));
+        std::thread::sleep(Duration::from_secs(10));
         code = run();
     }
     let ok = match code {
@@ -760,6 +787,7 @@ mod tests {
         assert_eq!(read_status(&s("checking", 0, now), asked), Some(Step::Progress(0.0)));
         assert_eq!(read_status(&s("downloading", 40, now), asked), Some(Step::Progress(0.4)));
         assert_eq!(read_status(&s("downloading", 900, now), asked), Some(Step::Progress(1.0)));
+        assert_eq!(read_status(&s("waiting", 0, now), asked), Some(Step::Waiting));
         assert_eq!(read_status(&s("installing", 0, now), asked), Some(Step::Installing));
         let failed = |retry| Some(Step::Failed { why: "why".into(), retry, needs_admin: false });
         assert_eq!(read_status(&s("failed", 0, now), asked), failed(true));
@@ -769,6 +797,28 @@ mod tests {
         // The answer to somebody else, before this request.
         assert_eq!(read_status(&s("failed", 0, asked - 5 * time::TICKS_PER_SECOND), asked), None);
         assert_eq!(read_status(&s("something new", 0, now), asked), None);
+    }
+
+    /// Windows installs one thing at a time. Until it is our turn nobody has to be without the program.
+    #[test]
+    fn waits_for_its_turn_without_closing_anything() {
+        use std::cell::Cell;
+        let (asked, said) = (Cell::new(0), Cell::new(0));
+        let busy = |times: u32| {
+            asked.set(0);
+            let asked = &asked;
+            move || {
+                asked.set(asked.get() + 1);
+                asked.get() <= times
+            }
+        };
+        let say = || said.set(said.get() + 1);
+        let (moment, long) = (Duration::from_millis(1), Duration::from_secs(30));
+        assert!(wait_for_turn(busy(0), say, moment, long));
+        assert_eq!((asked.get(), said.get()), (1, 0), "nobody hears about a wait that did not happen");
+        assert!(wait_for_turn(busy(5), say, moment, long));
+        assert_eq!((asked.get(), said.get()), (6, 1), "it is said once");
+        assert!(!wait_for_turn(busy(u32::MAX), say, moment, Duration::from_millis(20)), "not for ever");
     }
 
     #[test]

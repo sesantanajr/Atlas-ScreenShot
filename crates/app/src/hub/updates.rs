@@ -101,8 +101,14 @@ fn status(cx: &Cx) -> Node<Msg> {
             progress = Some(*f);
             (busy, tf(T::UpdateDownloading, &[("v", v)]), format!("{:.0}%", f * 100.0), None)
         }
+        UpdateStatus::Waiting(v) => {
+            ((Icon::Clock, th.accent_text), tf(T::UpdateWaiting, &[("v", v)]), t(T::UpdateWaitingText).to_owned(), None)
+        }
         UpdateStatus::Installing(v) => {
             (busy, tf(T::UpdateApplying, &[("v", v)]), t(T::UpdateApplyingText).to_owned(), None)
+        }
+        UpdateStatus::Delayed(v) => {
+            (busy, tf(T::UpdateApplying, &[("v", v)]), t(T::UpdateDelayedText).to_owned(), None)
         }
         UpdateStatus::CheckFailed(why) => (bad, t(T::UpdateCheckFailed).to_owned(), why.clone(), Some(check(false))),
         UpdateStatus::InstallFailed(_, why) => {

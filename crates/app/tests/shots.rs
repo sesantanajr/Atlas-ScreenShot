@@ -179,7 +179,9 @@ fn hub_states() {
         ("checando", UpdateStatus::Checking),
         ("disponivel", UpdateStatus::Available("2.1.0".into())),
         ("baixando", UpdateStatus::Downloading("2.1.0".into(), 0.42)),
+        ("naFila", UpdateStatus::Waiting("2.1.0".into())),
         ("instalando", UpdateStatus::Installing("2.1.0".into())),
+        ("demorando", UpdateStatus::Delayed("2.1.0".into())),
         (
             "falhou",
             UpdateStatus::InstallFailed(

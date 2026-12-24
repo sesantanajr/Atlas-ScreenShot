@@ -271,7 +271,10 @@ strings! {
     UpdateFoundAuto: "Será instalada quando você não estiver usando o Atlas.", "Se instalará cuando no esté usando Atlas.", "It will be installed when you are not using Atlas.";
     UpdateDownloading: "Baixando a versão {v}", "Descargando la versión {v}", "Downloading version {v}";
     UpdateApplying: "Instalando a versão {v}", "Instalando la versión {v}", "Installing version {v}";
-    UpdateApplyingText: "O Atlas fecha e volta sozinho para a bandeja em instantes.", "Atlas se cierra y vuelve solo a la bandeja en unos instantes.", "Atlas closes and comes back to the tray by itself in a moment.";
+    UpdateApplyingText: "O Atlas fecha e volta sozinho para a bandeja em alguns segundos.", "Atlas se cierra y vuelve solo a la bandeja en unos segundos.", "Atlas closes and comes back to the tray by itself in a few seconds.";
+    UpdateDelayedText: "Está demorando mais que o normal. Você pode continuar usando o Atlas: ele fecha e volta sozinho quando o Windows terminar.", "Está tardando más de lo normal. Puede seguir usando Atlas: se cierra y vuelve solo cuando Windows termine.", "This is taking longer than usual. You can go on using Atlas: it closes and comes back by itself when Windows is ready.";
+    UpdateWaiting: "A versão {v} é a próxima da fila", "La versión {v} es la siguiente", "Version {v} is next in line";
+    UpdateWaitingText: "O Windows está terminando outra instalação. O Atlas continua aberto e se atualiza em seguida.", "Windows está terminando otra instalación. Atlas sigue abierto y se actualiza a continuación.", "Windows is finishing another installation. Atlas stays open and updates right after it.";
     UpdateFailed: "Não foi possível atualizar", "No fue posible actualizar", "The update did not work";
     UpdateRefused: "A permissão do Windows foi recusada.", "Se rechazó el permiso de Windows.", "The Windows permission was refused.";
     UpdateBroken: "A versão {v} não abriu neste computador. A anterior foi mantida.", "La versión {v} no se abrió en este equipo. Se mantuvo la anterior.", "Version {v} did not open on this computer. The previous one was kept.";
