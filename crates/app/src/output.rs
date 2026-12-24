@@ -1,6 +1,8 @@
 //! Where a capture can go: clipboard, files, other programs.
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use atlas_core::names::{self, Who};
 use atlas_core::settings::{ImageFormat, Settings};
@@ -15,7 +17,7 @@ use windows::Win32::System::Ole::*;
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, PCWSTR, Result, w};
+use windows::core::{HSTRING, PCWSTR, Ref, Result, implement, w};
 
 use crate::instance::sandbox;
 use crate::model::Shared;
@@ -287,8 +289,57 @@ fn begin_in(d: &IFileSaveDialog, folder: &Path, required: bool) -> Result<()> {
     }
 }
 
-/// "Save as" dialog, already filled with the preferred folder, name and format.
-pub fn ask_path(owner: HWND, shared: &Shared) -> Option<PathBuf> {
+/// Who wants to know what somebody chose.
+type Tell = Rc<dyn Fn(PathBuf)>;
+
+thread_local! {
+    /// One for each dialog that is open. The last one that opened is the first one to go.
+    static CHOSEN: RefCell<Vec<Tell>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Hears what somebody chose, after the question about a file that is already there, and tells whoever is in this place of
+/// the list.
+#[implement(IFileDialogEvents, Agile = false)]
+struct Ear(usize);
+
+impl IFileDialogEvents_Impl for Ear_Impl {
+    fn OnFileOk(&self, dialog: Ref<IFileDialog>) -> Result<()> {
+        let chosen = CHOSEN.with_borrow(|all| all.get(self.0).cloned());
+        let path = dialog.ok().and_then(|d| unsafe { d.GetResult() }).ok().and_then(|i| item_path(&i));
+        if let (Some(tell), Some(p)) = (chosen, path) {
+            tell(p);
+        }
+        Ok(())
+    }
+
+    fn OnFolderChanging(&self, _: Ref<IFileDialog>, _: Ref<IShellItem>) -> Result<()> {
+        Ok(())
+    }
+
+    fn OnFolderChange(&self, _: Ref<IFileDialog>) -> Result<()> {
+        Ok(())
+    }
+
+    fn OnSelectionChange(&self, _: Ref<IFileDialog>) -> Result<()> {
+        Ok(())
+    }
+
+    fn OnShareViolation(&self, _: Ref<IFileDialog>, _: Ref<IShellItem>) -> Result<FDE_SHAREVIOLATION_RESPONSE> {
+        Ok(FDESVR_DEFAULT)
+    }
+
+    fn OnTypeChange(&self, _: Ref<IFileDialog>) -> Result<()> {
+        Ok(())
+    }
+
+    fn OnOverwrite(&self, _: Ref<IFileDialog>, _: Ref<IShellItem>) -> Result<FDE_OVERWRITE_RESPONSE> {
+        Ok(FDEOR_DEFAULT)
+    }
+}
+
+/// "Save as" dialog, already filled with the preferred folder, name and format. `chosen` hears the choice when it is made:
+/// the dialog itself only comes back after the ones that opened later over other windows.
+pub fn ask_path(owner: HWND, shared: &Shared, chosen: impl Fn(PathBuf) + 'static) {
     let (s, seq, required) = {
         let m = shared.get();
         (m.now.clone(), m.state.sequence, m.policies.locks("DefaultSaveFolder"))
@@ -304,10 +355,21 @@ pub fn ask_path(owner: HWND, shared: &Shared) -> Option<PathBuf> {
         kinds.iter().map(|(_, n, p)| (wide(&format!("{n} ({p})")), wide(p))).collect();
     let specs: Vec<COMDLG_FILTERSPEC> =
         texts.iter().map(|(n, p)| COMDLG_FILTERSPEC { pszName: pcwstr(n), pszSpec: pcwstr(p) }).collect();
-    let folder = suggestion.parent()?.to_path_buf();
+    let folder = suggestion.parent().unwrap_or(&suggestion).to_path_buf();
     let _ = std::fs::create_dir_all(&folder);
+    let model = shared.clone();
+    let tell = Rc::new(move |p| {
+        // The company may have forbidden it since the dialog opened.
+        if !model.get().now.disable_save_to_disk {
+            chosen(p);
+        }
+    });
+    let place = CHOSEN.with_borrow_mut(|all| {
+        all.push(tell);
+        all.len() - 1
+    });
     unsafe {
-        let run = || -> Result<PathBuf> {
+        let run = || -> Result<()> {
             let d: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?;
             d.SetFileTypes(&specs)?;
             d.SetFileTypeIndex(kinds.iter().position(|k| k.0 == s.image_format).unwrap_or(0) as u32 + 1)?;
@@ -315,11 +377,13 @@ pub fn ask_path(owner: HWND, shared: &Shared) -> Option<PathBuf> {
             d.SetFileName(&HSTRING::from(suggestion.file_stem().unwrap_or_default()))?;
             begin_in(&d, &folder, required)?;
             d.SetOptions(d.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT | FOS_PATHMUSTEXIST)?;
-            d.Show(Some(owner))?;
-            item_path(&d.GetResult()?).ok_or_else(windows::core::Error::empty)
+            let ear = d.Advise(&IFileDialogEvents::from(Ear(place)))?;
+            let _ = d.Show(Some(owner));
+            d.Unadvise(ear)
         };
-        window::under_a_dialog(owner, run).ok()
+        let _ = window::under_a_dialog(owner, run);
     }
+    CHOSEN.with_borrow_mut(Vec::pop);
 }
 
 /// Logo of the company: a picture of a sensible size on this computer. Nothing from the network is opened.
@@ -367,10 +431,11 @@ pub fn post_close(h: HWND) {
     }
 }
 
-/// Sends a timer event to a window as soon as it is idle: how a modal dialog delivers its answer.
+/// Sends a timer event to a window as soon as it is idle: how a dialog delivers its answer. It is there before anything
+/// that somebody types after the dialog, and a timer of Windows would not be.
 pub fn ring(h: HWND, timer: u32) {
     unsafe {
-        SetTimer(Some(h), timer as usize, 1, None);
+        let _ = PostMessageW(Some(h), WM_TIMER, WPARAM(timer as usize), LPARAM(0));
     }
 }
 

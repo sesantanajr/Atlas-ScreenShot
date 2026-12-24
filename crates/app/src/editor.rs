@@ -421,10 +421,10 @@ impl Editor {
         self.markup.borrow_mut().finish_text();
         let (shared, slot) = (self.shared.clone(), self.path.clone());
         host.run(move |h| {
-            if let Some(p) = output::ask_path(h, &shared) {
+            output::ask_path(h, &shared, move |p| {
                 *slot.borrow_mut() = Some(p);
                 output::ring(h, SAVE);
-            }
+            });
         });
     }
 
@@ -453,7 +453,7 @@ impl Editor {
             return self.close(host);
         }
         // The answer may take long, and whoever insists decides without it.
-        self.leaving = !self.leaving && self.sent.as_ref() == Some(&self.stamp());
+        self.leaving = !self.leaving && !self.asking && self.sent.as_ref() == Some(&self.stamp());
         self.asking = !self.leaving;
     }
 
@@ -1082,7 +1082,6 @@ impl View for Editor {
                 true
             }
             Event::Timer(SAVE) => {
-                host.kill_timer(SAVE);
                 let path = self.path.borrow_mut().take();
                 if path.is_some() {
                     self.export(Act::Save, path, host);

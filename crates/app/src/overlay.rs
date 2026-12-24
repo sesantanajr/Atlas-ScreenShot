@@ -792,10 +792,10 @@ impl Overlay {
         self.markup.borrow_mut().finish_text();
         let (shared, slot) = (self.shared.clone(), self.path.clone());
         host.run(move |h| {
-            if let Some(p) = output::ask_path(h, &shared) {
+            output::ask_path(h, &shared, move |p| {
                 *slot.borrow_mut() = Some(p);
                 output::post_close(h);
-            }
+            });
         });
     }
 

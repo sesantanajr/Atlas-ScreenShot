@@ -25,6 +25,7 @@ For companies: policies that really hold, default values that people can change,
 - A picture pinned from the editor was nowhere else, and closing it lost what had been drawn. Now it is also among the recent captures. Where the company keeps no recent captures, the editor asks before it closes a drawing that did not stay anywhere else.
 - The editor took a copy or a save that failed as done, and closed without asking. Now it waits for the answer. The panel with the text of a picture also said that it was copied when another program was holding the clipboard.
 - Atlas did not close, not even for an update, while the window that chooses a folder or a logo was open.
+- With two **Save as** windows open, the picture of the first one was only saved after the second one was closed. Now each picture is saved as soon as you choose where.
 - With updates turned off by the company, the page and the menu no longer offer a button that cannot work. Where only the setup turned them off, the button asks for an administrator.
 - The keyboard profile appeared empty when the shortcuts were not the ones of a ready-made set. Now it says **Custom**.
 

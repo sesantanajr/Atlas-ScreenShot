@@ -104,24 +104,41 @@ static COPYING: Mutex<()> = Mutex::new(());
 /// `{seq}` used, which the settings may not know yet.
 static SAVING: Mutex<u32> = Mutex::new(0);
 
-/// Runs work in the background. Whatever happens, something is posted: a window never waits for ever.
+/// Runs work in the background.
 fn spawn(
     mail: &Mailbox,
     name: &str,
     work: impl FnOnce() -> Done + Send + 'static,
     failed: impl FnOnce() -> Done + Send + 'static,
 ) {
-    let post = mail.clone();
-    let body = move || {
-        let done = gfx::with_com(|| catch_unwind(AssertUnwindSafe(work))).unwrap_or_else(|_| {
-            log::write("jobs", "a background job failed");
-            failed()
-        });
-        post.post(Note::Job(done));
-    };
+    let body = job(mail.clone(), work, failed);
     // Compressing and reading need more than the default stack of a small program.
     if let Err(e) = std::thread::Builder::new().name(name.into()).stack_size(4 << 20).spawn(body) {
         log::write("jobs", &format!("could not start: {e}"));
+    }
+}
+
+/// What is said when the work goes away without an answer.
+struct Otherwise<F: FnOnce() -> Done>(Mailbox, Option<F>);
+
+impl<F: FnOnce() -> Done> Drop for Otherwise<F> {
+    fn drop(&mut self) {
+        if let Some(failed) = self.1.take() {
+            log::write("jobs", "a background job failed");
+            self.0.post(Note::Job(failed()));
+        }
+    }
+}
+
+/// Whatever happens, something is posted, even if it never runs: a window does not wait for ever.
+fn job(mail: Mailbox, work: impl FnOnce() -> Done, failed: impl FnOnce() -> Done) -> impl FnOnce() {
+    let answer = Otherwise(mail, Some(failed));
+    move || {
+        let mut answer = answer;
+        if let Ok(done) = gfx::with_com(|| catch_unwind(AssertUnwindSafe(work))) {
+            answer.1 = None;
+            answer.0.post(Note::Job(done));
+        }
     }
 }
 
@@ -298,6 +315,21 @@ mod tests {
             keep: true,
             reply: Reply::Card,
         }
+    }
+
+    #[test]
+    fn whoever_waits_for_a_job_always_hears_from_it() {
+        let (mail, notes) = Mailbox::new(Default::default());
+        let failed = || Done::Update(updater::Step::Failed { why: String::new(), retry: true, needs_admin: false });
+        let good = || Done::Restored(Vec::new());
+        // Windows may have no room for another thread, and gives the work back.
+        drop(job(mail.clone(), good, failed));
+        assert!(matches!(notes.try_recv(), Ok(Note::Job(Done::Update(_)))), "it did not even start");
+        job(mail.clone(), || panic!("on purpose"), failed)();
+        assert!(matches!(notes.try_recv(), Ok(Note::Job(Done::Update(_)))), "it failed");
+        job(mail, good, failed)();
+        assert!(matches!(notes.try_recv(), Ok(Note::Job(Done::Restored(_)))));
+        assert!(notes.try_recv().is_err(), "once is enough");
     }
 
     #[test]

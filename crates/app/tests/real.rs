@@ -11,7 +11,7 @@ use atlas_app::{instance, tools};
 use atlas_core::reg;
 use atlas_core::settings::Language;
 use real::*;
-use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -182,7 +182,7 @@ fn assistive_technologies_can_use_it() {
         cache.AddProperty(UIA_NamePropertyId).unwrap();
         cache.AddProperty(UIA_ControlTypePropertyId).unwrap();
         let list = || {
-            let root = uia.ElementFromHandle(windows::Win32::Foundation::HWND(hub as _)).unwrap();
+            let root = uia.ElementFromHandle(HWND(hub as _)).unwrap();
             let all =
                 root.FindAllBuildCache(TreeScope_Descendants, &uia.CreateTrueCondition().unwrap(), &cache).unwrap();
             (0..all.Length().unwrap()).map(|i| all.GetElement(i).unwrap()).collect::<Vec<_>>()
@@ -263,7 +263,7 @@ fn a_warning_is_read_out_loud() {
     // The first one leaves the object.
     key(overlay, 0x1B);
     let h = overlay.0 as isize;
-    let said = heard(&lab, overlay, || key(windows::Win32::Foundation::HWND(h as _), 0x1B));
+    let said = heard(&lab, overlay, || key(HWND(h as _), 0x1B));
     assert_eq!(said.as_deref(), Some(t(T::EscAgain)));
     assert!(instance::ask_to_quit());
     assert_eq!(app.ends(SOON), Some(0));
@@ -659,7 +659,40 @@ fn a_request_to_quit_is_heard_from_the_first_moment() {
     }
 }
 
-/// Just after the sign-in, the copy that starts with Windows can take seconds to be ready.
+/// A new capture, still over the screen.
+fn capture(lab: &Lab) -> HWND {
+    assert!(instance::send("CAPTURE:Region"));
+    let overlay = lab.wait_window("Overlay");
+    std::thread::sleep(Duration::from_millis(300));
+    drag(overlay, (100, 100), (900, 600));
+    overlay
+}
+
+/// Another one, in the editor.
+fn edit(lab: &Lab) -> HWND {
+    let before = lab.windows();
+    press(lab, capture(lab), &tools::with_key(t(T::OpenEditor), "Ctrl+E"));
+    let new = |w: &(String, HWND)| w.0 == "AtlasScreenShot.Editor" && !before.contains(w);
+    wait("the editor", || lab.windows().into_iter().find(new)).1
+}
+
+fn choose_a_folder(lab: &Lab) {
+    assert!(instance::send("ACTIVATE"));
+    let hub = lab.wait_window("Window");
+    choose(lab, hub, t(T::NavPreferences));
+    choose(lab, hub, t(T::TabFiles));
+    press(lab, hub, t(T::Choose));
+}
+
+/// The window of Windows that this opens, when it already hears what is asked.
+fn dialog(lab: &Lab, open: impl FnOnce()) -> HWND {
+    let before = lab.dialogs();
+    open();
+    let new = wait("a window of Windows", || lab.dialogs().into_iter().find(|d| !before.contains(d)));
+    std::thread::sleep(Duration::from_millis(1000));
+    new
+}
+
 /// The window of Windows that chooses a folder takes for itself the message that ends a program, and tells nobody.
 #[test]
 fn a_window_that_chooses_does_not_hold_a_program_that_ends() {
@@ -672,29 +705,108 @@ fn a_window_that_chooses_does_not_hold_a_program_that_ends() {
         std::fs::write(lab.folder.join("settings.json"), choices).unwrap();
         let app = lab.start(&exe(), "--background");
         wait("the program to be ready", || instance::send("ANYBODY").then_some(()));
-        for (i, what) in order.split(' ').enumerate() {
-            if what == "folder" {
-                assert!(instance::send("ACTIVATE"));
-                let hub = lab.wait_window("Window");
-                choose(&lab, hub, t(T::NavPreferences));
-                choose(&lab, hub, t(T::TabFiles));
-                press(&lab, hub, t(T::Choose));
-            } else {
-                assert!(instance::send("CAPTURE:Region"));
-                let overlay = lab.wait_window("Overlay");
-                std::thread::sleep(Duration::from_millis(300));
-                drag(overlay, (100, 100), (900, 600));
-                press(&lab, overlay, &tools::with_key(t(T::SaveFile), "Ctrl+S"));
-            }
-            wait(&format!("{what}, in {order}"), || (lab.dialogs().len() == i + 1).then_some(()));
-            // Until it hears what is asked.
-            std::thread::sleep(Duration::from_millis(1000));
+        for what in order.split(' ') {
+            dialog(&lab, || match what {
+                "folder" => choose_a_folder(&lab),
+                _ => press(&lab, capture(&lab), &tools::with_key(t(T::SaveFile), "Ctrl+S")),
+            });
         }
         assert!(instance::ask_to_quit());
         assert_eq!(app.ends(SOON), Some(0), "{order}");
     }
 }
 
+/// A window that chooses waits for the ones that opened after it, and whoever chose already sees the editor free.
+#[test]
+fn what_was_chosen_is_saved_while_another_window_still_chooses() {
+    let _only = alone();
+    for (from, forbidden) in [("capture", false), ("editor", false), ("editor", true)] {
+        let lab = Lab::new("escolhido");
+        set_language(Language::En);
+        let company = Company::new();
+        let out = lab.folder.join("capturas");
+        let choices = serde_json::json!({
+            "Language": "en-US", "PostCaptureWorkflow": "Annotate", "EnableAutoUpdate": false, "SaveFolder": out,
+        });
+        std::fs::write(lab.folder.join("settings.json"), choices.to_string()).unwrap();
+        let app = lab.start(&exe(), "--background");
+        wait("the program to be ready", || instance::send("ANYBODY").then_some(()));
+        let (window, save) = if from == "capture" {
+            (capture(&lab), tools::with_key(t(T::SaveFile), "Ctrl+S"))
+        } else {
+            let e = edit(&lab);
+            draw_in_the_editor(e);
+            (e, t(T::SaveFile).into())
+        };
+        let mine = dialog(&lab, || press(&lab, window, &save));
+        let later = dialog(&lab, || choose_a_folder(&lab));
+        if forbidden {
+            company.requires(&[("DisableSaveToDisk", "1")]);
+            wait("the policy", || (!words(&lab, window).contains(t(T::SaveFile))).then_some(()));
+        }
+        let post = |w, m, wp| unsafe { PostMessageW(Some(w), m, WPARAM(wp), LPARAM(0)).unwrap() };
+        post(mine, WM_COMMAND, 1);
+        wait("the choice to be over", || (lab.dialogs() == [later]).then_some(()));
+        let files = || std::fs::read_dir(&out).map_or(0, |d| d.flatten().count());
+        if forbidden {
+            post(window, WM_CLOSE, 0);
+            wait("the question", || words(&lab, window).contains(t(T::DiscardTitle)).then_some(()));
+            assert_eq!(files(), 0);
+        } else {
+            wait(&format!("the file, from the {from}"), || (files() == 1).then_some(()));
+            if from == "editor" {
+                post(window, WM_CLOSE, 0);
+            }
+            wait("it to go", || (!unsafe { IsWindowVisible(window) }.as_bool()).then_some(()));
+            assert_eq!(lab.dialogs(), [later], "nobody answered that one");
+        }
+        assert!(instance::ask_to_quit());
+        assert_eq!(app.ends(SOON), Some(0), "{from}");
+    }
+}
+
+/// Such a window is hidden as soon as somebody closes it, and for everybody it is no longer there.
+#[test]
+fn a_window_that_was_closed_is_gone_even_when_it_still_waits() {
+    let _only = alone();
+    let lab = Lab::new("fechada");
+    set_language(Language::En);
+    let choices = r#"{"Language":"en-US","PostCaptureWorkflow":"Annotate","EnableAutoUpdate":false}"#;
+    std::fs::write(lab.folder.join("settings.json"), choices).unwrap();
+    let app = lab.start(&exe(), "--background");
+    wait("the program to be ready", || instance::send("ANYBODY").then_some(()));
+    let folder = dialog(&lab, || choose_a_folder(&lab));
+    let hub = lab.wait_window("Window");
+    let first = edit(&lab);
+    draw_in_the_editor(first);
+    let its = dialog(&lab, || press(&lab, first, t(T::SaveFile)));
+    let second = edit(&lab);
+    let last = dialog(&lab, || press(&lab, second, t(T::SaveFile)));
+
+    let close = |w| unsafe { PostMessageW(Some(w), WM_CLOSE, Default::default(), Default::default()).unwrap() };
+    let visible = |w| unsafe { IsWindowVisible(w) }.as_bool();
+    close(its);
+    wait("the first one to be free", || (!lab.dialogs().contains(&its)).then_some(()));
+    close(first);
+    wait("the question", || words(&lab, first).contains(t(T::DiscardTitle)).then_some(()));
+    press(&lab, first, t(T::DiscardClose));
+    close(folder);
+    wait("the last one", || (lab.dialogs() == [last]).then_some(()));
+    close(hub);
+    wait("both to be hidden", || (!visible(first) && !visible(hub)).then_some(()));
+
+    assert!(instance::send("ACTIVATE"));
+    lab.wait_window("Window");
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(lab.window("Window").is_some(), "it only showed itself for a moment");
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
+    // The two captures. The drawing was thrown away.
+    let kept = std::fs::read_to_string(lab.folder.join("Local/Session/index.json")).unwrap_or_default();
+    assert_eq!(kept.matches("\"file\":").count(), 2, "{kept}");
+}
+
+/// Just after the sign-in, the copy that starts with Windows can take seconds to be ready.
 #[test]
 fn the_shortcut_waits_for_a_copy_that_is_opening() {
     let _only = alone();

@@ -261,8 +261,10 @@ fn what_could_not_be_copied_is_still_only_here() {
     b.s.key(b'C' as u16, Mods::CTRL);
     b.s.event(Event::Close);
     assert!(!b.s.closed && !asks(&mut b));
-    b.s.event(Event::Close);
-    assert!(!b.s.closed && asks(&mut b));
+    for _ in 0..2 {
+        b.s.event(Event::Close);
+        assert!(!b.s.closed && asks(&mut b));
+    }
     b.s.send(done());
     assert!(b.s.closed);
 

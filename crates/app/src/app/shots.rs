@@ -433,14 +433,15 @@ impl App {
                 None
             }
         };
-        let ready = || Ready { id, mode: s.mode, unit: s.unit, source: Source::Png(s.png.clone()), bare: None };
+        let png = Source::Png(s.png.clone());
+        let ready = Ready { id, mode: s.mode, unit: s.unit, source: png, bare: None };
         match what {
             ShotCmd::Edit => {
                 if let Some(image) = picture(&s.clean()) {
                     self.open_editor(Document { unit: s.unit, ..Document::plain(image) }, s.mode, false);
                 }
             }
-            ShotCmd::Copy => self.deliver(ready(), Act::Copy, None, Origin::Known, Reply::Card),
+            ShotCmd::Copy => self.deliver(ready, Act::Copy, None, Origin::Known, Reply::Card),
             ShotCmd::Text => jobs::read(&self.mail, false, Source::Png(s.clean()), BY_CARD),
             ShotCmd::Pin => {
                 if let Some(image) = picture(&s.png) {
@@ -448,10 +449,12 @@ impl App {
                 }
             }
             ShotCmd::Save => {
-                let owner = self.hub_window();
-                if let Some(p) = output::ask_path(owner, &self.shared) {
-                    self.deliver(ready(), Act::Save, Some(p), Origin::Known, Reply::Card);
-                }
+                let (app, ready) = (self.clone(), Cell::new(Some(ready)));
+                output::ask_path(self.hub_window(), &self.shared, move |p| {
+                    if let Some(r) = ready.take() {
+                        app.deliver(r, Act::Save, Some(p), Origin::Known, Reply::Card);
+                    }
+                });
             }
             ShotCmd::Remove => {
                 self.shared.edit().shots.retain(|x| x.id != id);
@@ -560,9 +563,10 @@ impl App {
             return (false, false);
         }
         let open = self.overlay.borrow().clone();
-        let drawing = self.studios.borrow().iter().any(|s| s.window.peek(Editor::is_dirty).unwrap_or(false))
+        let drawn = |s: &Studio| s.window.stays_open() && s.window.peek(Editor::is_dirty).unwrap_or(false);
+        let drawing = self.studios.borrow().iter().any(drawn)
             || open.is_some_and(|w| w.peek(|o| o.unfinished().is_some()).unwrap_or(false));
-        (drawing, !self.pins.borrow().is_empty())
+        (drawing, self.pins.borrow().iter().any(Window::stays_open))
     }
 
     pub(super) fn would_lose_a_picture(&self) -> bool {
@@ -602,7 +606,7 @@ impl App {
                 list.push(Kept { png, mode, at: time::local_now(), unit, path: None, bare: bare.and_then(pack) });
             }
         };
-        for s in self.studios.borrow().iter() {
+        for s in self.studios.borrow().iter().filter(|s| s.window.stays_open()) {
             let unsaved = s.window.peek(|e| e.is_dirty().then(|| Some((e.finished().ok()?, e.bare()))).flatten());
             if let Some((px, bare)) = unsaved.flatten() {
                 keep(&px, bare.as_ref(), s.mode, s.unit);

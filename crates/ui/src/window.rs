@@ -550,6 +550,11 @@ impl<V: View> Window<V> {
         !self.0.hwnd.get().is_invalid()
     }
 
+    /// Open, and nobody closed it. One that was closed may still have to wait for a dialog, where nobody sees it.
+    pub fn stays_open(&self) -> bool {
+        self.is_open() && !self.0.closing.get()
+    }
+
     /// Delivers a message to the view, now or as soon as it finishes what it is doing.
     pub fn send(&self, m: V::Msg) {
         self.0.push(Item::Msg(m));
@@ -2092,8 +2097,10 @@ mod tests {
         under_a_dialog(h, || {
             esc(&w);
             assert_eq!(seen.get(), 0, "what somebody types is not for it");
+            assert!(w.stays_open());
             w.close();
             assert!(w.is_open(), "the dialog is not there yet");
+            assert!(!w.stays_open(), "it is only waiting");
             let dialog = unsafe {
                 let (class, style) = (w!("STATIC"), WS_POPUP | WS_VISIBLE);
                 CreateWindowExW(Default::default(), class, None, style, -30_000, 0, 9, 9, Some(h), None, None, None)

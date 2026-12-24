@@ -1284,7 +1284,7 @@ impl App {
 
     fn open_hub(self: &Rc<Self>, page: Option<Page>) {
         self.by_windows.set(false);
-        let open = self.hub.borrow().clone().filter(Window::is_open);
+        let open = self.hub.borrow().clone().filter(Window::stays_open);
         if let Some(w) = open {
             if let Some(p) = page {
                 w.send(hub::Msg::Go(p));
@@ -1498,7 +1498,7 @@ impl App {
     fn close_editors(&self) -> bool {
         let studios: Vec<_> = self.studios.borrow().iter().map(|s| s.window.clone()).collect();
         let mut waiting = false;
-        for w in studios.iter().filter(|w| w.is_open()) {
+        for w in studios.iter().filter(|w| w.stays_open()) {
             waiting |= w.peek(Editor::is_dirty).unwrap_or(false);
             output::post_close(w.hwnd());
         }
