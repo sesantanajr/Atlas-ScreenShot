@@ -113,9 +113,12 @@ function Wait-Page([string]$button, [int]$seconds = 30) {
     throw "The page with the button $button did not appear in $seconds s. There is: $($page -join ' | ')"
 }
 
-# The same, after the setup had to close the program. On Windows for Arm, the service that translates the programs for Intel
-# and AMD (XtaCache) may still have it. Then a page says so, and going on is enough.
-function Wait-LastPage([string]$button, [string]$goOn) {
+# The same, after the setup had to close the program. On Windows for Arm, what translates the programs for Intel and AMD may
+# still have it, and going on is enough. Its service (XtaCache) is in our page of the files in use. Its compiler works for a
+# moment after a program opens for the first time, and nobody can close it: Windows Installer asks about it in a box of its
+# own, with these two buttons.
+function Wait-LastPage([string]$button, [string]$goOn, [string[]]$box) {
+    $translates = [bool](Get-Service XtaCache -ErrorAction SilentlyContinue)
     $end = (Get-Date).AddMinutes(1)
     while ((Get-Date) -lt $end) {
         $page = [SetupPages]::Read()
@@ -124,6 +127,10 @@ function Wait-LastPage([string]$button, [string]$goOn) {
             $who = @($page -like "- *") -join ", "
             Assert ($who -eq "- XtaCache") "nobody else has the files ($who)"
             Push-Button $goOn
+        }
+        if ($translates -and $page -contains $box[0] -and $page -contains $box[1]) {
+            Write-Host "  Windows Installer asks: $($page -join ' | ')"
+            Push-Button $box[0]
         }
         Start-Sleep -Milliseconds 200
     }
