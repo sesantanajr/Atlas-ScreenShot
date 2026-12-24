@@ -320,7 +320,7 @@ Registro: Software\Policies\AtlasScreenShot, JpegQuality = 50-100 (REG_DWORD)</s
       <string id="Pol_DisableSaveToDisk">Impedir guardar en disco</string>
       <string id="Pol_DisableSaveToDisk_Explain">Para entornos con datos confidenciales. Las capturas solo van al portapapeles: sin guardar, sin abrir la carpeta y sin arrastrar a otros programas.
 
-Habilitada: Atlas no guarda ni exporta archivos. La persona todavía puede pegar la imagen en otro programa y guardarla allí.
+Habilitada: Atlas no guarda ni exporta archivos. La persona todavía puede pegar la imagen en otro programa y guardarla allí. Las capturas recientes no pasan de una versión a otra.
 Deshabilitada: La persona puede guardar.
 No configurada: Lo mismo que Deshabilitada.
 

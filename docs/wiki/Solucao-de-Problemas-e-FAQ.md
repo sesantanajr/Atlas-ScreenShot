@@ -104,7 +104,7 @@ Não. Captura, texto e códigos são processados no seu computador. O único ace
 
 ### As capturas recentes ficam gravadas?
 
-Não. Elas ficam na memória e somem quando o Atlas é encerrado, a não ser que você as salve. Há duas passagens rápidas pelo disco: quando o Atlas se atualiza, por um arquivo apagado logo depois, e quando você arrasta para outro programa uma captura que não salvou, por um PNG em `%TEMP%\AtlasScreenShot`, apagado na primeira vez que o Atlas abre depois de um dia.
+Não. Elas ficam na memória e somem quando o Atlas é encerrado, a não ser que você as salve. Há duas passagens rápidas pelo disco: quando o Atlas se atualiza, por um arquivo apagado logo depois, e quando você arrasta para outro programa uma captura que não salvou, por um PNG em `%TEMP%\AtlasScreenShot`, apagado na primeira vez que o Atlas abre depois de um dia. Onde a empresa impede salvar em disco, nenhuma das duas acontece.
 
 ### O que é aquele segundo processo do Atlas?
 

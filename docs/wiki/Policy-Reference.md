@@ -1405,7 +1405,7 @@ For places with confidential data. The captures only go to the clipboard: no sav
 
 | State | What happens |
 | --- | --- |
-| Enabled | Atlas neither saves nor exports files. People can still paste the picture in another program and save it there. |
+| Enabled | Atlas neither saves nor exports files. People can still paste the picture in another program and save it there. The recent captures do not go from one version to the next. |
 | Disabled | People can save. |
 | Not configured | The same as Disabled. |
 

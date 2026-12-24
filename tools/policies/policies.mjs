@@ -594,9 +594,9 @@ export const policies = [
       "For places with confidential data. The captures only go to the clipboard: no saving, no opening of the folder and no dragging to other programs.",
     ],
     on: [
-      "O Atlas não salva nem exporta arquivos. A pessoa ainda pode colar a imagem em outro programa e salvar por ele.",
-      "Atlas no guarda ni exporta archivos. La persona todavía puede pegar la imagen en otro programa y guardarla allí.",
-      "Atlas neither saves nor exports files. People can still paste the picture in another program and save it there.",
+      "O Atlas não salva nem exporta arquivos. A pessoa ainda pode colar a imagem em outro programa e salvar por ele. As capturas recentes não passam de uma versão para a outra.",
+      "Atlas no guarda ni exporta archivos. La persona todavía puede pegar la imagen en otro programa y guardarla allí. Las capturas recientes no pasan de una versión a otra.",
+      "Atlas neither saves nor exports files. People can still paste the picture in another program and save it there. The recent captures do not go from one version to the next.",
     ],
     off: ["A pessoa pode salvar.", "La persona puede guardar.", "People can save."],
     unset: ["O mesmo que Desabilitado.", "Lo mismo que Deshabilitada.", "The same as Disabled."],

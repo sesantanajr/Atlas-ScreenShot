@@ -104,7 +104,7 @@ No. Captures, text and codes are processed on your computer. The only thing it d
 
 ### Are the recent captures stored on the disk?
 
-No. They live in memory and are gone when Atlas ends, unless you save them. They go through the disk for a moment in two cases: while Atlas updates itself, in a file deleted right after, and when you drag a capture that you did not save to another program, as a PNG in `%TEMP%\AtlasScreenShot`, deleted the first time Atlas opens after a day.
+No. They live in memory and are gone when Atlas ends, unless you save them. They go through the disk for a moment in two cases: while Atlas updates itself, in a file deleted right after, and when you drag a capture that you did not save to another program, as a PNG in `%TEMP%\AtlasScreenShot`, deleted the first time Atlas opens after a day. Where the company blocks saving to disk, neither of them happens.
 
 ### What is that second Atlas process?
 

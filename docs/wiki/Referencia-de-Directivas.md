@@ -1412,7 +1412,7 @@ Para entornos con datos confidenciales. Las capturas solo van al portapapeles: s
 
 | Estado | Qué ocurre |
 | --- | --- |
-| Habilitada | Atlas no guarda ni exporta archivos. La persona todavía puede pegar la imagen en otro programa y guardarla allí. |
+| Habilitada | Atlas no guarda ni exporta archivos. La persona todavía puede pegar la imagen en otro programa y guardarla allí. Las capturas recientes no pasan de una versión a otra. |
 | Deshabilitada | La persona puede guardar. |
 | No configurada | Lo mismo que Deshabilitada. |
 

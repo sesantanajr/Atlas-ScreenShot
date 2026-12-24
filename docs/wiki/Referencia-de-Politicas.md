@@ -1412,7 +1412,7 @@ Para ambientes com dados sigilosos. As capturas só vão para a área de transfe
 
 | Estado | O que acontece |
 | --- | --- |
-| Habilitado | O Atlas não salva nem exporta arquivos. A pessoa ainda pode colar a imagem em outro programa e salvar por ele. |
+| Habilitado | O Atlas não salva nem exporta arquivos. A pessoa ainda pode colar a imagem em outro programa e salvar por ele. As capturas recentes não passam de uma versão para a outra. |
 | Desabilitado | A pessoa pode salvar. |
 | Não configurado | O mesmo que Desabilitado. |
 

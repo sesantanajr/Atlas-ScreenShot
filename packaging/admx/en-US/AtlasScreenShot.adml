@@ -320,7 +320,7 @@ Registry: Software\Policies\AtlasScreenShot, JpegQuality = 50-100 (REG_DWORD)</s
       <string id="Pol_DisableSaveToDisk">Block saving to disk</string>
       <string id="Pol_DisableSaveToDisk_Explain">For places with confidential data. The captures only go to the clipboard: no saving, no opening of the folder and no dragging to other programs.
 
-Enabled: Atlas neither saves nor exports files. People can still paste the picture in another program and save it there.
+Enabled: Atlas neither saves nor exports files. People can still paste the picture in another program and save it there. The recent captures do not go from one version to the next.
 Disabled: People can save.
 Not configured: The same as Disabled.
 

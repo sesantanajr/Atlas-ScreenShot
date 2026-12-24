@@ -113,7 +113,9 @@ Para repetir as medições da 2.0: `cargo test --workspace --release --test real
 | `…\AtlasScreenShot\Recommended`, nas mesmas chaves | Valores padrão da empresa, que a pessoa pode mudar |
 
 As capturas só vão para o disco quando a pessoa salva. Durante uma atualização, as recentes e o que estava sendo desenhado
-passam por um arquivo temporário para não se perderem, e ele é apagado assim que a versão nova o lê.
+passam por um arquivo temporário para não se perderem, e ele é apagado assim que a versão nova o lê. Com a política
+`DisableSaveToDisk` esse arquivo não existe: as recentes se perdem, e o programa pergunta antes de fechar um desenho ou uma
+captura fixada.
 
 Um arquivo que existe e não pode ser lido não é o mesmo que um arquivo que não existe: uma cópia de segurança pode estar
 com ele, ou a rede em que ele fica pode chegar depois da pessoa. Nesse caso (`files.rs`) o programa abre com os valores

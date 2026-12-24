@@ -104,7 +104,7 @@ No. La captura, el texto y los códigos se procesan en tu equipo. Lo único que 
 
 ### ¿Las capturas recientes se graban en el disco?
 
-No. Están en la memoria y desaparecen al cerrar Atlas, a menos que las guardes. Pasan un momento por el disco en dos casos: mientras Atlas se actualiza, en un archivo que se borra enseguida, y cuando arrastras a otro programa una captura que no guardaste, como un PNG en `%TEMP%\AtlasScreenShot`, que se borra la primera vez que Atlas se abre después de un día.
+No. Están en la memoria y desaparecen al cerrar Atlas, a menos que las guardes. Pasan un momento por el disco en dos casos: mientras Atlas se actualiza, en un archivo que se borra enseguida, y cuando arrastras a otro programa una captura que no guardaste, como un PNG en `%TEMP%\AtlasScreenShot`, que se borra la primera vez que Atlas se abre después de un día. Donde la empresa impide guardar en disco, no pasa ninguna de las dos cosas.
 
 ### ¿Qué es ese segundo proceso de Atlas?
 
