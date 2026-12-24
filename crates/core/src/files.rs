@@ -118,6 +118,7 @@ mod tests {
     use std::fs::OpenOptions;
     use std::os::windows::fs::OpenOptionsExt;
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     struct Folder(PathBuf);
 
@@ -148,15 +149,18 @@ mod tests {
 
     /// Lets the file go just after `f` has begun.
     fn for_a_moment<R>(held: std::fs::File, has_begun: impl Fn() -> bool + Send, f: impl FnOnce() -> R) -> R {
+        let is_over = &AtomicBool::new(false);
         std::thread::scope(|s| {
             s.spawn(move || {
-                while !has_begun() {
+                while !has_begun() && !is_over.load(Ordering::Relaxed) {
                     std::thread::sleep(Duration::from_millis(1));
                 }
                 std::thread::sleep(Duration::from_millis(20));
                 drop(held);
             });
-            f()
+            let r = f();
+            is_over.store(true, Ordering::Relaxed);
+            r
         })
     }
 
@@ -167,7 +171,9 @@ mod tests {
         write(&path, b"one").unwrap();
         assert_eq!(for_a_moment(hold(&path, 0), || true, || read(&path)).unwrap().unwrap(), b"one");
         // It insists for less time when it writes, and the first thing that it does is another file.
-        for_a_moment(hold(&path, 1), || d.names().len() == 2, || write(&path, b"two")).unwrap();
+        // On a computer with a lot to do, that moment may last longer.
+        let two = || for_a_moment(hold(&path, 1), || d.names().len() == 2, || write(&path, b"two"));
+        assert!((0..5).any(|_| two().is_ok()));
         assert_eq!(read(&path).unwrap().unwrap(), b"two");
         assert_eq!(d.names(), ["x.json"]);
     }

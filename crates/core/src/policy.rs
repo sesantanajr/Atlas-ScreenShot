@@ -1151,7 +1151,8 @@ mod tests {
     #[test]
     fn what_was_required_when_somebody_began_leaves_with_the_policy() {
         // The options of the setup, the policies and what 2.0.1 wrote.
-        let all: [(&[(&str, &str)], &[(&str, &str)], &str); 15] = [
+        type Policies<'a> = &'a [(&'a str, &'a str)];
+        let all: [(Policies, Policies, &str); 15] = [
             (
                 &[],
                 &[("PreventUserExit", "1")],

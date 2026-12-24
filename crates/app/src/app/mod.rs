@@ -1183,10 +1183,13 @@ impl App {
         }
         let (settings, state) = {
             let m = self.shared.get();
-            (
-                if m.away.settings.is_none() { settings::save(&m.user) } else { Ok(()) },
-                if m.away.state.is_none() { state::save(&m.state) } else { Ok(()) },
-            )
+            let settings = if m.away.settings.is_none() { settings::save(&m.user) } else { Ok(()) };
+            let state = match &m.away.state {
+                Some(_) => Ok(()),
+                None if settings.is_err() => state::save_before_the_settings(&m.state),
+                None => state::save(&m.state),
+            };
+            (settings, state)
         };
         let Err(e) = settings.and(state) else {
             self.refusals.set(0);

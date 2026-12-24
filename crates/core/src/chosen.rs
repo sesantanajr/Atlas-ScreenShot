@@ -52,6 +52,11 @@ impl Chosen {
         self.complete
     }
 
+    /// The same names, when what was there before still has to be looked at again.
+    pub(crate) fn unfinished(&self) -> Chosen {
+        Chosen { names: self.names.clone(), complete: false }
+    }
+
     /// What the person had before anybody wrote it down. `came` is how a new installation begins here.
     pub fn complete(&mut self, user: &Settings, came: &Settings) {
         if !std::mem::replace(&mut self.complete, true) {

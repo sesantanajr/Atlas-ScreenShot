@@ -840,6 +840,34 @@ fn what_was_required_in_the_first_run_does_not_stay_with_the_person() {
     }
 }
 
+/// The record says that nothing of it is left in the file. While nobody can write there, that is not true yet.
+#[test]
+fn what_was_required_is_not_forgotten_before_it_is_taken_out() {
+    let _only = alone();
+    let lab = Lab::new("registro");
+    let company = Company::new();
+    company.requires(&[("AppThemeMode", "Dark"), ("JpegQuality", "71")]);
+    let (file, record) = (lab.folder.join("settings.json"), lab.folder.join("state.json"));
+    let choices =
+        r#"{"ThemeMode":"Dark","JpegQuality":71,"BlurStrength":21,"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+    std::fs::write(&file, choices).unwrap();
+    std::fs::write(&record, r#"{"version":"2.0.1","welcomed":true,"sequence":41}"#).unwrap();
+    let read = || std::fs::read_to_string(&record).unwrap();
+    let held = hold(&file, 1);
+    let app = lab.start(&exe(), "--background");
+    wait("the program to write down the choices", || read().contains(r#""BlurStrength""#).then_some(()));
+    assert!(!read().contains(r#""complete": true"#), "{}", read());
+    // The computer is turned off before whoever has the file lets it go.
+    drop(app);
+    drop(held);
+    assert_eq!(saved(&lab, "ThemeMode"), Some("Dark".into()));
+    let _app = lab.start(&exe(), "--background");
+    wait("the program to take it out", || (saved(&lab, "ThemeMode")? == "System").then_some(()));
+    wait("the record", || read().contains(r#""complete": true"#).then_some(()));
+    assert_eq!(saved(&lab, "BlurStrength"), Some(21.into()));
+    assert!(read().contains(r#""BlurStrength""#) && !read().contains(r#""ThemeMode""#), "{}", read());
+}
+
 /// The PowerShell of Windows writes in UTF-16 or in the encoding of the computer, and so do old editors.
 #[test]
 fn settings_written_by_other_programs_are_understood() {

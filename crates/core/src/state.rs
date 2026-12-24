@@ -94,6 +94,15 @@ pub fn save(s: &State) -> std::io::Result<()> {
     files::write(&path(), serde_json::to_string_pretty(s)?.as_bytes())
 }
 
+/// The same, when the settings could not be written. A complete record says that what the company required is no longer
+/// among them, and until they are written it still is.
+pub fn save_before_the_settings(s: &State) -> std::io::Result<()> {
+    if load_now().is_some_and(|there| there.chosen.is_complete()) {
+        return save(s);
+    }
+    save(&State { chosen: s.chosen.unfinished(), ..s.clone() })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
