@@ -236,12 +236,19 @@ function Assert-CaptureWaits {
     finally { $over.Dispose() }
     Assert-Front $OfCapture "when it is closed the capture has the keyboard again"
 
-    # The whole screen, and the window that asks where to save it.
+    # The whole screen, and the window that asks where to save it. The first time, Windows can take ten seconds to open it
+    # on a computer that emulates another processor. Somebody who gives up meanwhile must not end the program.
     [Desk]::Press($Enter)
     Start-Sleep -Milliseconds 700
+    [Desk]::Forget()
     [Desk]::Press($SaveAs)
-    # The first time, Windows can take ten seconds to open it on a computer that emulates another processor.
-    Assert-Front "^AtlasScreenShot:#32770$" "the window that saves the picture is open" 40
+    Start-Sleep -Milliseconds 100
+    [Desk]::Press($Escape)
+    Assert (Wait-For { [Desk]::Seen() -match "^AtlasScreenShot:#32770:" } 40) "the window that saves the picture opens"
+    Start-Sleep -Seconds 1
+    Assert ([Desk]::Windows() -contains $Capture) "Esc while it was opening did not take the capture away"
+    if ([Desk]::Front() -match $OfCapture) { [Desk]::Press($SaveAs) }
+    Assert-Front "^AtlasScreenShot:#32770$" "the window that saves the picture is in front" 40
     Assert-Stays "^AtlasScreenShot:#32770$" "it can be used"
     [Desk]::Press($Escape)
     Assert-Front $OfCapture "without saving, the capture has the keyboard again"

@@ -318,7 +318,7 @@ pub fn ask_path(owner: HWND, shared: &Shared) -> Option<PathBuf> {
             d.Show(Some(owner))?;
             item_path(&d.GetResult()?).ok_or_else(windows::core::Error::empty)
         };
-        run().ok()
+        window::under_a_dialog(owner, run).ok()
     }
 }
 
@@ -341,7 +341,7 @@ pub fn ask_folder(owner: HWND, now: &Path) -> Option<PathBuf> {
             d.Show(Some(owner))?;
             item_path(&d.GetResult()?).ok_or_else(windows::core::Error::empty)
         };
-        run().ok()
+        window::under_a_dialog(owner, run).ok()
     }
 }
 
@@ -356,7 +356,7 @@ pub fn ask_picture(owner: HWND) -> Option<PathBuf> {
             d.Show(Some(owner))?;
             item_path(&d.GetResult()?).ok_or_else(windows::core::Error::empty)
         };
-        run().ok()
+        window::under_a_dialog(owner, run).ok()
     }
 }
 

@@ -592,6 +592,29 @@ impl<V: View> Window<V> {
     }
 }
 
+thread_local! {
+    /// Windows with a dialog of Windows over them, the last one on top.
+    static UNDER_DIALOGS: RefCell<Vec<HWND>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Runs what opens a dialog of Windows over this window. Until it is over the window hears nothing from the person and does
+/// not go away: Windows ends the program when a dialog that is still opening loses the window that it belongs to.
+pub fn under_a_dialog<R>(owner: HWND, run: impl FnOnce() -> R) -> R {
+    struct Over;
+    impl Drop for Over {
+        fn drop(&mut self) {
+            UNDER_DIALOGS.with_borrow_mut(Vec::pop);
+        }
+    }
+    UNDER_DIALOGS.with_borrow_mut(|all| all.push(owner));
+    let _over = Over;
+    run()
+}
+
+fn is_under_a_dialog(h: HWND) -> bool {
+    UNDER_DIALOGS.with_borrow(|all| all.contains(&h))
+}
+
 /// Windows only lets the foreground process change the foreground window. An application started by a shortcut key or by
 /// the tray has the right to do it, but it can be lost when the work took long; sending an Alt key gives it back.
 pub fn force_foreground(h: HWND) {
@@ -879,6 +902,8 @@ extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT
 }
 
 const WAKE: usize = 0xA71A;
+/// Timer of a window that has to go, and waits for the dialog of Windows that is over it.
+const LEAVING: usize = 0xA71B;
 /// There is something in the queue that came from outside.
 const WM_DRAIN: u32 = WM_USER + 0x51;
 
@@ -925,6 +950,14 @@ impl<V: View> Inner<V> {
 
     /// Queues an item and handles everything pending, unless something is being handled right now.
     fn push(self: &Rc<Self>, item: Item<V::Msg>) {
+        let from_the_person = match &item {
+            Item::Pointer(kind, ..) => *kind != PointerKind::Leave,
+            Item::Key(..) | Item::Char(_) | Item::Ask(..) => true,
+            Item::Msg(_) | Item::Event(_) => false,
+        };
+        if from_the_person && is_under_a_dialog(self.hwnd.get()) {
+            return;
+        }
         self.queue.borrow_mut().push_back(item);
         self.drain();
     }
@@ -955,9 +988,18 @@ impl<V: View> Inner<V> {
     }
 
     fn finish(self: &Rc<Self>) {
-        if self.closing.get() && !self.busy.get() && !self.hwnd.get().is_invalid() {
+        let h = self.hwnd.get();
+        if self.closing.get() && !self.busy.get() && !h.is_invalid() {
             unsafe {
-                let h = self.hwnd.get();
+                if is_under_a_dialog(h) {
+                    // One that is still opening is not there to hear it.
+                    let dialog = GetLastActivePopup(h);
+                    if dialog != h {
+                        let _ = PostMessageW(Some(dialog), WM_CLOSE, WPARAM(0), LPARAM(0));
+                    }
+                    SetTimer(Some(h), LEAVING, 100, None);
+                    return;
+                }
                 let mut p = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
                 if GetWindowPlacement(h, &mut p).is_ok() {
                     // Not the restored position of the placement, which ignores the taskbar: the real one.
@@ -1524,6 +1566,9 @@ impl<V: View> Proc for Inner<V> {
                     if wp.0 == WAKE {
                         let _ = KillTimer(Some(h), WAKE);
                         self.redraw();
+                    } else if wp.0 == LEAVING {
+                        let _ = KillTimer(Some(h), LEAVING);
+                        self.finish();
                     } else {
                         self.push(Item::Event(Event::Timer(wp.0 as u32)));
                     }
@@ -1965,13 +2010,66 @@ mod tests {
         }
     }
 
+    /// A small window that counts its keys and leaves the ones of the person alone.
+    fn small(seen: &Rc<Cell<u32>>) -> Window<Keys> {
+        set_shy(true);
+        let opt = Options { frame: Frame::Popup { activate: false }, size: size(40.0, 40.0), ..Default::default() };
+        Window::open(opt, Keys(seen.clone())).unwrap()
+    }
+
+    /// Handles what is waiting until this is true, for one second at most.
+    fn until(ok: impl Fn() -> bool) -> bool {
+        let end = Instant::now() + ms(1000);
+        while !ok() && Instant::now() < end {
+            let mut m = MSG::default();
+            while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() {
+                unsafe { DispatchMessageW(&m) };
+            }
+            std::thread::sleep(ms(5));
+        }
+        ok()
+    }
+
+    /// The one that saves a picture may take seconds to open, and Windows ends the program when the window that it belongs
+    /// to goes away meanwhile.
+    #[test]
+    fn a_window_waits_for_the_dialog_that_is_over_it() {
+        let seen = Rc::default();
+        let esc = |w: &Window<Keys>| unsafe {
+            SetMessageExtraInfo(LPARAM(0));
+            SendMessageW(w.hwnd(), WM_KEYDOWN, Some(WPARAM(VK_ESCAPE.0 as usize)), Some(LPARAM(0)))
+        };
+        let w = small(&seen);
+        let h = w.hwnd();
+        under_a_dialog(h, || {
+            esc(&w);
+            assert_eq!(seen.get(), 0, "what somebody types is not for it");
+            w.close();
+            assert!(w.is_open(), "the dialog is not there yet");
+            let dialog = unsafe {
+                let (class, style) = (w!("STATIC"), WS_POPUP | WS_VISIBLE);
+                CreateWindowExW(Default::default(), class, None, style, -30_000, 0, 9, 9, Some(h), None, None, None)
+            };
+            let dialog = dialog.unwrap();
+            let _ = unsafe { SetActiveWindow(dialog) };
+            assert!(until(|| !unsafe { IsWindow(Some(dialog)) }.as_bool()), "it is asked to close");
+            assert!(w.is_open(), "whoever opened the dialog is still in the middle of it");
+        });
+        assert!(until(|| !w.is_open()));
+
+        let w = small(&seen);
+        under_a_dialog(w.hwnd(), || ());
+        esc(&w);
+        assert_eq!(seen.get(), 1, "after it, the window hears again");
+        w.close();
+        assert!(!w.is_open());
+    }
+
     /// The menu may have closed by itself a moment before the key arrived.
     #[test]
     fn the_esc_for_a_menu_does_not_close_the_capture() {
-        set_shy(true);
-        let seen = Rc::new(Cell::new(0));
-        let opt = Options { frame: Frame::Popup { activate: false }, size: size(40.0, 40.0), ..Default::default() };
-        let w = Window::open(opt, Keys(seen.clone())).unwrap();
+        let seen = Rc::default();
+        let w = small(&seen);
         for (extra, keys) in [(OURS, 0), (0, 2)] {
             for m in [WM_KEYDOWN, WM_KEYUP] {
                 unsafe {
@@ -1995,9 +2093,7 @@ mod tests {
             }
             unsafe { CallWindowProcW(Some(wndproc), h, m, wp, lp) }
         }
-        set_shy(true);
-        let opt = Options { frame: Frame::Popup { activate: false }, size: size(40.0, 40.0), ..Default::default() };
-        let w = Window::open(opt, Keys(Default::default())).unwrap();
+        let w = small(&Rc::default());
         unsafe { SetWindowLongPtrW(w.hwnd(), GWLP_WNDPROC, watch as *const () as isize) };
         for (extra, orders) in [(OURS, 0), (0, 1)] {
             for m in [WM_XBUTTONDOWN, WM_XBUTTONUP] {
