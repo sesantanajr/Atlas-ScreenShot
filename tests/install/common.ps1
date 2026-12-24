@@ -88,7 +88,9 @@ function Set-Policy([string]$name, $value) {
 
 # What the program and Windows Installer wrote: in these tests, as the system and as this person.
 function Get-Logs {
-    $folders = @($Logs) + ("$env:WINDIR\System32\config\systemprofile\AppData\Local", $env:LOCALAPPDATA | ForEach-Object { "$_\AtlasScreenShot\Logs" })
+    # The ones of the system, of the person and, up to 1.2.6, of an administrator.
+    $homes = "$env:WINDIR\System32\config\systemprofile\AppData\Local", $env:LOCALAPPDATA, $env:ProgramData
+    $folders = @($Logs) + ($homes | ForEach-Object { "$_\AtlasScreenShot\Logs" })
     Get-ChildItem $folders -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime
 }
 function Test-OfSetup($log) { $log.Name -match "^(msi-update|install|update|repair|uninstall)" }
