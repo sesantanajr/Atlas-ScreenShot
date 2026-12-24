@@ -335,19 +335,22 @@ pub fn keep(name: &str, px: &atlas_ui::Pixels) {
     }
 }
 
-/// Everything that a screen reader would find in a window.
+/// Everything of Atlas that a screen reader would find in a window. For Windows, the dialogs that are over it are inside.
 pub fn words(lab: &Lab, window: HWND) -> String {
     use windows::Win32::System::Com::*;
+    use windows::Win32::System::Variant::VARIANT;
     use windows::Win32::UI::Accessibility::*;
+    use windows::core::BSTR;
     let h = window.0 as isize;
     lab.there(|| unsafe {
         let uia: IUIAutomation = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).unwrap();
         let cache = uia.CreateCacheRequest().unwrap();
         cache.AddProperty(UIA_NamePropertyId).unwrap();
-        let every = uia.CreateTrueCondition().unwrap();
+        let ours = VARIANT::from(BSTR::from("Atlas"));
+        let ours = uia.CreatePropertyCondition(UIA_FrameworkIdPropertyId, &ours).unwrap();
         // While a window draws itself for the first time, it may not answer in the two seconds that Windows waits for it.
         let root = wait("the window to answer", || uia.ElementFromHandle(HWND(h as _)).ok());
-        let all = wait("what it has", || root.FindAllBuildCache(TreeScope_Descendants, &every, &cache).ok());
+        let all = wait("what it has", || root.FindAllBuildCache(TreeScope_Descendants, &ours, &cache).ok());
         // A message that goes away in the middle of the reading is not there any more.
         let name = |i| Some(String::from_utf16_lossy(&all.GetElement(i).ok()?.CachedName().ok()?));
         (0..all.Length().unwrap()).filter_map(name).collect::<Vec<_>>().join("\n")
