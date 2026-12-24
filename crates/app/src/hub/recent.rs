@@ -36,6 +36,7 @@ pub fn shot(cx: &Cx, x: &Shot) -> Node<Msg> {
     let th = cx.t;
     let s = cx.s();
     let act = |ic: Icon, tip: T, c: ShotCmd| icon_button(th, ic, t(tip), Msg::Do(Cmd::Shot(x.id, c))).size(30.0, 30.0);
+    let may = |c: ShotCmd| c.is_allowed(s);
     let mode = capture::MODES.iter().find(|m| m.0 == x.mode).map_or(T::ModeRegion, |m| m.1);
     let mut pic = picture(x.thumb.clone());
     pic.kind = Kind::Picture { image: x.thumb.clone(), cover: true, radius: 0.0 };
@@ -49,7 +50,7 @@ pub fn shot(cx: &Cx, x: &Shot) -> Node<Msg> {
         .on_click(Msg::Do(Cmd::Shot(x.id, ShotCmd::Edit)))
         .label(format!("{} {}", t(T::Edit), x.at.hms(':')))
         .role(Role::Button);
-    if !s.disable_save_to_disk {
+    if may(ShotCmd::Drag) {
         thumb = thumb.on_drag(Msg::Do(Cmd::Shot(x.id, ShotCmd::Drag)));
     }
     card(th)
@@ -77,9 +78,9 @@ pub fn shot(cx: &Cx, x: &Shot) -> Node<Msg> {
                         .gap(1.0)
                         .child(act(Icon::PencilLine, T::Edit, ShotCmd::Edit))
                         .child(act(Icon::Copy, T::Copy, ShotCmd::Copy))
-                        .child_if(!s.disable_ocr, || act(Icon::ScanText, T::CopyText, ShotCmd::Text))
-                        .child_if(!s.disable_pin_to_screen, || act(Icon::Pin, T::Pin, ShotCmd::Pin))
-                        .child_if(!s.disable_save_to_disk, || act(Icon::Save, T::SaveAs, ShotCmd::Save))
+                        .child_if(may(ShotCmd::Text), || act(Icon::ScanText, T::CopyText, ShotCmd::Text))
+                        .child_if(may(ShotCmd::Pin), || act(Icon::Pin, T::Pin, ShotCmd::Pin))
+                        .child_if(may(ShotCmd::Save), || act(Icon::Save, T::SaveAs, ShotCmd::Save))
                         .child(spacer())
                         .child(act(Icon::Trash2, T::Remove, ShotCmd::Remove).offset(7.0, 0.0)),
                 ),

@@ -159,6 +159,25 @@ fn studio() {
     }
 }
 
+/// Dragging a capture to a folder or to an e-mail makes a file of it.
+#[test]
+fn a_capture_that_cannot_be_saved_cannot_be_dragged_either() {
+    let g = software();
+    for (forbidden, dragged) in [(false, true), (true, false)] {
+        let shared = model(|m| {
+            with_shots(&g, m);
+            m.user.disable_save_to_disk = forbidden;
+        });
+        let v = Card::new(shared.clone(), Content::Shot { id: 1, title: "Copiado".into(), ok: true });
+        let size = v.window_size();
+        let mut s = Stage::new(&g, v, size, 1.0);
+        s.settle();
+        s.drag(at(size.w / 2.0, 80.0), at(size.w / 2.0, 200.0), Mods::NONE);
+        let m = shared.get();
+        assert_eq!(m.queue.contains(&Cmd::Shot(1, ShotCmd::Drag)), dragged, "{:?}", m.queue);
+    }
+}
+
 /// History with three captures.
 fn policies(v: &[(&str, &str)]) -> Policies {
     let value = |x: &str| x.parse::<i64>().map(Value::Int).unwrap_or(Value::Str(x.into()));

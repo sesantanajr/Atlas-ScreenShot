@@ -665,12 +665,13 @@ impl Overlay {
             }
             return true;
         }
-        if is(b'L') {
-            self.loupe = !self.loupe;
-            return true;
-        }
-        if is(b'G') {
-            self.guides = !self.guides;
+        if is(b'L') || is(b'G') {
+            let (name, on) = if is(b'L') {
+                ("ShowMagnifierLoupe", &mut self.loupe)
+            } else {
+                ("ShowCrosshairGuides", &mut self.guides)
+            };
+            *on ^= !self.shared.get().policies.locks(name);
             return true;
         }
         if self.purpose == Purpose::Color {

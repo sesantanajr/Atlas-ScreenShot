@@ -191,7 +191,9 @@ fn asks_before_losing_changes() {
     b.s.press("Copiar e fechar");
     assert!(b.s.closed);
     let m = b.shared.get();
-    let [Ask::Edited { window: 7, act: Act::Copy, px, path: None }] = &m.asks[..] else { panic!("{:?}", m.asks) };
+    let [Ask::Edited { window: 7, act: Act::Copy, px, bare: None, path: None }] = &m.asks[..] else {
+        panic!("{:?}", m.asks)
+    };
     assert_eq!((px.w, px.h), (826, 430));
     drop(m);
 
@@ -336,6 +338,42 @@ fn zoom_keeps_the_point_under_the_pointer() {
     assert!((after.x - before.x).abs() < 1.0 && (after.y - before.y).abs() < 1.0, "{before:?} {after:?}");
     b.s.key(b'0' as u16, Mods::CTRL);
     assert_eq!(b.s.view.on_screen(pt(600.0, 300.0)), before);
+}
+
+/// The company decides whether captures have the watermark, and here too nobody changes it.
+#[test]
+fn a_watermark_that_the_company_decided_stays_as_it_is() {
+    let g = software();
+    for required in [true, false] {
+        let policy = [("EnforceWatermark", atlas_core::reg::Value::Int(required as i64))];
+        let mut b = bench(&g, Cut::Rect, |m| {
+            m.policies = atlas_core::policy::Policies::new(policy.into_iter().collect(), Default::default());
+        });
+        // Not even what is drawn over it hides it.
+        b.s.send(Msg::Edit(Edit::Tool(Tool::Redact)));
+        b.drag((500.0, 370.0), (825.0, 429.0));
+        for _ in 0..2 {
+            assert_eq!(b.s.view.bare().is_some_and(|bare| bare != b.s.view.finished().unwrap()), required);
+            b.s.send(Msg::Signed);
+            b.s.settle();
+            assert!(b.s.ui.accessible().iter().any(|a| a.label == "Marca d'água" && a.disabled));
+        }
+    }
+}
+
+/// A second one, with another time, would go over the first. And whoever takes a part of the picture may leave it out.
+#[test]
+fn the_next_edition_starts_without_the_watermark() {
+    let g = software();
+    let picture = |on: bool| {
+        let mut b = bench(&g, Cut::Rect, |m| m.user.enable_watermark = on);
+        b.s.press("Aurora");
+        b.draw((200.0, 150.0), (400.0, 250.0));
+        (b.s.view.finished().unwrap(), b.s.view.bare())
+    };
+    let ((plain, none), (signed, bare)) = (picture(false), picture(true));
+    assert!(none.is_none(), "it is the same one");
+    assert!(signed != plain && bare.unwrap() == plain);
 }
 
 #[test]

@@ -10,6 +10,7 @@ use atlas_ui::*;
 use windows::core::Result;
 
 use crate::markup::{Item, Look, Markup};
+use crate::model::Act;
 
 /// Shape of a capture.
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -276,6 +277,17 @@ impl Finish {
 
     pub fn nothing() -> Finish {
         Finish { frame: None, watermark: None }
+    }
+
+    /// For a capture that ends like this.
+    pub fn of(act: Act, s: &Settings, framed: bool) -> Finish {
+        match act {
+            // Nobody sees the picture.
+            Act::Text => Finish::nothing(),
+            // The frame is chosen in the editor, but from now on it is among the recent captures, ready to leave.
+            Act::Edit => Finish { frame: None, watermark: watermark(s) },
+            Act::Copy | Act::Save | Act::SaveAndCopy | Act::Pin => Finish::from(s, framed),
+        }
     }
 }
 

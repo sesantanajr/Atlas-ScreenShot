@@ -23,7 +23,7 @@ use atlas_core::{crypto, files, log, paths, time};
 use windows::Win32::Foundation::HWND;
 
 use crate::instance::{Lock, Signal, Turn, sandbox};
-use crate::model::{Installed, VERSION};
+use crate::model::{Installed, Model, VERSION};
 use crate::proc::{self, EXE, Elevated};
 use crate::{guard, install, tasks, zip};
 
@@ -106,6 +106,12 @@ impl Fetch for Folder {
 /// Updates are turned off, by the person or by the company.
 pub fn is_off(s: &Settings) -> bool {
     !s.enable_auto_update || s.auto_update_mode == UpdateMode::Off
+}
+
+/// The company turned them off: nobody looks for a new version by hand either.
+pub fn is_forbidden(m: &Model) -> bool {
+    (!m.now.enable_auto_update && m.policies.locks("EnableAutoUpdate"))
+        || (m.now.auto_update_mode == UpdateMode::Off && m.policies.locks("AutoUpdateMode"))
 }
 
 /// Newest release, when it is newer than this program.
@@ -808,6 +814,16 @@ mod tests {
         // The answer to somebody else, before this request.
         assert_eq!(read_status(&s("failed", 0, asked - 5 * time::TICKS_PER_SECOND), asked), None);
         assert_eq!(read_status(&s("something new", 0, now), asked), None);
+    }
+
+    /// The remediation of Intune follows the same words from outside, and says how it ended.
+    #[test]
+    fn the_remediation_of_intune_waits_while_the_task_works() {
+        let script = include_str!("../../../packaging/intune/Remediate-AtlasScreenShot.ps1");
+        let working = script.lines().find(|l| l.trim_start().starts_with("$working =")).unwrap();
+        for state in ["checking", "downloading", "waiting", "installing"] {
+            assert!(working.contains(&format!("\"{state}\"")), "{state}: {working}");
+        }
     }
 
     /// Windows installs one thing at a time. Until it is our turn nobody has to be without the program.

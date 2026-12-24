@@ -63,6 +63,19 @@ pub enum ShotCmd {
     ShowInFolder,
 }
 
+impl ShotCmd {
+    /// The company may have forbidden it. The buttons ask here if they show, and whoever does the work asks again.
+    pub fn is_allowed(self, s: &Settings) -> bool {
+        match self {
+            // To drag is to make a file.
+            ShotCmd::Save | ShotCmd::Drag | ShotCmd::ShowInFolder => !s.disable_save_to_disk,
+            ShotCmd::Text => !s.disable_ocr,
+            ShotCmd::Pin => !s.disable_pin_to_screen,
+            ShotCmd::Edit | ShotCmd::Copy | ShotCmd::Remove => true,
+        }
+    }
+}
+
 /// How a capture ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Act {
@@ -98,8 +111,9 @@ pub enum Ask {
     Interrupted(Box<Taken>),
     /// Reads the text (or the codes) of a picture and answers to the window with that number, or with [`BY_CARD`].
     Read { codes: bool, doc: Document, window: u64 },
-    /// A picture edited in window `window` is ready to be copied, saved or pinned.
-    Edited { window: u64, act: Act, px: Pixels, path: Option<PathBuf> },
+    /// A picture edited in window `window` is ready to be copied, saved or pinned. `bare` is the same one without the
+    /// watermark, when it has one.
+    Edited { window: u64, act: Act, px: Pixels, bare: Option<Pixels>, path: Option<PathBuf> },
 }
 
 /// Finished capture kept for the session.
@@ -115,6 +129,15 @@ pub struct Shot {
     pub unit: f32,
     /// Full picture, compressed: a 4K capture takes about 33 MB when it is not.
     pub png: Arc<Vec<u8>>,
+    /// The same without the watermark, when it has one.
+    pub bare: Option<Arc<Vec<u8>>>,
+}
+
+impl Shot {
+    /// What is edited or read again. The watermark goes on last, over whatever is drawn, and only once.
+    pub fn clean(&self) -> Arc<Vec<u8>> {
+        self.bare.as_ref().unwrap_or(&self.png).clone()
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

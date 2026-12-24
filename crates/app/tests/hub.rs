@@ -90,6 +90,36 @@ fn a_version_that_did_not_open_is_explained() {
     assert_eq!(page("9.9.9"), (false, true));
 }
 
+/// Each version comes from the company, whatever the page was saying when the policy arrived.
+#[test]
+fn updates_that_the_company_turned_off_have_no_buttons() {
+    let _only = alone();
+    let g = software();
+    let v = || "9.9.9".to_owned();
+    let states = [
+        UpdateStatus::Idle,
+        UpdateStatus::UpToDate,
+        UpdateStatus::Available(v()),
+        UpdateStatus::CheckFailed("sem rede".into()),
+        UpdateStatus::InstallFailed(v(), "sem rede".into()),
+    ];
+    for (name, off) in [("EnableAutoUpdate", Value::Int(0)), ("AutoUpdateMode", Value::Str("Off".into()))] {
+        for state in &states {
+            let shared = model(|m| {
+                m.policies = Policies::new([(name, off.clone())].into_iter().collect(), Default::default());
+                m.update = state.clone();
+            });
+            let mut s = Stage::new(&g, Hub::new(shared), hub::MIN_SIZE, 1.0);
+            s.view.page = Page::Updates;
+            s.event(Event::Resized);
+            s.settle();
+            for button in ["Verificar agora", "Atualizar agora", "Tentar de novo"] {
+                assert!(s.find(button).is_none(), "{name}, {state:?}: {button} in {:?}", s.labels());
+            }
+        }
+    }
+}
+
 /// Nobody should think that what they chose is gone, nor choose it all again.
 #[test]
 fn preferences_that_cannot_be_read_yet_are_explained() {

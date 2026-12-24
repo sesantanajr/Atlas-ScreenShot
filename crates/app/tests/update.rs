@@ -252,6 +252,31 @@ fn waits_for_the_first_versions_to_close() {
     assert_eq!(new.ends(LIMIT), Some(0));
 }
 
+/// The company tells people when there is something to do, or does it by itself.
+#[test]
+fn hidden_updates_show_no_message_either() {
+    let _only = alone();
+    for hidden in [false, true] {
+        let c = case("aviso");
+        let company = Company::new();
+        company.requires(&[("AutoUpdateMode", "NotifyOnly"), ("HideUpdateSettings", if hidden { "1" } else { "0" })]);
+        let app = c.lab.start(&c.exe, "--background");
+        let file = c.lab.folder.join("settings.json");
+        wait("the check", || {
+            let s: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).ok()?).ok()?;
+            s["LastUpdateCheckUtc"].as_str().filter(|s| !s.is_empty()).map(|_| ())
+        });
+        if hidden {
+            std::thread::sleep(Duration::from_millis(1500));
+            assert!(c.lab.window("Card").is_none(), "{:?}", c.lab.windows());
+        } else {
+            c.lab.wait_window("Card");
+        }
+        close();
+        assert_eq!(app.ends(LIMIT), Some(0));
+    }
+}
+
 /// Somebody who does not want updates does not get one because the file that says so was out of reach.
 #[test]
 fn nothing_is_updated_before_the_settings_are_known() {

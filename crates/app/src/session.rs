@@ -15,6 +15,8 @@ pub struct Kept {
     pub at: Date,
     pub unit: f32,
     pub path: Option<PathBuf>,
+    /// The same without the watermark, when it has one.
+    pub bare: Option<Arc<Vec<u8>>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -24,6 +26,14 @@ struct Entry {
     at: i64,
     unit: f32,
     path: Option<PathBuf>,
+    /// There is another file without the watermark.
+    #[serde(default)]
+    bare: bool,
+}
+
+/// Name of the file without the watermark.
+fn bare_of(file: &str) -> String {
+    file.replace(".png", "-bare.png")
 }
 
 #[derive(Serialize, Deserialize)]
@@ -54,12 +64,16 @@ fn put_in(dir: &Path, list: &[Kept]) {
         for (i, k) in list.iter().enumerate() {
             let file = format!("{i:03}.png");
             std::fs::write(dir.join(&file), &*k.png)?;
+            if let Some(b) = &k.bare {
+                std::fs::write(dir.join(bare_of(&file)), &**b)?;
+            }
             shots.push(Entry {
                 file,
                 mode: k.mode.as_str().into(),
                 at: k.at.ticks(),
                 unit: k.unit,
                 path: k.path.clone(),
+                bare: k.bare.is_some(),
             });
         }
         // The list comes last: without it, the pictures are only garbage to erase.
@@ -88,12 +102,14 @@ fn take_from(dir: &Path) -> Vec<Kept> {
             let ours = e.file.len() == 7 && e.file.ends_with(".png") && e.file[..3].bytes().all(|b| b.is_ascii_digit());
             let (Some(at), true) = (Date::from_ticks(e.at), ours) else { continue };
             let Ok(png) = std::fs::read(dir.join(&e.file)) else { continue };
+            let bare = e.bare.then(|| std::fs::read(dir.join(bare_of(&e.file))).ok()).flatten();
             list.push(Kept {
                 png: Arc::new(png),
                 mode: Mode::parse(&e.mode).unwrap_or(Mode::Region),
                 at,
                 unit: e.unit,
                 path: e.path,
+                bare: bare.map(Arc::new),
             });
         }
     }
@@ -122,6 +138,7 @@ mod tests {
             at: time::local_now(),
             unit: 1.25,
             path: path.map(PathBuf::from),
+            bare: (n == 2).then(|| Arc::new(vec![22; 9])),
         }
     }
 
@@ -133,6 +150,7 @@ mod tests {
         assert_eq!(list.iter().map(|k| k.png[0]).collect::<Vec<_>>(), [1, 2], "in the same order");
         assert_eq!((list[1].mode, list[1].unit), (Mode::Circular, 1.25));
         assert_eq!(list[1].path.as_deref(), Some(Path::new("C:\\x\\y.png")));
+        assert_eq!(list.iter().map(|k| k.bare.as_ref().map(|b| b[0])).collect::<Vec<_>>(), [None, Some(22)]);
         assert!(!dir.exists(), "nothing stays on the disk");
         assert!(take_from(&dir).is_empty());
 

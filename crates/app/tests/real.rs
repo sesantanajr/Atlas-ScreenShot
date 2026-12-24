@@ -308,6 +308,58 @@ fn a_drawing_survives_what_closes_the_capture() {
     assert_eq!(kept.matches(".png").count(), 2, "{kept}");
 }
 
+/// A picture leaves in many ways, and the company wants its watermark in all of them.
+#[test]
+fn the_watermark_of_the_company_is_in_everything_that_leaves() {
+    let _only = alone();
+    let lab = Lab::new("marca");
+    let company = Company::new();
+    let require = |workflow: &str| {
+        company.requires(&[("EnforceWatermark", "1"), ("AutoSaveCaptures", "1"), ("PostCaptureWorkflow", workflow)]);
+    };
+    require("OpenStudio");
+    let out = lab.folder.join("capturas");
+    let choices = serde_json::json!({ "AutoCopyToClipboard": false, "EnableAutoUpdate": false, "SaveFolder": out });
+    std::fs::write(lab.folder.join("settings.json"), choices.to_string()).unwrap();
+    // White letters in the corner of a screen where there is nothing.
+    let signed = |file: &std::path::Path| {
+        atlas_ui::gfx::init_com();
+        let px = atlas_ui::gfx::decode_image_file(file).unwrap();
+        let corner = px.crop(px.w as i32 - 200, px.h as i32 - 50, 200, 50);
+        corner.data.chunks(4).filter(|p| p[..3].iter().all(|c| *c > 180)).count() > 40
+    };
+
+    // The one that goes on in the editor is saved before anybody finishes it.
+    let app = lab.start(&exe(), "--capture region");
+    let overlay = lab.wait_window("Overlay");
+    std::thread::sleep(Duration::from_millis(300));
+    drag(overlay, (100, 100), (900, 600));
+    let editor = lab.wait_window("Editor");
+    let saved = wait("the file", || Some(std::fs::read_dir(&out).ok()?.next()?.ok()?.path()));
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(signed(&saved), "{saved:?}");
+    unsafe { PostMessageW(Some(editor), WM_CLOSE, Default::default(), Default::default()).unwrap() };
+    lab.wait_no_window("Editor");
+
+    // The one that nobody finished waits for the next version among the recent captures.
+    require("Annotate");
+    std::thread::sleep(Duration::from_millis(800));
+    assert!(instance::send("CAPTURE:Region"));
+    let overlay = lab.wait_window("Overlay");
+    std::thread::sleep(Duration::from_millis(300));
+    drag(overlay, (100, 100), (900, 600));
+    key(overlay, b'R' as u16);
+    drag(overlay, (200, 200), (400, 300));
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
+    let kept = |name: &str| lab.folder.join("Local/Session").join(name);
+    for i in 0..2 {
+        assert!(signed(&kept(&format!("{i:03}.png"))), "{i}");
+        assert!(!signed(&kept(&format!("{i:03}-bare.png"))), "{i}: what is edited again gets it only once");
+    }
+}
+
 /// Many captures in a row do not leave memory behind.
 #[test]
 fn captures_leave_no_memory_behind() {

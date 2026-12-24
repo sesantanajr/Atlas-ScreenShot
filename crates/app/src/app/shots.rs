@@ -13,6 +13,16 @@ use crate::screen::Desktop;
 use crate::session::Kept;
 use crate::{editor, pin};
 
+/// A picture on its way out of the program.
+struct Ready {
+    id: u64,
+    mode: Mode,
+    unit: f32,
+    source: Source,
+    /// The same without the watermark, when it has one.
+    bare: Option<Image>,
+}
+
 impl App {
     // ---- Capture -------------------------------------------------------------------------------------------------
 
@@ -192,7 +202,7 @@ impl App {
                     None => self.read_done(window, Found { codes, text: Err(t(T::CaptureFailed).into()) }),
                 }
             }
-            Ask::Edited { window, act, px, path } => {
+            Ask::Edited { window, act, px, bare, path } => {
                 let from = self.studios.borrow().iter().find(|s| s.id == window).map(|s| (s.mode, s.unit));
                 let (mode, unit) = from.unwrap_or((Mode::Region, 1.0));
                 let image = Image::new(px);
@@ -202,7 +212,8 @@ impl App {
                 // A picture edited here goes to the recent captures once, however many times it is exported.
                 let reply = if window == BY_CARD { Reply::Card } else { Reply::Editor(window) };
                 let id = if window == BY_CARD { self.next_id() } else { window };
-                self.deliver(id, mode, unit, Source::Pixels(image), act, path, window != BY_CARD, reply);
+                let ready = Ready { id, mode, unit, source: Source::Pixels(image), bare: bare.map(Image::new) };
+                self.deliver(ready, act, path, window != BY_CARD, reply);
             }
         }
     }
@@ -213,54 +224,35 @@ impl App {
         self.finish_capture(!matches!(act, Act::Edit | Act::Pin));
         let s = self.now();
         let unit = doc.unit;
-        let picture = |f: &Finish| {
-            if doc.is_plain() && f.frame.is_none() && f.watermark.is_none() {
-                Some(doc.image.clone())
-            } else {
-                self.flat(&doc, f)
-            }
-        };
-        let failed = || self.tell(Content::note(false, t(T::CaptureFailed), ""));
-        match act {
-            Act::Text => match picture(&Finish::nothing()) {
-                Some(i) => jobs::read(&self.mail, false, Source::Pixels(i), BY_CARD),
-                None => failed(),
-            },
-            Act::Edit => {
-                if let Some(i) = picture(&Finish::nothing()) {
+        let finish = Finish::of(act, &s, framed);
+        let ready = self.flat(&doc, &finish).map(|i| (i, self.bare(&doc, finish)));
+        let ready = ready
+            .map(|(i, bare)| (i.clone(), Ready { id: self.next_id(), mode, unit, source: Source::Pixels(i), bare }));
+        match (act, ready) {
+            (Act::Edit, ready) => {
+                if let Some((_, r)) = ready {
                     let act = if s.auto_copy_to_clipboard { Act::Copy } else { Act::Edit };
-                    self.deliver(self.next_id(), mode, unit, Source::Pixels(i), act, None, true, Reply::Quiet);
+                    self.deliver(r, act, None, true, Reply::Quiet);
                 }
                 self.open_editor(doc, mode, framed);
             }
-            Act::Pin => match picture(&Finish::from(&s, framed)) {
-                Some(i) => {
-                    self.deliver(
-                        self.next_id(),
-                        mode,
-                        unit,
-                        Source::Pixels(i.clone()),
-                        Act::Pin,
-                        None,
-                        true,
-                        Reply::Quiet,
-                    );
-                    let place =
-                        if mode == Mode::FullScreen || framed { None } else { self.shared.get().state.last_region };
-                    self.open_pin(i, unit, place);
-                }
-                None => failed(),
-            },
-            Act::Copy | Act::Save | Act::SaveAndCopy => match picture(&Finish::from(&s, framed)) {
-                Some(i) => self.deliver(self.next_id(), mode, unit, Source::Pixels(i), act, path, true, Reply::Card),
-                None => failed(),
-            },
+            (_, None) => self.tell(Content::note(false, t(T::CaptureFailed), "")),
+            (Act::Text, Some((i, _))) => jobs::read(&self.mail, false, Source::Pixels(i), BY_CARD),
+            (Act::Pin, Some((i, r))) => {
+                self.deliver(r, Act::Pin, None, true, Reply::Quiet);
+                let place = if mode == Mode::FullScreen || framed { None } else { self.shared.get().state.last_region };
+                self.open_pin(i, unit, place);
+            }
+            (Act::Copy | Act::Save | Act::SaveAndCopy, Some((_, r))) => self.deliver(r, act, path, true, Reply::Card),
         }
         self.save_soon();
     }
 
     /// The document as a single picture.
     fn flat(&self, doc: &Document, f: &Finish) -> Option<Image> {
+        if doc.is_plain() && f.frame.is_none() && f.watermark.is_none() {
+            return Some(doc.image.clone());
+        }
         match render::flatten(doc, &self.now(), f) {
             Ok(px) => Some(Image::new(px)),
             Err(e) => {
@@ -270,21 +262,17 @@ impl App {
         }
     }
 
+    /// The same without the watermark, when it has one.
+    fn bare(&self, doc: &Document, f: Finish) -> Option<Image> {
+        f.watermark.as_ref()?;
+        self.flat(doc, &Finish { watermark: None, ..f })
+    }
+
     // ---- Results -------------------------------------------------------------------------------------------------
 
     /// Copies and saves a picture in the background, according to what was asked for and to the preferences.
-    #[allow(clippy::too_many_arguments)]
-    fn deliver(
-        &self,
-        id: u64,
-        mode: Mode,
-        unit: f32,
-        source: Source,
-        act: Act,
-        path: Option<PathBuf>,
-        keep: bool,
-        reply: Reply,
-    ) {
+    fn deliver(&self, r: Ready, act: Act, path: Option<PathBuf>, keep: bool, reply: Reply) {
+        let Ready { id, mode, unit, source, bare } = r;
         let (s, sequence) = {
             let m = self.shared.get();
             (m.now.clone(), m.state.sequence)
@@ -304,6 +292,7 @@ impl App {
                 mode,
                 unit,
                 source,
+                bare,
                 copy: copy.then_some(self.hwnd.0 as isize),
                 save: (save && !s.disable_save_to_disk).then_some(place),
                 settings: s,
@@ -315,7 +304,7 @@ impl App {
     }
 
     pub(super) fn picture_done(self: &Rc<Self>, p: Picture) {
-        let Picture { id, mode, unit, size, thumb, png, copied, saved, sequence, keep, reply, failed } = p;
+        let Picture { id, mode, unit, size, thumb, png, bare, copied, saved, sequence, keep, reply, failed } = p;
         if let Some(why) = failed {
             log::write("capture", &format!("a picture was lost: {why}"));
             return self.reply(reply, Content::note(false, t(T::CaptureFailed), ""));
@@ -326,7 +315,7 @@ impl App {
             m.state.sequence = m.state.sequence.max(sequence);
             if keep && let Some(px) = thumb {
                 let path = path.clone().or_else(|| m.shots.iter().find(|s| s.id == id).and_then(|s| s.path.clone()));
-                let shot = Shot { id, thumb: Image::new(px), size, at: time::local_now(), mode, path, unit, png };
+                let shot = Shot { id, thumb: Image::new(px), size, at: time::local_now(), mode, path, unit, png, bare };
                 match m.shots.iter_mut().find(|s| s.id == id) {
                     Some(old) => *old = shot,
                     None => m.shots.push(shot),
@@ -412,30 +401,34 @@ impl App {
 
     pub(super) fn shot(self: &Rc<Self>, id: u64, what: ShotCmd) {
         let Some(s) = self.shared.get().shots.iter().find(|s| s.id == id).cloned() else { return };
-        let picture = || match gfx::decode_image(&s.png) {
+        if !what.is_allowed(&self.now()) {
+            return;
+        }
+        let picture = |png: &[u8]| match gfx::decode_image(png) {
             Ok(px) => Some(Image::new(px)),
             Err(e) => {
                 log::write("capture", &format!("a recent capture could not be read: {e}"));
                 None
             }
         };
+        let ready = || Ready { id, mode: s.mode, unit: s.unit, source: Source::Png(s.png.clone()), bare: None };
         match what {
             ShotCmd::Edit => {
-                if let Some(image) = picture() {
+                if let Some(image) = picture(&s.clean()) {
                     self.open_editor(Document { unit: s.unit, ..Document::plain(image) }, s.mode, false);
                 }
             }
-            ShotCmd::Copy => self.deliver(id, s.mode, s.unit, Source::Png(s.png), Act::Copy, None, false, Reply::Card),
-            ShotCmd::Text => jobs::read(&self.mail, false, Source::Png(s.png), BY_CARD),
+            ShotCmd::Copy => self.deliver(ready(), Act::Copy, None, false, Reply::Card),
+            ShotCmd::Text => jobs::read(&self.mail, false, Source::Png(s.clean()), BY_CARD),
             ShotCmd::Pin => {
-                if let Some(image) = picture() {
+                if let Some(image) = picture(&s.png) {
                     self.open_pin(image, s.unit, None);
                 }
             }
             ShotCmd::Save => {
                 let owner = self.hub_window();
                 if let Some(p) = output::ask_path(owner, &self.shared) {
-                    self.deliver(id, s.mode, s.unit, Source::Png(s.png), Act::Save, Some(p), false, Reply::Card);
+                    self.deliver(ready(), Act::Save, Some(p), false, Reply::Card);
                 }
             }
             ShotCmd::Remove => {
@@ -544,24 +537,31 @@ impl App {
                 at: s.at,
                 unit: s.unit,
                 path: s.path.clone(),
+                bare: s.bare.clone(),
             }));
             m.now.disable_save_to_disk
         };
         if forbidden {
             return;
         }
-        let mut keep = |px: Option<Pixels>, mode, unit| {
-            if let Some(png) = px.and_then(|px| gfx::encode_png(&px).ok()) {
-                list.push(Kept { png: std::sync::Arc::new(png), mode, at: time::local_now(), unit, path: None });
+        let pack = |px: &Pixels| gfx::encode_png(px).ok().map(std::sync::Arc::new);
+        let mut keep = |px: &Pixels, bare: Option<&Pixels>, mode, unit| {
+            if let Some(png) = pack(px) {
+                list.push(Kept { png, mode, at: time::local_now(), unit, path: None, bare: bare.and_then(pack) });
             }
         };
         for s in self.studios.borrow().iter() {
-            let unsaved = s.window.peek(|e| e.is_dirty().then(|| e.finished().ok()).flatten()).flatten();
-            keep(unsaved, s.mode, s.unit);
+            let unsaved = s.window.peek(|e| e.is_dirty().then(|| Some((e.finished().ok()?, e.bare()))).flatten());
+            if let Some((px, bare)) = unsaved.flatten() {
+                keep(&px, bare.as_ref(), s.mode, s.unit);
+            }
         }
         let open = self.overlay.borrow().clone();
         if let Some(t) = open.and_then(|w| w.peek(overlay::Overlay::unfinished).flatten()) {
-            keep(self.flat(&t.doc, &Finish::nothing()).map(|i| i.px().clone()), t.mode, t.doc.unit);
+            let finish = Finish::of(t.act, &self.now(), t.framed);
+            if let Some(i) = self.flat(&t.doc, &finish) {
+                keep(i.px(), self.bare(&t.doc, finish).as_ref().map(|i| i.px()), t.mode, t.doc.unit);
+            }
         }
         session::put(&list);
     }
@@ -582,6 +582,7 @@ impl App {
                 path: k.path,
                 unit: k.unit,
                 png: k.png,
+                bare: k.bare,
             });
         }
         {

@@ -61,8 +61,8 @@ pub fn page(cx: &Cx) -> Node<Msg> {
 fn status(cx: &Cx) -> Node<Msg> {
     let (th, s) = (cx.t, cx.s());
     let version = tf(T::InstalledVersion, &[("v", crate::model::VERSION)]);
-    let off = !s.enable_auto_update || s.auto_update_mode == UpdateMode::Off;
-    let governed = cx.m.policies.locks("EnableAutoUpdate") || cx.m.policies.locks("AutoUpdateMode");
+    let off = crate::updater::is_off(s);
+    let forbidden = crate::updater::is_forbidden(cx.m);
     let checked = Date::parse_iso(&s.last_update_check_utc).map(|d| tf(T::LastChecked, &[("when", &when(d))]));
     let idle_line = match &checked {
         Some(c) => format!("{version}  ·  {c}"),
@@ -78,7 +78,13 @@ fn status(cx: &Cx) -> Node<Msg> {
     let install = |label: T| primary(th, t(label), Some(Icon::Download), Msg::Do(Cmd::InstallUpdate));
     let mut progress = None;
     let (look, title, about, action) = match &cx.m.update {
-        UpdateStatus::Idle if off && governed => {
+        UpdateStatus::Idle
+        | UpdateStatus::UpToDate
+        | UpdateStatus::Available(_)
+        | UpdateStatus::CheckFailed(_)
+        | UpdateStatus::InstallFailed(..)
+            if forbidden =>
+        {
             ((Icon::Building2, th.text2), t(T::UpdateManaged).to_owned(), t(T::UpdateManagedText).to_owned(), None)
         }
         UpdateStatus::Idle if off => ((Icon::Power, th.text3), t(T::UpdateOff).to_owned(), version, Some(check(false))),

@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use atlas_core::settings::Backdrop;
+use atlas_core::settings::{Backdrop, Settings};
 use atlas_ui::node::Kind;
 use atlas_ui::*;
 
@@ -320,12 +320,33 @@ impl Editor {
         Some(Image::new(px.crop(r.x as i32, r.y as i32, r.w as i32, r.h as i32)))
     }
 
+    /// The company decided whether captures have the watermark.
+    fn mark_is_decided(&self) -> bool {
+        self.shared.get().policies.locks("EnforceWatermark")
+    }
+
+    fn is_signed(&self) -> bool {
+        if self.mark_is_decided() { self.shared.get().now.enable_watermark } else { self.signed }
+    }
+
+    /// Text of the watermark, when the picture has it.
+    fn mark(&self) -> Option<String> {
+        render::watermark(&Settings { enable_watermark: self.is_signed(), ..self.shared.get().now.clone() })
+    }
+
     /// The picture as it will be exported.
     pub fn finished(&self) -> windows::core::Result<Pixels> {
+        self.flat(self.mark())
+    }
+
+    /// The same without the watermark, when it has one: another edition begins with this one.
+    pub fn bare(&self) -> Option<Pixels> {
+        self.mark().and_then(|_| self.flat(None).ok())
+    }
+
+    fn flat(&self, watermark: Option<String>) -> windows::core::Result<Pixels> {
         let now = self.shared.get().now.clone();
         let doc = Document { items: self.markup.borrow().items.clone(), ..self.doc.clone() };
-        let template = atlas_core::settings::Settings { enable_watermark: true, ..now.clone() };
-        let watermark = if self.signed { render::watermark(&template) } else { None };
         render::flatten(&doc, &now, &Finish { frame: self.frame(), watermark })
     }
 
@@ -334,7 +355,7 @@ impl Editor {
         match self.finished() {
             Ok(px) => {
                 self.shared.remember(&mut self.markup.borrow_mut());
-                self.shared.ask(Ask::Edited { window: self.id, act, px, path });
+                self.shared.ask(Ask::Edited { window: self.id, act, px, bare: self.bare(), path });
                 self.kept = self.stamp();
                 true
             }
@@ -727,8 +748,7 @@ impl Editor {
                 )));
         }
         c = c.child(section(T::Frame, look));
-        let mark = option(th, t(T::Watermark), self.signed, Msg::Signed);
-        let mark = if model.policies.locks("EnableWatermark") { mark.disabled(true) } else { mark };
+        let mark = option(th, t(T::Watermark), self.is_signed(), Msg::Signed).disabled(self.mark_is_decided());
         c = c.child(col().fill_w().child(mark));
         let wide = |ic: Icon, name: T, key: &str, msg: Msg| {
             row()
@@ -836,8 +856,7 @@ impl View for Editor {
         let accent = th.accent_text;
         let (image, cut, unit, frame) = (self.doc.image.clone(), self.doc.cut.clone(), self.doc.unit, self.frame());
         let (markup, crop, scale) = (self.markup.clone(), self.crop, info.scale);
-        let template = atlas_core::settings::Settings { enable_watermark: true, ..self.shared.get().now.clone() };
-        let watermark = if self.signed && crop.is_none() { render::watermark(&template) } else { None };
+        let watermark = self.mark().filter(|_| crop.is_none());
         let next = self.next_number();
         let mut picture = canvas(move |p, r, s| {
             let m = markup.borrow();
@@ -946,6 +965,7 @@ impl View for Editor {
             Msg::Corners(v) => self.frame.radius = v,
             Msg::Shadow => self.frame.shadow = !self.frame.shadow,
             Msg::Bar => self.frame.bar = !self.frame.bar,
+            Msg::Signed if self.mark_is_decided() => {}
             Msg::Signed => self.signed = !self.signed,
             Msg::Crop => self.start_crop(),
             Msg::ApplyCrop => self.apply_crop(),

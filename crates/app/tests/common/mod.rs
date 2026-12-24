@@ -318,6 +318,7 @@ pub fn with_shots(g: &Rc<Gfx>, m: &mut Model) {
             path: (i == 2).then(|| "C:\\Users\\Marina\\Pictures\\Atlas\\Vendas por semana.png".into()),
             unit: 1.0,
             png: Default::default(),
+            bare: None,
         });
     }
 }

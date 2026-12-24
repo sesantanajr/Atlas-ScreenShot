@@ -60,6 +60,8 @@ pub struct Order {
     /// Pixels per DIP of the monitor it came from.
     pub unit: f32,
     pub source: Source,
+    /// The same without the watermark, when it has one.
+    pub bare: Option<Image>,
     /// Window that owns the clipboard while it is written.
     pub copy: Option<isize>,
     pub save: Option<Place>,
@@ -84,6 +86,7 @@ pub struct Picture {
     pub size: (u32, u32),
     pub thumb: Option<Pixels>,
     pub png: Arc<Vec<u8>>,
+    pub bare: Option<Arc<Vec<u8>>>,
     pub copied: Option<bool>,
     pub saved: Option<Result<PathBuf, String>>,
     pub sequence: u32,
@@ -128,6 +131,7 @@ pub fn picture(mail: &Mailbox, order: Order) {
         size: (0, 0),
         thumb: None,
         png: Arc::default(),
+        bare: None,
         copied: order.copy.map(|_| false),
         saved: None,
         sequence: order.sequence,
@@ -152,6 +156,7 @@ fn finish(o: Order) -> Picture {
         size: (0, 0),
         thumb: None,
         png: Arc::default(),
+        bare: None,
         copied: None,
         saved: None,
         sequence: o.sequence,
@@ -193,6 +198,7 @@ fn finish(o: Order) -> Picture {
     });
     if o.keep {
         p.thumb = Some(reduced(px));
+        p.bare = o.bare.and_then(|i| gfx::encode_png(i.px()).ok()).map(Arc::new);
     }
     p
 }
@@ -284,6 +290,7 @@ mod tests {
             mode: Mode::Region,
             unit: 1.0,
             source: Source::Pixels(Image::new(px)),
+            bare: None,
             copy: None,
             save: Some(Place::Auto),
             settings: s.clone(),

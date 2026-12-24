@@ -63,7 +63,7 @@ impl Pin {
     }
 
     fn act(&mut self, act: Act, path: Option<std::path::PathBuf>) {
-        self.shared.ask(Ask::Edited { window: BY_CARD, act, px: self.image.px().clone(), path });
+        self.shared.ask(Ask::Edited { window: BY_CARD, act, px: self.image.px().clone(), bare: None, path });
     }
 
     fn save(&mut self, host: &mut Host) {

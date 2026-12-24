@@ -53,6 +53,9 @@ impl App {
     }
 
     pub(super) fn check_updates(self: &Rc<Self>, asked: bool) {
+        if updater::is_forbidden(&self.shared.get()) {
+            return;
+        }
         {
             let mut u = self.updates.borrow_mut();
             u.asked |= asked;
@@ -76,6 +79,10 @@ impl App {
 
     /// Installs the version that was found. Without being asked, only when nobody would notice.
     pub(super) fn install_update(self: &Rc<Self>, asked: bool) {
+        // The policy may have arrived after the version was found.
+        if updater::is_forbidden(&self.shared.get()) {
+            return;
+        }
         let Some(release) = self.updates.borrow().release.clone() else {
             if asked {
                 self.check_updates(true);
@@ -265,7 +272,7 @@ impl App {
                 let off = updater::is_off(&self.now());
                 if mode == UpdateMode::Auto && !off {
                     self.install_update(false);
-                } else if !asked && known.is_none_or(|k| k.version != r.version) {
+                } else if !asked && !self.now().hide_update_settings && known.is_none_or(|k| k.version != r.version) {
                     self.tell(Content::Note {
                         ok: true,
                         title: tf(T::UpdateFound, &[("v", &r.version)]),

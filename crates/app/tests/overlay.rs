@@ -946,6 +946,30 @@ fn policies_remove_the_buttons() {
     assert!(!b.s.closed && b.shared.get().asks.is_empty());
 }
 
+/// L and G change the loupe and the guide lines of one capture, unless the company decided.
+#[test]
+fn a_key_does_not_change_what_the_company_decided() {
+    let g = software();
+    for decided in [false, true] {
+        let mut b = bench(&g, Purpose::Capture, Mode::Region, |m| {
+            if decided {
+                let on = || atlas_core::reg::Value::Int(1);
+                let policy = [("ShowMagnifierLoupe", on()), ("ShowCrosshairGuides", on())];
+                m.policies = atlas_core::policy::Policies::new(policy.into_iter().collect(), Default::default());
+            }
+        });
+        b.s.ui.set_reduced_motion(true);
+        b.s.hover(px(600.0, 500.0));
+        let mut before = b.s.settle();
+        for key in *b"LG" {
+            b.s.key(key as u16, Mods::NONE);
+            let after = b.s.settle();
+            assert_eq!(after == before, decided, "{}", key as char);
+            before = after;
+        }
+    }
+}
+
 #[test]
 fn full_screen_opens_ready_to_annotate() {
     let g = software();

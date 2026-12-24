@@ -44,7 +44,7 @@ do {
         [void][datetime]::TryParse("$($status.LastRunUtc)", [cultureinfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind, [ref]$ran)
     }
     $answered = $status -and $ran.ToUniversalTime() -ge $started
-    $working = -not $answered -or $status.State -in @("checking", "downloading", "installing")
+    $working = -not $answered -or $status.State -in @("checking", "downloading", "waiting", "installing")
     # Without administrator rights nothing is written there: the answer is the exit code.
     if (-not $answered -and $p.ExitCode -ne 0) { break }
     if ($working) { Start-Sleep -Seconds 3 }

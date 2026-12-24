@@ -100,24 +100,25 @@ impl Card {
             None => format!("{} × {} px", shot.size.0, shot.size.1),
         };
         let b = |ic: Icon, tip: &str, c: ShotCmd| tool(th, ic, tip, false, act(c)).size(34.0, 32.0);
+        let may = |c: ShotCmd| c.is_allowed(s);
+        let mut cover = stack()
+            .fill_w()
+            .h(THUMB)
+            .clip()
+            .bg(th.field)
+            .child(thumb)
+            .on_click(act(ShotCmd::Edit))
+            .no_focus()
+            .cursor(Cursor::Hand)
+            .label(t(T::Edit))
+            .role(Role::Button);
+        if may(ShotCmd::Drag) {
+            cover = cover.on_drag(act(ShotCmd::Drag)).tip(t(T::DragHint));
+        }
         Some(
             col()
                 .fill()
-                .child(
-                    stack()
-                        .fill_w()
-                        .h(THUMB)
-                        .clip()
-                        .bg(th.field)
-                        .child(thumb)
-                        .on_click(act(ShotCmd::Edit))
-                        .on_drag(act(ShotCmd::Drag))
-                        .no_focus()
-                        .cursor(Cursor::Hand)
-                        .label(t(T::Edit))
-                        .role(Role::Button)
-                        .tip(t(T::DragHint)),
-                )
+                .child(cover)
                 .child(
                     row()
                         .fill_w()
@@ -142,9 +143,9 @@ impl Card {
                         .child(secondary(th, t(T::Edit), Some(Icon::PencilLine), act(ShotCmd::Edit)).h(32.0).no_focus())
                         .child(spacer())
                         .child(b(Icon::Copy, t(T::Copy), ShotCmd::Copy))
-                        .child_if(!s.disable_ocr, || b(Icon::ScanText, t(T::CopyText), ShotCmd::Text))
-                        .child_if(!s.disable_pin_to_screen, || b(Icon::Pin, t(T::Pin), ShotCmd::Pin))
-                        .child_if(!s.disable_save_to_disk, || {
+                        .child_if(may(ShotCmd::Text), || b(Icon::ScanText, t(T::CopyText), ShotCmd::Text))
+                        .child_if(may(ShotCmd::Pin), || b(Icon::Pin, t(T::Pin), ShotCmd::Pin))
+                        .child_if(may(ShotCmd::Save), || {
                             if shot.path.is_some() {
                                 b(Icon::FolderOpen, t(T::OpenFile), ShotCmd::ShowInFolder)
                             } else {
