@@ -526,6 +526,16 @@ impl App {
 
     // ---- Captures across an update -------------------------------------------------------------------------------
 
+    /// Something was drawn that would not be there when the program opens again: the company keeps it out of the disk.
+    pub(super) fn would_lose_a_drawing(&self) -> bool {
+        if !self.shared.get().now.disable_save_to_disk {
+            return false;
+        }
+        let open = self.overlay.borrow().clone();
+        self.studios.borrow().iter().any(|s| s.window.peek(Editor::is_dirty).unwrap_or(false))
+            || open.is_some_and(|w| w.peek(|o| o.unfinished().is_some()).unwrap_or(false))
+    }
+
     /// Leaves the recent captures, and what was drawn and nobody saved, for the version that opens next.
     pub(super) fn keep_session(&self) {
         let mut list = Vec::new();

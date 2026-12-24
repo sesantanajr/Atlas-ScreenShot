@@ -483,9 +483,11 @@ fn update_pill(cx: &Cx) -> Option<Node<Msg>> {
         return None;
     }
     let label = match &cx.m.update {
+        Available(_) if crate::updater::is_forbidden(cx.m) => return None,
         Available(v) => tf(T::UpdateReady, &[("v", v)]),
         InPlace(v) => tf(T::UpdateInPlace, &[("v", v)]),
-        Downloading(v, _) | Waiting(v) | Installing(v) | Delayed(v) => tf(T::UpdateInstalling, &[("v", v)]),
+        Waiting(v) => tf(T::UpdateWaiting, &[("v", v)]),
+        Downloading(v, _) | Installing(v) | Delayed(v) => tf(T::UpdateInstalling, &[("v", v)]),
         _ => return None,
     };
     Some(

@@ -791,6 +791,7 @@ impl App {
                 if self.nothing_open() {
                     window::release_gfx();
                 }
+                self.idle_time();
             }
             timer::UPDATE => self.update_time(),
             timer::IDLE => self.idle_time(),
@@ -1164,11 +1165,8 @@ impl App {
             self.tray_checks.set(0);
             self.set_timer(timer::TRAY, TRAY_CHECKS[0]);
         }
-        if updater::is_off(&now) {
-            self.kill_timer(timer::IDLE);
-        } else if (now.auto_update_mode, now.enable_auto_update) != (before.auto_update_mode, before.enable_auto_update)
-            && !sandbox()
-        {
+        let updates = |s: &Settings| (s.auto_update_mode, s.enable_auto_update);
+        if updates(&now) != updates(&before) && !updater::is_off(&now) && !sandbox() {
             self.set_timer(timer::UPDATE, 3_000);
         }
         self.apply_tray();
@@ -1489,17 +1487,21 @@ impl App {
         if self.shared.get().now.prevent_user_exit {
             return;
         }
+        if self.close_editors() {
+            return self.tell(Content::note(false, t(T::ExitBusy), ""));
+        }
+        self.leave(Leave::Person);
+    }
+
+    /// Each one asks what to do with its changes, and whoever wanted to leave asks for it again. False when none has any.
+    fn close_editors(&self) -> bool {
         let studios: Vec<_> = self.studios.borrow().iter().map(|s| s.window.clone()).collect();
-        // Each one asks what to do with its changes; closing them and choosing "exit" again leaves.
         let mut waiting = false;
         for w in studios.iter().filter(|w| w.is_open()) {
             waiting |= w.peek(Editor::is_dirty).unwrap_or(false);
             output::post_close(w.hwnd());
         }
-        if waiting {
-            return self.tell(Content::note(false, t(T::ExitBusy), ""));
-        }
-        self.leave(Leave::Person);
+        waiting
     }
 
     fn asked_to_quit(self: &Rc<Self>) {

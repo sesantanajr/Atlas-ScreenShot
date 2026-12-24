@@ -171,10 +171,12 @@ impl Flyout {
         );
         list = list.child(line_between(&th));
 
-        if !s.hide_update_settings
-            && !crate::updater::is_forbidden(&m)
-            && let UpdateStatus::Available(v) | UpdateStatus::InPlace(v) = &m.update
-        {
+        let version = match &m.update {
+            UpdateStatus::Available(v) if !crate::updater::is_forbidden(&m) => Some(v),
+            UpdateStatus::InPlace(v) => Some(v),
+            _ => None,
+        };
+        if let Some(v) = version.filter(|_| !s.hide_update_settings) {
             let accent = (th.accent_text, th.accent_text);
             list =
                 item(list, "update", Icon::Sparkles, &tf(T::TrayUpdate, &[("v", v)]), "", accent, Cmd::InstallUpdate);

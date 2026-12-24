@@ -1,6 +1,5 @@
 //! When to look for a new version and when to install it: never while the person is using the application.
 
-use atlas_core::settings::UpdateMode;
 use atlas_core::time;
 use atlas_core::update::{self, Release};
 
@@ -15,8 +14,8 @@ pub struct Updates {
     busy: bool,
     /// The person asked for what is running, and wants to see how it ends.
     asked: bool,
-    /// This copy can only be updated with the permission of an administrator.
-    needs_admin: bool,
+    /// There is a version to install, or to open, when nobody is using the program.
+    waits: bool,
     /// The new version is in place and waits for a quiet moment to open.
     ready: Option<Swap>,
     /// The application is closing to give way to this version.
@@ -51,7 +50,7 @@ impl App {
         }
         if update::check_is_due(&merged, time::utc_now()) {
             self.check_updates(false);
-        } else if merged.auto_update_mode == UpdateMode::Auto && self.updates.borrow().release.is_some() {
+        } else if updater::is_automatic(&merged) && self.updates.borrow().release.is_some() {
             self.install_update(false);
         }
     }
@@ -83,13 +82,17 @@ impl App {
 
     /// Installs the version that was found. Without being asked, only when nobody would notice.
     pub(super) fn install_update(self: &Rc<Self>, asked: bool) {
-        // The policy may have arrived after the version was found.
-        if updater::is_forbidden(&self.shared.get()) {
-            return;
+        if asked && self.would_lose_a_drawing() {
+            self.close_editors();
+            return self.tell(Content::note(false, t(T::ExitBusy), ""));
         }
         let ready = if asked { self.updates.borrow_mut().ready.take() } else { None };
         if let Some(s) = ready {
             return self.give_way(s);
+        }
+        // The policy may have arrived after the version was found. The one that is already in its place only has to open.
+        if updater::is_forbidden(&self.shared.get()) {
+            return;
         }
         let Some(release) = self.updates.borrow().release.clone() else {
             if asked {
@@ -103,14 +106,14 @@ impl App {
         };
         if !asked {
             let tired = !update::attempt_is_due(&s, &release.version, time::utc_now()) || broken == release.version;
-            if tired || self.updates.borrow().needs_admin || self.is_unread() {
+            if tired || self.shared.get().needs_admin || self.is_unread() {
                 return;
             }
             if !self.is_quiet() {
-                return self.set_timer(timer::IDLE, RETRY);
+                return self.wait_for_quiet(true);
             }
         }
-        self.kill_timer(timer::IDLE);
+        self.wait_for_quiet(false);
         {
             let mut u = self.updates.borrow_mut();
             u.asked |= asked;
@@ -131,7 +134,7 @@ impl App {
         self.save();
         self.show_update(UpdateStatus::Downloading(release.version.clone(), 0.0));
         if kind == Installed::Machine {
-            if asked && self.updates.borrow().needs_admin {
+            if asked && self.shared.get().needs_admin {
                 return self.install_with_permission(release);
             }
             guard::ask_relaunch();
@@ -161,15 +164,24 @@ impl App {
         self.nothing_open() && !self.capturing.get() && self.last_capture.get().is_none_or(|t| t.elapsed() >= QUIET)
     }
 
+    fn wait_for_quiet(&self, waits: bool) {
+        self.updates.borrow_mut().waits = waits;
+        if waits { self.set_timer(timer::IDLE, RETRY) } else { self.kill_timer(timer::IDLE) }
+    }
+
+    /// Every now and then, and as soon as the last window closes.
     pub(super) fn idle_time(self: &Rc<Self>) {
-        if !self.is_quiet() {
+        if !self.updates.borrow().waits || !self.is_quiet() {
             return;
         }
-        self.kill_timer(timer::IDLE);
+        self.wait_for_quiet(false);
         let ready = self.updates.borrow_mut().ready.take();
-        match ready {
-            Some(s) => self.give_way(s),
-            None => self.install_update(false),
+        if let Some(s) = ready {
+            return self.give_way(s);
+        }
+        // Somebody may have decided something else while it waited.
+        if updater::is_automatic(&self.now()) {
+            self.install_update(false);
         }
     }
 
@@ -223,20 +235,20 @@ impl App {
                     u.busy = false;
                     std::mem::take(&mut u.asked)
                 };
-                if asked || self.is_quiet() {
+                if self.is_quiet() || asked && !self.would_lose_a_drawing() {
                     return self.give_way(s);
                 }
                 self.show_update(UpdateStatus::InPlace(version));
                 self.updates.borrow_mut().ready = Some(s);
-                self.set_timer(timer::IDLE, RETRY);
+                self.wait_for_quiet(true);
             }
             Step::Failed { why, retry, needs_admin } => {
                 // The policy may have arrived after the person asked.
                 let forbidden = updater::is_forbidden(&self.shared.get());
+                let before = std::mem::replace(&mut self.shared.edit().needs_admin, needs_admin);
                 let (asked, release) = {
                     let mut u = self.updates.borrow_mut();
                     u.busy = false;
-                    let before = std::mem::replace(&mut u.needs_admin, needs_admin);
                     // The task of the installer does not do it: Windows asks for an administrator instead.
                     let ask_now = u.asked && needs_admin && !before && !forbidden;
                     (std::mem::take(&mut u.asked), u.release.clone().filter(|_| ask_now))
@@ -262,7 +274,6 @@ impl App {
     }
 
     fn checked(self: &Rc<Self>, result: Result<Option<Release>, String>, asked: bool) {
-        let mode = self.shared.get().now.auto_update_mode;
         match result {
             Err(why) => {
                 log::write("update", &why);
@@ -279,8 +290,7 @@ impl App {
                     return self.show_update(if asked { UpdateStatus::UpToDate } else { UpdateStatus::Idle });
                 };
                 self.show_update(UpdateStatus::Available(r.version.clone()));
-                let off = updater::is_off(&self.now());
-                if mode == UpdateMode::Auto && !off {
+                if updater::is_automatic(&self.now()) {
                     self.install_update(false);
                 } else if !asked && !self.now().hide_update_settings && known.is_none_or(|k| k.version != r.version) {
                     self.tell(Content::Note {

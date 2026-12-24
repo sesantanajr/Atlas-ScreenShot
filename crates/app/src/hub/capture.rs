@@ -34,9 +34,14 @@ pub fn page(cx: &Cx) -> Node<Msg> {
     let mut c =
         col().gap(22.0).child(hero(cx)).child(col().fill_w().grid(tile_w).gap(12.0).children(tiles)).child(options(cx));
     c = c.child(
-        row().fill_w().child(h2(th, t(T::RecentTitle))).child(spacer()).child_if(!cx.m.shots.is_empty(), || {
-            link(th, t(T::SeeAll), Some(Icon::ChevronRight), Msg::Go(Page::Recent))
-        }),
+        // A kiosk has no other page.
+        row()
+            .fill_w()
+            .child(h2(th, t(T::RecentTitle)))
+            .child(spacer())
+            .child_if(!cx.m.shots.is_empty() && !cx.m.policies.kiosk(), || {
+                link(th, t(T::SeeAll), Some(Icon::ChevronRight), Msg::Go(Page::Recent))
+            }),
     );
     if cx.m.shots.is_empty() {
         let key =

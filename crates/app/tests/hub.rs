@@ -4,6 +4,7 @@ mod common;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use atlas_app::flyout::Flyout;
 use atlas_app::hub::{self, Hub, Page, Tab};
 use atlas_app::markup::Tool;
 use atlas_app::model::UpdateStatus;
@@ -70,11 +71,12 @@ fn a_message_stays_while_it_is_read() {
 fn a_version_that_did_not_open_is_explained() {
     let _only = alone();
     let g = software();
-    let page = |broken: &str| {
+    let page = |broken: &str, needs_admin: bool| {
         let shared = model(|m| {
             m.user.auto_update_mode = UpdateMode::Auto;
             m.update = UpdateStatus::Available("9.9.9".into());
             m.state.broken_version = broken.into();
+            m.needs_admin = needs_admin;
         });
         let mut s = Stage::new(&g, Hub::new(shared), hub::MIN_SIZE, 1.0);
         s.view.page = Page::Updates;
@@ -87,9 +89,10 @@ fn a_version_that_did_not_open_is_explained() {
             shown("A versão 9.9.9 não abriu neste computador. A anterior foi mantida."),
         )
     };
-    assert_eq!(page(""), (true, false));
-    assert_eq!(page("9.9.8"), (true, false), "that was another one");
-    assert_eq!(page("9.9.9"), (false, true));
+    assert_eq!(page("", false), (true, false));
+    assert_eq!(page("9.9.8", false), (true, false), "that was another one");
+    assert_eq!(page("9.9.9", false), (false, true));
+    assert_eq!(page("", true), (false, false), "an administrator has to say yes each time");
 }
 
 /// Each version comes from the company, whatever the page was saying when the policy arrived.
@@ -115,10 +118,59 @@ fn updates_that_the_company_turned_off_have_no_buttons() {
             s.view.page = Page::Updates;
             s.event(Event::Resized);
             s.settle();
-            for button in ["Verificar agora", "Atualizar agora", "Tentar de novo"] {
+            for button in ["Verificar agora", "Atualizar agora", "Tentar de novo", "Versão 9.9.9 disponível"] {
                 assert!(s.find(button).is_none(), "{name}, {state:?}: {button} in {:?}", s.labels());
             }
         }
+    }
+}
+
+/// There is nothing left to install. It only has to open.
+#[test]
+fn the_menu_of_the_icon_opens_the_version_that_is_in_place() {
+    let _only = alone();
+    let g = software();
+    for (state, shown) in
+        [(UpdateStatus::Available("9.9.9".into()), false), (UpdateStatus::InPlace("9.9.9".into()), true)]
+    {
+        let shared = model(|m| {
+            let off = [("EnableAutoUpdate", Value::Int(0))].into_iter().collect();
+            m.policies = Policies::new(off, Default::default());
+            m.update = state.clone();
+        });
+        let v = Flyout::new(shared);
+        let z = v.window_size();
+        let mut s = Stage::new(&g, v, z, 1.0);
+        s.settle();
+        assert_eq!(s.find("Atualizar para a versão 9.9.9").is_some(), shown, "{state:?}: {:?}", s.labels());
+    }
+}
+
+/// The side of the window says the same as the page of the updates.
+#[test]
+fn an_update_that_waits_for_its_turn_is_not_being_installed() {
+    let _only = alone();
+    let g = software();
+    let shared = model(|m| m.update = UpdateStatus::Waiting("9.9.9".into()));
+    let mut s = Stage::new(&g, Hub::new(shared), hub::MIN_SIZE, 1.0);
+    s.settle();
+    assert!(s.find("A versão 9.9.9 é a próxima da fila").is_some(), "{:?}", s.labels());
+}
+
+/// There is only one page, and a link to another one would do nothing.
+#[test]
+fn a_kiosk_has_no_link_to_the_other_pages() {
+    let _only = alone();
+    let g = software();
+    for (mode, link) in [(0, true), (2, false)] {
+        let shared = model(|m| {
+            with_shots(&g, m);
+            let company = [("PolicyEnforcementMode", Value::Int(mode)), ("CompanyName", Value::Str("Contoso".into()))];
+            m.policies = Policies::new(company.into_iter().collect(), Default::default());
+        });
+        let mut s = Stage::new(&g, Hub::new(shared), size(1120.0, 1600.0), 1.0);
+        s.settle();
+        assert_eq!(s.find("Ver todas").is_some(), link, "{:?}", s.labels());
     }
 }
 

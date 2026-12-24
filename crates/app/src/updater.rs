@@ -108,6 +108,11 @@ pub fn is_off(s: &Settings) -> bool {
     !s.enable_auto_update || s.auto_update_mode == UpdateMode::Off
 }
 
+/// New versions are installed without asking anybody.
+pub fn is_automatic(s: &Settings) -> bool {
+    !is_off(s) && s.auto_update_mode == UpdateMode::Auto
+}
+
 /// The company turned them off: nobody looks for a new version by hand either.
 pub fn is_forbidden(m: &Model) -> bool {
     (!m.now.enable_auto_update && m.policies.locks("EnableAutoUpdate"))
@@ -556,7 +561,6 @@ pub fn with_permission(owner: isize, release: &Release, say: &dyn Fn(Step)) -> S
         Err(e) => return Step::failed(&e),
     };
     wait_for_installer(|| say(Step::Waiting));
-    say(Step::Installing);
     guard::begin_maintenance(Duration::from_secs(30 * 60));
     guard::ask_relaunch();
     let log_file = msi_log(&release.version);
@@ -567,6 +571,10 @@ pub fn with_permission(owner: isize, release: &Release, say: &dyn Fn(Step)) -> S
     } else {
         proc::start_elevated(HWND(owner as _), &msiexec(), &args, true)
     };
+    // Until an administrator says yes nothing happens, and this program does not close.
+    if matches!(started, Elevated::Started(_)) {
+        say(Step::Installing);
+    }
     let (why, retry) = match started {
         Elevated::Started(c) => match c.wait(Duration::from_secs(45 * 60)) {
             // The setup closes this program before it ends, so this line is rarely reached.

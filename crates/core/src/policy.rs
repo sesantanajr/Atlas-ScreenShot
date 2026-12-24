@@ -335,6 +335,9 @@ impl Policies {
                 s.post_capture_workflow = Workflow::Copy;
             }
         }
+        if s.disable_ocr && s.tray_click_action == TrayClick::Ocr {
+            s.tray_click_action = TrayClick::Capture;
+        }
         s
     }
 
@@ -1116,6 +1119,15 @@ mod tests {
         };
         assert_eq!(seen(&[]), (false, Workflow::Copy));
         assert_eq!(seen(&[("DisableSaveToDisk", "0")]), (true, Workflow::SaveAndCopy));
+    }
+
+    /// In 1.x the icon took a capture when the company had turned off what the person had chosen for it.
+    #[test]
+    fn a_click_on_the_icon_does_something_without_text_reading() {
+        let mine = Settings { tray_click_action: TrayClick::Ocr, ..Default::default() };
+        let click = |p: &[(&str, &str)]| policies(p, &[]).resolve(&mine).tray_click_action;
+        assert_eq!(click(&[]), TrayClick::Ocr);
+        assert_eq!(click(&[("DisableOcr", "1")]), TrayClick::Capture);
     }
 
     /// Each pair of preferences moves together, and the record may have only one of the two names.

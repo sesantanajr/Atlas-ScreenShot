@@ -189,6 +189,8 @@ pub struct Model {
     pub away: Away,
     pub shots: Vec<Shot>,
     pub update: UpdateStatus,
+    /// This copy can only be updated with the permission of an administrator.
+    pub needs_admin: bool,
     pub installed: Installed,
     pub system_dark: bool,
     pub contrast: Option<Rc<Theme>>,

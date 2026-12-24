@@ -9,9 +9,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use atlas_app::{instance, zip};
+use atlas_app::strings::{T, set_language, t, tf};
+use atlas_app::{instance, tools, zip};
 use atlas_core::crypto;
+use atlas_core::settings::Language;
 use real::*;
+use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, PostMessageW, WM_CLOSE};
 
 const THIS: &str = env!("CARGO_PKG_VERSION");
 const LIMIT: Duration = Duration::from_secs(30);
@@ -277,12 +281,8 @@ fn hidden_updates_show_no_message_either() {
     }
 }
 
-/// Nobody loses what is open. The page says what is missing, and whoever is in a hurry does not have to close anything.
-#[test]
-fn a_version_that_is_in_place_waits_for_the_windows() {
-    use atlas_app::strings::{T, set_language, t, tf};
-    let _only = alone();
-    let c = case("janela");
+/// The main window is open when the new version takes its place, so the program waits.
+fn in_place(c: &Case) -> (Running, HWND) {
     // Somebody opens the window after the download has begun. Until then, the file cannot change its name.
     let held = hold(&c.exe, 1);
     let app = c.lab.start(&c.exe, "--background");
@@ -293,15 +293,136 @@ fn a_version_that_is_in_place_waits_for_the_windows() {
     wait("the new version to be in place", || files(&c.exe).iter().any(|f| f.ends_with(".old")).then_some(()));
     assert_eq!(app.ends(Duration::from_secs(1)), None, "{}", log(&c.lab));
     assert_eq!(version_of(&c.exe), next());
-    set_language(atlas_core::settings::Language::Es);
-    let title = tf(T::UpdateInPlace, &[("v", &next())]);
-    wait("the window to say it", || words(&c.lab, hub).contains(&title).then_some(()));
-    press(&c.lab, hub, &title);
-    wait("the page of the updates", || words(&c.lab, hub).contains(t(T::UpdateInPlaceText)).then_some(()));
-    press(&c.lab, hub, t(T::RestartNow));
+    (app, hub)
+}
+
+fn shows(c: &Case, window: HWND, text: &str) {
+    wait(text, || words(&c.lab, window).contains(text).then_some(()));
+}
+
+/// The previous version ends and the new one opens.
+fn changes(c: &Case, app: &Running) {
     assert_eq!(app.ends(LIMIT), Some(0), "{}", log(&c.lab));
     wait("the new version to open", || instance::Primary::is_running().then_some(()));
     close();
+}
+
+/// Nobody loses what is open. The page says what is missing, and whoever is in a hurry does not have to close anything.
+#[test]
+fn a_version_that_is_in_place_waits_for_the_windows() {
+    let _only = alone();
+    let c = case("janela");
+    let (app, hub) = in_place(&c);
+    set_language(Language::Es);
+    let title = tf(T::UpdateInPlace, &[("v", &next())]);
+    shows(&c, hub, &title);
+    press(&c.lab, hub, &title);
+    shows(&c, hub, t(T::UpdateInPlaceText));
+    press(&c.lab, hub, t(T::RestartNow));
+    changes(&c, &app);
+}
+
+/// The file is already the new one. A policy that turns the updates off now is about the next one.
+#[test]
+fn a_version_that_is_in_place_opens_after_updates_are_turned_off() {
+    let _only = alone();
+    for asked in [true, false] {
+        let c = case("desligada");
+        let company = Company::new();
+        let (app, hub) = in_place(&c);
+        company.requires(&[("EnableAutoUpdate", "0"), ("AppLanguage", "en-US")]);
+        set_language(Language::En);
+        let title = tf(T::UpdateInPlace, &[("v", &next())]);
+        shows(&c, hub, &title);
+        if asked {
+            press(&c.lab, hub, &title);
+            shows(&c, hub, t(T::UpdateInPlaceText));
+            press(&c.lab, hub, t(T::RestartNow));
+        } else {
+            // As soon as the windows are closed: it is what the page says.
+            unsafe { PostMessageW(Some(hub), WM_CLOSE, Default::default(), Default::default()).unwrap() };
+        }
+        changes(&c, &app);
+    }
+}
+
+/// A version was found while the window was open. When it closes, what counts is what was decided last.
+#[test]
+fn a_version_waits_for_the_window_and_asks_again_what_to_do() {
+    let _only = alone();
+    for mode in ["AutoInstall", "NotifyOnly"] {
+        let c = case("espera");
+        let company = Company::new();
+        company.requires(&[("AutoUpdateMode", "AutoInstall"), ("AppLanguage", "es-ES")]);
+        let app = c.lab.start(&c.exe, "");
+        let hub = c.lab.wait_window("Window");
+        let found = |l: Language| {
+            set_language(l);
+            shows(&c, hub, &tf(T::UpdateReady, &[("v", &next())]));
+        };
+        found(Language::Es);
+        company.requires(&[("AutoUpdateMode", mode), ("AppLanguage", "en-US")]);
+        found(Language::En);
+        unsafe { PostMessageW(Some(hub), WM_CLOSE, Default::default(), Default::default()).unwrap() };
+        if mode == "AutoInstall" {
+            changes(&c, &app);
+        } else {
+            assert_eq!(app.ends(Duration::from_secs(6)), None, "{}", log(&c.lab));
+            assert_eq!(version_of(&c.exe), THIS);
+            close();
+        }
+    }
+}
+
+/// The company keeps the pictures out of the disk, so what somebody is drawing cannot go from one version to the next.
+#[test]
+fn an_update_does_not_take_a_drawing_that_cannot_be_kept() {
+    let _only = alone();
+    let c = case("desenho");
+    std::fs::write(c.lab.folder.join("settings.json"), r#"{"AutoUpdateMode":"NotifyOnly"}"#).unwrap();
+    let company = Company::new();
+    company.requires(&[("DisableSaveToDisk", "1"), ("PostCaptureWorkflow", "Annotate"), ("AppLanguage", "en-US")]);
+    set_language(Language::En);
+    let app = c.lab.start(&c.exe, "");
+    let hub = c.lab.wait_window("Window");
+    let title = tf(T::UpdateReady, &[("v", &next())]);
+    shows(&c, hub, &title);
+    press(&c.lab, hub, &title);
+    shows(&c, hub, t(T::InstallNow));
+
+    // Somebody asks for the update and draws while it is on its way. The window stays out of the picture.
+    let held = hold(&c.exe, 1);
+    press(&c.lab, hub, t(T::InstallNow));
+    assert!(instance::send("CAPTURE:Region"));
+    let overlay = c.lab.wait_window("Overlay");
+    std::thread::sleep(Duration::from_millis(300));
+    drag(overlay, (100, 100), (900, 600));
+    key(overlay, b'R' as u16);
+    drag(overlay, (200, 200), (400, 300));
+    std::thread::sleep(Duration::from_millis(200));
+    drop(held);
+    wait("the new version to be in place", || files(&c.exe).iter().any(|f| f.ends_with(".old")).then_some(()));
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(c.lab.window("Overlay").is_some(), "the capture went away: {}", log(&c.lab));
+
+    // It goes on in the editor, which asks before it closes.
+    press(&c.lab, overlay, &tools::with_key(t(T::OpenEditor), "Ctrl+E"));
+    let editor = c.lab.wait_window("Editor");
+    let mut r = RECT::default();
+    unsafe { GetClientRect(editor, &mut r).unwrap() };
+    let (x, y) = (r.right / 3, r.bottom / 2);
+    std::thread::sleep(Duration::from_millis(300));
+    key(editor, b'R' as u16);
+    drag(editor, (x, y), (x + 100, y + 60));
+    let hub = c.lab.wait_window("Window");
+    shows(&c, hub, t(T::UpdateInPlaceText));
+    press(&c.lab, hub, t(T::RestartNow));
+    shows(&c, editor, t(T::DiscardTitle));
+    assert!(app.is_running(), "{}", log(&c.lab));
+    press(&c.lab, editor, t(T::DiscardClose));
+    c.lab.wait_no_window("Editor");
+    press(&c.lab, hub, t(T::RestartNow));
+    changes(&c, &app);
 }
 
 /// Somebody who does not want updates does not get one because the file that says so was out of reach.

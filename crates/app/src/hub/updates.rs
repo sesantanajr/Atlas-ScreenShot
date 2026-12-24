@@ -96,7 +96,7 @@ fn status(cx: &Cx) -> Node<Msg> {
             tf(T::UpdateFound, &[("v", v)]),
             if cx.m.state.broken_version == *v {
                 tf(T::UpdateBroken, &[("v", v)])
-            } else if s.auto_update_mode == UpdateMode::Auto {
+            } else if crate::updater::is_automatic(s) && !cx.m.needs_admin {
                 t(T::UpdateFoundAuto).to_owned()
             } else {
                 version
