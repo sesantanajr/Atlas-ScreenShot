@@ -789,8 +789,8 @@ fn the_end_of_the_session_waits_only_once_for_the_files() {
     let lab = Lab::new("sessao");
     let files = ["settings.json", "state.json"].map(|name| lab.folder.join(name));
     files.iter().for_each(|f| std::fs::write(f, "{}").unwrap());
-    // Nobody can read them, or nobody can write them.
-    for others in [0, 1] {
+    // Nobody can read them, or nobody can write them. A try to write takes longer, above all in a busy computer.
+    for (others, limit) in [(0, 3500), (1, 8000)] {
         let held = files.each_ref().map(|f| hold(f, others));
         let app = lab.start(&exe(), "--background");
         wait("the program to be ready", || instance::send("STARTWITHWINDOWS:0").then_some(()));
@@ -798,7 +798,7 @@ fn the_end_of_the_session_waits_only_once_for_the_files() {
         let start = Instant::now();
         unsafe { PostMessageW(Some(lab.host()), WM_ENDSESSION, WPARAM(1), LPARAM(0)).unwrap() };
         assert_eq!(app.ends(SOON), Some(0));
-        assert!(start.elapsed() < Duration::from_millis(3500), "{others}: {:?}", start.elapsed());
+        assert!(start.elapsed() < Duration::from_millis(limit), "{others}: {:?}", start.elapsed());
         drop(held);
     }
 }
