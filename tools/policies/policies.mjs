@@ -93,11 +93,16 @@ export const policies = [
       "Decide si las directivas de esta carpeta son obligatorias. Para elegir opción por opción, deje Obligatorio y use también la carpeta “Valores predeterminados (la persona puede cambiarlos)”.",
       "Decides whether the policies of this folder are mandatory. To choose option by option, leave it as Mandatory and also use the folder “Default values (people can change them)”.",
     ],
+    more: [
+      "Com Valor padrão, continuam obrigatórios os atalhos, a proteção e o que não tem opção no programa, como impedir salvar em disco. Quem abre o Atlas pela primeira vez leva os valores consigo: eles ficam mesmo depois que a política sai.",
+      "Con Valor predeterminado, siguen siendo obligatorios los atajos, la protección y lo que no tiene opción en el programa, como impedir guardar en disco. Quien abre Atlas por primera vez se queda con los valores, incluso después de retirar la directiva.",
+      "With Default value, the shortcuts, the protection and what has no option in the program, such as blocking saving to disk, are still mandatory. Whoever opens Atlas for the first time keeps the values, even after the policy goes away.",
+    ],
     unset: ["Vale Obrigatório.", "Se aplica Obligatorio.", "Mandatory is used."],
     fields: [
       list("PolicyEnforcementMode", ["As políticas são:", "Las directivas son:", "The policies are:"], [
         [0, "Opt_Enforced", ["Obrigatório: a pessoa não muda o que a política define", "Obligatorio: la persona no cambia lo que define la directiva", "Mandatory: people cannot change what a policy defines"]],
-        [1, "Opt_SeedDefaults", ["Valor padrão: a pessoa pode mudar (atalhos e proteção continuam obrigatórios)", "Valor predeterminado: la persona puede cambiarlo (atajos y protección siguen siendo obligatorios)", "Default value: people can change it (shortcuts and protection are still mandatory)"]],
+        [1, "Opt_SeedDefaults", ["Valor padrão: a pessoa pode mudar, menos atalhos, proteção e bloqueios", "Valor predeterminado: la persona puede cambiarlo, menos atajos, protección y bloqueos", "Default value: people can change it, except shortcuts, protection and blocks"]],
         [2, "Opt_EnforcedLockedUi", ["Quiosque: obrigatório, e a janela só mostra a página de captura", "Quiosco: obligatorio, y la ventana solo muestra la página de captura", "Kiosk: mandatory, and the window only shows the capture page"]],
       ], { example: 0 }),
     ],
@@ -472,7 +477,11 @@ export const policies = [
       "Closing the window leaves Atlas in the tray, with the shortcuts working. The protection policies already require it.",
     ],
     on: ["O Atlas continua na bandeja.", "Atlas sigue en la bandeja.", "Atlas stays in the tray."],
-    off: ["Fechar a janela encerra o Atlas.", "Cerrar la ventana cierra Atlas.", "Closing the window ends Atlas."],
+    off: [
+      "Fechar a janela encerra o Atlas, e a pessoa não pode ligar “Sem opção de sair”.",
+      "Cerrar la ventana cierra Atlas, y la persona no puede activar “Sin opción de salir”.",
+      "Closing the window ends Atlas, and people cannot turn on “No way to exit”.",
+    ],
     unset: ["Cada pessoa decide. Vem ligado.", "Cada persona decide. Viene activado.", "Each person decides. It comes turned on."],
   },
   {
@@ -509,6 +518,11 @@ export const policies = [
       "Dónde se guardan los archivos. Acepta variables de Windows, por ejemplo %OneDriveCommercial%\\Capturas.",
       "Where the files are saved. It accepts Windows variables, for example %OneDriveCommercial%\\Captures.",
     ],
+    more: [
+      "É a pasta do salvamento automático e a que se abre em “Salvar como”. Nessa janela, a pessoa ainda pode escolher outra.",
+      "Es la carpeta del guardado automático y la que se abre en “Guardar como”. En esa ventana, la persona todavía puede elegir otra.",
+      "It is the folder of automatic saving and the one that “Save as” opens. In that window, people can still choose another one.",
+    ],
     unset: ["Cada pessoa decide. Vem com %USERPROFILE%\\Pictures\\Atlas ScreenShot.", "Cada persona decide. Viene con %USERPROFILE%\\Pictures\\Atlas ScreenShot.", "Each person decides. It comes with %USERPROFILE%\\Pictures\\Atlas ScreenShot."],
     fields: [
       text("DefaultSaveFolder", ["Pasta:", "Carpeta:", "Folder:"], 260, { start: "%USERPROFILE%\\Pictures\\Atlas ScreenShot", example: "%OneDriveCommercial%\\Capturas" }),
@@ -524,6 +538,11 @@ export const policies = [
       "Modelo del nombre, sin la extensión. Atlas reemplaza {company}, {user}, {machine}, {date}, {time} y {seq} por los valores del momento.",
       "Pattern of the name, without the extension. Atlas replaces {company}, {user}, {machine}, {date}, {time} and {seq} with the values of the moment.",
     ],
+    more: [
+      "É o nome do salvamento automático e o que “Salvar como” sugere. Nessa janela, a pessoa ainda pode escrever outro.",
+      "Es el nombre del guardado automático y el que sugiere “Guardar como”. En esa ventana, la persona todavía puede escribir otro.",
+      "It is the name of automatic saving and the one that “Save as” suggests. In that window, people can still write another one.",
+    ],
     unset: ["Cada pessoa decide. Vem com o nome do Atlas, a data e a hora.", "Cada persona decide. Viene con el nombre de Atlas, la fecha y la hora.", "Each person decides. It comes with the name of Atlas, the date and the time."],
     fields: [
       text("DefaultFileNamePattern", ["Modelo do nome:", "Modelo del nombre:", "Pattern of the name:"], 120, { start: "{company}_{date}_{time}_{seq}", example: "{company}_{user}_{date}_{time}" }),
@@ -538,6 +557,11 @@ export const policies = [
       "PNG abre em qualquer lugar. WebP também não perde qualidade e ocupa menos. JPEG é o menor, com perda.",
       "PNG se abre en cualquier lugar. WebP tampoco pierde calidad y ocupa menos. JPEG es el más pequeño, con pérdida.",
       "PNG opens anywhere. WebP is also lossless and smaller. JPEG is the smallest, with some loss.",
+    ],
+    more: [
+      "É o formato do salvamento automático e o que “Salvar como” sugere. Nessa janela, a pessoa ainda pode escolher outro.",
+      "Es el formato del guardado automático y el que sugiere “Guardar como”. En esa ventana, la persona todavía puede elegir otro.",
+      "It is the format of automatic saving and the one that “Save as” suggests. In that window, people can still choose another one.",
     ],
     unset: ["Cada pessoa decide. Vem com PNG.", "Cada persona decide. Viene con PNG.", "Each person decides. It comes with PNG."],
     fields: [
@@ -569,7 +593,11 @@ export const policies = [
       "Para entornos con datos confidenciales. Las capturas solo van al portapapeles: sin guardar, sin abrir la carpeta y sin arrastrar a otros programas.",
       "For places with confidential data. The captures only go to the clipboard: no saving, no opening of the folder and no dragging to other programs.",
     ],
-    on: ["Nenhuma captura vira arquivo pelo Atlas.", "Atlas no convierte ninguna captura en archivo.", "Atlas turns no capture into a file."],
+    on: [
+      "O Atlas não salva nem exporta arquivos. A pessoa ainda pode colar a imagem em outro programa e salvar por ele.",
+      "Atlas no guarda ni exporta archivos. La persona todavía puede pegar la imagen en otro programa y guardarla allí.",
+      "Atlas neither saves nor exports files. People can still paste the picture in another program and save it there.",
+    ],
     off: ["A pessoa pode salvar.", "La persona puede guardar.", "People can save."],
     unset: ["O mesmo que Desabilitado.", "Lo mismo que Deshabilitada.", "The same as Disabled."],
   },
@@ -583,7 +611,11 @@ export const policies = [
       "Estampa un texto en la esquina de la imagen. El texto está en “Texto de la marca de agua”.",
       "Stamps a text in the corner of the picture. The text is in “Text of the watermark”.",
     ],
-    on: ["Toda captura leva o carimbo.", "Cada captura lleva el texto.", "Every capture has the stamp."],
+    on: [
+      "Toda captura leva o carimbo, e ninguém o tira no editor. Só uma imagem menor que 90 × 50 pontos não tem espaço para ele.",
+      "Cada captura lleva el texto, y nadie lo quita en el editor. Solo una imagen de menos de 90 × 50 puntos no tiene espacio para él.",
+      "Every capture has the stamp, and nobody removes it in the editor. Only a picture smaller than 90 × 50 points has no room for it.",
+    ],
     off: ["Nenhuma captura leva o carimbo.", "Ninguna captura lleva el texto.", "No capture has the stamp."],
     unset: ["Cada pessoa decide. Vem desligado.", "Cada persona decide. Viene desactivado.", "Each person decides. It comes turned off."],
   },
@@ -767,6 +799,11 @@ export const policies = [
       "Liga de uma vez as proteções abaixo. Use Máximo para que o Atlas esteja sempre aberto. Uma política individual desta pasta vale mais do que o perfil.",
       "Activa de una vez las protecciones de abajo. Use Máximo para que Atlas esté siempre abierto. Una directiva individual de esta carpeta vale más que el perfil.",
       "Turns on the protections below all at once. Use Maximum to have Atlas always open. A single policy of this folder is worth more than the profile.",
+    ],
+    more: [
+      "Nenhum não desfaz a proteção que veio do instalador ou que a pessoa ligou. Para desfazer, desabilite “Tirar a opção de sair”.",
+      "Ninguno no deshace la protección que vino del instalador o que la persona activó. Para deshacerla, deshabilite “Quitar la opción de salir”.",
+      "None does not undo the protection that came from the setup or that the person turned on. To undo it, disable “Remove the way to exit”.",
     ],
     unset: ["O mesmo que Nenhum.", "Lo mismo que Ninguno.", "The same as None."],
     fields: [

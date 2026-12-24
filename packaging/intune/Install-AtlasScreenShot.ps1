@@ -35,6 +35,7 @@ param(
     [int]$ForcePrintScreen,
     [ValidateSet(0, 1)]
     [int]$InterceptWinShiftS,
+    # Accepted for old commands, without effect: only the policy locks the shortcuts.
     [ValidateSet(0, 1)]
     [int]$LockHotkeys,
     [ValidateSet(0, 1)]

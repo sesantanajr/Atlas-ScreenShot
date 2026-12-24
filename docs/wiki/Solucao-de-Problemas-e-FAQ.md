@@ -38,10 +38,12 @@ Sua empresa definiu essa regra. A página **Organização** mostra quais são. F
 
 ### A atualização não funciona
 
-Abra **Atualizações**: o motivo aparece ali.
+Abra **Atualizações** e clique em **Verificar agora** ou **Atualizar agora**: o motivo aparece ali.
 
 - **Não foi possível verificar agora:** falta internet, ou o acesso ao GitHub está bloqueado.
-- **O Windows vai pedir a permissão de um administrador:** a tarefa de atualização não está disponível. Clique em **Atualizar agora** e aceite, ou instale o MSI mais novo por cima.
+- **O Windows pede a permissão de um administrador:** a tarefa que atualiza o Atlas não está disponível, ou quem instalou desligou as atualizações. Aceite, ou instale o MSI mais novo por cima.
+- **"A versão… está pronta":** a cópia portátil nova já está no lugar e abre quando você fechar as janelas do Atlas. Clique em **Reiniciar o Atlas** para não esperar.
+- **"Atualizações gerenciadas pela sua organização":** sua empresa decide quando o Atlas muda de versão.
 - **Parado em "Instalando a versão…" por um ou dois minutos:** acontece uma única vez, ao sair da 2.0.0, em computadores com muitos programas abertos. O Atlas volta sozinho.
 - **Ainda está na 1.x?** Veja [Da versão 1.x para a 2](Atualizacoes-e-Instalacao-Silenciosa#da-versão-1x-para-a-2).
 
@@ -102,11 +104,11 @@ Não. Captura, texto e códigos são processados no seu computador. O único ace
 
 ### As capturas recentes ficam gravadas?
 
-Não. Elas ficam na memória e somem quando o Atlas é encerrado, a não ser que você as salve. Quando o Atlas se atualiza, elas passam por um arquivo temporário, apagado logo depois.
+Não. Elas ficam na memória e somem quando o Atlas é encerrado, a não ser que você as salve. Há duas passagens rápidas pelo disco: quando o Atlas se atualiza, por um arquivo apagado logo depois, e quando você arrasta para outro programa uma captura que não salvou, por um PNG em `%TEMP%\AtlasScreenShot`, apagado na primeira vez que o Atlas abre depois de um dia.
 
 ### O que é aquele segundo processo do Atlas?
 
-É o companheiro que reabre o Atlas quando a empresa pede proteção. Sem essa política, há um só processo.
+É o companheiro que reabre o Atlas quando a empresa pede proteção, ou quando você liga **Reabrir se for encerrado**. Sem isso, há um só processo.
 
 ### Por que a versão 2 é tão menor?
 

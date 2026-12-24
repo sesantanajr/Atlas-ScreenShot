@@ -41,8 +41,8 @@ You need the role **Policy and Profile Manager**. The screens of each step are o
 
 1. Open the [Intune admin center](https://intune.microsoft.com).
 2. Go to **Devices › Manage devices › Configuration**, open the **Import ADMX** tab and select **Import**.
-3. In the field of the ADMX file, choose `AtlasScreenShot.admx`.
-4. In the field of the ADML file for the default language, choose the one in the `en-US` folder.
+3. In **ADMX file**, choose `AtlasScreenShot.admx`.
+4. In **ADML file for the default language**, choose the one in the `en-US` folder.
 5. Select **Next** and then **Create**.
 6. Select **Refresh** until the status shows **Available**.
 
@@ -52,7 +52,7 @@ You need the role **Policy and Profile Manager**. The screens of each step are o
 2. In **Platform**, choose **Windows 10 and later**. In **Profile type**, choose **Templates › Imported Administrative templates (Preview)**. Select **Create**.
 3. Give it a name, for example `Atlas ScreenShot: company baseline`, and go on.
 4. In **Configuration settings**, open **Computer Configuration › Atlas ScreenShot**.
-5. Open a policy, choose **Enabled**, fill in **every** field and confirm. Start with a [recipe](#recipes).
+5. Open a policy, choose **Enabled**, fill in the fields and confirm. The ones that say “optional” can stay empty. Start with a [recipe](#recipes).
 6. In **Assignments**, choose the pilot group: of **devices** for policies of the computer, of **users** for the ones of the user.
 7. Review it and select **Create**.
 
@@ -62,7 +62,7 @@ Intune notifies the computers that are on and, other than that, each one asks ab
 
 ### When there is a new template
 
-The names and the values of the policies never change, and the old template keeps working with the new Atlas. Replace it only if you need a new policy. Intune does not replace a template that is in use: write down what the profile defines, delete the profile, delete the template, import the new one and create the profile again.
+The names and the values of the policies never change, and the old template keeps working with the new Atlas. Replace it only if you need a new policy. Intune does not replace a template that is in use: write down what the profile defines, delete the profile, delete the template, import the new one and create the profile again. Do it all at once: until the new profile arrives, the computers that sync are without the rules.
 
 ## Part B: Group Policy
 
@@ -103,7 +103,7 @@ Good for trying a policy before taking it to the company. It needs Windows Pro, 
 
    ![Language of the application policy, enabled](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/en-US/gpedit-language.png)
 
-The same options, for people to be able to change them, are in the folder **Default values (people can change them)**:
+Of the 53 policies, 36 also exist as a default value. They are in the folder **Default values (people can change them)**:
 
 ![Default values folder in the Local Group Policy Editor](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/en-US/gpedit-defaults.png)
 
@@ -126,17 +126,17 @@ Use it when the tool does not import templates. It takes one item for the templa
 3. Add each policy. In the [reference](Policy-Reference), open **Registry and OMA-URI** and copy the address and the value. The type is String too.
 4. Assign it to the pilot group.
 
-Always write every field of the policy. If one is missing, Windows refuses the whole policy. For a policy of the user, replace `./Device` with `./User` in its address; the one of the template does not change.
+Always write every field of the policy. If one is missing, Windows refuses the whole policy. An optional field that is empty goes with `value=""`. For a policy of the user, replace `./Device` with `./User` in its address; the one of the template does not change.
 
 Before each version is published, the examples of the reference are applied and removed, one by one, in the component of Windows that receives the orders from Intune. The Intune portal itself is not part of that test: this is what the pilot group is for.
 
 ## Check that it arrived
 
-On the computer of the person, the **Organization** page of Atlas shows the policies in effect, where each one came from and which ones the person can change.
+On the computer of the person, the **Organization** page of Atlas shows the policies in effect, where each one came from and which ones the person can change. In kiosk mode that page does not exist: use the diagnosis.
 
 ![Organization page with the policies in effect](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/en-US/organization.png)
 
-From a distance, or in a script, use the diagnosis:
+The diagnosis says the same in text. Run it as the person who is using the computer: when the system runs it, it only shows the policies of the computer.
 
 ```powershell
 & "$env:ProgramFiles\Atlas ScreenShot\AtlasScreenShot.exe" --status | Out-String
@@ -144,11 +144,11 @@ From a distance, or in a script, use the diagnosis:
 
 | Field | What it says |
 | --- | --- |
-| `activePolicyCount` | Policies that Atlas is following |
+| `activePolicyCount` | Values that Atlas is following. A policy with three fields counts as three |
 | `recommendedPolicyCount` | How many of them are default values, which people can change |
 | `unknownPolicies` | Names that do not exist, almost always a typing mistake |
-| `windowsOpensSnippingWithPrintScreen` | `true` if the key still opens the Snipping Tool |
-| `protectionTaskEveryMinute` | `true` if Windows reopens Atlas every minute |
+| `windowsOpensSnippingWithPrintScreen` | `true` if the key still opens the Snipping Tool; `null` if nobody ever changed that option of Windows |
+| `protectionTaskEveryMinute` | `true` if Windows checks every minute that Atlas is open |
 
 What Windows wrote:
 
@@ -187,7 +187,7 @@ In the Atlas of the person, the options appear with a padlock:
 
 ![Shortcuts page with the Print Screen key decided by the company](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/en-US/shortcuts-managed.png)
 
-No policy of Windows itself has to change, not even **Make Print Screen key yieldable**: Atlas opens with it in any state.
+No policy of Windows itself has to change, not even **Make Print Screen key yieldable**: in the tests with Windows 11 25H2, Atlas opened with it in any state.
 
 The Snipping Tool stays installed and opens from the Start menu. If your company does not want it, remove the **Snipping Tool** app with your management tool.
 
@@ -195,12 +195,12 @@ The Snipping Tool stays installed and opens from the Start menu. If your company
 
 In **Keep Atlas always running**, enable **Protection profile** (`ProtectionProfile`) with the value **2**.
 
-- **Exit** goes away from the menu of the tray, and the icon is always visible.
+- **Exit Atlas** goes away from the menu of the tray, and the icon is always visible.
 - Without administrator rights, the Task Manager answers **Access denied**.
 - If Atlas is ended even so, it comes back in about a second; if everything is ended at once, in up to one minute.
 - Shutting down Windows, signing out and updating stay normal.
 
-An administrator can always stop Atlas. This is why the rule works when people use standard accounts.
+An administrator can always stop Atlas, by removing the policy or uninstalling it. This is why the rule works when people use standard accounts.
 
 ### Protect data
 
@@ -237,7 +237,7 @@ In **Updates**, always in the configuration of the **computer**:
 | The profile shows an error in an OMA-URI policy | A field is missing in the value, or the number is out of range. Copy the example of the reference |
 | The registry has the value and Atlas does not obey | See `unknownPolicies` in `--status`, and the version of Atlas |
 | People can change what should be locked | The policy is in the **Default values** folder, or **What the policies mean** is set to default values |
-| Atlas can still be closed | The person is an administrator of the computer, or the profile is `0` |
+| Atlas can still be closed | The person is an administrator of the computer, or the profile is not `2`. With `1`, the task can be ended, and Atlas comes back in up to one minute |
 | The computer received nothing from Intune | Synchronize it and look at the report of the profile. On the computer, open Event Viewer at **Applications and Services Logs › Microsoft › Windows › DeviceManagement-Enterprise-Diagnostics-Provider › Admin** |
 
 ---

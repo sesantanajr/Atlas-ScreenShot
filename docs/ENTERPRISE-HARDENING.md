@@ -9,9 +9,9 @@ For administrators who want Atlas always available on managed computers, and for
 | Exit in the tray menu | Yes | No | No |
 | `--quit` and `--uninstall` without administrator rights | Yes | Refused | Refused |
 | Starts with Windows, whatever the person chose | No | Yes | Yes |
-| Reopened when it is ended | No | No | Yes, by a companion process |
+| Reopened when it is ended | No | Within a minute, by the scheduled task | In about a second, by a companion process |
 | Can be ended in Task Manager without administrator rights | Yes | Yes | No |
-| Scheduled task checks every minute | No | Yes | Yes |
+| Scheduled task checks every minute that it is open | No | Yes | Yes |
 
 - **Companion.** The same `AtlasScreenShot.exe`, started with `--watchdog`. It only waits; it does not read the screen or the keyboard. If the program keeps failing, it opens it at most 8 times in 5 minutes and then makes longer and longer pauses, up to 5 minutes.
 - **Process permissions.** People without administrator rights lose the right to end or suspend the process. The system and the administrators keep full access, so management tools still work.
@@ -35,6 +35,7 @@ The icon beside the clock works in the same way, with `AlwaysShowTrayIcon`.
 - Captures, recognized text and codes are never sent anywhere.
 - Atlas goes online only to look for updates: `github.com`, `api.github.com` (when the first does not answer) and the download servers of GitHub, or only your server with `CustomUpdateUrl`. The request carries the version of Atlas and nothing about the person or the computer.
 - Recent captures are kept in memory. While an update replaces the program they go through a file that only that person can read, deleted as soon as the new version opens.
+- Dragging to another program a capture that was not saved makes a PNG in `%TEMP%\AtlasScreenShot` of that person, deleted the first time Atlas opens after a day. `DisableSaveToDisk` does not let captures be dragged.
 - The log has no file names, window titles, captured text or keys.
 
 ## How an update is trusted

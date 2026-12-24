@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Captura y anotación de pantalla gratuita y de código abierto para Windows 10 y 11.</b><br>
-  Un programa de 2 MB que abre al instante, no envía nada a internet y se actualiza solo, en silencio.
+  Un programa de 2 MB que abre al instante, nunca envía tus capturas a ningún sitio y se actualiza solo, en silencio.
 </p>
 
 <p align="center">
@@ -59,7 +59,7 @@ Windows 11 (recomendado: 24H2 o posterior) o Windows 10 (1809 o posterior), de 6
 | **Instalador** `Atlas-ScreenShot-<versión>-x64.msi` | Una vez, para instalar | La mayoría de las personas y las empresas |
 | **Portátil** `Atlas-ScreenShot-<versión>-portable-x64.zip` | No | Quien no puede instalar programas. Extrae el archivo y abre `AtlasScreenShot.exe` |
 
-Las dos opciones están en la [página de la última versión](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest). ¿Ya usas Atlas 1.x? Se actualiza solo y conserva tus preferencias. Las [notas de la versión](CHANGELOG.md) explican qué esperar desde cada una.
+Las dos opciones están en la [página de la última versión](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest). ¿Ya usas Atlas 1.x? Casi todas las versiones se actualizan solas y conservan tus preferencias. Mira [qué esperar desde cada una](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Actualizaciones-e-Instalacion-Silenciosa#de-la-versión-1x-a-la-2).
 
 **Instalación silenciosa**, como administrador:
 
@@ -69,7 +69,7 @@ msiexec /i Atlas-ScreenShot-2.0.2-x64.msi /qn /norestart
 
 Todas las opciones del instalador están en [Actualizaciones e instalación silenciosa](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Actualizaciones-e-Instalacion-Silenciosa).
 
-**Comprobar la descarga:** compara el resultado siguiente con la línea del archivo en `SHA256SUMS.txt`, o usa `gh attestation verify <archivo> -R sesantanajr/Atlas-ScreenShot`.
+**Comprobar la descarga:** compara el resultado siguiente con la línea del archivo en `SHA256SUMS.txt`, o usa `gh attestation verify Atlas-ScreenShot-2.0.2-x64.msi -R sesantanajr/Atlas-ScreenShot`.
 
 ```powershell
 Get-FileHash .\Atlas-ScreenShot-2.0.2-x64.msi
@@ -83,11 +83,11 @@ Atlas busca una versión nueva una vez al día. Cuando la encuentra, espera a qu
 
 ## Para empresas
 
-- **MSI de 2 MB** con 26 opciones de instalación, listo para Intune, con [scripts de instalación, detección, estado y corrección](packaging/intune).
-- **53 directivas** ADMX en español, inglés y portugués. Tú decides si cada una bloquea la opción o solo define cómo viene. Se aplican al momento.
+- **MSI de 2 MB** con 25 opciones de instalación, listo para Intune, con [scripts de instalación, detección, estado y corrección](packaging/intune).
+- **53 directivas** ADMX en español, inglés y portugués. Bloquean la opción, y 36 también existen como valor predeterminado, que la persona puede cambiar. Se aplican al momento.
 - **Idioma:** fijo para todos, o un idioma inicial que cada persona puede cambiar.
 - **Imprimir pantalla siempre con Atlas:** si alguien devuelve la tecla a Recortes, Atlas la recupera.
-- **Siempre activo:** impide salir, vuelve a abrirse si se cierra y dificulta finalizar la tarea, en tres perfiles.
+- **Siempre activo:** impide salir, vuelve a abrirse si se cierra y dificulta finalizar la tarea, en dos niveles.
 - **Protección de datos:** solo portapapeles, marca de agua obligatoria, sin OCR, sin QR, sin fijar.
 - **Tu marca:** nombre, logotipo y botón de soporte.
 

@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Captura e anotação de tela gratuita e de código aberto para Windows 10 e 11.</b><br>
-  Um programa de 2 MB que abre na hora, não envia nada para a internet e se atualiza sozinho, em silêncio.
+  Um programa de 2 MB que abre na hora, nunca envia suas capturas para a internet e se atualiza sozinho, em silêncio.
 </p>
 
 <p align="center">
@@ -59,7 +59,7 @@ Windows 11 (recomendado: 24H2 ou mais novo) ou Windows 10 (1809 ou mais novo), 6
 | **Instalador** `Atlas-ScreenShot-<versão>-x64.msi` | Uma vez, para instalar | A maioria das pessoas e as empresas |
 | **Portátil** `Atlas-ScreenShot-<versão>-portable-x64.zip` | Não | Quem não pode instalar programas. Extraia e abra o `AtlasScreenShot.exe` |
 
-As duas opções estão na [página da última versão](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest). Já usa o Atlas 1.x? Ele [se atualiza sozinho](docs/MIGRACAO-1X-PARA-2X.md) e mantém suas preferências.
+As duas opções estão na [página da última versão](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest). Já usa o Atlas 1.x? Quase todas as versões [se atualizam sozinhas](docs/MIGRACAO-1X-PARA-2X.md), e suas preferências são mantidas.
 
 **Instalação silenciosa**, como administrador:
 
@@ -69,7 +69,7 @@ msiexec /i Atlas-ScreenShot-2.0.2-x64.msi /qn /norestart
 
 Todas as opções do instalador estão em [Atualizações e instalação silenciosa](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Atualizacoes-e-Instalacao-Silenciosa).
 
-**Conferir o download:** compare o resultado abaixo com a linha do arquivo em `SHA256SUMS.txt`, ou use `gh attestation verify <arquivo> -R sesantanajr/Atlas-ScreenShot`.
+**Conferir o download:** compare o resultado abaixo com a linha do arquivo em `SHA256SUMS.txt`, ou use `gh attestation verify Atlas-ScreenShot-2.0.2-x64.msi -R sesantanajr/Atlas-ScreenShot`.
 
 ```powershell
 Get-FileHash .\Atlas-ScreenShot-2.0.2-x64.msi
@@ -83,11 +83,11 @@ Prefere decidir? Em **Atualizações** escolha **Só avisar**, **Só quando eu v
 
 ## Para empresas
 
-- **MSI de 2 MB** com 26 opções de instalação, pronto para o Intune, com [scripts de instalação, detecção, saúde e correção](packaging/intune).
-- **53 políticas** ADMX em português, inglês e espanhol. Você decide se cada uma trava a opção ou só define como ela vem. Valem na hora.
+- **MSI de 2 MB** com 25 opções de instalação, pronto para o Intune, com [scripts de instalação, detecção, saúde e correção](packaging/intune).
+- **53 políticas** ADMX em português, inglês e espanhol. Elas travam a opção, e 36 também existem como valor padrão, que a pessoa pode mudar. Valem na hora.
 - **Idioma:** fixo para todos, ou um idioma inicial que cada pessoa pode mudar.
 - **Print Screen sempre com o Atlas:** se alguém devolver a tecla à Ferramenta de Captura, o Atlas a toma de volta.
-- **Sempre ativo:** impede sair, reabre se for encerrado e dificulta o fim da tarefa, em três perfis.
+- **Sempre ativo:** impede sair, reabre se for encerrado e dificulta o fim da tarefa, em dois níveis.
 - **Proteção de dados:** só área de transferência, marca d'água obrigatória, sem OCR, sem QR, sem fixar.
 - **Sua marca:** nome, logotipo e botão de suporte.
 

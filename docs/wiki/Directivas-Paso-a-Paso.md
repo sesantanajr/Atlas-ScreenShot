@@ -52,7 +52,7 @@ Necesita el rol **Administrador de perfiles y directivas**. Las pantallas de cad
 2. En **Plataforma**, elija **Windows 10 y posteriores**. En **Tipo de perfil**, elija **Plantillas › Plantillas administrativas importadas (versión preliminar)**. Elija **Crear**.
 3. Póngale un nombre, por ejemplo `Atlas ScreenShot: estándar de la empresa`, y siga.
 4. En **Opciones de configuración**, abra **Configuración del equipo › Atlas ScreenShot**. Los nombres aparecen en inglés; la referencia muestra los dos.
-5. Abra una directiva, marque **Habilitada**, rellene **todos** los campos y confirme. Empiece por una [receta](#recetas).
+5. Abra una directiva, marque **Habilitada**, rellene los campos y confirme. Los que dicen «opcional» pueden quedar en blanco. Empiece por una [receta](#recetas).
 6. En **Asignaciones**, elija el grupo piloto: de **dispositivos** para directivas del equipo, de **usuarios** para las del usuario.
 7. Revise y elija **Crear**.
 
@@ -62,7 +62,7 @@ Intune avisa a los equipos encendidos y, aparte de eso, cada uno consulta cada 8
 
 ### Cuando salga una plantilla nueva
 
-Los nombres y los valores de las directivas no cambian nunca, y la plantilla antigua sigue funcionando con el Atlas nuevo. Cámbiela solo si necesita una directiva nueva. Intune no sustituye una plantilla en uso: anote lo que define el perfil, elimine el perfil, elimine la plantilla, importe la nueva y cree el perfil otra vez.
+Los nombres y los valores de las directivas no cambian nunca, y la plantilla antigua sigue funcionando con el Atlas nuevo. Cámbiela solo si necesita una directiva nueva. Intune no sustituye una plantilla en uso: anote lo que define el perfil, elimine el perfil, elimine la plantilla, importe la nueva y cree el perfil otra vez. Hágalo todo de una vez: hasta que llega el perfil nuevo, los equipos que sincronizan se quedan sin las reglas.
 
 ## Parte B: Directiva de grupo
 
@@ -103,7 +103,7 @@ Sirve para probar una directiva antes de llevarla a la empresa. Necesita Windows
 
    ![Directiva Idioma de la aplicación habilitada](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/es-ES/gpedit-language.png)
 
-Las mismas opciones, para que la persona pueda cambiarlas, están en la carpeta **Valores predeterminados (la persona puede cambiarlos)**:
+De las 53 directivas, 36 también existen como valor predeterminado. Están en la carpeta **Valores predeterminados (la persona puede cambiarlos)**:
 
 ![Carpeta Valores predeterminados en el Editor de directivas de grupo local](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/es-ES/gpedit-defaults.png)
 
@@ -126,17 +126,17 @@ El Atlas abierto obedece al momento. Para no esperar en otro equipo del dominio,
 3. Añada cada directiva. En la [referencia](Referencia-de-Directivas), abra **Registro y OMA-URI** y copie la dirección y el valor. El tipo también es Cadena.
 4. Asígnela al grupo piloto.
 
-Escriba siempre todos los campos de la directiva. Si falta uno, Windows rechaza la directiva entera. Para una directiva del usuario, cambie `./Device` por `./User` en su dirección; la de la plantilla no cambia.
+Escriba siempre todos los campos de la directiva. Si falta uno, Windows rechaza la directiva entera. Un campo opcional en blanco va con `value=""`. Para una directiva del usuario, cambie `./Device` por `./User` en su dirección; la de la plantilla no cambia.
 
 Antes de publicarse cada versión, los ejemplos de la referencia se aplican y se quitan, uno por uno, en el componente de Windows que recibe las órdenes de Intune. El portal de Intune en sí no forma parte de esa prueba: para eso está el grupo piloto.
 
 ## Compruebe que llegó
 
-En el equipo de la persona, la página **Organización** de Atlas muestra las directivas en vigor, de dónde vino cada una y cuáles puede cambiar la persona.
+En el equipo de la persona, la página **Organización** de Atlas muestra las directivas en vigor, de dónde vino cada una y cuáles puede cambiar la persona. En el modo quiosco esa página no existe: use el diagnóstico.
 
 ![Página Organización con las directivas en vigor](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/es-ES/organization.png)
 
-A distancia, o en un script, use el diagnóstico:
+El diagnóstico dice lo mismo en texto. Ejecútelo como la persona que usa el equipo: si lo ejecuta el sistema, solo muestra las directivas del equipo.
 
 ```powershell
 & "$env:ProgramFiles\Atlas ScreenShot\AtlasScreenShot.exe" --status | Out-String
@@ -144,11 +144,11 @@ A distancia, o en un script, use el diagnóstico:
 
 | Campo | Qué dice |
 | --- | --- |
-| `activePolicyCount` | Directivas que Atlas está siguiendo |
-| `recommendedPolicyCount` | Cuántas de ellas son valores predeterminados, que la persona puede cambiar |
+| `activePolicyCount` | Valores que Atlas está siguiendo. Una directiva con tres campos cuenta tres |
+| `recommendedPolicyCount` | Cuántos de ellos son predeterminados, que la persona puede cambiar |
 | `unknownPolicies` | Nombres que no existen, casi siempre por un error al escribir |
-| `windowsOpensSnippingWithPrintScreen` | `true` si la tecla todavía abre Recortes |
-| `protectionTaskEveryMinute` | `true` si Windows reabre Atlas cada minuto |
+| `windowsOpensSnippingWithPrintScreen` | `true` si la tecla todavía abre Recortes; `null` si nadie cambió nunca esa opción de Windows |
+| `protectionTaskEveryMinute` | `true` si Windows comprueba cada minuto que Atlas está abierto |
 
 Lo que Windows escribió:
 
@@ -187,7 +187,7 @@ En el Atlas de la persona, las opciones aparecen con un candado:
 
 ![Página Atajos con la tecla Imprimir pantalla decidida por la empresa](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/es-ES/shortcuts-managed.png)
 
-No hace falta cambiar ninguna directiva del propio Windows, ni siquiera la que decide si las aplicaciones pueden usar la tecla (`MakePrintScreenKeyYieldable`): Atlas se abre con ella en cualquier estado.
+No hace falta cambiar ninguna directiva del propio Windows, ni siquiera la que decide si las aplicaciones pueden usar la tecla (`MakePrintScreenKeyYieldable`): en las pruebas con Windows 11 25H2, Atlas se abrió con ella en cualquier estado.
 
 Recortes sigue instalado y se abre desde el menú Inicio. Si su empresa no lo quiere, quite la aplicación **Recortes** con su herramienta de administración.
 
@@ -195,12 +195,12 @@ Recortes sigue instalado y se abre desde el menú Inicio. Si su empresa no lo qu
 
 En **Mantener Atlas siempre activo**, habilite **Perfil de protección** (`ProtectionProfile`) con el valor **2**.
 
-- **Salir** desaparece del menú de la bandeja, y el icono está siempre visible.
+- **Salir de Atlas** desaparece del menú de la bandeja, y el icono está siempre visible.
 - Quien no es administrador recibe **Acceso denegado** en el Administrador de tareas.
 - Si Atlas se cierra de todos modos, vuelve en un segundo, más o menos; si se cierra todo de una vez, en un minuto como máximo.
 - Apagar Windows, cerrar la sesión y actualizar siguen siendo normales.
 
-Un administrador siempre puede detener Atlas. Por eso la regla funciona cuando las personas usan cuentas estándar.
+Un administrador siempre puede detener Atlas: puede quitar la directiva o desinstalarlo. Por eso la regla funciona cuando las personas usan cuentas estándar.
 
 ### Proteger datos
 
@@ -237,7 +237,7 @@ En **Actualizaciones**, siempre en la configuración del **equipo**:
 | El perfil muestra un error en una directiva OMA-URI | Falta un campo en el valor, o el número está fuera del límite. Copie el ejemplo de la referencia |
 | El registro tiene el valor, y Atlas no obedece | Vea `unknownPolicies` en `--status` y la versión de Atlas |
 | La persona puede cambiar lo que debería estar bloqueado | La directiva está en la carpeta **Valores predeterminados**, o **Qué significan las directivas** está como valor predeterminado |
-| Atlas todavía se puede cerrar | La persona es administradora del equipo, o el perfil es `0` |
+| Atlas todavía se puede cerrar | La persona es administradora del equipo, o el perfil no es `2`. Con `1`, la tarea se puede finalizar, y Atlas vuelve en un minuto como máximo |
 | El equipo no recibió nada de Intune | Sincronice y vea el informe del perfil. En el equipo, abra el Visor de eventos en **Registros de aplicaciones y servicios › Microsoft › Windows › DeviceManagement-Enterprise-Diagnostics-Provider › Admin** |
 
 ---

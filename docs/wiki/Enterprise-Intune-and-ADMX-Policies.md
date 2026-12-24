@@ -34,7 +34,7 @@ Atlas runs on Windows 10 1809 or newer, 64-bit, and needs neither .NET nor any o
 | Windows 11 on Arm | It works, through the emulation of Windows |
 | Windows 10 22H2 | It works. Microsoft ended support on October 14, 2025, and only computers with [ESU](https://learn.microsoft.com/windows/whats-new/extended-security-updates) receive fixes |
 
-Before it is published, each version of Atlas is installed, updated, controlled by policies and removed on real computers with Windows 11 25H2 on Arm, Windows Server 2025, which has the same base as Windows 11 24H2, and Windows Server 2022. Windows 10 is not part of these automatic tests: if your company still uses it, include one in the pilot.
+Before it is published, each version of Atlas is installed, updated, controlled by policies and removed on clean virtual machines of GitHub, with Windows 11 25H2 on Arm, Windows Server 2025, which has the same base as Windows 11 24H2, and Windows Server 2022. Windows 10 is not part of these automatic tests: if your company still uses it, include one in the pilot.
 
 ## Install with Intune
 
@@ -42,7 +42,7 @@ Before it is published, each version of Atlas is installed, updated, controlled 
 
 This is the recommended type: it has detection rules, dependencies and notifications, and works with Autopilot.
 
-1. Put in a folder the MSI and, from the `intune` folder of the package, `Install-AtlasScreenShot.ps1` and `Uninstall-AtlasScreenShot.ps1`.
+1. Create two folders, `atlas` and `ready`. In `atlas`, put only the MSI and, from the `intune` folder of the package, `Install-AtlasScreenShot.ps1` and `Uninstall-AtlasScreenShot.ps1`: everything in it goes into the app.
 2. Create the `.intunewin` file with the [tool from Microsoft](https://learn.microsoft.com/intune/app-management/deployment/create-win32-package):
 
    ```powershell
@@ -58,7 +58,7 @@ This is the recommended type: it has detection rules, dependencies and notificat
    | Program | Uninstall command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Uninstall-AtlasScreenShot.ps1` |
    | Program | Install behavior | **System** |
    | Program | Device restart behavior | **No specific action** |
-   | Requirements | Operating system architecture | 64-bit and, if the company has it, ARM64 |
+   | Requirements | Operating system architecture | 64-bit and, if the company has Arm computers with Windows 11, ARM64 |
    | Requirements | Minimum operating system | Windows 10 1809, or the minimum version of your company |
    | Detection rules | Custom detection script | `Detect-AtlasScreenShot.ps1` |
    | Assignments | Required | The pilot group |
@@ -69,21 +69,17 @@ The install script gives the MSI only what you write in the command. What was al
 
 ### Line-of-business app
 
-Simpler: upload the MSI itself. In **Apps › All Apps › Create**, choose **Line-of-business app**.
+Simpler: upload the MSI itself. Use it when you need none of the [installer options](Updates-and-Silent-Install#installer-options), because this type accepts only one argument. The language, the name of the company and the rest can come from the [policies](Policies-Step-by-Step).
 
-- In **Command-line arguments**, write only the [options](Updates-and-Silent-Install#installer-options) you want to define:
-
-  ```text
-  /qn /norestart DEFAULTLANG=en-US COMPANYNAME="Contoso"
-  ```
-
-- In **Ignore app version**, choose **Yes**, because Atlas updates itself.
+1. In **Apps › All Apps › Create**, choose **Line-of-business app** and upload the MSI.
+2. In **Command-line arguments**, write `/qn`, to install without windows. Atlas never restarts the computer, so nothing else is needed.
+3. In **Ignore app version**, choose **Yes**, because Atlas updates itself.
 
 Do not mix the two types on computers that go through Autopilot: Microsoft [warns](https://learn.microsoft.com/intune/device-enrollment/windows/setup-status-page) that installations can fail.
 
 ### Remediations
 
-Optional. From time to time, Intune checks that Atlas is installed, answers and has the minimum version, and updates it when it does not. It [requires](https://learn.microsoft.com/intune/device-management/tools/deploy-remediations) a license of Windows Enterprise E3 or E5, Education A3 or A5, or VDA.
+Optional. From time to time, Intune checks that Atlas is installed, answers and has the minimum version, and updates the ones that are old. A missing Atlas is installed by the **Required** assignment of the app, not by the remediation. And it does not update where **Allow updates by Atlas** is disabled. It [requires](https://learn.microsoft.com/intune/device-management/tools/deploy-remediations) a license of Windows Enterprise E3 or E5, Education A3 or A5, or VDA.
 
 In **Devices › Manage devices › Scripts and remediations › Create script package**, upload `Detect-AtlasScreenShotHealth.ps1` as the detection and `Remediate-AtlasScreenShot.ps1` as the remediation. Do not use the logged-on credentials: both run as the system.
 
@@ -99,7 +95,7 @@ From top to bottom, the first one that is defined wins:
 6. [Installer options](Updates-and-Silent-Install#installer-options)
 7. How Atlas comes
 
-A **mandatory policy** locks the option, which appears with a padlock. A **default value** only says how the option comes, and the person can change it. Both take effect at once, without restarting Atlas. When the policy goes away, the choice of the person comes back.
+A **mandatory policy** locks the option, which appears with a padlock. A **default value** only says how the option comes: it applies to whoever never touched it, and the person can change it. Both take effect at once, without restarting Atlas. When the policy goes away, the choice of the person comes back.
 
 ![Shortcuts page with the Print Screen key decided by the company](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/en-US/shortcuts-managed.png)
 
@@ -112,8 +108,8 @@ The policy **Protection profile** (`ProtectionProfile`) turns on a set of protec
 | Profile | What happens |
 | --- | --- |
 | `0` | People can exit Atlas |
-| `1` | No way to exit, and Atlas starts with Windows |
-| `2` | The same, and more: a second process reopens Atlas if it is ended, and without administrator rights nobody can end the task |
+| `1` | No way to exit, and Atlas starts with Windows. If it is ended, it comes back in up to one minute |
+| `2` | The same, and more: a second process reopens Atlas in about a second, and without administrator rights nobody can end the task |
 
 `PreventUserExit`, `EnableWatchdogGuardian` and `ProtectProcessDacl` adjust each item. Defining only `PreventUserExit` is the same as profile 2.
 
@@ -124,7 +120,7 @@ This stops the usual ways of closing it, not an administrator. Shutting down Win
 | I want | Policy of the computer |
 | --- | --- |
 | Everything to update itself | None: this is the default |
-| To test before releasing | **Allow updates by Atlas** disabled for the other groups. Publish the MSI when you approve it |
+| To test before releasing | **Allow updates by Atlas** disabled for every group except the pilot. When you approve it, publish the MSI for the others |
 | To use my own server | **Another update address**, with `https://…` |
 | To hide the page of the updates | **Hide the Updates page** |
 

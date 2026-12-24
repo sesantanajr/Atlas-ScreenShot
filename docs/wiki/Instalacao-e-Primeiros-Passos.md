@@ -87,7 +87,7 @@ Fechar a janela não encerra o Atlas: os atalhos continuam funcionando. Para enc
 | Preferências | `%APPDATA%\AtlasScreenShot\settings.json` |
 | Registro de erros | `%LOCALAPPDATA%\AtlasScreenShot\Logs\atlas.log` |
 
-As **capturas recentes ficam só na memória** e somem quando o Atlas é encerrado, a não ser que você as salve.
+As **capturas recentes ficam só na memória** e somem quando o Atlas é encerrado, a não ser que você as salve. Só ao arrastar uma delas para outro programa o Atlas cria um PNG, em `%TEMP%\AtlasScreenShot`, e o apaga na primeira vez que abre depois de um dia.
 
 ## Desinstalar
 

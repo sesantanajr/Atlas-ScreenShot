@@ -87,7 +87,7 @@ Cerrar la ventana no cierra Atlas: los atajos siguen funcionando. Para cerrarlo,
 | Preferencias | `%APPDATA%\AtlasScreenShot\settings.json` |
 | Registro de errores | `%LOCALAPPDATA%\AtlasScreenShot\Logs\atlas.log` |
 
-Las **capturas recientes solo están en la memoria** y desaparecen al cerrar Atlas, a menos que las guardes.
+Las **capturas recientes solo están en la memoria** y desaparecen al cerrar Atlas, a menos que las guardes. Solo al arrastrar una de ellas a otro programa Atlas crea un PNG, en `%TEMP%\AtlasScreenShot`, y lo borra la primera vez que se abre después de un día.
 
 ## Desinstalar
 

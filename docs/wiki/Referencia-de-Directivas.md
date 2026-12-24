@@ -59,10 +59,12 @@ En Intune: **What the policies mean**.
 
 Decide si las directivas de esta carpeta son obligatorias. Para elegir opción por opción, deje Obligatorio y use también la carpeta “Valores predeterminados (la persona puede cambiarlos)”.
 
+Con Valor predeterminado, siguen siendo obligatorios los atajos, la protección y lo que no tiene opción en el programa, como impedir guardar en disco. Quien abre Atlas por primera vez se queda con los valores, incluso después de retirar la directiva.
+
 | Opción (`PolicyEnforcementMode`) | Valor en el registro |
 | --- | --- |
 | Obligatorio: la persona no cambia lo que define la directiva | `0` |
-| Valor predeterminado: la persona puede cambiarlo (atajos y protección siguen siendo obligatorios) | `1` |
+| Valor predeterminado: la persona puede cambiarlo, menos atajos, protección y bloqueos | `1` |
 | Quiosco: obligatorio, y la ventana solo muestra la página de captura | `2` |
 
 **No configurada:** Se aplica Obligatorio.
@@ -1094,7 +1096,7 @@ Cerrar la ventana deja Atlas en la bandeja, con los atajos funcionando. Las dire
 | Estado | Qué ocurre |
 | --- | --- |
 | Habilitada | Atlas sigue en la bandeja. |
-| Deshabilitada | Cerrar la ventana cierra Atlas. |
+| Deshabilitada | Cerrar la ventana cierra Atlas, y la persona no puede activar “Sin opción de salir”. |
 | No configurada | Cada persona decide. Viene activado. |
 
 <details>
@@ -1214,6 +1216,8 @@ En Intune: **Folder of the captures**. También existe como valor predeterminado
 
 Dónde se guardan los archivos. Acepta variables de Windows, por ejemplo %OneDriveCommercial%\Capturas.
 
+Es la carpeta del guardado automático y la que se abre en “Guardar como”. En esa ventana, la persona todavía puede elegir otra.
+
 | Campo | Valor en el registro | Acepta | Viene con |
 | --- | --- | --- | --- |
 | Carpeta | `DefaultSaveFolder` | texto de hasta 260 caracteres | `%USERPROFILE%\Pictures\Atlas ScreenShot` |
@@ -1256,6 +1260,8 @@ En Intune: **Name of the files**. También existe como valor predeterminado, que
 
 Modelo del nombre, sin la extensión. Atlas reemplaza {company}, {user}, {machine}, {date}, {time} y {seq} por los valores del momento.
 
+Es el nombre del guardado automático y el que sugiere “Guardar como”. En esa ventana, la persona todavía puede escribir otro.
+
 | Campo | Valor en el registro | Acepta | Viene con |
 | --- | --- | --- | --- |
 | Modelo del nombre | `DefaultFileNamePattern` | texto de hasta 120 caracteres | `{company}_{date}_{time}_{seq}` |
@@ -1297,6 +1303,8 @@ Valor (cadena):
 En Intune: **Picture format**. También existe como valor predeterminado, que la persona puede cambiar.
 
 PNG se abre en cualquier lugar. WebP tampoco pierde calidad y ocupa menos. JPEG es el más pequeño, con pérdida.
+
+Es el formato del guardado automático y el que sugiere “Guardar como”. En esa ventana, la persona todavía puede elegir otro.
 
 | Opción (`DefaultImageFormat`) | Valor en el registro |
 | --- | --- |
@@ -1404,7 +1412,7 @@ Para entornos con datos confidenciales. Las capturas solo van al portapapeles: s
 
 | Estado | Qué ocurre |
 | --- | --- |
-| Habilitada | Atlas no convierte ninguna captura en archivo. |
+| Habilitada | Atlas no guarda ni exporta archivos. La persona todavía puede pegar la imagen en otro programa y guardarla allí. |
 | Deshabilitada | La persona puede guardar. |
 | No configurada | Lo mismo que Deshabilitada. |
 
@@ -1439,7 +1447,7 @@ Estampa un texto en la esquina de la imagen. El texto está en “Texto de la ma
 
 | Estado | Qué ocurre |
 | --- | --- |
-| Habilitada | Cada captura lleva el texto. |
+| Habilitada | Cada captura lleva el texto, y nadie lo quita en el editor. Solo una imagen de menos de 90 × 50 puntos no tiene espacio para él. |
 | Deshabilitada | Ninguna captura lleva el texto. |
 | No configurada | Cada persona decide. Viene desactivado. |
 
@@ -1976,6 +1984,8 @@ Impide que la persona cierre Atlas y lo trae de vuelta si se cierra. Apagar Wind
 En Intune: **Protection profile**.
 
 Activa de una vez las protecciones de abajo. Use Máximo para que Atlas esté siempre abierto. Una directiva individual de esta carpeta vale más que el perfil.
+
+Ninguno no deshace la protección que vino del instalador o que la persona activó. Para deshacerla, deshabilite “Quitar la opción de salir”.
 
 | Opción (`ProtectionProfile`) | Valor en el registro |
 | --- | --- |

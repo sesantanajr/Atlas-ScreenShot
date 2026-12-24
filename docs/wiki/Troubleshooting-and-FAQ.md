@@ -38,10 +38,12 @@ Your company set that rule. The **Organization** page shows which ones. Talk to 
 
 ### The update does not work
 
-Open **Updates**: the reason is there.
+Open **Updates** and click **Check now** or **Update now**: the reason is there.
 
 - **Could not check right now:** there is no internet, or the access to GitHub is blocked.
-- **Windows will ask for an administrator:** the update task is not available. Click **Update now** and accept, or install the newest MSI over it.
+- **Windows asks for an administrator:** the task that updates Atlas is not available, or whoever installed it turned the updates off. Accept, or install the newest MSI over it.
+- **"Version… is ready":** the new portable copy is already in place, and opens when you close the windows of Atlas. Click **Restart Atlas** so as not to wait.
+- **"Updates managed by your organization":** your company decides when Atlas changes version.
 - **Stopped at "Installing version…" for a minute or two:** it happens only once, when leaving 2.0.0, on computers with many programs open. Atlas comes back by itself.
 - **Still on 1.x?** See [From version 1.x to 2](Updates-and-Silent-Install#from-version-1x-to-2).
 
@@ -102,11 +104,11 @@ No. Captures, text and codes are processed on your computer. The only thing it d
 
 ### Are the recent captures stored on the disk?
 
-No. They live in memory and are gone when Atlas ends, unless you save them. While Atlas updates itself they go through a temporary file, deleted right after.
+No. They live in memory and are gone when Atlas ends, unless you save them. They go through the disk for a moment in two cases: while Atlas updates itself, in a file deleted right after, and when you drag a capture that you did not save to another program, as a PNG in `%TEMP%\AtlasScreenShot`, deleted the first time Atlas opens after a day.
 
 ### What is that second Atlas process?
 
-It is the companion that reopens Atlas when the company asks for protection. Without that policy there is only one process.
+It is the companion that reopens Atlas when the company asks for protection, or when you turn on **Reopen if it is ended**. Without that there is only one process.
 
 ### Why is version 2 so much smaller?
 

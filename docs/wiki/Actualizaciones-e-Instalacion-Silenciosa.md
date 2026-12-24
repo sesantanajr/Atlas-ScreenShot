@@ -15,7 +15,7 @@ Atlas se actualiza solo, sin ventanas ni preguntas. No tienes que hacer nada.
 3. El paquete se descarga por HTTPS y se comprueba. Si no es idéntico al publicado, se descarta.
 4. Atlas se cierra, se actualiza y vuelve a la bandeja en pocos segundos. Las capturas recientes se conservan. Solo al salir de la 2.0.0, y solo esa vez, puede tardar unos dos minutos en equipos con muchos programas abiertos.
 
-Si la instalación falla, la versión anterior sigue funcionando, y la página **Actualizaciones** explica el motivo.
+Si la instalación falla, la versión anterior sigue funcionando, y Atlas lo intenta de nuevo más tarde. Para saber el motivo, haz clic en **Actualizar ahora** en la página **Actualizaciones**.
 
 ![Página de actualizaciones](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/es-ES/updates.png)
 
@@ -53,13 +53,15 @@ En una terminal de administrador, o como sistema:
 msiexec /i Atlas-ScreenShot-2.0.2-x64.msi /qn /norestart
 ```
 
-Atlas se abre en la bandeja, para quien tenga la sesión iniciada, en cuanto termina la instalación. El código `0` significa éxito. Si algo falla, repítelo con `/l*v instalacion.log` para obtener un registro.
+Atlas se abre en la bandeja, para quien tenga la sesión iniciada, en cuanto termina la instalación. Si algo falla, repítelo con `/l*v instalacion.log` para obtener un registro.
 
-Para dejarlo configurado, añade opciones:
+En PowerShell, ese comando vuelve antes del final. Para esperar, ver el código de salida y dejar Atlas configurado:
 
 ```powershell
-msiexec /i Atlas-ScreenShot-2.0.2-x64.msi /qn /norestart THEME=Dark DEFAULTLANG=es-ES COMPANYNAME="Contoso"
+(Start-Process msiexec.exe -Wait -PassThru -ArgumentList '/i Atlas-ScreenShot-2.0.2-x64.msi /qn /norestart THEME=Dark DEFAULTLANG=es-ES COMPANYNAME="Contoso España"').ExitCode
 ```
+
+El código `0` significa éxito. El `3010` también, y dice que falta reiniciar Windows. El instalador nunca lo reinicia por su cuenta.
 
 ### Opciones del instalador
 
@@ -71,7 +73,6 @@ Son **valores iniciales** para quien usa Atlas por primera vez en el equipo; cad
 | `REPLACEPRINTSCREEN` | `1` | Capturar con `Impr Pant` |
 | `FORCEPRINTSCREEN` | `0` | `Impr Pant` siempre captura |
 | `INTERCEPTWINSHIFTS` | `0` | Capturar también con `Win+Mayús+S` |
-| `LOCKHOTKEYS` | `0` | Impedir que se cambien los atajos |
 | `CAPTUREMODE` | `Region` | `Region`, `Window`, `Monitor`, `FullScreen`, `Freeform`, `Circular` |
 | `WORKFLOW` | `Annotate` | `Annotate`, `QuickCopy`, `QuickSaveAndCopy`, `OpenStudio` |
 | `DELAYSECONDS` | `0` | `0` a `30` |
@@ -95,6 +96,8 @@ Son **valores iniciales** para quien usa Atlas por primera vez en el equipo; cad
 | `GUARDIANTASK` | `1` | `0` no crea la tarea que abre Atlas cuando alguien inicia sesión |
 
 Si no se indica otra cosa, `1` activa y `0` desactiva. El instalador **recuerda las opciones**: una actualización conserva lo elegido antes, y solo cambia lo que esté en la línea de comandos.
+
+`DISABLESAVETODISK` y `DISABLEQR` son la excepción: valen para todos en el equipo, y nadie las cambia en el programa. `LOCKHOTKEYS`, de la 1.x, todavía se acepta, pero no bloquea nada: para eso, usa la directiva **Bloquear todos los atajos**.
 
 ### Desinstalar
 

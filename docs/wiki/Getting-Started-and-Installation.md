@@ -87,7 +87,7 @@ Closing the window does not end Atlas: the shortcuts keep working. To end it, us
 | Preferences | `%APPDATA%\AtlasScreenShot\settings.json` |
 | Error log | `%LOCALAPPDATA%\AtlasScreenShot\Logs\atlas.log` |
 
-**Recent captures live in memory only** and are gone when Atlas ends, unless you save them.
+**Recent captures live in memory only** and are gone when Atlas ends, unless you save them. Only when you drag one of them to another program does Atlas make a PNG, in `%TEMP%\AtlasScreenShot`, and it deletes it the first time it opens after a day.
 
 ## Uninstall
 

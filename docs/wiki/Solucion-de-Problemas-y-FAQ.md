@@ -38,10 +38,12 @@ Tu empresa definió esa regla. La página **Organización** muestra cuáles son.
 
 ### La actualización no funciona
 
-Abre **Actualizaciones**: el motivo aparece allí.
+Abre **Actualizaciones** y haz clic en **Verificar ahora** o **Actualizar ahora**: el motivo aparece allí.
 
 - **No fue posible verificar ahora:** no hay internet, o el acceso a GitHub está bloqueado.
-- **Windows pedirá el permiso de un administrador:** la tarea de actualización no está disponible. Haz clic en **Actualizar ahora** y acepta, o instala el MSI más reciente encima.
+- **Windows pide el permiso de un administrador:** la tarea que actualiza Atlas no está disponible, o quien lo instaló desactivó las actualizaciones. Acepta, o instala el MSI más reciente encima.
+- **"La versión… está lista":** la copia portátil nueva ya está en su sitio y se abre cuando cierres las ventanas de Atlas. Haz clic en **Reiniciar Atlas** para no esperar.
+- **"Actualizaciones administradas por su organización":** tu empresa decide cuándo Atlas cambia de versión.
 - **Parado en "Instalando la versión…" uno o dos minutos:** ocurre una sola vez, al salir de la 2.0.0, en equipos con muchos programas abiertos. Atlas vuelve solo.
 - **¿Sigues en la 1.x?** Consulta [De la versión 1.x a la 2](Actualizaciones-e-Instalacion-Silenciosa#de-la-versión-1x-a-la-2).
 
@@ -102,11 +104,11 @@ No. La captura, el texto y los códigos se procesan en tu equipo. Lo único que 
 
 ### ¿Las capturas recientes se graban en el disco?
 
-No. Están en la memoria y desaparecen al cerrar Atlas, a menos que las guardes. Mientras Atlas se actualiza, pasan por un archivo temporal que se borra enseguida.
+No. Están en la memoria y desaparecen al cerrar Atlas, a menos que las guardes. Pasan un momento por el disco en dos casos: mientras Atlas se actualiza, en un archivo que se borra enseguida, y cuando arrastras a otro programa una captura que no guardaste, como un PNG en `%TEMP%\AtlasScreenShot`, que se borra la primera vez que Atlas se abre después de un día.
 
 ### ¿Qué es ese segundo proceso de Atlas?
 
-Es el compañero que reabre Atlas cuando la empresa pide protección. Sin esa directiva, hay un solo proceso.
+Es el compañero que reabre Atlas cuando la empresa pide protección, o cuando activas **Reabrir si se cierra**. Sin eso, hay un solo proceso.
 
 ### ¿Por qué la versión 2 es mucho más pequeña?
 

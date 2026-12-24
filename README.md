@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Free and open-source screen capture and markup for Windows 10 and 11.</b><br>
-  A 2 MB program that opens at once, sends nothing to the internet and updates itself, silently.
+  A 2 MB program that opens at once, never sends your captures anywhere and updates itself, silently.
 </p>
 
 <p align="center">
@@ -59,7 +59,7 @@ Windows 11 (recommended: 24H2 or later) or Windows 10 (1809 or later), 64-bit. N
 | **Installer** `Atlas-ScreenShot-<version>-x64.msi` | Once, to install | Most people, and companies |
 | **Portable** `Atlas-ScreenShot-<version>-portable-x64.zip` | No | People who cannot install programs. Extract it and open `AtlasScreenShot.exe` |
 
-Both are on the [page of the latest version](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest). Already using Atlas 1.x? It updates itself and keeps your settings. See what to expect from each version in the [changelog](CHANGELOG.md).
+Both are on the [page of the latest version](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest). Already using Atlas 1.x? Almost every version updates itself, and your settings are kept. See [what to expect from each one](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Updates-and-Silent-Install#from-version-1x-to-2).
 
 **Silent installation**, as an administrator:
 
@@ -69,7 +69,7 @@ msiexec /i Atlas-ScreenShot-2.0.2-x64.msi /qn /norestart
 
 Every option of the installer is in [Updates and silent install](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Updates-and-Silent-Install).
 
-**Check the download:** compare the result below with the line of the file in `SHA256SUMS.txt`, or use `gh attestation verify <file> -R sesantanajr/Atlas-ScreenShot`.
+**Check the download:** compare the result below with the line of the file in `SHA256SUMS.txt`, or use `gh attestation verify Atlas-ScreenShot-2.0.2-x64.msi -R sesantanajr/Atlas-ScreenShot`.
 
 ```powershell
 Get-FileHash .\Atlas-ScreenShot-2.0.2-x64.msi
@@ -83,11 +83,11 @@ Would you rather decide? In **Updates**, choose **Only tell me**, **Only when I 
 
 ## For companies
 
-- **A 2 MB MSI** with 26 installation options, ready for Intune, with [scripts to install, detect, check and repair](packaging/intune).
-- **53 policies** in ADMX, in English, Portuguese and Spanish. You decide whether each one locks the option or only says how it comes. They apply at once.
+- **A 2 MB MSI** with 25 installation options, ready for Intune, with [scripts to install, detect, check and repair](packaging/intune).
+- **53 policies** in ADMX, in English, Portuguese and Spanish. They lock the option, and 36 also exist as a default value, which people can change. They apply at once.
 - **Language:** a fixed one for everybody, or one to begin with that each person can change.
 - **Print Screen always opens Atlas:** if somebody gives the key back to the Snipping Tool, Atlas takes it again.
-- **Always on:** no exit option, comes back when it is closed and resists being ended, in three profiles.
+- **Always on:** no exit option, comes back when it is closed and resists being ended, in two levels.
 - **Data protection:** clipboard only, mandatory watermark, no OCR, no QR, no pinning.
 - **Your brand:** name, logo and support button.
 

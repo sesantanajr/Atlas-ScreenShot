@@ -52,7 +52,7 @@ Você precisa da função **Gerenciador de Política e Perfis**. As telas de cad
 2. Em **Plataforma**, escolha **Windows 10 e posteriores**. Em **Tipo de perfil**, escolha **Modelos › Modelos administrativos importados (versão prévia)**. Clique em **Criar**.
 3. Dê um nome, por exemplo `Atlas ScreenShot: padrão da empresa`, e avance.
 4. Em **Configurações**, abra **Configuração do Computador › Atlas ScreenShot**. Os nomes aparecem em inglês; a referência mostra os dois.
-5. Abra uma política, marque **Habilitado**, preencha **todos** os campos e confirme. Comece por uma [receita](#receitas).
+5. Abra uma política, marque **Habilitado**, preencha os campos e confirme. Os que dizem “opcional” podem ficar em branco. Comece por uma [receita](#receitas).
 6. Em **Atribuições**, escolha o grupo piloto: de **dispositivos** para políticas do computador, de **usuários** para as do usuário.
 7. Revise e clique em **Criar**.
 
@@ -62,7 +62,7 @@ O Intune avisa os computadores ligados e, fora isso, cada um consulta a cada 8 h
 
 ### Quando sair um modelo novo
 
-Os nomes e os valores das políticas nunca mudam, e o modelo antigo continua funcionando com o Atlas novo. Só troque o modelo se precisar de uma política nova. O Intune não substitui um modelo em uso: anote o que o perfil define, exclua o perfil, exclua o modelo, importe o novo e crie o perfil de novo.
+Os nomes e os valores das políticas nunca mudam, e o modelo antigo continua funcionando com o Atlas novo. Só troque o modelo se precisar de uma política nova. O Intune não substitui um modelo em uso: anote o que o perfil define, exclua o perfil, exclua o modelo, importe o novo e crie o perfil de novo. Faça tudo de uma vez: enquanto o perfil novo não chega, os computadores que sincronizam ficam sem as regras.
 
 ## Parte B: Política de Grupo
 
@@ -103,7 +103,7 @@ Serve para experimentar uma política antes de levá-la à empresa. Precisa do W
 
    ![Política Idioma do aplicativo habilitada com Português (Brasil)](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/pt-BR/gpedit-language.png)
 
-As mesmas opções, para a pessoa poder mudar, estão na pasta **Valores padrão (a pessoa pode mudar)**:
+Das 53 políticas, 36 também existem como valor padrão. Elas estão na pasta **Valores padrão (a pessoa pode mudar)**:
 
 ![Pasta Valores padrão no Editor de Política de Grupo Local](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/pt-BR/gpedit-defaults.png)
 
@@ -126,17 +126,17 @@ Use quando a ferramenta não importa modelos. São um item para o modelo e um pa
 3. Acrescente cada política. Na [referência](Referencia-de-Politicas), abra **Registro e OMA-URI** e copie o endereço e o valor. O tipo também é cadeia de caracteres.
 4. Atribua ao grupo piloto.
 
-Escreva sempre todos os campos da política. Se faltar um, o Windows recusa a política inteira. Para uma política do usuário, troque `./Device` por `./User` no endereço dela; o do modelo não muda.
+Escreva sempre todos os campos da política. Se faltar um, o Windows recusa a política inteira. Um campo opcional em branco vai com `value=""`. Para uma política do usuário, troque `./Device` por `./User` no endereço dela; o do modelo não muda.
 
 Antes de cada versão sair, os exemplos da referência são aplicados e removidos, um por um, no componente do Windows que recebe as ordens do Intune. A tela do Intune em si não faz parte desse teste: por isso o grupo piloto.
 
 ## Confira se chegou
 
-No computador da pessoa, a página **Organização** do Atlas mostra as políticas em vigor, de onde veio cada uma e quais a pessoa pode mudar.
+No computador da pessoa, a página **Organização** do Atlas mostra as políticas em vigor, de onde veio cada uma e quais a pessoa pode mudar. No modo quiosque essa página não existe: use o diagnóstico.
 
 ![Página Organização com as políticas em vigor](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/pt-BR/organization.png)
 
-À distância, ou por script, use o diagnóstico:
+O diagnóstico diz o mesmo em texto. Execute-o como a pessoa que está no computador: executado pelo sistema, ele só mostra as políticas do computador.
 
 ```powershell
 & "$env:ProgramFiles\Atlas ScreenShot\AtlasScreenShot.exe" --status | Out-String
@@ -144,11 +144,11 @@ No computador da pessoa, a página **Organização** do Atlas mostra as polític
 
 | Campo | O que diz |
 | --- | --- |
-| `activePolicyCount` | Políticas que o Atlas está seguindo |
-| `recommendedPolicyCount` | Quantas delas são valores padrão, que a pessoa pode mudar |
+| `activePolicyCount` | Valores que o Atlas está seguindo. Uma política com três campos conta três |
+| `recommendedPolicyCount` | Quantos deles são padrão, que a pessoa pode mudar |
 | `unknownPolicies` | Nomes que não existem, quase sempre por erro de digitação |
-| `windowsOpensSnippingWithPrintScreen` | `true` se a tecla ainda abre a Ferramenta de Captura |
-| `protectionTaskEveryMinute` | `true` se o Windows reabre o Atlas a cada minuto |
+| `windowsOpensSnippingWithPrintScreen` | `true` se a tecla ainda abre a Ferramenta de Captura; `null` se ninguém nunca mudou essa opção do Windows |
+| `protectionTaskEveryMinute` | `true` se o Windows confere a cada minuto se o Atlas está aberto |
 
 O que o Windows gravou:
 
@@ -187,7 +187,7 @@ No Atlas da pessoa, as opções aparecem com um cadeado:
 
 ![Página Atalhos com a tecla Print Screen decidida pela empresa](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/pt-BR/shortcuts-managed.png)
 
-Nenhuma política do próprio Windows precisa mudar, nem a **Tornar a tecla Print Screen acessível**: o Atlas abre com ela em qualquer estado.
+Nenhuma política do próprio Windows precisa mudar, nem a **Tornar a tecla Print Screen acessível**: nos testes com o Windows 11 25H2, o Atlas abriu com ela em qualquer estado.
 
 A Ferramenta de Captura continua instalada e abre pelo menu Iniciar. Se a sua empresa não a quer, remova o aplicativo **Ferramenta de Captura** com a sua ferramenta de gerenciamento.
 
@@ -195,12 +195,12 @@ A Ferramenta de Captura continua instalada e abre pelo menu Iniciar. Se a sua em
 
 Em **Manter o Atlas sempre ativo**, habilite **Perfil de proteção** (`ProtectionProfile`) com o valor **2**.
 
-- **Sair** some do menu da bandeja, e o ícone fica sempre visível.
+- **Sair do Atlas** some do menu da bandeja, e o ícone fica sempre visível.
 - Quem não é administrador recebe **Acesso negado** no Gerenciador de Tarefas.
 - Se o Atlas for encerrado mesmo assim, ele volta em cerca de um segundo; se tudo for encerrado de uma vez, em até um minuto.
 - Desligar o Windows, sair da conta e atualizar continuam normais.
 
-Um administrador sempre consegue parar o Atlas. Por isso a regra funciona quando as pessoas usam contas comuns.
+Um administrador sempre consegue parar o Atlas: pode tirar a política ou desinstalar. Por isso a regra funciona quando as pessoas usam contas comuns.
 
 ### Proteger dados
 
@@ -237,7 +237,7 @@ Em **Atualizações**, sempre na configuração do **computador**:
 | O perfil mostra erro em uma política OMA-URI | Falta um campo no valor, ou o número está fora do limite. Copie o exemplo da referência |
 | O registro tem o valor, e o Atlas não obedece | Veja `unknownPolicies` no `--status` e a versão do Atlas |
 | A pessoa consegue mudar o que deveria estar travado | A política está na pasta **Valores padrão**, ou **O que as políticas significam** está como valor padrão |
-| O Atlas ainda pode ser fechado | A pessoa é administradora do computador, ou o perfil é `0` |
+| O Atlas ainda pode ser fechado | A pessoa é administradora do computador, ou o perfil não é `2`. Com `1`, a tarefa pode ser finalizada, e o Atlas volta em até um minuto |
 | O computador não recebeu nada do Intune | Sincronize e veja o relatório do perfil. No computador, abra o Visualizador de Eventos em **Logs de Aplicativos e Serviços › Microsoft › Windows › DeviceManagement-Enterprise-Diagnostics-Provider › Admin** |
 
 ---

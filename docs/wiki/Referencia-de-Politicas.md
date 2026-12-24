@@ -59,10 +59,12 @@ No Intune: **What the policies mean**.
 
 Decide se as políticas desta pasta são obrigatórias. Para escolher opção por opção, deixe em Obrigatório e use também a pasta “Valores padrão (a pessoa pode mudar)”.
 
+Com Valor padrão, continuam obrigatórios os atalhos, a proteção e o que não tem opção no programa, como impedir salvar em disco. Quem abre o Atlas pela primeira vez leva os valores consigo: eles ficam mesmo depois que a política sai.
+
 | Opção (`PolicyEnforcementMode`) | Valor no registro |
 | --- | --- |
 | Obrigatório: a pessoa não muda o que a política define | `0` |
-| Valor padrão: a pessoa pode mudar (atalhos e proteção continuam obrigatórios) | `1` |
+| Valor padrão: a pessoa pode mudar, menos atalhos, proteção e bloqueios | `1` |
 | Quiosque: obrigatório, e a janela só mostra a página de captura | `2` |
 
 **Não configurado:** Vale Obrigatório.
@@ -1094,7 +1096,7 @@ Fechar a janela deixa o Atlas na bandeja, com os atalhos funcionando. As políti
 | Estado | O que acontece |
 | --- | --- |
 | Habilitado | O Atlas continua na bandeja. |
-| Desabilitado | Fechar a janela encerra o Atlas. |
+| Desabilitado | Fechar a janela encerra o Atlas, e a pessoa não pode ligar “Sem opção de sair”. |
 | Não configurado | Cada pessoa decide. Vem ligado. |
 
 <details>
@@ -1214,6 +1216,8 @@ No Intune: **Folder of the captures**. Também existe como valor padrão, que a 
 
 Onde os arquivos são salvos. Aceita variáveis do Windows, por exemplo %OneDriveCommercial%\Capturas.
 
+É a pasta do salvamento automático e a que se abre em “Salvar como”. Nessa janela, a pessoa ainda pode escolher outra.
+
 | Campo | Valor no registro | Aceita | Vem com |
 | --- | --- | --- | --- |
 | Pasta | `DefaultSaveFolder` | texto de até 260 caracteres | `%USERPROFILE%\Pictures\Atlas ScreenShot` |
@@ -1256,6 +1260,8 @@ No Intune: **Name of the files**. Também existe como valor padrão, que a pesso
 
 Modelo do nome, sem a extensão. O Atlas troca {company}, {user}, {machine}, {date}, {time} e {seq} pelos valores do momento.
 
+É o nome do salvamento automático e o que “Salvar como” sugere. Nessa janela, a pessoa ainda pode escrever outro.
+
 | Campo | Valor no registro | Aceita | Vem com |
 | --- | --- | --- | --- |
 | Modelo do nome | `DefaultFileNamePattern` | texto de até 120 caracteres | `{company}_{date}_{time}_{seq}` |
@@ -1297,6 +1303,8 @@ Valor (cadeia de caracteres):
 No Intune: **Picture format**. Também existe como valor padrão, que a pessoa pode mudar.
 
 PNG abre em qualquer lugar. WebP também não perde qualidade e ocupa menos. JPEG é o menor, com perda.
+
+É o formato do salvamento automático e o que “Salvar como” sugere. Nessa janela, a pessoa ainda pode escolher outro.
 
 | Opção (`DefaultImageFormat`) | Valor no registro |
 | --- | --- |
@@ -1404,7 +1412,7 @@ Para ambientes com dados sigilosos. As capturas só vão para a área de transfe
 
 | Estado | O que acontece |
 | --- | --- |
-| Habilitado | Nenhuma captura vira arquivo pelo Atlas. |
+| Habilitado | O Atlas não salva nem exporta arquivos. A pessoa ainda pode colar a imagem em outro programa e salvar por ele. |
 | Desabilitado | A pessoa pode salvar. |
 | Não configurado | O mesmo que Desabilitado. |
 
@@ -1439,7 +1447,7 @@ Carimba um texto no canto da imagem. O texto está em “Texto da marca d'água�
 
 | Estado | O que acontece |
 | --- | --- |
-| Habilitado | Toda captura leva o carimbo. |
+| Habilitado | Toda captura leva o carimbo, e ninguém o tira no editor. Só uma imagem menor que 90 × 50 pontos não tem espaço para ele. |
 | Desabilitado | Nenhuma captura leva o carimbo. |
 | Não configurado | Cada pessoa decide. Vem desligado. |
 
@@ -1976,6 +1984,8 @@ Impede que a pessoa feche o Atlas e o traz de volta se ele for encerrado. Deslig
 No Intune: **Protection profile**.
 
 Liga de uma vez as proteções abaixo. Use Máximo para que o Atlas esteja sempre aberto. Uma política individual desta pasta vale mais do que o perfil.
+
+Nenhum não desfaz a proteção que veio do instalador ou que a pessoa ligou. Para desfazer, desabilite “Tirar a opção de sair”.
 
 | Opção (`ProtectionProfile`) | Valor no registro |
 | --- | --- |

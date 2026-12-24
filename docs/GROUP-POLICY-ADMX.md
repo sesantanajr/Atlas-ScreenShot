@@ -52,10 +52,12 @@ There are 53 policies. The 36 marked with ✓ also exist as a default value.
 
 Decides whether the policies of this folder are mandatory. To choose option by option, leave it as Mandatory and also use the folder “Default values (people can change them)”.
 
+With Default value, the shortcuts, the protection and what has no option in the program, such as blocking saving to disk, are still mandatory. Whoever opens Atlas for the first time keeps the values, even after the policy goes away.
+
 | Choice (`PolicyEnforcementMode`) | Registry value |
 | --- | --- |
 | Mandatory: people cannot change what a policy defines | `0` |
-| Default value: people can change it (shortcuts and protection are still mandatory) | `1` |
+| Default value: people can change it, except shortcuts, protection and blocks | `1` |
 | Kiosk: mandatory, and the window only shows the capture page | `2` |
 
 **Not configured:** Mandatory is used.
@@ -1085,7 +1087,7 @@ Closing the window leaves Atlas in the tray, with the shortcuts working. The pro
 | State | What happens |
 | --- | --- |
 | Enabled | Atlas stays in the tray. |
-| Disabled | Closing the window ends Atlas. |
+| Disabled | Closing the window ends Atlas, and people cannot turn on “No way to exit”. |
 | Not configured | Each person decides. It comes turned on. |
 
 <details>
@@ -1205,6 +1207,8 @@ It also exists as a default value, which people can change.
 
 Where the files are saved. It accepts Windows variables, for example %OneDriveCommercial%\Captures.
 
+It is the folder of automatic saving and the one that “Save as” opens. In that window, people can still choose another one.
+
 | Field | Registry value | Accepts | Starts with |
 | --- | --- | --- | --- |
 | Folder | `DefaultSaveFolder` | text of up to 260 characters | `%USERPROFILE%\Pictures\Atlas ScreenShot` |
@@ -1247,6 +1251,8 @@ It also exists as a default value, which people can change.
 
 Pattern of the name, without the extension. Atlas replaces {company}, {user}, {machine}, {date}, {time} and {seq} with the values of the moment.
 
+It is the name of automatic saving and the one that “Save as” suggests. In that window, people can still write another one.
+
 | Field | Registry value | Accepts | Starts with |
 | --- | --- | --- | --- |
 | Pattern of the name | `DefaultFileNamePattern` | text of up to 120 characters | `{company}_{date}_{time}_{seq}` |
@@ -1288,6 +1294,8 @@ Value (string):
 It also exists as a default value, which people can change.
 
 PNG opens anywhere. WebP is also lossless and smaller. JPEG is the smallest, with some loss.
+
+It is the format of automatic saving and the one that “Save as” suggests. In that window, people can still choose another one.
 
 | Choice (`DefaultImageFormat`) | Registry value |
 | --- | --- |
@@ -1393,7 +1401,7 @@ For places with confidential data. The captures only go to the clipboard: no sav
 
 | State | What happens |
 | --- | --- |
-| Enabled | Atlas turns no capture into a file. |
+| Enabled | Atlas neither saves nor exports files. People can still paste the picture in another program and save it there. |
 | Disabled | People can save. |
 | Not configured | The same as Disabled. |
 
@@ -1428,7 +1436,7 @@ Stamps a text in the corner of the picture. The text is in “Text of the waterm
 
 | State | What happens |
 | --- | --- |
-| Enabled | Every capture has the stamp. |
+| Enabled | Every capture has the stamp, and nobody removes it in the editor. Only a picture smaller than 90 × 50 points has no room for it. |
 | Disabled | No capture has the stamp. |
 | Not configured | Each person decides. It comes turned off. |
 
@@ -1951,6 +1959,8 @@ Keeps people from closing Atlas and brings it back when it is ended. Shutting Wi
 #### Protection profile
 
 Turns on the protections below all at once. Use Maximum to have Atlas always open. A single policy of this folder is worth more than the profile.
+
+None does not undo the protection that came from the setup or that the person turned on. To undo it, disable “Remove the way to exit”.
 
 | Choice (`ProtectionProfile`) | Registry value |
 | --- | --- |

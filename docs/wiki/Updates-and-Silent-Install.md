@@ -15,7 +15,7 @@ Atlas updates itself, with no windows and no questions. There is nothing for you
 3. The package comes over HTTPS and is checked. If it is not identical to the published one, it is thrown away.
 4. Atlas closes, is updated and comes back to the tray in a few seconds. Recent captures are kept. Only when leaving 2.0.0, and only that once, this can take about two minutes on computers with many programs open.
 
-If the installation fails, the previous version keeps working, and the **Updates** page explains why.
+If the installation fails, the previous version keeps working, and Atlas tries again later. To know why, click **Update now** in the **Updates** page.
 
 ![Updates page](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/en-US/updates.png)
 
@@ -53,13 +53,15 @@ In an administrator terminal, or as the system:
 msiexec /i Atlas-ScreenShot-2.0.2-x64.msi /qn /norestart
 ```
 
-Atlas opens in the tray, for whoever is signed in, as soon as the installation ends. Code `0` is success. If something fails, run it again with `/l*v install.log` to get a log.
+Atlas opens in the tray, for whoever is signed in, as soon as the installation ends. If something fails, run it again with `/l*v install.log` to get a log.
 
-To leave it configured, add options:
+In PowerShell, that command returns before the end. To wait, see the exit code and leave Atlas configured:
 
 ```powershell
-msiexec /i Atlas-ScreenShot-2.0.2-x64.msi /qn /norestart THEME=Dark DEFAULTLANG=en-US COMPANYNAME="Contoso"
+(Start-Process msiexec.exe -Wait -PassThru -ArgumentList '/i Atlas-ScreenShot-2.0.2-x64.msi /qn /norestart THEME=Dark DEFAULTLANG=en-US COMPANYNAME="Contoso Ltd"').ExitCode
 ```
+
+The code `0` is success. So is `3010`, which says that Windows has to be restarted. The installer never restarts it by itself.
 
 ### Installer options
 
@@ -71,7 +73,6 @@ They are **starting values** for whoever uses Atlas for the first time on the co
 | `REPLACEPRINTSCREEN` | `1` | Capture with `Print Screen` |
 | `FORCEPRINTSCREEN` | `0` | `Print Screen` always captures |
 | `INTERCEPTWINSHIFTS` | `0` | Also capture with `Win+Shift+S` |
-| `LOCKHOTKEYS` | `0` | Shortcuts cannot be changed |
 | `CAPTUREMODE` | `Region` | `Region`, `Window`, `Monitor`, `FullScreen`, `Freeform`, `Circular` |
 | `WORKFLOW` | `Annotate` | `Annotate`, `QuickCopy`, `QuickSaveAndCopy`, `OpenStudio` |
 | `DELAYSECONDS` | `0` | `0` to `30` |
@@ -95,6 +96,8 @@ They are **starting values** for whoever uses Atlas for the first time on the co
 | `GUARDIANTASK` | `1` | `0` does not create the task that opens Atlas when somebody signs in |
 
 Where nothing else is said, `1` turns it on and `0` turns it off. The installer **remembers the options**: an upgrade keeps what was chosen before, and only changes what is in the command line.
+
+`DISABLESAVETODISK` and `DISABLEQR` are the exception: they apply to everybody on the computer, and nobody changes them in the program. `LOCKHOTKEYS`, from 1.x, is still accepted, but it locks nothing: use the policy **Lock every shortcut** for that.
 
 ### Uninstall
 
