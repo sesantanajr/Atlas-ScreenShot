@@ -164,17 +164,19 @@ impl Drop for Tray {
     }
 }
 
+/// Where Windows 11 keeps which icons are always visible.
+pub const ICONS: &str = "Control Panel\\NotifyIconSettings";
+
 /// Windows 11 hides new icons. Brings ours to the taskbar once; if the person hides it afterwards, it stays hidden,
 /// unless a policy decides it (`always`). Returns true when the icon was found.
 pub fn promote(always: bool) -> bool {
-    const KEY: &str = "Control Panel\\NotifyIconSettings";
     if sandbox() {
         return false;
     }
     let me = proc::this_exe().to_string_lossy().to_lowercase();
     let mut found = false;
-    for k in reg::subkeys(Root::User, KEY) {
-        let key = format!("{KEY}\\{k}");
+    for k in reg::subkeys(Root::User, ICONS) {
+        let key = format!("{ICONS}\\{k}");
         let Some(path) = reg::get_text(Root::User, &key, "ExecutablePath") else { continue };
         if !is_mine(&path.to_lowercase(), &me) {
             continue;

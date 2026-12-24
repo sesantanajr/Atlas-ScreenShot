@@ -594,6 +594,73 @@ fn the_command_line_changes_what_the_setup_asks() {
     assert!(state.contains(atlas_app::model::VERSION), "{state}");
 }
 
+/// Group Policy and Intune write while the program is open, and nobody opens it again because of that.
+#[test]
+fn policies_take_effect_in_the_open_program() {
+    let _only = alone();
+    let lab = Lab::new("politicas");
+    let company = Company::new();
+    company.suggests(&[("AppLanguage", "es-ES")]);
+    std::fs::write(lab.folder.join("settings.json"), r#"{"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#).unwrap();
+    let app = lab.start(&exe(), "");
+    let hub = lab.wait_window("Window");
+    let shows = |word: &str| wait(word, || words(&lab, hub).lines().any(|w| w == word).then_some(()));
+    let choose = |l: &str| lab.start(&exe(), &format!("--language {l}")).ends(SOON);
+    let (spanish, english, portuguese) = ("Preferencias", "Preferences", "Preferências");
+
+    shows(spanish);
+    assert_eq!(choose("en-US"), Some(0));
+    shows(english);
+    // It gave way to the person once, and another suggestion does too.
+    company.suggests(&[("AppLanguage", "pt-BR"), ("JpegQuality", "71")]);
+    std::thread::sleep(Duration::from_millis(1500));
+    shows(english);
+
+    company.requires(&[("AppLanguage", "pt-BR")]);
+    shows(portuguese);
+    assert_eq!(choose("es-ES"), Some(1), "nobody changes what the company requires");
+    std::thread::sleep(Duration::from_millis(1000));
+    shows(portuguese);
+    assert_eq!(saved(&lab, "Language"), Some("en-US".into()), "the choice of the person waits in the file");
+
+    company.requires(&[]);
+    shows(english);
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
+}
+
+/// What an administrator reads in each computer to know if the policies arrived and what they do.
+#[test]
+fn the_inventory_tells_what_the_policies_do() {
+    let _only = alone();
+    let _lab = Lab::new("inventario");
+    let company = Company::new();
+    company.requires(&[("ForcePrintScreenKey", "1"), ("DefaultCaptureMode", "Window"), ("AppLanguag", "es-ES")]);
+    company.suggests(&[("AppLanguage", "es-ES"), ("JpegQuality", "")]);
+    let keyboard = format!("Software\\AtlasScreenShotTests\\{}\\Keyboard", instance::sandbox_name());
+    let status = || -> serde_json::Value {
+        let out = std::process::Command::new(exe()).arg("--status").output().unwrap();
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let s = status();
+    for (name, value) in [
+        ("defaultCaptureMode", serde_json::json!("Window")),
+        ("language", "es-ES".into()),
+        ("replacePrintScreen", true.into()),
+        ("activePolicyCount", 3.into()),
+        ("recommendedPolicyCount", 1.into()),
+        ("unknownPolicies", serde_json::json!(["AppLanguag"])),
+        ("windowsOpensSnippingWithPrintScreen", serde_json::Value::Null),
+        ("windowsKeepsPrintScreen", false.into()),
+    ] {
+        assert_eq!(s[name], value, "{name} in {s}");
+    }
+    for (now, opens) in [(1, true), (0, false)] {
+        reg::set_u32(reg::Root::User, &keyboard, "PrintScreenKeyForSnippingEnabled", now).unwrap();
+        assert_eq!(status()["windowsOpensSnippingWithPrintScreen"], opens);
+    }
+}
+
 /// The PowerShell of Windows writes in UTF-16 or in the encoding of the computer, and so do old editors.
 #[test]
 fn settings_written_by_other_programs_are_understood() {
@@ -786,6 +853,34 @@ fn print_screen_goes_back_to_windows_when_the_person_leaves() {
     assert_eq!(key.now(), None);
     drop(held);
     assert_eq!(saved(&lab, "PreviousWindowsSnippingSetting"), Some(1.into()));
+}
+
+/// Windows has an option that takes the key away from Atlas. Where a company requires the key, it does not stay on.
+#[test]
+fn print_screen_stays_with_atlas_where_a_policy_requires_it() {
+    let _only = alone();
+    let lab = Lab::new("exigida");
+    let company = Company::new();
+    let new = r#"{"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+    let (key, app, _) = PrintScreen::taken_by(&lab, new, 1, None);
+    let turn_on = || reg::set_u32(reg::Root::User, &key.0, PrintScreen::NAME, 1).unwrap();
+    let back = |why: &str| wait(why, || (key.now() == Some(0)).then_some(()));
+    turn_on();
+    std::thread::sleep(Duration::from_millis(2500));
+    assert_eq!(key.now(), Some(1), "it is the computer of the person");
+
+    // Nothing changes in the settings: this person had already given the key to Atlas.
+    company.requires(&[("ReplacePrintScreen", "1")]);
+    back("the policy to arrive");
+    for _ in 0..2 {
+        turn_on();
+        back("Atlas to take the key again");
+    }
+    assert_eq!(saved(&lab, "PreviousWindowsSnippingSetting"), Some(1.into()), "for when the program is removed");
+    company.requires(&[("ReplacePrintScreen", "0")]);
+    wait("the key to go back to Windows", || (key.now() == Some(1)).then_some(()));
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
 }
 
 /// Windows ends whoever takes long, and the person is watching.

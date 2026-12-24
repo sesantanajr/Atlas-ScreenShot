@@ -169,6 +169,8 @@ pub struct Model {
     pub contrast: Option<Rc<Theme>>,
     /// Shortcuts that another program had already registered.
     pub taken: Vec<Action>,
+    /// A policy of Windows does not let applications have Print Screen.
+    pub print_kept: bool,
     /// Last key seen by the key tester, while it is running.
     pub key_test: Option<Option<String>>,
     pub logo: Option<Image>,

@@ -273,6 +273,43 @@ pub fn picture(h: HWND) -> atlas_ui::Pixels {
     }
 }
 
+/// Policies of the tests, in the place of the ones of the computer and of the person. The program follows the keys that
+/// exist when it opens.
+pub struct Company(String);
+
+impl Company {
+    pub fn new() -> Company {
+        let key = format!("Software\\AtlasScreenShotTests\\{}\\Policies", atlas_app::instance::sandbox_name());
+        let c = Company(key);
+        c.requires(&[]);
+        c
+    }
+
+    /// These and no other, as Group Policy and Intune write them.
+    pub fn requires(&self, policies: &[(&str, &str)]) {
+        self.write("Machine", policies);
+    }
+
+    pub fn suggests(&self, policies: &[(&str, &str)]) {
+        self.write("Machine\\Recommended", policies);
+    }
+
+    fn write(&self, part: &str, policies: &[(&str, &str)]) {
+        let key = format!("{}\\{part}", self.0);
+        for (old, _) in reg::values(reg::Root::User, &key).iter() {
+            reg::delete_value(reg::Root::User, &key, old);
+        }
+        // The key has to be there for whoever follows it.
+        reg::set_text(reg::Root::User, &key, "UpdateChannel", "").unwrap();
+        for (name, v) in policies {
+            match v.parse() {
+                Ok(n) => reg::set_u32(reg::Root::User, &key, name, n).unwrap(),
+                Err(_) => reg::set_text(reg::Root::User, &key, name, v).unwrap(),
+            }
+        }
+    }
+}
+
 /// Another program has the file and lets the others do this much with it: 0, nothing; 1, only read.
 pub fn hold(path: &Path, others: u32) -> std::fs::File {
     use std::os::windows::fs::OpenOptionsExt;

@@ -219,16 +219,14 @@ fn page_head<M>(t: &Theme, title: &str, about: &str) -> Node<M> {
 
 /// What the page shows is not what the person chose, and it says so.
 fn away(cx: &Cx) -> Option<Node<Msg>> {
-    if !cx.is_away() {
-        return None;
-    }
-    let words = col()
-        .fill_w()
-        .gap(2.0)
-        .child(text(t(T::AwayTitle), 14.0, cx.t.text).weight(550))
-        .child(small(cx.t, t(T::AwayText)));
-    let line = row().fill_w().gap(14.0).child(icon(Icon::CircleAlert, 20.0, cx.t.warning)).child(words);
-    Some(card(cx.t).fill_w().pad_xy(18.0, 14.0).child(line))
+    cx.is_away().then(|| warning(cx.t, t(T::AwayTitle), t(T::AwayText)))
+}
+
+/// Something to know before reading the rest of the page.
+fn warning(th: &Theme, title: &str, about: &str) -> Node<Msg> {
+    let words = col().fill_w().gap(2.0).child(text(title, 14.0, th.text).weight(550)).child(small(th, about));
+    let line = row().fill_w().gap(14.0).child(icon(Icon::CircleAlert, 20.0, th.warning)).child(words);
+    card(th).fill_w().pad_xy(18.0, 14.0).child(line)
 }
 
 impl View for Hub {

@@ -25,7 +25,7 @@ use windows::Win32::System::RemoteDesktop::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, w};
+use windows::core::w;
 
 use crate::card::{Card, Content};
 use crate::cli::Start;
@@ -62,6 +62,7 @@ mod timer {
     pub const POLICY: usize = 10;
     pub const REST: usize = 11;
     pub const LATE: usize = 12;
+    pub const WINDOWS: usize = 13;
 }
 
 /// Capture about to happen.
@@ -162,7 +163,7 @@ struct Choices {
 
 impl Choices {
     fn of(file: settings::Loaded) -> Choices {
-        let policies = Policies::read();
+        let policies = guard::policies();
         let chosen = guard::chosen(&policies);
         Choices::with(file, policies, chosen)
     }
@@ -515,22 +516,21 @@ impl App {
         }
         if !sandbox() {
             self.set_timer(timer::UPDATE, 8_000);
-            watch_policies(self.mail.clone());
         } else if updater::test_releases().is_some() {
             self.set_timer(timer::UPDATE, 700);
         }
-        let (kind, watchdog, known) = (self.shared.get().installed, now.protection().watchdog, !self.is_unread());
-        self.shared.edit().update = UpdateStatus::Idle;
-        // Registry and task scheduler: nobody waits for them.
-        let _ = std::thread::Builder::new().name("atlas-settle".into()).spawn(move || {
-            gfx::with_com(|| {
-                install::settle(kind);
-                if watchdog || known {
-                    settle_guardian(kind, watchdog);
-                }
-            });
+        follow_windows(self.mail.clone());
+        {
+            let mut m = self.shared.edit();
+            m.update = UpdateStatus::Idle;
+            m.print_kept = keys::windows_keeps_the_key();
+        }
+        let kind = self.shared.get().installed;
+        let _ = std::thread::Builder::new().name("atlas-tidy".into()).spawn(move || {
+            gfx::with_com(|| install::settle(kind));
             output::clean_drag_folder();
         });
+        self.settle_tasks();
         if start.after_update {
             jobs::restore(&self.mail);
             self.set_timer(timer::CLEAN, 15_000);
@@ -710,6 +710,7 @@ impl App {
                 self.save_soon();
             }
             Note::Policy => self.set_timer(timer::POLICY, 500),
+            Note::Windows => self.set_timer(timer::WINDOWS, 700),
             Note::Hotkey(a) => self.pressed(a),
             Note::Key(k) => {
                 let mut m = self.shared.edit();
@@ -751,12 +752,26 @@ impl App {
             }
             timer::POLICY => {
                 self.kill_timer(id);
-                let fresh = Policies::read();
-                if fresh != self.shared.get().policies {
-                    self.shared.edit().policies = fresh;
+                let (fresh, kept) = (guard::policies(), keys::windows_keeps_the_key());
+                let (changed, protection) = {
+                    let mut m = self.shared.edit();
+                    let protection = install::protects(&fresh) != install::protects(&m.policies);
+                    let changed = fresh != m.policies || kept != m.print_kept;
+                    (m.policies, m.print_kept) = (fresh, kept);
+                    (changed, protection)
+                };
+                if changed {
                     self.shared.resolve();
                     self.apply();
+                    self.hold_windows();
                 }
+                if protection {
+                    self.settle_tasks();
+                }
+            }
+            timer::WINDOWS => {
+                self.kill_timer(id);
+                self.hold_windows();
             }
             timer::TESTER => self.test_keys(false),
             timer::CLEAN => {
@@ -1039,6 +1054,25 @@ impl App {
         }
     }
 
+    /// Two options of Windows take the key and the icon away from Atlas. Where a policy decides, they do not stay changed.
+    fn hold_windows(&self) {
+        // The program is leaving, or being removed, and the key has already gone where it should.
+        if !self.give_back_print.get() {
+            return;
+        }
+        let (key, icon) = {
+            let m = self.shared.get();
+            let icon = m.now.always_show_tray_icon && m.policies.locks("AlwaysShowTrayIcon");
+            (m.policies.locks("ReplacePrintScreen"), icon)
+        };
+        if key {
+            self.apply_print_key();
+        }
+        if icon {
+            tray::promote(true);
+        }
+    }
+
     fn apply_tray(&self) {
         let (key, company, logo) = {
             let m = self.shared.get();
@@ -1075,6 +1109,27 @@ impl App {
         }
     }
 
+    /// The tasks of Windows that open the application again, if somebody asks for protection.
+    fn settle_tasks(&self) {
+        if sandbox() {
+            return;
+        }
+        let known = !self.is_unread();
+        let (kind, watchdog, required) = {
+            let m = self.shared.get();
+            (m.installed, m.now.protection().watchdog, install::protects(&m.policies))
+        };
+        // Nobody waits for the task scheduler.
+        let _ = std::thread::Builder::new().name("atlas-tasks".into()).spawn(move || {
+            gfx::with_com(|| {
+                if watchdog || known {
+                    settle_guardian(kind, watchdog);
+                }
+                install::ask_for_protection(required, updater::is_off_for_the_computer());
+            })
+        });
+    }
+
     /// Puts the changed settings into practice.
     fn apply(self: &Rc<Self>) {
         let now = self.now();
@@ -1098,9 +1153,8 @@ impl App {
         }
         if now.protection() != before.protection() || now.start_with_windows != before.start_with_windows {
             self.protect(&now);
-            let (kind, watchdog) = (self.shared.get().installed, now.protection().watchdog);
-            if watchdog != before.protection().watchdog {
-                let _ = std::thread::spawn(move || gfx::with_com(|| settle_guardian(kind, watchdog)));
+            if now.protection().watchdog != before.protection().watchdog {
+                self.settle_tasks();
             }
         }
         if now.max_history_items != before.max_history_items {
@@ -1510,27 +1564,27 @@ fn settle_guardian(kind: Installed, wanted: bool) {
     }
 }
 
-/// Waits for changes in the policies, without polling.
-fn watch_policies(mail: Mailbox) {
-    use windows::Win32::System::Registry::*;
-    for root in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
-        let (mail, root) = (mail.clone(), root.0 as isize);
-        let body = move || unsafe {
-            let mut key = HKEY::default();
-            let path = HSTRING::from("Software\\Policies");
-            if RegOpenKeyExW(HKEY(root as _), &path, None, KEY_NOTIFY | KEY_WOW64_64KEY, &mut key).is_err() {
-                return;
-            }
-            let what = REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET;
-            while RegNotifyChangeKeyValue(key, true, what, None, false).is_ok() {
-                mail.post(Note::Policy);
-                // An update of the policies writes many values in a row.
-                std::thread::sleep(Duration::from_millis(400));
-            }
-            let _ = RegCloseKey(key);
-        };
-        let _ = std::thread::Builder::new().name("atlas-policies".into()).stack_size(128 << 10).spawn(body);
-    }
+/// Follows the policies, and the options of Windows that they may decide, without polling.
+fn follow_windows(mail: Mailbox) {
+    use reg::Root::{Machine, User};
+    let places: Vec<(reg::Root, String)> = if sandbox() {
+        vec![(User, guard::policies_of_the_tests()), (User, keys::keyboard())]
+    } else {
+        let policies = "Software\\Policies".to_owned();
+        vec![(Machine, policies.clone()), (User, policies), (User, keys::keyboard()), (User, tray::ICONS.into())]
+    };
+    let body = move || {
+        let mut all = reg::Watch::new(&places.iter().map(|(r, p)| (*r, p.as_str())).collect::<Vec<_>>());
+        // Something may have changed between the start and here.
+        mail.post(Note::Policy);
+        while let Some(at) = all.wait() {
+            let policy = places[at].1.ends_with("\\Policies");
+            mail.post(if policy { Note::Policy } else { Note::Windows });
+            // An update of the policies writes many values in a row.
+            std::thread::sleep(Duration::from_millis(400));
+        }
+    };
+    let _ = std::thread::Builder::new().name("atlas-registry".into()).stack_size(128 << 10).spawn(body);
 }
 
 /// Waits until what was closed is really off the screen.

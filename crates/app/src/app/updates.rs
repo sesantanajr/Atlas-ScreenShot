@@ -63,8 +63,15 @@ impl App {
         if asked {
             self.show_update(UpdateStatus::Checking);
         }
-        let s = self.now();
-        jobs::update(&self.mail, move |_| updater::check_step(&s));
+        let (s, protected) = {
+            let m = self.shared.get();
+            (m.now.clone(), install::protects(&m.policies))
+        };
+        jobs::update(&self.mail, move |_| {
+            let step = updater::check_step(&s);
+            install::ask_for_protection(protected, matches!(step, Step::Checked(Ok(None))));
+            step
+        });
     }
 
     /// Installs the version that was found. Without being asked, only when nobody would notice.

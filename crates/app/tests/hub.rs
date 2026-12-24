@@ -268,6 +268,45 @@ fn a_suggested_language_can_be_changed() {
     assert_eq!(shared.get().now.language, Language::Es);
 }
 
+/// A name written wrong in a script has no effect, and nobody would find out why.
+#[test]
+fn a_name_that_is_not_a_policy_is_shown() {
+    let _only = alone();
+    let g = software();
+    let shared = model(|m| {
+        let v = [("AppLanguag", "es-ES"), ("JpegQuality", "70")].map(|(n, v)| (n, Value::Str(v.into())));
+        m.policies = Policies::new(v.into_iter().collect(), Default::default());
+    });
+    let mut s = Stage::new(&g, Hub::new(shared.clone()), hub::MIN_SIZE, 1.0);
+    s.view.page = Page::Organization;
+    s.event(Event::Resized);
+    keep("politica-desconhecida", &s.settle());
+    for word in ["AppLanguag", "Nome desconhecido", "JpegQuality"] {
+        assert!(s.find(word).is_some(), "{word} in {:?}", s.labels());
+    }
+    // It is not a policy, but saying that there are none would hide the reason.
+    shared.edit().policies = Policies::new([("AppLanguag", Value::Int(1))].into_iter().collect(), Default::default());
+    s.event(Event::Resized);
+    s.settle();
+    assert!(s.find("Nome desconhecido").is_some() && s.find("JpegQuality").is_none());
+}
+
+/// The switch is on and the key does nothing: whoever looks for the reason finds it there.
+#[test]
+fn a_key_that_windows_keeps_is_explained() {
+    let _only = alone();
+    let g = software();
+    let shared = model(|_| ());
+    let mut s = Stage::new(&g, Hub::new(shared.clone()), hub::MIN_SIZE, 1.0);
+    s.view.page = Page::Hotkeys;
+    for kept in [false, true] {
+        shared.edit().print_kept = kept;
+        s.event(Event::Resized);
+        keep(&format!("tecla-retida-{kept}"), &s.settle());
+        assert_eq!(s.find("O Windows não entrega a tecla Print Screen").is_some(), kept, "{:?}", s.labels());
+    }
+}
+
 /// Until 2.0.1 nobody wrote down what was a choice.
 #[test]
 fn an_update_does_not_take_away_what_was_chosen_before() {

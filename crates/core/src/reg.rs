@@ -2,14 +2,19 @@
 
 use std::collections::BTreeMap;
 
-use windows::Win32::Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS, FILETIME, WIN32_ERROR};
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_MORE_DATA, ERROR_SUCCESS, FILETIME, HANDLE, WAIT_OBJECT_0, WIN32_ERROR,
+};
 use windows::Win32::System::Registry::*;
+use windows::Win32::System::Threading::{CreateEventW, INFINITE, WaitForMultipleObjects};
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Root {
     Machine,
     User,
+    /// Everybody who is signed in, each one under their identifier.
+    People,
 }
 
 impl Root {
@@ -17,6 +22,7 @@ impl Root {
         match self {
             Root::Machine => HKEY_LOCAL_MACHINE,
             Root::User => HKEY_CURRENT_USER,
+            Root::People => HKEY_USERS,
         }
     }
 }
@@ -277,9 +283,107 @@ pub fn subkeys(root: Root, path: &str) -> Vec<String> {
     out
 }
 
+struct Followed {
+    place: usize,
+    key: Key,
+    changed: HANDLE,
+}
+
+impl Followed {
+    fn new(place: usize, root: Root, path: &str) -> Option<Followed> {
+        let key = open(root, path, KEY_NOTIFY)?;
+        let changed = unsafe { CreateEventW(None, false, false, None) }.ok()?;
+        let f = Followed { place, key, changed };
+        f.listen().then_some(f)
+    }
+
+    /// Windows tells one change, and has to be asked for the next one.
+    fn listen(&self) -> bool {
+        let what = REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET | REG_NOTIFY_THREAD_AGNOSTIC;
+        unsafe { RegNotifyChangeKeyValue(self.key.0, true, what, Some(self.changed), true) }.is_ok()
+    }
+}
+
+impl Drop for Followed {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = CloseHandle(self.changed);
+        }
+    }
+}
+
+/// Keys that somebody else may change.
+pub struct Watch(Vec<Followed>);
+
+impl Watch {
+    /// Follows these keys and what is under them. The ones that do not exist are left out.
+    pub fn new(places: &[(Root, &str)]) -> Watch {
+        Watch(places.iter().enumerate().filter_map(|(i, (root, path))| Followed::new(i, *root, path)).collect())
+    }
+
+    /// Waits for the next change and tells in which of the places it was. Nothing when none is left to follow.
+    pub fn wait(&mut self) -> Option<usize> {
+        let changed: Vec<HANDLE> = self.0.iter().map(|f| f.changed).collect();
+        if changed.is_empty() {
+            return None;
+        }
+        let which = unsafe { WaitForMultipleObjects(&changed, false, INFINITE) };
+        let at = which.0.wrapping_sub(WAIT_OBJECT_0.0) as usize;
+        let place = self.0.get(at)?.place;
+        if !self.0[at].listen() {
+            // The key was deleted.
+            self.0.remove(at);
+        }
+        Some(place)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Group Policy, Intune and Windows itself write in keys that this program follows.
+    #[test]
+    fn a_change_made_by_somebody_else_is_noticed() {
+        let base = format!("Software\\AtlasScreenShotTests\\{}-watch", std::process::id());
+        let path = |part: &str| format!("{base}\\{part}");
+        for part in ["A", "B\\Under"] {
+            set_text(Root::User, &path(part), "Name", "before").unwrap();
+        }
+        let (tell, listen) = std::sync::mpsc::channel();
+        let places = [path("A"), path("Nothing"), path("B")];
+        std::thread::spawn(move || {
+            let mut w = Watch::new(&places.each_ref().map(|p| (Root::User, p.as_str())));
+            loop {
+                // The first message only says that it is listening.
+                if tell.send(None).is_err() {
+                    break;
+                }
+                let at = w.wait();
+                if tell.send(Some(at)).is_err() || at.is_none() {
+                    break;
+                }
+            }
+        });
+        let next = || listen.recv_timeout(std::time::Duration::from_secs(10)).expect("nobody noticed");
+        // Writing what is already there is not a change.
+        for (part, value, at) in [("B\\Under", "after", 2), ("A", "after", 0), ("A", "later", 0)] {
+            assert_eq!(next(), None);
+            set_text(Root::User, &path(part), "Name", value).unwrap();
+            assert_eq!(next(), Some(Some(at)), "{part}");
+        }
+        assert_eq!(next(), None);
+        // What is gone cannot be followed. The other one still is.
+        delete_tree(Root::User, &path("A"));
+        assert_eq!((next(), next()), (Some(Some(0)), None));
+        // One key inside the other goes first: that may be one change or two.
+        delete_tree(Root::User, &base);
+        let mut last = next();
+        while last.is_none_or(|at| at == Some(2)) {
+            last = next();
+        }
+        assert_eq!(last, Some(None), "nothing left");
+    }
 
     #[test]
     fn round_trip_in_a_private_key() {

@@ -3,12 +3,13 @@
 
 use std::path::PathBuf;
 
-use atlas_core::policy::{Enforcement, Policies};
+use atlas_core::policy::Enforcement;
 use atlas_core::settings::{self, Language, Mode, Settings};
 use atlas_core::{chosen, state};
 
-use crate::model::VERSION;
+use crate::model::{Installed, VERSION};
 use crate::strings::{self, T, t};
+use crate::tasks::{self, Task};
 use crate::{guard, install, instance, keys, proc, updater};
 
 /// How the application should open.
@@ -61,6 +62,7 @@ enum Order {
     Uninstall,
     Update {
         silent: bool,
+        by_task: bool,
     },
     /// `None` when one of the values means nothing.
     Choose(Option<Choices>),
@@ -123,7 +125,7 @@ fn parse(args: &[String]) -> Order {
     } else if has("--install") || has("--setup") {
         Order::Install { silent, desktop: has("--desktop") }
     } else if has("--update") {
-        Order::Update { silent }
+        Order::Update { silent, by_task: has("--by-task") }
     } else if has("--language") || has("--start-with-windows") {
         let language = has("--language").then(|| {
             let tag = after("--language").unwrap_or_default();
@@ -187,7 +189,7 @@ pub fn run(args: &[String]) -> Result<Start, i32> {
             }
         },
         Order::Uninstall => install::uninstall(),
-        Order::Update { silent } => updater::command(silent),
+        Order::Update { silent, by_task } => updater::command(silent, by_task),
         Order::Choose(c) => choose(c),
         Order::ApplySetup { msi, version, sha256 } => updater::apply_setup(&msi, &version, &sha256),
         Order::SetupPrepare { forget } => install::setup_prepare(forget),
@@ -208,7 +210,7 @@ fn choose(c: Option<Choices>) -> i32 {
         eprintln!("--language pt-BR | es-ES | en-US | Auto\n--start-with-windows on | off");
         return 1;
     };
-    let policies = Policies::read();
+    let policies = guard::policies();
     let locked = |chosen: bool, name: &str| chosen && policies.locks(name);
     if locked(c.language.is_some(), "AppLanguage") || locked(c.start_with_windows.is_some(), "StartWithWindows") {
         speak();
@@ -286,7 +288,7 @@ fn attach_console() {
 
 /// `--status`: inventory for Intune and support. Field names and order are the ones of 1.x; new ones go at the end.
 pub fn status() -> String {
-    let policies = Policies::read();
+    let policies = guard::policies();
     let s = policies.resolve_for(&settings::load().settings, &guard::chosen(&policies));
     let k = install::kind();
     let mut keys = keys::Table::build(&s, |_| false).lines();
@@ -297,6 +299,11 @@ pub fn status() -> String {
         Enforcement::Kiosk => "EnforcedLockedUi",
     };
     let u = updater::status();
+    let guardian = tasks::every_minute(if k == Installed::Machine {
+        Task::Guardian { every_minute: false }
+    } else {
+        Task::UserGuardian
+    });
     let fields: Vec<(&str, serde_json::Value)> = vec![
         ("product", "Atlas ScreenShot".into()),
         ("version", VERSION.into()),
@@ -337,10 +344,17 @@ pub fn status() -> String {
         ("policyEnforcementMode", mode.into()),
         ("activePolicyCount", policies.entries().len().into()),
         ("running", crate::instance::Primary::is_running().into()),
-        ("updaterTaskPresent", crate::tasks::exists(crate::tasks::Task::Updater).into()),
+        ("updaterTaskPresent", tasks::exists(Task::Updater).into()),
         ("updaterState", u.state.into()),
         ("updaterVersion", u.version.into()),
         ("updaterMessage", u.message.into()),
+        // Since 2.0.2.
+        ("recommendedPolicyCount", policies.entries().iter().filter(|e| !e.enforced).count().into()),
+        ("unknownPolicies", policies.unknown().into()),
+        ("windowsOpensSnippingWithPrintScreen", keys::windows_opens_its_tool().into()),
+        ("windowsKeepsPrintScreen", keys::windows_keeps_the_key().into()),
+        ("protectionTaskPresent", guardian.is_some().into()),
+        ("protectionTaskEveryMinute", (guardian == Some(true)).into()),
     ];
     let body: Vec<String> = fields.iter().map(|(k, v)| format!("  \"{k}\": {v}")).collect();
     format!("{{\n{}\n}}", body.join(",\n"))
@@ -390,7 +404,7 @@ mod tests {
         assert_eq!(p("--install --quiet"), Order::Install { silent: true, desktop: false });
         assert_eq!(p("--setup"), Order::Install { silent: false, desktop: false });
         assert_eq!(p("--uninstall --silent"), Order::Uninstall);
-        assert_eq!(p("--update --silent"), Order::Update { silent: true });
+        assert_eq!(p("--update --silent"), Order::Update { silent: true, by_task: false });
     }
 
     #[test]
@@ -401,6 +415,7 @@ mod tests {
         assert_eq!(p("--setup-prepare --forget"), Order::SetupPrepare { forget: true });
         assert_eq!(p("--setup-finish"), Order::SetupFinish);
         assert_eq!(p("--setup-remove"), Order::SetupRemove);
+        assert_eq!(p("--update --silent --by-task"), Order::Update { silent: true, by_task: true });
         assert_eq!(p("--setup-rollback"), Order::SetupRollback);
         let args = ["--apply-setup", "C:\\x y\\a.msi", "--expect", "2.0.1", "--sha256", "ab"].map(str::to_owned);
         let want = Order::ApplySetup { msi: "C:\\x y\\a.msi".into(), version: "2.0.1".into(), sha256: "ab".into() };

@@ -448,6 +448,8 @@ fn read_status(s: &Status, asked_at: i64) -> Option<Step> {
 
 /// Asks the task of the installer for an update and follows it until the setup closes this program.
 pub fn by_task(say: &dyn Fn(Step)) -> Step {
+    // Protection comes from the same task, in a run of its own.
+    install::ask_for_protection(install::protects(&guard::policies()), false);
     let asked_at = time::now_ticks();
     if let Err(e) = tasks::run(tasks::Task::Updater) {
         log::write("update", &format!("the task of the installer did not start: {e}"));
@@ -559,6 +561,11 @@ pub fn with_permission(owner: isize, release: &Release, say: &dyn Fn(Step)) -> S
 
 // ---- Command line and task of the system --------------------------------------------------------------------------
 
+/// The system never installs a new version on this computer.
+pub fn is_off_for_the_computer() -> bool {
+    is_off(&machine_settings())
+}
+
 /// Settings that decide for the whole computer. Nothing that a person without rights can write takes part.
 fn machine_settings() -> Settings {
     Policies::read_machine().resolve(&factory())
@@ -574,13 +581,17 @@ fn say_line(ok: bool, s: &str) -> i32 {
 }
 
 /// `--update`: checks and installs without any window. The answers and their texts are the ones of 1.2.7.
-pub fn command(silent: bool) -> i32 {
+pub fn command(silent: bool, asked_by_task: bool) -> i32 {
     let elevated = proc::is_elevated();
     let for_everyone = install::kind() == Installed::Machine;
     // Two at the same time (the task and a management tool) would fight for the installer of Windows.
     let turn = elevated.then(|| Turn::of_the_computer(TURN, Duration::ZERO));
     if matches!(turn, Some(Turn::Taken)) {
         return say_line(true, "Another update is already running.");
+    }
+    // Any program of any person can start the task. When what it wants is protection, nobody is expecting an update.
+    if elevated && for_everyone && install::settle_guardian() && asked_by_task {
+        return say_line(true, "The task that keeps the application open follows the policies again.");
     }
     let s = if elevated && for_everyone { machine_settings() } else { guard::settings_in_force() };
     let note = |state: &str, version: &str, message: &str| {

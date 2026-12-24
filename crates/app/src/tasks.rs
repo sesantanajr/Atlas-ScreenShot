@@ -38,7 +38,7 @@ impl Task {
         let (about, args, triggers, principal, limit) = match self {
             Task::Updater => (
                 "Atualiza o Atlas ScreenShot em segundo plano quando o aplicativo pede.",
-                "--update --silent",
+                "--update --silent --by-task",
                 String::new(),
                 "<UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel>".to_owned(),
                 "PT2H",
@@ -147,6 +147,20 @@ fn made_by_admins(sddl: &BSTR) -> bool {
     ["O:SY", "O:BA"].iter().any(|o| s.starts_with(o))
 }
 
+pub fn is_running(t: Task) -> bool {
+    unsafe { find(t).and_then(|x| x.State()) }.is_ok_and(|s| s == TASK_STATE_RUNNING)
+}
+
+/// Whether a task runs every minute. Nothing when there is no such task.
+pub fn every_minute(t: Task) -> Option<bool> {
+    let definition = unsafe { find(t).ok()?.Xml() }.ok()?;
+    Some(repeats(&String::from_utf16_lossy(&definition)))
+}
+
+fn repeats(definition: &str) -> bool {
+    definition.contains("<Interval>PT1M</Interval>")
+}
+
 pub fn exists(t: Task) -> bool {
     find(t).is_ok()
 }
@@ -187,6 +201,23 @@ mod tests {
         if let Ok(o) = unsafe { root().unwrap().GetTask(&path).and_then(|x| x.GetSecurityDescriptor(owner)) } {
             assert!(made_by_admins(&o), "{o:?}");
         }
+    }
+
+    /// Windows gives the definition back with its own spaces and lines.
+    #[test]
+    fn tells_if_a_task_runs_every_minute() {
+        let exe = Path::new("C:\\AtlasScreenShot.exe");
+        for (t, expected) in [
+            (Task::Guardian { every_minute: true }, true),
+            (Task::Guardian { every_minute: false }, false),
+            (Task::UserGuardian, true),
+            (Task::Updater, false),
+        ] {
+            assert_eq!(repeats(&t.xml(exe)), expected, "{t:?}");
+        }
+        let kept = "<Triggers>\r\n    <LogonTrigger />\r\n    <TimeTrigger>\r\n      <Repetition>\r\n        \
+                    <Interval>PT1M</Interval>\r\n      </Repetition>";
+        assert!(repeats(kept));
     }
 
     /// The service checks the definitions without creating anything.

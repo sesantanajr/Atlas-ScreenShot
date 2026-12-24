@@ -20,6 +20,8 @@ use windows::Win32::System::Threading::*;
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
 use windows::core::{HRESULT, HSTRING, PWSTR};
 
+use crate::model::Installed;
+
 /// Something that happened outside the interface thread.
 #[derive(Debug)]
 pub enum Note {
@@ -36,6 +38,8 @@ pub enum Note {
     State(Box<atlas_core::state::State>),
     /// A policy changed in the registry.
     Policy,
+    /// Somebody changed an option of Windows that a policy may decide.
+    Windows,
     Hotkey(atlas_core::settings::Action),
     /// Key seen by the key tester.
     Key(String),
@@ -70,7 +74,12 @@ impl Mailbox {
 /// shortcuts, its start-up entry or the settings of Windows.
 pub fn sandbox() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("ATLAS_SANDBOX").is_some_and(|v| v != "0"))
+    *ON.get_or_init(|| isolated(std::env::var_os("ATLAS_SANDBOX"), crate::install::kind()))
+}
+
+/// The installed copy never is: anybody can create a variable, and the company may require that copy.
+fn isolated(asked: Option<std::ffi::OsString>, kind: Installed) -> bool {
+    asked.is_some_and(|v| v != "0") && kind == Installed::Portable
 }
 
 /// In the sandbox there is one copy, and one set of marks, for each folder of data: the tests can run at the same time.
@@ -576,6 +585,21 @@ mod tests {
         assert!(parse("STARTWITHWINDOWS:").is_none());
         assert!(parse("FORMAT C:").is_none());
         assert!(parse("").is_none());
+    }
+
+    /// Whoever could put the installed copy in the sandbox would close what the company keeps open.
+    #[test]
+    fn only_copies_that_are_not_installed_run_in_the_sandbox() {
+        use Installed::*;
+        for (asked, kind, expected) in [
+            (Some("1"), Portable, true),
+            (Some("0"), Portable, false),
+            (None, Portable, false),
+            (Some("1"), Machine, false),
+            (Some("1"), User, false),
+        ] {
+            assert_eq!(isolated(asked.map(Into::into), kind), expected, "{asked:?} {kind:?}");
+        }
     }
 
     #[test]

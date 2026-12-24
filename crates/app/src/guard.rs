@@ -42,9 +42,23 @@ fn mark(name: &str, value: i64) {
     let _ = reg::set_text(Root::User, user_key(), name, &value.to_string());
 }
 
+/// Policies in force. The tests have theirs, but only where the company requires nothing.
+pub fn policies() -> Policies {
+    let real = Policies::read();
+    if !sandbox() || real.any() {
+        return real;
+    }
+    let key = |of: &str| format!("{}\\{of}", policies_of_the_tests());
+    Policies::read_from((Root::User, &key("Machine")), (Root::User, &key("User")))
+}
+
+pub fn policies_of_the_tests() -> String {
+    format!("{}\\Policies", user_key())
+}
+
 /// Settings in force for whoever runs this, read from the files and the registry.
 pub fn settings_in_force() -> Settings {
-    let policies = Policies::read();
+    let policies = policies();
     policies.resolve_for(&settings::load().settings, &chosen(&policies))
 }
 
@@ -151,7 +165,7 @@ fn maintenance() -> bool {
     let now = time::now_ticks();
     machine_maintenance()
         || closing_now(ticks(Root::Machine, MACHINE_KEY, UNTIL), now)
-        || (ticks(Root::User, user_key(), UNTIL) > now && !machine_enforced(&Policies::read()))
+        || (ticks(Root::User, user_key(), UNTIL) > now && !machine_enforced(&policies()))
 }
 
 /// A setup finished since the last time this was asked.
@@ -225,7 +239,7 @@ pub fn ensure_running(at_logon: bool, reopen: bool, gave_up: bool) -> i32 {
     }
     let asked = after_setup && relaunch_asked();
     let file = settings::load();
-    let policies = Policies::read();
+    let policies = policies();
     let s = policies.resolve_for(&file.settings, &chosen(&policies));
     let p = s.protection();
     let args = decide(Facts {
@@ -257,7 +271,7 @@ pub fn watch(pid: u32) -> i32 {
     let mut breaker = RespawnBreaker::new(8, Duration::from_secs(300), Duration::from_secs(300));
     let mut paused = false;
     loop {
-        let policies = Policies::read();
+        let policies = policies();
         let p = policies.resolve(&settings::load().settings).protection();
         if !p.watchdog {
             return NOT_NEEDED as i32;

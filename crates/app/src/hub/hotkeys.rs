@@ -122,6 +122,7 @@ pub fn page(cx: &Cx) -> Node<Msg> {
                 }),
         )
         .child_opt(away(cx))
+        .child_if(cx.m.print_kept, || warning(th, t(T::PrintKept), t(T::PrintKeptText)))
         .child(group(th, t(T::GroupPrint), print))
         .child(group(th, t(T::GroupCapture), rows))
 }

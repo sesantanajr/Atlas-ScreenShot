@@ -5,19 +5,18 @@ use crate::model::Installed;
 
 pub fn page(cx: &Cx) -> Node<Msg> {
     let (th, s) = (cx.t, cx.s());
-    let entries = cx.m.policies.entries();
-    let list = if entries.is_empty() {
+    let (entries, unknown) = (cx.m.policies.entries(), cx.m.policies.unknown());
+    let line = |name: &str| {
+        let name = text(name, 13.0, th.text).weight(550).fill_w();
+        row().fill_w().min_h(42.0).pad_xy(16.0, 8.0).gap(12.0).child(name)
+    };
+    let list = if entries.is_empty() && unknown.is_empty() {
         card(th).fill_w().pad(20.0).child(
             row().fill_w().gap(14.0).child(tile(th, Icon::ShieldCheck)).child(body(th, t(T::PoliciesNone)).fill_w()),
         )
     } else {
         let rows = entries.iter().map(|e| {
-            row()
-                .fill_w()
-                .min_h(42.0)
-                .pad_xy(16.0, 8.0)
-                .gap(12.0)
-                .child(text(e.name.clone(), 13.0, th.text).weight(550).fill_w())
+            line(&e.name)
                 .child(text(e.value.clone(), 13.0, th.text2).face(Face::Mono).font_size(12.0).one_line().max_w(260.0))
                 .child_if(!e.enforced, || badge(t(T::PolicySuggested), th.text2, th.field))
                 .child(badge(
@@ -26,7 +25,11 @@ pub fn page(cx: &Cx) -> Node<Msg> {
                     th.accent_soft,
                 ))
         });
-        group(th, "", rows.collect())
+        // It has no effect, and whoever wrote it would look for the reason somewhere else.
+        let wrong = unknown
+            .iter()
+            .map(|name| line(name).child(badge(t(T::PolicyUnknown), th.warning, th.warning.with_alpha(0.14))));
+        group(th, "", rows.chain(wrong).collect())
     };
     let mut protection = vec![
         cx.switch("PreventUserExit", Icon::Lock, T::PreventExit, T::PreventExitText, s.prevent_user_exit, |s, v| {

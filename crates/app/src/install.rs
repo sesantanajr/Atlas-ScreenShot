@@ -1,10 +1,10 @@
 //! How this copy got here, installation for one person and the steps that the installer of Windows (MSI) asks for.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use atlas_core::policy::Policies;
-use atlas_core::reg::{self, Root, Value};
+use atlas_core::policy::{POLICY_KEY, Policies};
+use atlas_core::reg::{self, Root, Value, Values};
 use atlas_core::settings::{MACHINE_DEFAULTS_KEY, MACHINE_KEY, factory};
 use atlas_core::{log, paths, settings, time};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile};
@@ -269,7 +269,7 @@ pub fn setup_prepare(forget: bool) -> i32 {
         return 1;
     }
     let _ = reg::set_text(Root::Machine, MACHINE_KEY, guard::MAINTENANCE, "1");
-    tasks::remove(Task::Guardian { every_minute: false });
+    tasks::remove(GUARDIAN);
     quit(forget);
     if let Some(folder) = proc::this_exe().parent() {
         end_the_rest(folder);
@@ -277,10 +277,52 @@ pub fn setup_prepare(forget: bool) -> i32 {
     0
 }
 
-/// The administrator of the computer asked for protection when installing or by policy.
-fn protection_required() -> bool {
-    let p = Policies::read_machine().resolve(&factory()).protection();
+/// Somebody who manages the computer asks for protection, in the setup or by a policy. What the person chose is not here.
+pub fn protects(p: &Policies) -> bool {
+    let p = p.resolve(&factory()).protection();
     p.prevent_exit || p.watchdog
+}
+
+/// The same for the system, which looks at the policies of the computer and at the ones of everybody who is signed in. None
+/// of them can be written without rights.
+fn protection_required() -> bool {
+    let theirs =
+        |id: &String| Policies::new(Values::default(), reg::values(Root::People, &format!("{id}\\{POLICY_KEY}")));
+    protects(&Policies::read_machine()) || reg::subkeys(Root::People, "").iter().any(|id| protects(&theirs(id)))
+}
+
+const GUARDIAN: Task = Task::Guardian { every_minute: false };
+
+/// A policy may come, or go, after the setup. Only the system changes the task that brings the application back, and this
+/// is what it does when it is asked. True when there is protection from now on. Without the task there is nothing to do:
+/// somebody chose not to have it, or a setup is working and makes it again when it ends.
+pub fn settle_guardian() -> bool {
+    let every_minute = protection_required();
+    if tasks::every_minute(GUARDIAN).is_none_or(|now| now == every_minute) {
+        return false;
+    }
+    if let Err(e) = tasks::register(Task::Guardian { every_minute }, &proc::this_exe()) {
+        log::write("guard", &format!("the task of the computer: {e}"));
+        return false;
+    }
+    every_minute
+}
+
+/// For the program of a person: asks the system for it, and waits until it is done. More protection is asked for at once.
+/// Less can wait for a moment when the system has nothing to install, because somebody else may still need it, and then
+/// what the system does is to look for a new version.
+pub fn ask_for_protection(required: bool, nothing_to_install: bool) {
+    let late = || tasks::every_minute(GUARDIAN) == Some(!required);
+    if kind() != Installed::Machine || !(required || nothing_to_install) || !late() {
+        return;
+    }
+    if let Err(e) = tasks::run(Task::Updater) {
+        return log::write("guard", &format!("the system could not be asked for the task of the computer: {e}"));
+    }
+    let end = Instant::now() + Duration::from_secs(15);
+    while Instant::now() < end && (late() || tasks::is_running(Task::Updater)) {
+        std::thread::sleep(Duration::from_millis(300));
+    }
 }
 
 /// `--setup-finish`: the files are in place.
@@ -331,7 +373,7 @@ pub fn setup_remove() -> i32 {
         return 1;
     }
     tasks::remove(Task::Updater);
-    tasks::remove(Task::Guardian { every_minute: false });
+    tasks::remove(GUARDIAN);
     reg::delete_tree(Root::Machine, "Software\\AtlasScreenShot\\Updater");
     guard::end_setup();
     reg::delete_value(Root::Machine, MACHINE_KEY, "LastSetupUtcTicks");
