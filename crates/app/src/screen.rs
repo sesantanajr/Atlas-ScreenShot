@@ -1,5 +1,6 @@
 //! What is on the screen: monitors, windows, the mouse pointer and the pixels.
 
+use atlas_ui::window::{class_of, is_hidden};
 use atlas_ui::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
@@ -66,12 +67,6 @@ fn raw_monitors() -> Vec<RawMonitor> {
     out
 }
 
-fn class_of(h: HWND) -> String {
-    let mut buf = [0u16; 64];
-    let n = unsafe { GetClassNameW(h, &mut buf) } as usize;
-    String::from_utf16_lossy(&buf[..n])
-}
-
 fn title_of(h: HWND) -> String {
     let mut buf = [0u16; 260];
     let n = unsafe { GetWindowTextW(h, &mut buf) } as usize;
@@ -94,12 +89,7 @@ fn raw_windows() -> Vec<(String, RECT)> {
     unsafe extern "system" fn each(h: HWND, out: LPARAM) -> BOOL {
         unsafe {
             let out = &mut *(out.0 as *mut Vec<(String, RECT)>);
-            if !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() {
-                return true.into();
-            }
-            let mut cloaked = 0u32;
-            let ok = DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut cloaked as *mut _ as _, 4);
-            if ok.is_ok() && cloaked != 0 {
+            if !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() || is_hidden(h) {
                 return true.into();
             }
             let class = class_of(h);

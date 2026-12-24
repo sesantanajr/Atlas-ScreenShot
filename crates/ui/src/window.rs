@@ -4,7 +4,8 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::Instant;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Direct2D::Common::*;
@@ -217,6 +218,7 @@ struct Inner<V: View> {
     closing: Cell<bool>,
     surrogate: Cell<u16>,
     start: Instant,
+    /// When a capture closed the menu that had the keyboard.
     on_closed: RefCell<Option<Box<dyn FnOnce()>>>,
     /// Position when it closed, in pixels, and if it was maximized.
     last_place: Cell<Option<(RECT, bool)>>,
@@ -242,6 +244,26 @@ impl<V: View> Clone for Window<V> {
 fn modifiers() -> Mods {
     let down = |k: VIRTUAL_KEY| unsafe { GetKeyState(k.0 as i32) } < 0;
     Mods { ctrl: down(VK_CONTROL), shift: down(VK_SHIFT), alt: down(VK_MENU), win: down(VK_LWIN) || down(VK_RWIN) }
+}
+
+/// The kind of a window, which is what tells the ones of Windows itself.
+pub fn class_of(h: HWND) -> String {
+    let mut name = [0u16; 64];
+    let n = unsafe { GetClassNameW(h, &mut name) }.max(0) as usize;
+    String::from_utf16_lossy(&name[..n])
+}
+
+/// Windows keeps it, and nobody sees it.
+pub fn is_hidden(h: HWND) -> bool {
+    let mut cloaked = 0u32;
+    let ok = unsafe { DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut cloaked as *mut _ as _, 4) };
+    ok.is_ok() && cloaked != 0
+}
+
+/// Goes up from `below`, window by window.
+fn is_over(h: HWND, below: HWND) -> bool {
+    let up = |w: &HWND| unsafe { GetWindow(*w, GW_HWNDPREV) }.ok();
+    std::iter::successors(up(&below), up).take(10_000).any(|w| w == h)
 }
 
 fn lo(l: isize) -> i32 {
@@ -499,8 +521,10 @@ impl<V: View> Window<V> {
             };
             let _ = ShowWindow(hwnd, cmd);
             win.0.shown.set(true);
-            if !matches!(opt.frame, Frame::Popup { activate: false }) {
-                force_foreground(hwnd);
+            match opt.frame {
+                Frame::Popup { activate: false } => {}
+                Frame::Screen(_) => climb(hwnd, Why::Opened),
+                _ => force_foreground(hwnd),
             }
             win.0.push(Item::Event(Event::Shown));
             Ok(win)
@@ -572,13 +596,194 @@ pub fn force_foreground(h: HWND) {
         if SetForegroundWindow(h).as_bool() && GetForegroundWindow() == h {
             return;
         }
-        let key = |flags| INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_MENU, dwFlags: flags, ..Default::default() } },
-        };
-        SendInput(&[key(Default::default()), key(KEYEVENTF_KEYUP)], size_of::<INPUT>() as i32);
+        press(VK_MENU, 0);
         let _ = SetForegroundWindow(h);
         let _ = SetFocus(Some(h));
+    }
+}
+
+/// What is in front of everything, with the keyboard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Front {
+    Mine,
+    /// A window over the capture, that somebody sees and uses: the one that saves the picture, or a program that stays on top.
+    Above,
+    /// A window is taking it now.
+    Nobody,
+    /// A menu of Windows that nobody can take the keyboard from.
+    Menu,
+    /// The same menu after it closed: Windows sometimes leaves the keyboard with it, above all when somebody is typing.
+    Ghost,
+    Other,
+}
+
+/// Why a capture asks for the keyboard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Why {
+    /// It has just opened. A menu that was open is already in the picture.
+    Opened,
+    /// Something came to the front.
+    Lost,
+}
+
+/// What a capture does to have the keyboard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    Done,
+    /// Asks for it, and looks again in a moment.
+    Ask,
+    /// Waits for somebody else to finish.
+    Rest,
+    /// Looks again in a moment, because what came to the front may still be on its way to the top.
+    Look,
+    /// Closes the menu. It stays in the picture, which was taken before.
+    Close,
+    /// Clicks on the capture, which is the only way to take the keyboard from a menu that is no longer there.
+    Click,
+}
+
+/// Decides by the time since it began to ask and since it closed a menu. `seen` is whether a menu was open meanwhile.
+fn step(why: Why, open: Duration, front: Front, keys_down: bool, closed: Option<Duration>, seen: bool) -> Step {
+    // A menu that was still opening takes the keyboard back.
+    const OPENING: Duration = Duration::from_millis(500);
+    // The slowest one takes a quarter of a second to go away.
+    const CLOSING: Duration = Duration::from_millis(400);
+    // A window that stays on top goes up there a moment after it opens. And a menu begins hidden, like one that closed.
+    const RISING: Duration = Duration::from_millis(300);
+    const SHOWING: Duration = Duration::from_millis(1000);
+    const LIMIT: Duration = Duration::from_secs(3);
+    match front {
+        // The person opened it now, to use it.
+        Front::Menu | Front::Above | Front::Nobody if why == Why::Lost => Step::Rest,
+        Front::Ghost if why == Why::Lost && !seen && open < SHOWING => Step::Look,
+        Front::Other if why == Why::Lost && open < RISING => Step::Look,
+        _ if open > LIMIT => Step::Done,
+        Front::Mine if open > OPENING => Step::Done,
+        _ if closed.is_some_and(|t| t <= CLOSING) => Step::Ask,
+        Front::Ghost => Step::Click,
+        // With the keys of the shortcut still down, Esc is something else: Ctrl+Shift+Esc opens the Task Manager.
+        Front::Menu if !keys_down => Step::Close,
+        _ => Step::Ask,
+    }
+}
+
+/// Start, the search, the notifications, the quick settings, the task view, and the menu of Win+X in Windows 10. They stay
+/// over every window, topmost ones too, and Windows gives their keyboard to nobody.
+fn is_system_menu(class: &str) -> bool {
+    matches!(
+        class,
+        "Windows.UI.Core.CoreWindow" | "ControlCenterWindow" | "XamlExplorerHostIslandWindow" | "LauncherTipWnd"
+    )
+}
+
+/// Who has the keyboard. `given` is what Windows answered the last time that the capture asked for it.
+fn who(front: HWND, capture: HWND, given: bool) -> Front {
+    match front {
+        w if w == capture || (w.is_invalid() && given) => Front::Mine,
+        w if w.is_invalid() => Front::Nobody,
+        w if is_system_menu(&class_of(w)) && is_hidden(w) => Front::Ghost,
+        w if is_system_menu(&class_of(w)) => Front::Menu,
+        w if is_over(w, capture) => Front::Above,
+        _ => Front::Other,
+    }
+}
+
+/// Windows gives the keyboard to whoever had the last input. Moving the mouse to where it is counts, and nobody sees it.
+fn ask(h: HWND) -> bool {
+    unsafe {
+        if SetForegroundWindow(h).as_bool() {
+            return true;
+        }
+        SendInput(&[INPUT { r#type: INPUT_MOUSE, ..Default::default() }], size_of::<INPUT>() as i32);
+        SetForegroundWindow(h).as_bool()
+    }
+}
+
+/// The capture that is asking for the keyboard. One thread is enough, however many times something comes to the front.
+static ASKING: AtomicUsize = AtomicUsize::new(0);
+
+/// Takes the keyboard to a capture, closing the menu of Windows that has it. It does not wait for the window: the first
+/// drawing can take a second, and what somebody types meanwhile gives another program the right to stay in front.
+fn climb(h: HWND, why: Why) {
+    let window = h.0 as usize;
+    if SHY.get() || ASKING.swap(window, Ordering::Relaxed) == window {
+        return;
+    }
+    let given = why == Why::Opened && ask(h);
+    let _ = std::thread::Builder::new().name("atlas-front".into()).stack_size(256 << 10).spawn(move || {
+        insist(HWND(window as _), why, given);
+        let _ = ASKING.compare_exchange(window, 0, Ordering::Relaxed, Ordering::Relaxed);
+    });
+}
+
+fn insist(h: HWND, why: Why, mut given: bool) {
+    // Whatever is coming to the front needs a moment to be there.
+    let rest = || std::thread::sleep(Duration::from_millis(100));
+    if why == Why::Lost {
+        rest();
+    }
+    let (mut start, mut closed, mut seen) = (Instant::now(), None::<Instant>, false);
+    while unsafe { IsWindow(Some(h)) }.as_bool() {
+        let who = who(unsafe { GetForegroundWindow() }, h, given);
+        let down = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) } < 0;
+        let keys_down = [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN].into_iter().any(down);
+        seen |= who == Front::Menu;
+        match step(why, start.elapsed(), who, keys_down, closed.map(|t| t.elapsed()), seen) {
+            Step::Done => return,
+            Step::Close => {
+                closed = Some(Instant::now());
+                press(VK_ESCAPE, OURS);
+            }
+            Step::Click => {
+                closed = Some(Instant::now());
+                click(h);
+            }
+            Step::Rest => {
+                rest();
+                start = Instant::now();
+                continue;
+            }
+            Step::Look => {
+                std::thread::sleep(Duration::from_millis(15));
+                continue;
+            }
+            Step::Ask => {}
+        }
+        if who != Front::Mine {
+            // With a window of its own open, such as the one that saves, the keyboard is for that one.
+            given = ask(unsafe { GetLastActivePopup(h) });
+        }
+        std::thread::sleep(Duration::from_millis(15));
+    }
+}
+
+/// Marks what a capture does to have the keyboard. When it arrives at a window of this program, nobody pressed it.
+const OURS: usize = 0x0A71_AE5C;
+
+/// Clicks on the window where the pointer already is, with a button that does nothing.
+fn click(h: HWND) {
+    let mut at = POINT::default();
+    if unsafe { GetCursorPos(&mut at) }.is_err() || unsafe { WindowFromPoint(at) } != h {
+        return;
+    }
+    let button = |flags| INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT { dwFlags: flags, mouseData: XBUTTON2 as u32, dwExtraInfo: OURS, ..Default::default() },
+        },
+    };
+    unsafe {
+        SendInput(&[button(MOUSEEVENTF_XDOWN), button(MOUSEEVENTF_XUP)], size_of::<INPUT>() as i32);
+    }
+}
+
+fn press(vk: VIRTUAL_KEY, extra: usize) {
+    let key = |flags| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, dwFlags: flags, dwExtraInfo: extra, ..Default::default() } },
+    };
+    unsafe {
+        SendInput(&[key(Default::default()), key(KEYEVENTF_KEYUP)], size_of::<INPUT>() as i32);
     }
 }
 
@@ -1178,6 +1383,9 @@ impl<V: View> Proc for Inner<V> {
                     self.pointer_message(PointerKind::Wheel(hi(wp.0 as isize) as f32 / 120.0), lp, true);
                     done
                 }
+                WM_KEYDOWN | WM_KEYUP | WM_XBUTTONDOWN | WM_XBUTTONUP if GetMessageExtraInfo().0 as usize == OURS => {
+                    done
+                }
                 WM_KEYDOWN | WM_SYSKEYDOWN => {
                     let vk = wp.0 as u16;
                     let modifier_only = [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN].iter().any(|k| k.0 == vk);
@@ -1236,6 +1444,10 @@ impl<V: View> Proc for Inner<V> {
                     self.active.set(on);
                     if self.shown.get() {
                         self.push(Item::Event(Event::Active(on)));
+                    }
+                    // The capture is still over everything, and what somebody types would go to a window that nobody sees.
+                    if !on && matches!(self.frame, Frame::Screen(_)) && !self.closing.get() {
+                        climb(h, Why::Lost);
                     }
                     None
                 }
@@ -1431,5 +1643,202 @@ pub fn minimize(h: HWND) {
 pub fn toggle_maximize(h: HWND) {
     unsafe {
         let _ = ShowWindow(h, if IsZoomed(h).as_bool() { SW_RESTORE } else { SW_MAXIMIZE });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ms(n: u64) -> Duration {
+        Duration::from_millis(n)
+    }
+
+    #[test]
+    fn a_menu_of_windows_closes_and_a_program_is_left_alone() {
+        assert_eq!(step(Why::Opened, ms(20), Front::Menu, false, None, false), Step::Close);
+        assert_eq!(step(Why::Opened, ms(20), Front::Other, false, None, false), Step::Ask);
+        for menu in ["Windows.UI.Core.CoreWindow", "ControlCenterWindow"] {
+            assert!(is_system_menu(menu), "{menu}");
+        }
+        for program in ["CabinetWClass", "Notepad", "#32770", "ApplicationFrameWindow", "Progman", ""] {
+            assert!(!is_system_menu(program), "{program}");
+        }
+    }
+
+    /// Ctrl+Shift+Esc opens the Task Manager, and Alt+Esc goes to another window.
+    #[test]
+    fn esc_waits_for_the_keys_of_the_shortcut_to_go_up() {
+        assert_eq!(step(Why::Opened, ms(20), Front::Menu, true, None, false), Step::Ask);
+    }
+
+    #[test]
+    fn a_menu_that_is_going_away_has_time_to_do_it() {
+        assert_eq!(step(Why::Opened, ms(270), Front::Menu, false, Some(ms(250)), false), Step::Ask);
+        assert_eq!(step(Why::Opened, ms(520), Front::Menu, false, Some(ms(500)), false), Step::Close);
+    }
+
+    /// Windows says that it has the keyboard, and what somebody types is lost. It does not hear Esc any more.
+    #[test]
+    fn a_menu_that_is_gone_does_not_keep_the_keyboard() {
+        assert_eq!(step(Why::Opened, ms(270), Front::Ghost, false, Some(ms(250)), false), Step::Ask);
+        assert_eq!(step(Why::Opened, ms(520), Front::Ghost, false, Some(ms(500)), false), Step::Click);
+        assert_eq!(step(Why::Opened, ms(20), Front::Ghost, true, None, false), Step::Click, "it was there before");
+        assert_eq!(step(Why::Lost, ms(20), Front::Ghost, false, None, true), Step::Click);
+        assert_eq!(step(Why::Opened, ms(4000), Front::Ghost, false, Some(ms(500)), false), Step::Done);
+    }
+
+    #[test]
+    fn a_menu_that_was_still_opening_does_not_keep_the_keyboard() {
+        assert_eq!(step(Why::Opened, ms(20), Front::Mine, false, None, false), Step::Ask);
+        assert_eq!(step(Why::Opened, ms(600), Front::Mine, false, None, false), Step::Done);
+    }
+
+    /// Nobody sees it, and Esc would go to it.
+    #[test]
+    fn a_program_that_opens_during_a_capture_does_not_keep_the_keyboard() {
+        assert_eq!(step(Why::Lost, ms(400), Front::Other, false, None, false), Step::Ask);
+        assert_eq!(step(Why::Lost, ms(4000), Front::Other, false, None, false), Step::Done);
+    }
+
+    /// The menus of Windows and the window that saves the picture. The capture has the keyboard again after them.
+    #[test]
+    fn what_the_person_opens_over_a_capture_stays() {
+        for opened in [Front::Menu, Front::Above] {
+            for time in [ms(20), ms(4000)] {
+                assert_eq!(step(Why::Lost, time, opened, false, None, false), Step::Rest, "{opened:?}");
+            }
+        }
+        assert_eq!(step(Why::Opened, ms(20), Front::Above, false, None, false), Step::Ask);
+    }
+
+    /// It can be the one that saves the picture.
+    #[test]
+    fn a_window_that_is_still_opening_is_left_alone() {
+        assert_eq!(step(Why::Lost, ms(20), Front::Nobody, false, None, false), Step::Rest);
+        assert_eq!(step(Why::Opened, ms(20), Front::Nobody, false, None, false), Step::Ask);
+    }
+
+    /// A menu begins hidden, like one that has just closed. And a window goes to the top a moment after it opens.
+    #[test]
+    fn what_the_person_opens_over_a_capture_has_time_to_open() {
+        assert_eq!(step(Why::Lost, ms(600), Front::Ghost, false, None, false), Step::Look);
+        assert_eq!(step(Why::Lost, ms(1200), Front::Ghost, false, None, false), Step::Click, "nothing opened");
+        assert_eq!(step(Why::Lost, ms(120), Front::Other, false, None, false), Step::Look);
+    }
+
+    /// While the window that got the keyboard is busy with its first drawing, Windows says that nobody has it.
+    #[test]
+    fn a_capture_that_is_still_drawing_already_has_the_keyboard() {
+        let (nobody, capture) = (HWND::default(), HWND(0x7FFF_0001_u32 as _));
+        assert_eq!(who(nobody, capture, true), Front::Mine);
+        assert_eq!(who(nobody, capture, false), Front::Nobody);
+        assert_eq!(who(capture, capture, false), Front::Mine);
+    }
+
+    #[test]
+    fn it_does_not_insist_for_ever() {
+        assert_eq!(step(Why::Opened, ms(4000), Front::Menu, false, Some(ms(1000)), false), Step::Done);
+        assert_eq!(step(Why::Opened, ms(4000), Front::Other, false, None, false), Step::Done);
+    }
+
+    struct Keys(Rc<Cell<u32>>);
+
+    impl View for Keys {
+        type Msg = ();
+
+        fn theme(&self) -> Rc<crate::Theme> {
+            Rc::new(crate::Theme::new(true, Color::WHITE))
+        }
+
+        fn view(&mut self, _: &Info) -> Node<()> {
+            col()
+        }
+
+        fn update(&mut self, _: (), _: &mut Host) {}
+
+        fn event(&mut self, ev: Event, _: &mut Host) -> bool {
+            if matches!(ev, Event::Key { .. } | Event::KeyUp(_)) {
+                self.0.set(self.0.get() + 1);
+            }
+            false
+        }
+    }
+
+    /// The menu may have closed by itself a moment before the key arrived.
+    #[test]
+    fn the_esc_for_a_menu_does_not_close_the_capture() {
+        set_shy(true);
+        let seen = Rc::new(Cell::new(0));
+        let opt = Options { frame: Frame::Popup { activate: false }, size: size(40.0, 40.0), ..Default::default() };
+        let w = Window::open(opt, Keys(seen.clone())).unwrap();
+        for (extra, keys) in [(OURS, 0), (0, 2)] {
+            for m in [WM_KEYDOWN, WM_KEYUP] {
+                unsafe {
+                    SetMessageExtraInfo(LPARAM(extra as isize));
+                    SendMessageW(w.hwnd(), m, Some(WPARAM(VK_ESCAPE.0 as usize)), Some(LPARAM(0)));
+                }
+            }
+            assert_eq!(seen.get(), keys);
+        }
+        w.close();
+    }
+
+    /// Windows makes "forward" of this button, for the browser. Here it only brings the keyboard.
+    #[test]
+    fn the_click_that_brings_the_keyboard_does_nothing_else() {
+        thread_local! { static ORDERS: Cell<u32> = const { Cell::new(0) } }
+        unsafe extern "system" fn watch(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+            if m == WM_APPCOMMAND {
+                ORDERS.set(ORDERS.get() + 1);
+                return LRESULT(1);
+            }
+            unsafe { CallWindowProcW(Some(wndproc), h, m, wp, lp) }
+        }
+        set_shy(true);
+        let opt = Options { frame: Frame::Popup { activate: false }, size: size(40.0, 40.0), ..Default::default() };
+        let w = Window::open(opt, Keys(Default::default())).unwrap();
+        unsafe { SetWindowLongPtrW(w.hwnd(), GWLP_WNDPROC, watch as *const () as isize) };
+        for (extra, orders) in [(OURS, 0), (0, 1)] {
+            for m in [WM_XBUTTONDOWN, WM_XBUTTONUP] {
+                unsafe {
+                    SetMessageExtraInfo(LPARAM(extra as isize));
+                    SendMessageW(w.hwnd(), m, Some(WPARAM((XBUTTON2 as usize) << 16)), Some(LPARAM(0)));
+                }
+            }
+            assert_eq!(ORDERS.get(), orders);
+        }
+        w.close();
+    }
+
+    #[test]
+    fn a_window_over_the_capture_is_told_from_one_behind_it() {
+        set_shy(true);
+        let open = || {
+            let opt = Options { frame: Frame::Popup { activate: false }, size: size(40.0, 40.0), ..Default::default() };
+            Window::open(opt, Keys(Default::default())).unwrap()
+        };
+        let (over, capture, behind) = (open(), open(), open());
+        for (w, above) in [(&capture, &over), (&behind, &capture)] {
+            let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+            unsafe { SetWindowPos(w.hwnd(), Some(above.hwnd()), 0, 0, 0, 0, flags) }.unwrap();
+        }
+        assert_eq!(who(over.hwnd(), capture.hwnd(), false), Front::Above);
+        assert_eq!(who(behind.hwnd(), capture.hwnd(), false), Front::Other);
+        [over, capture, behind].iter().for_each(Window::close);
+    }
+
+    #[test]
+    fn a_menu_that_windows_hid_is_told_from_one_that_is_open() {
+        set_shy(true);
+        let frame = Frame::Popup { activate: false };
+        let opt =
+            Options { class: w!("Windows.UI.Core.CoreWindow"), frame, size: size(40.0, 40.0), ..Default::default() };
+        let menu = Window::open(opt, Keys(Default::default())).unwrap();
+        assert_eq!(who(menu.hwnd(), HWND::default(), false), Front::Menu);
+        let hide = windows::core::BOOL(1);
+        unsafe { DwmSetWindowAttribute(menu.hwnd(), DWMWA_CLOAK, &hide as *const _ as _, 4) }.unwrap();
+        assert_eq!(who(menu.hwnd(), HWND::default(), false), Front::Ghost);
+        menu.close();
     }
 }

@@ -56,6 +56,12 @@ os nomes são conhecidos, cada cópia também confere quem criou o objeto antes 
 - **Quem recebe o teclado (`climb`, em `window.rs`):** ao abrir uma captura, uma thread de vida curta fecha o menu do
   Windows que estiver com o teclado e pede a vez até conseguir. Ela não espera o primeiro desenho, que em um computador
   lento leva um segundo: o que alguém digitasse nesse tempo daria a outro programa o direito de continuar na frente.
+  - Às vezes o Windows deixa o teclado com um menu que já fechou e não está mais na tela. Ele não ouve Esc, e o Windows
+    recusa entregar o teclado a qualquer programa. Só um clique resolve: a captura o dá em si mesma, com um botão do mouse
+    que não faz nada.
+  - Se outra janela vier para a frente com a captura aberta, a thread volta. A que está por cima é de quem a abriu, e a
+    captura espera; a que ficou atrás ninguém vê, e a captura pega o teclado de volta. Ela olha por um momento antes de
+    decidir: um menu começa escondido, e uma janela que fica por cima só sobe depois de abrir.
 - **Trabalhos (`jobs.rs`):** compressão, gravação, OCR e leitura de códigos.
 - **Rede (`app/updates.rs`):** verificação e download.
 - **Escutas (`instance.rs`):** pedidos de outras cópias, pedidos de saída e mudanças de política no registro. A 1.x lia o
