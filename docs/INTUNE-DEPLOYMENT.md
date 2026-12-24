@@ -54,7 +54,7 @@ Optional, and [licensed](https://learn.microsoft.com/intune/device-management/to
 | Script | What it does |
 | --- | --- |
 | `Detect-AtlasScreenShotHealth.ps1` | Fails when Atlas is not installed, does not answer or is older than `$MinVersion` |
-| `Remediate-AtlasScreenShot.ps1` | Updates it now and waits for the result |
+| `Remediate-AtlasScreenShot.ps1` | Updates it now and waits up to 20 minutes for the result (`-TimeoutMinutes`) |
 
 The remediation does not install a missing Atlas: the **Required** assignment of the app does. And it does not update where `EnableAutoUpdate` is `0`.
 
