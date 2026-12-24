@@ -43,7 +43,8 @@ thread_local! {
     static ON_RECORDING: RefCell<Option<Recorder>> = const { RefCell::new(None) };
 }
 
-/// Windows open behind the others, without taking the keyboard. For tests, on a computer that somebody is using.
+/// Windows open behind the others, without taking the keyboard, and leave the clipboard alone. For tests, on a computer
+/// that somebody is using.
 pub fn set_shy(on: bool) {
     SHY.set(on);
 }
@@ -1626,6 +1627,9 @@ impl Clipboard for SystemClipboard {
         use windows::Win32::System::DataExchange::*;
         use windows::Win32::System::Memory::*;
         use windows::Win32::System::Ole::CF_UNICODETEXT;
+        if SHY.get() {
+            return None;
+        }
         unsafe {
             OpenClipboard(Some(self.0)).ok()?;
             let r = (|| {
@@ -1652,6 +1656,9 @@ impl Clipboard for SystemClipboard {
         use windows::Win32::System::Memory::*;
         use windows::Win32::System::Ole::CF_UNICODETEXT;
         let units: Vec<u16> = text.encode_utf16().chain(Some(0)).collect();
+        if SHY.get() {
+            return;
+        }
         unsafe {
             if OpenClipboard(Some(self.0)).is_err() {
                 return;

@@ -146,10 +146,14 @@ mod tests {
         OpenOptions::new().read(true).share_mode(others).open(path).unwrap()
     }
 
-    fn for_a_moment<R>(held: std::fs::File, f: impl FnOnce() -> R) -> R {
+    /// Lets the file go just after `f` has begun.
+    fn for_a_moment<R>(held: std::fs::File, has_begun: impl Fn() -> bool + Send, f: impl FnOnce() -> R) -> R {
         std::thread::scope(|s| {
             s.spawn(move || {
-                std::thread::sleep(Duration::from_millis(100));
+                while !has_begun() {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                std::thread::sleep(Duration::from_millis(20));
                 drop(held);
             });
             f()
@@ -161,8 +165,9 @@ mod tests {
         let d = Folder::new("moment");
         let path = d.0.join("x.json");
         write(&path, b"one").unwrap();
-        assert_eq!(for_a_moment(hold(&path, 0), || read(&path)).unwrap().unwrap(), b"one");
-        for_a_moment(hold(&path, 1), || write(&path, b"two")).unwrap();
+        assert_eq!(for_a_moment(hold(&path, 0), || true, || read(&path)).unwrap().unwrap(), b"one");
+        // It insists for less time when it writes, and the first thing that it does is another file.
+        for_a_moment(hold(&path, 1), || d.names().len() == 2, || write(&path, b"two")).unwrap();
         assert_eq!(read(&path).unwrap().unwrap(), b"two");
         assert_eq!(d.names(), ["x.json"]);
     }

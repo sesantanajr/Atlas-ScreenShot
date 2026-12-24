@@ -17,6 +17,7 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, Result, w};
 
+use crate::instance::sandbox;
 use crate::model::Shared;
 use crate::screen::{pcwstr, wide};
 use crate::strings::{T, t};
@@ -36,6 +37,11 @@ fn with_clipboard<R>(owner: HWND, f: impl FnOnce() -> R) -> Option<R> {
         std::thread::sleep(std::time::Duration::from_millis(15 + 5 * attempt));
     }
     None
+}
+
+/// In the sandbox nothing reaches it, and the program goes on as if it had: it belongs to whoever uses this computer.
+fn write_clipboard(owner: HWND, f: impl FnOnce() -> bool) -> bool {
+    sandbox() || with_clipboard(owner, f).unwrap_or(false)
 }
 
 unsafe fn put(format: u32, bytes: &[u8]) -> bool {
@@ -65,8 +71,7 @@ pub fn copy_text(owner: HWND, s: &str) -> bool {
         .chain(Some(0))
         .flat_map(u16::to_le_bytes)
         .collect();
-    with_clipboard(owner, || unsafe { EmptyClipboard().is_ok() && put(CF_UNICODETEXT.0 as u32, &units) })
-        .unwrap_or(false)
+    write_clipboard(owner, || unsafe { EmptyClipboard().is_ok() && put(CF_UNICODETEXT.0 as u32, &units) })
 }
 
 fn png_format() -> u32 {
@@ -123,7 +128,7 @@ pub fn copy_picture(owner: HWND, px: &Pixels, png: &[u8]) -> bool {
         }
         out
     });
-    with_clipboard(owner, || unsafe {
+    write_clipboard(owner, || unsafe {
         if EmptyClipboard().is_err() {
             return false;
         }
@@ -133,11 +138,13 @@ pub fn copy_picture(owner: HWND, px: &Pixels, png: &[u8]) -> bool {
         }
         put(CF_DIB.0 as u32, &dib) && ok
     })
-    .unwrap_or(false)
 }
 
 /// Picture on the clipboard: PNG, bitmap or a copied image file.
 pub fn paste_picture(owner: HWND) -> Option<Pixels> {
+    if sandbox() {
+        return None;
+    }
     let read = |format: u32| unsafe {
         let h = GetClipboardData(format).ok()?;
         let g = HGLOBAL(h.0);

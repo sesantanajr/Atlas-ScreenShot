@@ -311,13 +311,20 @@ fn a_drawing_survives_what_closes_the_capture() {
 /// A picture leaves in many ways, and the company wants its watermark in all of them.
 #[test]
 fn the_watermark_of_the_company_is_in_everything_that_leaves() {
+    use atlas_app::strings::{T, set_language, t};
+    use atlas_core::settings::Language;
     let _only = alone();
     let lab = Lab::new("marca");
     let company = Company::new();
-    let require = |workflow: &str| {
-        company.requires(&[("EnforceWatermark", "1"), ("AutoSaveCaptures", "1"), ("PostCaptureWorkflow", workflow)]);
+    let require = |workflow: &str, language: &str| {
+        company.requires(&[
+            ("EnforceWatermark", "1"),
+            ("AutoSaveCaptures", "1"),
+            ("PostCaptureWorkflow", workflow),
+            ("AppLanguage", language),
+        ]);
     };
-    require("OpenStudio");
+    require("OpenStudio", "en-US");
     let out = lab.folder.join("capturas");
     let choices = serde_json::json!({ "AutoCopyToClipboard": false, "EnableAutoUpdate": false, "SaveFolder": out });
     std::fs::write(lab.folder.join("settings.json"), choices.to_string()).unwrap();
@@ -340,12 +347,14 @@ fn the_watermark_of_the_company_is_in_everything_that_leaves() {
         std::fs::read_dir(&out).ok()?.flatten().map(|f| f.path()).find(|f| f.extension().is_some_and(|e| e == "png"))
     });
     assert!(signed(&saved), "{saved:?}");
+    // The editor changes its language when the program already knows what else the company wants.
+    require("Annotate", "es-ES");
+    set_language(Language::Es);
+    wait("the policies", || words(&lab, editor).lines().any(|w| w == t(T::Watermark)).then_some(()));
     unsafe { PostMessageW(Some(editor), WM_CLOSE, Default::default(), Default::default()).unwrap() };
     lab.wait_no_window("Editor");
 
     // The one that nobody finished waits for the next version among the recent captures.
-    require("Annotate");
-    std::thread::sleep(Duration::from_millis(800));
     assert!(instance::send("CAPTURE:Region"));
     let overlay = lab.wait_window("Overlay");
     std::thread::sleep(Duration::from_millis(300));
@@ -362,6 +371,30 @@ fn the_watermark_of_the_company_is_in_everything_that_leaves() {
     for f in pictures {
         assert!(signed(f), "{f:?}");
     }
+}
+
+/// It belongs to whoever is using this computer, and a test that copies would take away what they had there.
+#[test]
+fn a_test_does_not_touch_the_clipboard() {
+    use atlas_app::strings::{T, t};
+    use windows::Win32::System::DataExchange::GetClipboardOwner;
+    let _only = alone();
+    let lab = Lab::new("copia");
+    let copies = r#"{"PostCaptureWorkflow":"QuickCopy","EnableAutoUpdate":false}"#;
+    std::fs::write(lab.folder.join("settings.json"), copies).unwrap();
+    let app = lab.start(&exe(), "--capture region");
+    let overlay = lab.wait_window("Overlay");
+    std::thread::sleep(Duration::from_millis(300));
+    drag(overlay, (100, 100), (900, 600));
+    let card = lab.wait_window("Card");
+    wait("the program to say that it copied", || words(&lab, card).contains(t(T::CaptureCopied)).then_some(()));
+    let mut owner = 0;
+    if let Ok(h) = unsafe { GetClipboardOwner() } {
+        unsafe { GetWindowThreadProcessId(h, Some(&mut owner)) };
+    }
+    assert_ne!(owner, app.id);
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
 }
 
 /// Many captures in a row do not leave memory behind.

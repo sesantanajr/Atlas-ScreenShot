@@ -71,7 +71,7 @@ impl Mailbox {
 }
 
 /// Development copies and tests run with `ATLAS_SANDBOX=1`: they never meet the installed application, nor change its
-/// shortcuts, its start-up entry or the settings of Windows.
+/// shortcuts, its start-up entry, the clipboard or the settings of Windows.
 pub fn sandbox() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| isolated(std::env::var_os("ATLAS_SANDBOX"), crate::install::kind()))
