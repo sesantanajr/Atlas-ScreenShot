@@ -108,6 +108,8 @@ pub fn page(cx: &Cx) -> Node<Msg> {
             line(cx, Action::Open, T::HkOpen, Icon::PanelTop, ""),
         ])
         .collect();
+    // It restores all of them, and the ones that the company decides stay as they are.
+    let free = Action::ALL.into_iter().find(|a| !cx.m.policies.locks(a.policy()));
     col()
         .gap(24.0)
         .child(
@@ -116,10 +118,10 @@ pub fn page(cx: &Cx) -> Node<Msg> {
                 .gap(12.0)
                 .cross(Cross::End)
                 .child(page_head(th, t(T::NavHotkeys), t(T::HotkeysSubtitle)).fill_w())
-                .child_if(!cx.m.policies.locks("RegionHotkey"), || {
-                    secondary(th, t(T::RestoreHotkeys), Some(Icon::RotateCcw), set("LockHotkeys", |s| preset(s, 0)))
+                .child_opt(free.map(|a| {
+                    secondary(th, t(T::RestoreHotkeys), Some(Icon::RotateCcw), set(a.policy(), |s| preset(s, 0)))
                         .disabled(cx.is_away())
-                }),
+                })),
         )
         .child_opt(away(cx))
         .child(group(th, t(T::GroupPrint), print))
@@ -157,11 +159,12 @@ fn profile(cx: &Cx) -> Node<Msg> {
         }
     }
     let names = [T::ProfileDesktop, T::ProfileFn, T::ProfileNoPrint];
-    let list = names.iter().enumerate().map(|(k, n)| (t(*n).to_owned(), set("LockHotkeys", move |s| preset(s, k))));
+    let list =
+        names.iter().enumerate().map(|(k, n)| (t(*n).to_owned(), set("PrimaryPrintHotkey", move |s| preset(s, k))));
     let mut list: Vec<_> = list.collect();
     if selected == usize::MAX {
         selected = list.len();
-        list.push((t(T::ProfileCustom).to_owned(), set("LockHotkeys", |_| ())));
+        list.push((t(T::ProfileCustom).to_owned(), set("PrimaryPrintHotkey", |_| ())));
     }
     setting(th, Icon::WandSparkles, t(T::KeyboardProfile), t(T::KeyboardProfileText), {
         let n = select(th, list, selected).min_w(210.0).label(t(T::KeyboardProfile));

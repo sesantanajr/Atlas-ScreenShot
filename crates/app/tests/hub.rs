@@ -387,9 +387,12 @@ fn an_update_changes_nothing_where_the_company_gives_initial_values() {
     }
 }
 
-/// What the controls that are not locked would change, with the name that each one has in the policies.
-#[allow(clippy::type_complexity)]
-fn changes(n: &Node<hub::Msg>, locked: bool, all: &mut Vec<(String, Box<dyn Fn(&mut Settings)>)>) {
+type Change = Box<dyn Fn(&mut Settings)>;
+
+/// A control that is not locked: how the test calls it, the name that it has in the policies and what it changes.
+type Control = (String, String, Change);
+
+fn changes(n: &Node<hub::Msg>, locked: bool, all: &mut Vec<Control>) {
     let locked = locked || n.act.disabled;
     let list = matches!(n.kind, Kind::Select { .. });
     let mut msgs = vec![];
@@ -408,9 +411,17 @@ fn changes(n: &Node<hub::Msg>, locked: bool, all: &mut Vec<(String, Box<dyn Fn(&
         }
     }
     for msg in msgs {
-        let (name, change): (String, Box<dyn Fn(&mut Settings)>) = match msg {
-            hub::Msg::Set("LockHotkeys", f) if list => ("KeyboardProfile".into(), Box::new(move |s| f(s))),
-            hub::Msg::Set(name, f) => (name.into(), Box::new(move |s| f(s))),
+        let mut label = None;
+        let (name, change): (String, Change) = match msg {
+            hub::Msg::Set(name, f) => {
+                // These two are for several shortcuts.
+                label = match Action::ALL.iter().any(|a| a.policy() == name) {
+                    true if list => Some("KeyboardProfile"),
+                    true => Some("RestoreHotkeys"),
+                    false => None,
+                };
+                (name.into(), Box::new(move |s| f(s)))
+            }
             hub::Msg::Hotkey(a, keys) => (a.policy().into(), Box::new(move |s| s.set_hotkey(a, &keys))),
             hub::Msg::Theme => ("AppThemeMode".into(), Box::new(|s| s.theme_mode = ThemeMode::Light)),
             hub::Msg::Do(atlas_app::model::Cmd::ChooseFolder) => {
@@ -421,7 +432,7 @@ fn changes(n: &Node<hub::Msg>, locked: bool, all: &mut Vec<(String, Box<dyn Fn(&
             }
             _ => continue,
         };
-        all.push((name, change));
+        all.push((label.map_or(name.clone(), String::from), name, change));
     }
     n.kids.iter().for_each(|k| changes(k, locked, all));
 }
@@ -449,7 +460,7 @@ fn hollow(policy: &'static str) -> Vec<String> {
             (hub.page, hub.tab) = (*page, *tab);
             let mut controls = vec![];
             changes(&hub.view(&info), false, &mut controls);
-            for (name, change) in controls {
+            for (name, asks, change) in controls {
                 let mut mine = m.user.clone();
                 change(&mut mine);
                 let lost = chosen::changed(&free.resolve(&mine), &m.policies.resolve(&mine));
@@ -465,7 +476,8 @@ fn hollow(policy: &'static str) -> Vec<String> {
                 }
                 let gone = about.iter().filter(|n| lost.contains(n)).count();
                 // The button that restores the shortcuts still does something when one of them is not free.
-                if gone > 0 && (name != "LockHotkeys" || gone == about.len()) {
+                let nothing = gone > 0 && (name != "RestoreHotkeys" || gone == about.len());
+                if nothing || m.policies.locks(&asks) {
                     all.push(format!("{name} with {policy} = {value}"));
                 }
             }
