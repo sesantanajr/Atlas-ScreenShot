@@ -919,11 +919,22 @@ fn reading_text_and_codes() {
         matches!(b.shared.edit().asks.drain(..).as_slice(), [Ask::Read { codes: false, window: 7, .. }]),
         "once at a time"
     );
-    b.s.send(Msg::Found(Found { codes: false, text: Err("Nenhum texto".into()) }));
+    b.s.send(Msg::Found(Found::new(false, Err("Nenhum texto".into()))));
     b.s.settle();
     assert!(b.s.find("Nenhum texto").is_some());
     b.s.key(vk::ESCAPE, Mods::NONE);
     assert!(!b.s.closed, "Esc closes the panel first");
+
+    // Another program may be holding the clipboard, and the text can still be read here.
+    let found = Found::new(false, Ok("Conta 0001-9".into()));
+    b.s.send(Msg::Found(Found { copied: true, ..found.clone() }));
+    b.s.settle();
+    assert!(b.s.find("Texto copiado").is_some() && b.s.find("Conta 0001-9").is_some());
+    b.s.send(Msg::Found(found));
+    b.s.settle();
+    assert!(b.s.find("Texto copiado").is_none() && b.s.find("Conta 0001-9").is_some());
+    assert!(b.s.find("A área de transferência está em uso por outro programa. Tente de novo.").is_some());
+    keep("overlay-texto-nao-copiado", &b.s.settle());
 }
 
 #[test]

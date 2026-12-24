@@ -6,6 +6,7 @@ use std::rc::Rc;
 use atlas_ui::*;
 
 use crate::model::{Cmd, Shared, ShotCmd};
+use crate::overlay::{Found, web_address};
 use crate::strings::{T, t, tf};
 use crate::tools::tool;
 use crate::widgets::*;
@@ -13,22 +14,20 @@ use crate::widgets::*;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Content {
     /// Capture of the history, with a title.
-    Shot {
-        id: u64,
-        title: String,
-        ok: bool,
-    },
+    Shot { id: u64, title: String, ok: bool },
     Note {
         ok: bool,
         title: String,
         body: String,
+        /// The body is what was on the screen: it never leaves the card.
+        read: bool,
         link: Option<(String, Cmd)>,
     },
 }
 
 impl Content {
     pub fn note(ok: bool, title: &str, body: &str) -> Content {
-        Content::Note { ok, title: title.into(), body: body.into(), link: None }
+        Content::Note { ok, title: title.into(), body: body.into(), read: false, link: None }
     }
 }
 
@@ -205,17 +204,28 @@ pub fn title_of(copied: bool, path: Option<&Path>) -> String {
     }
 }
 
-/// Message about a file that could not be written.
+/// What was read on the screen, or why it could not be.
+pub fn read(f: &Found) -> Content {
+    match &f.text {
+        Ok(s) => {
+            let link = web_address(s).map(|u| (t(T::OpenAddress).to_owned(), Cmd::Link(u.to_owned())));
+            Content::Note { ok: f.copied, title: t(f.title()).into(), body: s.trim().to_owned(), read: true, link }
+        }
+        Err(why) => Content::note(false, why, ""),
+    }
+}
+
 impl Content {
-    /// In one line, for whoever is looking at a window of the program.
+    /// In one line, for the log and for whoever is looking at a window of the program.
     pub fn line(&self) -> String {
         match self {
-            Content::Note { ok: false, title, body, .. } if !body.is_empty() => format!("{title}. {body}"),
+            Content::Note { ok: false, title, body, read: false, .. } if !body.is_empty() => format!("{title}. {body}"),
             Content::Shot { title, .. } | Content::Note { title, .. } => title.clone(),
         }
     }
 }
 
+/// Message about a file that could not be written.
 pub fn save_failed(why: &str) -> Content {
     Content::note(false, &tf(T::SaveFailed, &[("why", why)]), "")
 }
@@ -233,7 +243,7 @@ impl View for Card {
             Content::Shot { id, title, ok } => {
                 self.shot(&th, *id, title, *ok).unwrap_or_else(|| self.note(&th, *ok, title, "", None))
             }
-            Content::Note { ok, title, body, link } => self.note(&th, *ok, title, body, link.as_ref()),
+            Content::Note { ok, title, body, link, .. } => self.note(&th, *ok, title, body, link.as_ref()),
         };
         let card = stack()
             .fill()

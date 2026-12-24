@@ -224,6 +224,67 @@ fn asks_before_losing_changes() {
     }
 }
 
+/// Asking for a copy is not having it. The recent captures are another place, and not everybody has them.
+#[test]
+fn what_could_not_be_copied_is_still_only_here() {
+    let g = software();
+    let drawn = |recent| {
+        let mut b = bench(&g, Cut::Rect, |m| m.user.max_history_items = recent);
+        b.draw((200.0, 150.0), (400.0, 250.0));
+        b
+    };
+    let failed = || Msg::Told(Some("A área de transferência está em uso por outro programa.".into()), false);
+    let done = || Msg::Told(Some("Captura copiada".into()), true);
+    let asks = |b: &mut Bench| b.s.find("Copiar e fechar").is_some();
+    for recent in [24, 0] {
+        let mut b = drawn(recent);
+        b.s.key(b'C' as u16, Mods::CTRL);
+        b.s.send(failed());
+        b.s.event(Event::Close);
+        assert!(!b.s.closed && asks(&mut b), "{recent} recent captures");
+    }
+
+    // Without another place, the window waits for the answer.
+    let mut b = drawn(0);
+    b.s.event(Event::Close);
+    b.s.press("Copiar e fechar");
+    assert!(!b.s.closed && !asks(&mut b));
+    b.s.send(failed());
+    assert!(!b.s.closed && asks(&mut b));
+    keep("studio-copia-falhou", &b.s.settle());
+    b.s.press("Copiar e fechar");
+    b.s.send(done());
+    assert!(b.s.closed);
+
+    // It may take long, and whoever insists does not have to wait.
+    let mut b = drawn(0);
+    b.s.key(b'C' as u16, Mods::CTRL);
+    b.s.event(Event::Close);
+    assert!(!b.s.closed && !asks(&mut b));
+    b.s.event(Event::Close);
+    assert!(!b.s.closed && asks(&mut b));
+    b.s.send(done());
+    assert!(b.s.closed);
+
+    // What was drawn after the copy is not in it.
+    let mut b = drawn(0);
+    b.s.key(b'C' as u16, Mods::CTRL);
+    b.draw((420.0, 150.0), (600.0, 250.0));
+    b.s.send(done());
+    b.s.event(Event::Close);
+    assert!(!b.s.closed && asks(&mut b));
+
+    // Two at the same time: one of them failed.
+    let mut b = drawn(0);
+    b.s.key(b'C' as u16, Mods::CTRL);
+    b.s.key(b'C' as u16, Mods::CTRL);
+    b.s.send(done());
+    b.s.event(Event::Close);
+    assert!(!b.s.closed && !asks(&mut b));
+    b.s.send(failed());
+    assert!(!b.s.closed && asks(&mut b));
+}
+
 #[test]
 fn what_is_exported_is_what_is_seen() {
     let g = software();

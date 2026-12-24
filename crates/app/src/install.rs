@@ -90,7 +90,8 @@ fn create_shortcut(at: &Path, exe: &Path) -> windows::core::Result<()> {
 /// Copies this program to the folder of the person, with shortcuts and an entry in the list of installed programs. No
 /// administrator is needed.
 pub fn install_for_me(desktop: bool) -> Result<PathBuf, String> {
-    install_to(&user_folder(), desktop, !sandbox())
+    let folder = if sandbox() { paths::local_dir().join("Programs").join(NAME) } else { user_folder() };
+    install_to(&folder, desktop, !sandbox())
 }
 
 fn install_to(folder: &Path, desktop: bool, integrate: bool) -> Result<PathBuf, String> {

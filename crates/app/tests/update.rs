@@ -374,11 +374,18 @@ fn a_version_waits_for_the_window_and_asks_again_what_to_do() {
     }
 }
 
-/// The company keeps the pictures out of the disk, so they cannot go from one version to the next.
+/// With either of them, no picture goes from one version to the next.
+const NOTHING_STAYS: [(&str, &str); 2] = [("DisableSaveToDisk", "1"), ("MaxHistoryItems", "0")];
+
+/// The company keeps the pictures out of the disk.
 fn without_saving(c: &Case, more: &[(&str, &str)]) -> (Company, Running, HWND) {
+    where_nothing_stays(c, NOTHING_STAYS[0], more)
+}
+
+fn where_nothing_stays(c: &Case, why: (&str, &str), more: &[(&str, &str)]) -> (Company, Running, HWND) {
     std::fs::write(c.lab.folder.join("settings.json"), r#"{"AutoUpdateMode":"NotifyOnly"}"#).unwrap();
     let company = Company::new();
-    let all = [("DisableSaveToDisk", "1"), ("PostCaptureWorkflow", "Annotate"), ("AppLanguage", "en-US")];
+    let all = [why, ("PostCaptureWorkflow", "Annotate"), ("AppLanguage", "en-US")];
     company.requires(&[&all, more].concat());
     set_language(Language::En);
     let app = c.lab.start(&c.exe, "");
@@ -441,20 +448,22 @@ fn an_update_does_not_take_a_drawing_that_cannot_be_kept() {
 #[test]
 fn an_update_does_not_take_a_picture_that_is_pinned() {
     let _only = alone();
-    let c = case("fixada");
-    let (_company, app, hub) = without_saving(&c, &[]);
-    let overlay = draw(&c);
-    press(&c.lab, overlay, &tools::with_key(t(T::Pin), "Ctrl+P"));
-    let pin = c.lab.wait_window("Pin");
-    press(&c.lab, hub, t(T::InstallNow));
-    let card = c.lab.wait_window("Card");
-    shows(&c, card, t(T::PinsBusy));
-    assert!(app.is_running() && c.lab.window("Pin").is_some(), "{}", log(&c.lab));
-    assert_eq!(version_of(&c.exe), THIS);
-    unsafe { PostMessageW(Some(pin), WM_CLOSE, Default::default(), Default::default()).unwrap() };
-    c.lab.wait_no_window("Pin");
-    press(&c.lab, hub, t(T::InstallNow));
-    changes(&c, &app);
+    for why in NOTHING_STAYS {
+        let c = case("fixada");
+        let (_company, app, hub) = where_nothing_stays(&c, why, &[]);
+        let overlay = draw(&c);
+        press(&c.lab, overlay, &tools::with_key(t(T::Pin), "Ctrl+P"));
+        let pin = c.lab.wait_window("Pin");
+        press(&c.lab, hub, t(T::InstallNow));
+        let card = c.lab.wait_window("Card");
+        shows(&c, card, t(T::PinsBusy));
+        assert!(app.is_running() && c.lab.window("Pin").is_some(), "{}", log(&c.lab));
+        assert_eq!(version_of(&c.exe), THIS);
+        unsafe { PostMessageW(Some(pin), WM_CLOSE, Default::default(), Default::default()).unwrap() };
+        c.lab.wait_no_window("Pin");
+        press(&c.lab, hub, t(T::InstallNow));
+        changes(&c, &app);
+    }
 }
 
 /// A script updates the program while somebody draws. The new version is in its place, and opens the next time.
@@ -462,7 +471,7 @@ fn an_update_does_not_take_a_picture_that_is_pinned() {
 fn the_command_line_does_not_take_a_drawing_that_cannot_be_kept() {
     let _only = alone();
     let c = case("script");
-    let (_company, app, _) = without_saving(&c, &[]);
+    let (_company, app, _) = where_nothing_stays(&c, NOTHING_STAYS[1], &[]);
     let overlay = draw(&c);
     press(&c.lab, overlay, &tools::with_key(t(T::OpenEditor), "Ctrl+E"));
     let editor = c.lab.wait_window("Editor");

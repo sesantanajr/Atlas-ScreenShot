@@ -296,6 +296,7 @@ impl App {
                         ok: true,
                         title: tf(T::UpdateFound, &[("v", &r.version)]),
                         body: t(T::UpdateCard).into(),
+                        read: false,
                         link: Some((t(T::InstallNow).into(), Cmd::InstallUpdate)),
                     });
                 }

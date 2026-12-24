@@ -1408,6 +1408,9 @@ impl App {
     }
 
     fn install_here(self: &Rc<Self>) {
+        if self.asks_about_pictures() {
+            return;
+        }
         match install::install_for_me(false) {
             Ok(exe) => {
                 self.keep_session();

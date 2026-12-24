@@ -210,7 +210,7 @@ impl App {
                 let source = if doc.is_plain() { Some(doc.image.clone()) } else { self.flat(&doc, &Finish::nothing()) };
                 match source {
                     Some(i) => jobs::read(&self.mail, codes, Source::Pixels(i), window),
-                    None => self.read_done(window, Found { codes, text: Err(t(T::CaptureFailed).into()) }),
+                    None => self.read_done(window, Found::new(codes, Err(t(T::CaptureFailed).into()))),
                 }
             }
             Ask::Edited { window, act, px, bare, path } => {
@@ -244,16 +244,24 @@ impl App {
             .map(|(i, bare)| (i.clone(), Ready { id: self.next_id(), mode, unit, source: Source::Pixels(i), bare }));
         match (act, ready) {
             (Act::Edit, ready) => {
+                let (window, drawn) = (self.next_id(), !doc.items.is_empty());
+                let mut view = Editor::new(self.shared.clone(), window, doc, framed);
                 // Where nothing can be saved, the recent captures go when the program closes.
-                let stays = !s.disable_save_to_disk && (s.auto_save_captures || s.max_history_items > 0);
-                let kept = ready.is_some() && (s.auto_copy_to_clipboard || stays);
+                let stays = ready.is_some() && self.pictures_come_back();
+                let copies = s.auto_copy_to_clipboard || (s.auto_save_captures && !s.disable_save_to_disk);
+                let goes = ready.is_some() && copies;
+                if !stays && (goes || drawn) {
+                    view = view.unsaved();
+                }
+                if goes {
+                    view = view.on_its_way();
+                }
                 if let Some((_, r)) = ready {
                     let act = if s.auto_copy_to_clipboard { Act::Copy } else { Act::Edit };
-                    self.deliver(r, act, None, Origin::Screen, Reply::Quiet);
+                    let reply = if goes { Reply::Opening(window) } else { Reply::Quiet };
+                    self.deliver(r, act, None, Origin::Screen, reply);
                 }
-                let nowhere_else = !kept && !doc.items.is_empty();
-                let view = Editor::new(self.shared.clone(), self.next_id(), doc, framed);
-                self.open_studio(if nowhere_else { view.unsaved() } else { view }, mode);
+                self.open_studio(view, mode);
             }
             (_, None) => self.tell(Content::note(false, t(T::CaptureFailed), "")),
             (Act::Text, Some((i, _))) => jobs::read(&self.mail, false, Source::Pixels(i), BY_CARD),
@@ -360,6 +368,11 @@ impl App {
         let title = card::title_of(copied == Some(true), path.as_deref());
         match reply {
             Reply::Quiet => {}
+            Reply::Opening(id) => {
+                if let Some(w) = self.editor(id) {
+                    w.send(editor::Msg::Told(None, true));
+                }
+            }
             Reply::Card if keep => self.tell(Content::Shot { id, title, ok: true }),
             r => {
                 let line = path.map(|p| tf(T::SavedAs, &[("path", &card::file_name(&p))])).unwrap_or(title);
@@ -368,46 +381,35 @@ impl App {
         }
     }
 
+    fn editor(&self, id: u64) -> Option<Window<Editor>> {
+        self.studios.borrow().iter().find(|s| s.id == id).map(|s| s.window.clone()).filter(Window::is_open)
+    }
+
     /// Tells the result where the person is looking.
     fn reply(self: &Rc<Self>, to: Reply, c: Content) {
-        if let Reply::Editor(id) = to
+        if let Reply::Editor(id) | Reply::Opening(id) = to
             && let Content::Note { ok, .. } = &c
+            && let Some(w) = self.editor(id)
         {
-            let w = self.studios.borrow().iter().find(|s| s.id == id).map(|s| s.window.clone());
-            if let Some(w) = w.filter(Window::is_open) {
-                return w.send(editor::Msg::Told(c.line(), *ok));
-            }
+            return w.send(editor::Msg::Told(Some(c.line()), *ok));
         }
         self.tell(c);
     }
 
-    pub(super) fn read_done(self: &Rc<Self>, to: u64, found: Found) {
-        if to != BY_CARD {
-            let w = self.overlay.borrow().clone().filter(Window::is_open);
-            if let Some(w) = w.filter(|_| to == self.overlay_id.get()) {
-                return w.send(overlay::Msg::Found(found));
-            }
-            let w = self.studios.borrow().iter().find(|s| s.id == to).map(|s| s.window.clone());
-            if let Some(w) = w.filter(Window::is_open) {
-                w.send(editor::Msg::Found(found));
-            }
+    pub(super) fn read_done(self: &Rc<Self>, to: u64, mut found: Found) {
+        let overlay = self.overlay.borrow().clone().filter(|w| w.is_open() && to == self.overlay_id.get());
+        let editor = self.editor(to);
+        // Whoever closed the window does not want it any more.
+        if to != BY_CARD && overlay.is_none() && editor.is_none() {
             return;
         }
-        match &found.text {
-            Ok(s) => {
-                let ok = output::copy_text(self.hwnd, s);
-                let title = t(match (ok, found.codes) {
-                    (false, _) => T::CopyFailed,
-                    (_, true) => T::CodeCopied,
-                    _ => T::TextCopied,
-                });
-                let link = overlay::web_address(s).map(|u| (t(T::OpenAddress).to_owned(), Cmd::Link(u.to_owned())));
-                self.tell(Content::Note { ok, title: title.into(), body: s.trim().to_owned(), link });
-            }
-            Err(why) => {
-                let why = if why.is_empty() { t(T::TextNone) } else { why };
-                self.tell(Content::note(false, why, ""));
-            }
+        found.copied = found.text.as_ref().is_ok_and(|s| output::copy_text(self.hwnd, s));
+        if let Some(w) = overlay {
+            w.send(overlay::Msg::Found(found));
+        } else if let Some(w) = editor {
+            w.send(editor::Msg::Found(found));
+        } else {
+            self.tell(card::read(&found));
         }
     }
 
@@ -547,10 +549,15 @@ impl App {
 
     // ---- Captures across an update -------------------------------------------------------------------------------
 
-    /// The company keeps the pictures out of the disk, and there are some on the screen that would not be there when the
-    /// program opens again: whether somebody was drawing on one, and whether one is pinned.
+    /// Whether what is on the screen is among the recent captures when the program opens again.
+    fn pictures_come_back(&self) -> bool {
+        let m = self.shared.get();
+        !m.now.disable_save_to_disk && m.now.max_history_items > 0
+    }
+
+    /// The pictures on the screen that would be lost: whether somebody was drawing on one, and whether one is pinned.
     fn at_stake(&self) -> (bool, bool) {
-        if !self.shared.get().now.disable_save_to_disk {
+        if self.pictures_come_back() {
             return (false, false);
         }
         let open = self.overlay.borrow().clone();
@@ -578,22 +585,18 @@ impl App {
 
     /// Leaves the recent captures, and what was drawn and nobody saved, for the version that opens next.
     pub(super) fn keep_session(&self) {
-        let mut list = Vec::new();
-        let forbidden = {
-            let m = self.shared.get();
-            list.extend(m.shots.iter().map(|s| Kept {
-                png: s.png.clone(),
-                mode: s.mode,
-                at: s.at,
-                unit: s.unit,
-                path: s.path.clone(),
-                bare: s.bare.clone(),
-            }));
-            m.now.disable_save_to_disk
-        };
-        if forbidden {
+        if !self.pictures_come_back() {
             return;
         }
+        let kept = |s: &Shot| Kept {
+            png: s.png.clone(),
+            mode: s.mode,
+            at: s.at,
+            unit: s.unit,
+            path: s.path.clone(),
+            bare: s.bare.clone(),
+        };
+        let mut list: Vec<Kept> = self.shared.get().shots.iter().map(kept).collect();
         let pack = |px: &Pixels| gfx::encode_png(px).ok().map(std::sync::Arc::new);
         let mut keep = |px: &Pixels, bare: Option<&Pixels>, mode, unit| {
             if let Some(png) = pack(px) {

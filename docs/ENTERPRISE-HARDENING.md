@@ -34,7 +34,7 @@ The icon beside the clock works in the same way, with `AlwaysShowTrayIcon`.
 
 - Captures, recognized text and codes are never sent anywhere.
 - Atlas goes online only to look for updates: `github.com`, `api.github.com` (when the first does not answer) and the download servers of GitHub, or only your server with `CustomUpdateUrl`. The request carries the version of Atlas and nothing about the person or the computer.
-- Recent captures are kept in memory. While an update replaces the program they go through a file that only that person can read, deleted as soon as the new version opens. With `DisableSaveToDisk` there is no such file: they are gone, and Atlas asks before it closes a drawing or a pinned capture.
+- Recent captures are kept in memory. While an update replaces the program they go through a file that only that person can read, deleted as soon as the new version opens. With `DisableSaveToDisk`, or `MaxHistoryItems` set to 0, there is no such file: what is on the screen is gone. An update that Atlas makes by itself waits until the person has no window of it open, and one asked for in the program asks before it closes a drawing or a pinned capture. An installation with the MSI asks nothing, and neither does `--update` on a computer that has it: choose a time when nobody is using Atlas.
 - Dragging to another program a capture that was not saved makes a PNG in `%TEMP%\AtlasScreenShot` of that person, deleted the first time Atlas opens after a day. `DisableSaveToDisk` does not let captures be dragged.
 - The log has no file names, window titles, captured text or keys.
 

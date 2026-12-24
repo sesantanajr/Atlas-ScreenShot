@@ -114,8 +114,9 @@ Para repetir as medições da 2.0: `cargo test --workspace --release --test real
 
 As capturas só vão para o disco quando a pessoa salva. Durante uma atualização, as recentes e o que estava sendo desenhado
 passam por um arquivo temporário para não se perderem, e ele é apagado assim que a versão nova o lê. Com a política
-`DisableSaveToDisk` esse arquivo não existe: as recentes se perdem, e o programa pergunta antes de fechar um desenho ou uma
-captura fixada.
+`DisableSaveToDisk`, ou com `MaxHistoryItems` em 0, esse arquivo não existe, e o que está na tela se perde. A atualização
+automática espera a pessoa não ter janela do Atlas aberta, e a que ela pede no programa pergunta antes de fechar um desenho
+ou uma captura fixada. O instalador MSI não pergunta nada, nem o `--update` de uma cópia instalada por ele.
 
 Um arquivo que existe e não pode ser lido não é o mesmo que um arquivo que não existe: uma cópia de segurança pode estar
 com ele, ou a rede em que ele fica pode chegar depois da pessoa. Nesse caso (`files.rs`) o programa abre com os valores

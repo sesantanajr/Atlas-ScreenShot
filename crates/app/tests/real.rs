@@ -407,20 +407,25 @@ fn a_picture_that_is_pinned_from_the_editor_is_also_a_recent_capture() {
     assert_eq!(std::fs::read_dir(out).unwrap().count(), 1);
 }
 
-/// A drawing goes on in the editor. It asks before it closes only when the drawing did not stay anywhere else.
+/// A drawing goes on in the editor. It asks before it closes only when the drawing did not stay anywhere else. The folder
+/// may be a drive that is not there, and here there is a file in its place.
 #[test]
 fn a_drawing_that_is_nowhere_else_is_not_lost_with_the_editor() {
-    use atlas_app::strings::{T, set_language, t};
-    use atlas_core::settings::Language;
     let _only = alone();
-    for (recent, saves, asks) in [("24", false, false), ("0", true, false), ("0", false, true)] {
+    for (recent, saves, folder, asks) in [
+        ("24", false, "capturas", false),
+        ("0", true, "capturas", false),
+        ("0", true, "ocupado\\capturas", true),
+        ("0", false, "capturas", true),
+    ] {
         let lab = Lab::new("sozinho");
+        std::fs::write(lab.folder.join("ocupado"), "x").unwrap();
         let company = Company::new();
         company.requires(&[("MaxHistoryItems", recent)]);
         set_language(Language::En);
         let choices = serde_json::json!({
             "Language": "en-US", "PostCaptureWorkflow": "Annotate", "AutoCopyToClipboard": false,
-            "AutoSaveCaptures": saves, "SaveFolder": lab.folder.join("capturas"), "EnableAutoUpdate": false,
+            "AutoSaveCaptures": saves, "SaveFolder": lab.folder.join(folder), "EnableAutoUpdate": false,
         });
         std::fs::write(lab.folder.join("settings.json"), choices.to_string()).unwrap();
         let app = lab.start(&exe(), "--capture region");
@@ -430,11 +435,10 @@ fn a_drawing_that_is_nowhere_else_is_not_lost_with_the_editor() {
         key(overlay, b'R' as u16);
         drag(overlay, (200, 200), (400, 300));
         std::thread::sleep(Duration::from_millis(200));
-        press(&lab, overlay, &atlas_app::tools::with_key(t(T::OpenEditor), "Ctrl+E"));
+        press(&lab, overlay, &tools::with_key(t(T::OpenEditor), "Ctrl+E"));
         let editor = lab.wait_window("Editor");
-        std::thread::sleep(Duration::from_millis(500));
         unsafe { PostMessageW(Some(editor), WM_CLOSE, Default::default(), Default::default()).unwrap() };
-        let case = format!("{recent} recent captures, saved: {saves}");
+        let case = format!("{recent} recent captures, saved: {saves}, in {folder}");
         if asks {
             wait(&case, || words(&lab, editor).contains(t(T::DiscardTitle)).then_some(()));
             press(&lab, editor, t(T::DiscardClose));
@@ -445,10 +449,45 @@ fn a_drawing_that_is_nowhere_else_is_not_lost_with_the_editor() {
     }
 }
 
+/// Whoever installs a portable copy goes on in the installed one, and what is on the screen stays behind.
+#[test]
+fn installing_this_copy_does_not_take_a_drawing_that_cannot_be_kept() {
+    let _only = alone();
+    let lab = Lab::new("instala");
+    let company = Company::new();
+    company.requires(&[
+        ("DisableSaveToDisk", "1"),
+        ("PostCaptureWorkflow", "Annotate"),
+        ("EnableAutoUpdate", "0"),
+        ("AppLanguage", "en-US"),
+    ]);
+    set_language(Language::En);
+    let app = lab.start(&exe(), "");
+    choose(&lab, lab.wait_window("Window"), t(T::NavOrganization));
+    assert!(instance::send("CAPTURE:Region"));
+    let overlay = lab.wait_window("Overlay");
+    std::thread::sleep(Duration::from_millis(300));
+    drag(overlay, (100, 100), (900, 600));
+    press(&lab, overlay, &tools::with_key(t(T::OpenEditor), "Ctrl+E"));
+    let editor = lab.wait_window("Editor");
+    draw_in_the_editor(editor);
+    press(&lab, lab.wait_window("Window"), t(T::Install));
+    wait("the question", || words(&lab, editor).contains(t(T::DiscardTitle)).then_some(()));
+    assert!(app.is_running());
+    let installed = lab.folder.join("Local\\Programs\\Atlas ScreenShot\\AtlasScreenShot.exe");
+    assert!(!installed.exists());
+    press(&lab, editor, t(T::DiscardClose));
+    lab.wait_no_window("Editor");
+    press(&lab, lab.wait_window("Window"), t(T::Install));
+    assert_eq!(app.ends(SOON), Some(0));
+    assert!(installed.exists());
+    wait("the installed copy to open", || instance::Primary::is_running().then_some(()));
+    assert!(instance::ask_to_quit() && instance::wait_gone(SOON));
+}
+
 /// It belongs to whoever is using this computer, and a test that copies would take away what they had there.
 #[test]
 fn a_test_does_not_touch_the_clipboard() {
-    use atlas_app::strings::{T, t};
     use windows::Win32::System::DataExchange::GetClipboardOwner;
     let _only = alone();
     let lab = Lab::new("copia");

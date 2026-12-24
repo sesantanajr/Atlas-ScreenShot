@@ -38,8 +38,8 @@ pub enum Msg {
     Found(Found),
     CloseFound,
     Link(String),
-    /// Something the application finished for this window.
-    Told(String, bool),
+    /// The picture was copied or saved, or could not be, and what there is to say about it.
+    Told(Option<String>, bool),
     Leave(bool),
     Stay,
     Minimize,
@@ -98,7 +98,13 @@ pub struct Editor {
     found: Option<Found>,
     note: Option<(String, bool)>,
     asking: bool,
+    /// The last that is known to be somewhere else.
     kept: Stamp,
+    /// The last that somebody asked to copy or save, and how many answers are still to come.
+    sent: Option<Stamp>,
+    answers: u32,
+    /// The person wants to close, and that depends on an answer.
+    leaving: bool,
     path: Rc<RefCell<Option<PathBuf>>>,
 }
 
@@ -137,6 +143,9 @@ impl Editor {
             note: None,
             asking: false,
             kept: (0, Vec::new(), frame, false),
+            sent: None,
+            answers: 0,
+            leaving: false,
             path: Rc::new(RefCell::new(None)),
         };
         e.kept = e.stamp();
@@ -145,8 +154,40 @@ impl Editor {
 
     /// What is in it was not copied, saved nor kept anywhere yet: closing it asks first.
     pub fn unsaved(mut self) -> Editor {
-        self.kept = (0, Vec::new(), self.frame, self.signed);
+        self.forget();
         self
+    }
+
+    /// What is in it is being copied or saved.
+    pub fn on_its_way(mut self) -> Editor {
+        self.expect();
+        self
+    }
+
+    fn forget(&mut self) {
+        self.kept = (0, Vec::new(), self.frame, self.signed);
+    }
+
+    fn expect(&mut self) {
+        self.sent = Some(self.stamp());
+        self.answers += 1;
+    }
+
+    /// The answer about something that was asked for: with a single failure, what is here may be nowhere else.
+    fn told(&mut self, ok: bool, host: &mut Host) {
+        self.answers = self.answers.saturating_sub(1);
+        if !ok {
+            self.sent = None;
+            self.forget();
+        }
+        if self.answers == 0
+            && let Some(s) = self.sent.take()
+        {
+            self.kept = s;
+        }
+        if std::mem::take(&mut self.leaving) || self.asking {
+            self.leave(host);
+        }
     }
 
     fn stamp(&self) -> Stamp {
@@ -357,7 +398,11 @@ impl Editor {
                 self.shared.remember(&mut self.markup.borrow_mut());
                 self.shared.ask(Ask::Edited { window: self.id, act, px, bare: self.bare(), path });
                 // A picture that is only on the screen goes away with a click.
-                if act != Act::Pin || self.shared.get().now.max_history_items > 0 {
+                if act != Act::Pin {
+                    self.expect();
+                }
+                // It is already among the recent captures.
+                if self.shared.get().now.max_history_items > 0 {
                     self.kept = self.stamp();
                 }
                 true
@@ -404,11 +449,12 @@ impl Editor {
     }
 
     fn leave(&mut self, host: &mut Host) {
-        if self.is_dirty() {
-            self.asking = true;
-        } else {
-            self.close(host);
+        if !self.is_dirty() {
+            return self.close(host);
         }
+        // The answer may take long, and whoever insists decides without it.
+        self.leaving = !self.leaving && self.sent.as_ref() == Some(&self.stamp());
+        self.asking = !self.leaving;
     }
 
     fn close(&mut self, host: &mut Host) {
@@ -985,21 +1031,22 @@ impl View for Editor {
             Msg::Read(codes) => self.read(codes),
             Msg::Found(f) => {
                 self.reading = false;
-                if let Ok(s) = &f.text {
-                    let s = s.clone();
-                    host.run(move |h| {
-                        output::copy_text(h, &s);
-                    });
-                }
                 self.found = Some(f);
             }
             Msg::CloseFound => self.found = None,
             Msg::Link(l) => self.shared.send(Cmd::Link(l)),
-            Msg::Told(s, ok) => self.say(s, ok, host),
+            Msg::Told(s, ok) => {
+                if let Some(s) = s {
+                    self.say(s, ok, host);
+                }
+                self.told(ok, host);
+            }
             Msg::Leave(copy) => {
                 self.asking = false;
-                if !copy || self.export(Act::Copy, None, host) {
+                if !copy {
                     self.close(host);
+                } else if self.export(Act::Copy, None, host) {
+                    self.leave(host);
                 }
             }
             Msg::Stay => self.asking = false,

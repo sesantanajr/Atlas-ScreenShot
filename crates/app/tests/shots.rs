@@ -76,14 +76,31 @@ fn what_goes_wrong_is_explained_in_the_main_window_too() {
     let line = |ok: bool, title: T, body: T| Content::note(ok, t(title), t(body)).line();
     assert_eq!(
         line(false, T::PinsBusy, T::PinsBusyText),
-        "Feche antes as capturas fixadas na tela. Aqui elas não podem ser salvas e se perderiam. Copie o que quiser \
-         guardar."
+        "Feche antes as capturas fixadas na tela. Elas não voltam sozinhas e se perderiam. Copie o que quiser guardar."
     );
     assert_eq!(line(true, T::UpdateReady, T::UpdateCard), t(T::UpdateReady));
     assert_eq!(Content::note(false, t(T::CaptureFailed), "").line(), t(T::CaptureFailed));
     let mut s = Stage::new(&software(), Hub::new(model(|_| ())), size(1120.0, 740.0), 1.0);
     s.send(atlas_app::hub::Msg::Notice(line(false, T::PinsBusy, T::PinsBusyText), false));
     keep("hub-aviso-longo", &s.settle());
+}
+
+/// The line also goes to the log, which never has anything that was on the screen.
+#[test]
+fn what_was_read_on_the_screen_stays_in_the_card() {
+    use atlas_app::strings::{T, t};
+    let read = "Conta 0001-9";
+    for (copied, codes, title) in
+        [(true, false, T::TextCopied), (true, true, T::CodeCopied), (false, false, T::CopyFailed)]
+    {
+        let c = card::read(&Found { copied, ..Found::new(codes, Ok(read.into())) });
+        assert_eq!(c.line(), t(title));
+        let v = Card::new(model(|_| ()), c);
+        let size = v.window_size();
+        let mut s = Stage::new(&software(), v, size, 1.0);
+        s.settle();
+        assert!(s.find(read).is_some(), "the person still sees it");
+    }
 }
 
 #[test]
@@ -131,7 +148,10 @@ fn overlay_drawing() {
     s.type_text("Recorde do ano!");
     keep("overlay-6-anotado", &s.settle());
     s.key(vk::ESCAPE, Mods::NONE);
-    s.send(overlay::Msg::Found(Found { codes: true, text: Ok("https://jornada365.cloud/captura?id=42".into()) }));
+    s.send(overlay::Msg::Found(Found {
+        copied: true,
+        ..Found::new(true, Ok("https://jornada365.cloud/captura?id=42".into()))
+    }));
     keep("overlay-7-codigo", &s.settle());
 }
 

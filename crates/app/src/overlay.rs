@@ -55,6 +55,23 @@ pub enum Msg {
 pub struct Found {
     pub codes: bool,
     pub text: Result<String, String>,
+    /// It is already in the clipboard.
+    pub copied: bool,
+}
+
+impl Found {
+    pub fn new(codes: bool, text: Result<String, String>) -> Found {
+        Found { codes, text, copied: false }
+    }
+
+    /// What to say about what was read.
+    pub fn title(&self) -> T {
+        match (self.copied, self.codes) {
+            (false, _) => T::CopyFailed,
+            (_, true) => T::CodeCopied,
+            _ => T::TextCopied,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -1038,10 +1055,9 @@ impl<M> InArea<M> for Node<M> {
 
 /// Result of the text or code reading. `link` makes the message that opens an address.
 pub fn found_card<M: Message>(th: &Theme, f: &Found, close: M, link: impl Fn(&str) -> M) -> Node<M> {
-    let (ok, title, body_text) = match (&f.text, f.codes) {
-        (Ok(s), false) => (true, T::TextCopied, s.as_str()),
-        (Ok(s), true) => (true, T::CodeCopied, s.as_str()),
-        (Err(e), _) => (false, if f.codes { T::CodeFound } else { T::TextFound }, e.as_str()),
+    let (ok, title, body_text) = match &f.text {
+        Ok(s) => (f.copied, f.title(), s.as_str()),
+        Err(e) => (false, if f.codes { T::CodeFound } else { T::TextFound }, e.as_str()),
     };
     let address = f.text.as_ref().ok().filter(|_| f.codes).and_then(|s| web_address(s));
     let c = if ok { th.success } else { th.warning };
@@ -1230,12 +1246,6 @@ impl View for Overlay {
             Msg::Interrupt => self.interrupt(host),
             Msg::Found(f) => {
                 self.reading = false;
-                if let Ok(s) = &f.text {
-                    let s = s.clone();
-                    host.run(move |h| {
-                        output::copy_text(h, &s);
-                    });
-                }
                 self.found = Some(f);
             }
             Msg::CloseFound => self.found = None,

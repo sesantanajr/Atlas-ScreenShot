@@ -42,6 +42,8 @@ pub enum Reply {
     /// Card in the corner of the screen.
     Card,
     Editor(u64),
+    /// The editor that opens with the picture, which has nothing to say when all went well.
+    Opening(u64),
     /// Nowhere: something else is already in front of the person.
     Quiet,
 }
@@ -230,8 +232,10 @@ pub fn restore(mail: &Mailbox) {
 
 /// Reads the text, or the codes, of a picture for a window.
 pub fn read(mail: &Mailbox, codes: bool, source: Source, window: u64) {
+    use crate::strings::{T, t};
     use overlay::Found;
-    let not_read = move || Done::Read { window, found: Found { codes, text: Err(String::new()) } };
+    let nothing = t(if codes { T::CodeNone } else { T::TextNone });
+    let not_read = move || Done::Read { window, found: Found::new(codes, Err(nothing.into())) };
     spawn(
         mail,
         "atlas-read",
@@ -240,26 +244,22 @@ pub fn read(mail: &Mailbox, codes: bool, source: Source, window: u64) {
                 Source::Pixels(i) => i,
                 Source::Png(b) => match gfx::decode_image(&b) {
                     Ok(px) => Image::new(px),
-                    Err(e) => return Done::Read { window, found: Found { codes, text: Err(e.message()) } },
+                    Err(e) => return Done::Read { window, found: Found::new(codes, Err(e.message())) },
                 },
             };
             let px = image.px();
             let text = if codes {
                 match reader::codes(px) {
-                    c if c.is_empty() => Err(crate::strings::t(crate::strings::T::CodeNone).to_owned()),
+                    c if c.is_empty() => Err(nothing.into()),
                     c => Ok(c.join("\r\n")),
                 }
             } else {
-                reader::text(px).map_err(|e| {
-                    use crate::strings::{T, t};
-                    t(match e {
-                        reader::Failure::Unavailable => T::TextUnavailable,
-                        reader::Failure::Nothing => T::TextNone,
-                    })
-                    .to_owned()
+                reader::text(px).map_err(|e| match e {
+                    reader::Failure::Unavailable => t(T::TextUnavailable).into(),
+                    reader::Failure::Nothing => nothing.into(),
                 })
             };
-            Done::Read { window, found: Found { codes, text } }
+            Done::Read { window, found: Found::new(codes, text) }
         },
         not_read,
     );
