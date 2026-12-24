@@ -201,6 +201,26 @@ function Assert-Reopened([int]$before, [string]$version) {
     Assert ($now -and $now.MainModule.FileVersionInfo.ProductVersion -eq $version) "it stays open, and it is $version"
 }
 
+# ---- Others ---------------------------------------------------------------------------------------------------------
+
+# The window of commands of somebody else. One program is reading a file of Atlas, as an inventory or a script of the
+# company would, and the other one has nothing to do with it. When Windows closes the first, everything in the window goes.
+function Open-OthersWindow([string]$file = $Exe) {
+    $ids = Join-Path $Work "others.txt"
+    Remove-Item $ids -ErrorAction SilentlyContinue
+    $commands = @"
+`$file = [System.IO.File]::Open('$file', 'Open', 'Read', 'ReadWrite, Delete')
+`$other = Start-Process ping.exe -NoNewWindow -PassThru -ArgumentList '-n', '1800', '127.0.0.1'
+Set-Content '$ids.new' `$PID, `$other.Id
+Move-Item '$ids.new' '$ids'
+Start-Sleep -Seconds 1800
+"@
+    $code = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($commands))
+    Start-Process pwsh -ArgumentList "-NoProfile", "-EncodedCommand", $code -WindowStyle Minimized
+    Assert (Wait-For { Test-Path $ids } 90) "somebody else is reading $(Split-Path $file -Leaf)"
+    Get-Process -Id (Get-Content $ids)
+}
+
 # ---- Releases -------------------------------------------------------------------------------------------------------
 
 # Serves a folder as if it were the latest release, to the installed version, whatever it is.

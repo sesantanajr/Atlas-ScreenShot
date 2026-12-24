@@ -165,6 +165,9 @@ sequenceDiagram
   cada processo terminar. Onde uma política o mantém aberto, ele aceita sair por causa de uma marca em HKLM, que vale 45
   segundos e que só um administrador escreve. Uma cópia que não responde é encerrada. Com um arquivo em uso, o Windows
   Installer demora mais e pode pedir para reiniciar o computador.
+- **Programas dos outros:** numa instalação sem janelas, o Windows Installer encerra quem estiver lendo um arquivo do
+  Atlas e, se for um comando, tudo que estiver no mesmo console. A ação `LeaveOthersOpen` do pacote
+  (`MSIRMSHUTDOWN=2`) impede isso. Com páginas, a dos arquivos em uso pergunta antes de fechar alguém.
 - **Uma instalação de cada vez:** se o Windows estiver instalando outra coisa, o Atlas continua aberto até chegar a vez
   dele, e a página diz que é o próximo.
 - **Portátil e por usuário:** baixa o ZIP, confere, executa a versão nova uma vez para ver se ela responde, troca o

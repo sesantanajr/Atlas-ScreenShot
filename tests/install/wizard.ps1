@@ -110,6 +110,18 @@ try {
     Start-Process $Exe -ArgumentList "--background"
     Assert (Wait-Program) "the program opens beside the clock"
 
+    # ---- Goes on, and the other program is closed, as the page says --------------------------------------------------
+    $others = Open-OthersWindow (Join-Path (Split-Path $Exe) "LICENSE")
+    $wizard = Start-Wizard $msi "repair-others"
+    Push-Button "Reparar Atlas"
+    Assert ((Wait-Page "Continuar" -Seconds 60) -contains "Archivos en uso") "a page says who has the files"
+    Push-Button "Continuar"
+    Push-Button "Mostrar la ventana de Atlas" -Seconds 60
+    Push-Button "Finalizar"
+    Assert-Closed $wizard
+    foreach ($p in $others) { Assert $p.WaitForExit(10000) "$($p.Name), in the window of who had the file, was closed" }
+    Assert-Settled $Version -OnDesktop $false
+
     # ---- Remove, with the program open ------------------------------------------------------------------------------
     $wizard = Start-Wizard $msi "uninstall-wizard"
     Push-Button "Quitar Atlas"

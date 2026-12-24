@@ -17,6 +17,7 @@ For companies: policies that really hold, default values that people can change,
 - Every control that depends on a policy has the padlock. The theme button, the custom accent color and the list of keyboard profiles looked free and did nothing. So did a link in kiosk mode, and a click on the icon set to read text where that is forbidden: now it takes a capture.
 - A restriction could stay with a person after the company had taken the policy away. Whoever began to use Atlas in 2.0.0 or 2.0.1 is also covered, as long as most policies are still the ones of that day.
 - A policy that asks for protection had no effect on the task that opens Atlas again when it arrived after the installation. Now the task follows the policy.
+- **A silent installation could close programs of others.** When a script or an inventory was reading a file of Atlas at that moment, Windows ended it, and with it everything in the same window of commands. Now they stay open. If one of them does not let the file go, the code is 3010.
 - A silent installation without `/norestart` could restart the computer by itself. The package never does it now: the code 3010 says that a restart is missing.
 - An option left empty in a policy was taken as a value. Now it defines nothing.
 - **Atlas could come back after being removed**, when an update was still waiting for Windows Installer. Now the update sees that Atlas is gone and gives up.

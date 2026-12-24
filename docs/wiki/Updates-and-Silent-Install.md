@@ -63,6 +63,8 @@ In PowerShell, that command returns before the end. To wait, see the exit code a
 
 The code `0` is success. So is `3010`, which says that Windows has to be restarted. The installer never restarts it by itself.
 
+The installation closes Atlas and opens it again. Another program that is using a file of Atlas at that moment, such as a script or an inventory, stays open. If it does not let the file go, the code is `3010` and the new file takes its place at the next restart.
+
 ### Installer options
 
 They are **starting values** for whoever uses Atlas for the first time on the computer; each person can change them later. The language that somebody chooses in the pages of the setup is also applied to them. To enforce a value, use [policies](Enterprise-Intune-and-ADMX-Policies).

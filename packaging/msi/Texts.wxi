@@ -54,7 +54,7 @@
   <Property Id="Pt_CanceledText" Value="Nada mudou neste computador." />
   <Property Id="Pt_CancelNow" Value="Cancelar agora? O computador volta a ser como estava." />
   <Property Id="Pt_InUseTitle" Value="Arquivos em uso" />
-  <Property Id="Pt_InUseText" Value="Estes programas usam arquivos do Atlas. Salve o que estiver aberto: eles vão ser fechados e abertos de novo no fim." />
+  <Property Id="Pt_InUseText" Value="Estes programas usam arquivos do Atlas. Salve o que estiver aberto: ao continuar, eles são fechados, e só alguns abrem de novo no fim." />
   <Property Id="Pt_InUseClose" Value="Feche estes programas e tente de novo:" />
   <Property Id="Pt_Costing" Value="Verificando o espaço em disco…" />
   <Property Id="Pt_Newer" Value="Uma versão mais recente do Atlas ScreenShot já está instalada." />
@@ -119,7 +119,7 @@
   <Property Id="Es_CanceledText" Value="No cambió nada en este equipo." />
   <Property Id="Es_CancelNow" Value="¿Cancelar ahora? El equipo vuelve a quedar como estaba." />
   <Property Id="Es_InUseTitle" Value="Archivos en uso" />
-  <Property Id="Es_InUseText" Value="Estos programas usan archivos de Atlas. Guarde lo que tenga abierto: se cerrarán y se abrirán de nuevo al final." />
+  <Property Id="Es_InUseText" Value="Estos programas usan archivos de Atlas. Guarde lo que tenga abierto: al continuar, se cierran, y solo algunos se abren de nuevo al final." />
   <Property Id="Es_InUseClose" Value="Cierre estos programas y vuelva a intentarlo:" />
   <Property Id="Es_Costing" Value="Comprobando el espacio en disco…" />
   <Property Id="Es_Newer" Value="Ya hay una versión más reciente de Atlas ScreenShot instalada." />
@@ -184,7 +184,7 @@
   <Property Id="En_CanceledText" Value="Nothing changed on this computer." />
   <Property Id="En_CancelNow" Value="Cancel now? The computer goes back to how it was." />
   <Property Id="En_InUseTitle" Value="Files in use" />
-  <Property Id="En_InUseText" Value="These programs are using files of Atlas. Save your work in them: they will be closed, and opened again at the end." />
+  <Property Id="En_InUseText" Value="These programs are using files of Atlas. Save your work in them: if you continue, they are closed, and only some of them open again at the end." />
   <Property Id="En_InUseClose" Value="Close these programs and try again:" />
   <Property Id="En_Costing" Value="Checking the disk space…" />
   <Property Id="En_Newer" Value="A newer version of Atlas ScreenShot is already installed." />

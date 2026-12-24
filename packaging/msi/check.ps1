@@ -96,7 +96,7 @@ Assert ($number -eq "$Version.0") "the file AtlasScreenShot.exe has the version 
 
 $at = @{}
 Get-Rows 'SELECT `Action`, `Sequence` FROM `InstallExecuteSequence`' 2 | ForEach-Object { $at[$_[0]] = [int]$_[1] }
-$order = "AskToClose", "AskAgain", "InstallValidate", "InstallInitialize", "RemoveExistingProducts", "UndoMaintenance", "SetupRollback",
+$order = "LeaveOthersOpen", "AskToClose", "AskAgain", "InstallValidate", "InstallInitialize", "RemoveExistingProducts", "UndoMaintenance", "SetupRollback",
     "SetupPrepare", "RemoveFiles", "InstallFiles", "WriteRegistryValues", "SetupFinish", "InstallFinalize"
 for ($i = 1; $i -lt $order.Count; $i++) {
     Assert ($at[$order[$i - 1]] -lt $at[$order[$i]]) "$($order[$i - 1]) ($($at[$order[$i - 1]])) should come before $($order[$i]) ($($at[$order[$i]]))"
@@ -110,10 +110,14 @@ foreach ($a in $actions.Values) {
 }
 
 # The program closes itself when it is asked to. Without the Restart Manager, Windows would still look for who has the
-# files, in the old way: two minutes in a computer with many programs open.
+# files, in the old way: two minutes in a computer with many programs open. MSIRMSHUTDOWN is not for everybody: with the
+# pages, somebody decides. See LeaveOthersOpen.
 foreach ($name in "MSIRESTARTMANAGERCONTROL", "MSIDISABLERMRESTART", "MSIRMSHUTDOWN") {
     Assert (-not $property.ContainsKey($name)) "$name = $($property[$name]) changes how Windows deals with the files in use"
 }
+$when = Get-Rows 'SELECT `Action`, `Condition` FROM `InstallExecuteSequence`' 2 | Where-Object { $_[0] -eq "LeaveOthersOpen" } | ForEach-Object { $_[1] }
+$leave = $actions.Values | Where-Object { $_[2] -eq "MSIRMSHUTDOWN" } | ForEach-Object { "$($_[0]) = $($_[3]) when $when" }
+Assert ($leave -eq "LeaveOthersOpen = 2 when UILevel = 2 OR MsiUIProgressOnly") "an installation without windows closes the programs of others ($leave)"
 
 # ---- Pages ----------------------------------------------------------------------------------------------------------
 

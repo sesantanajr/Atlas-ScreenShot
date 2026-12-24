@@ -63,6 +63,8 @@ No PowerShell, esse comando volta antes do fim. Para esperar, ver o código de s
 
 O código `0` é sucesso. O `3010` também, e diz que falta reiniciar o Windows. O instalador nunca o reinicia sozinho.
 
+A instalação fecha o Atlas e o abre de novo. Outro programa que esteja usando um arquivo do Atlas nessa hora, como um script ou um inventário, continua aberto. Se ele não soltar o arquivo, o código é `3010` e o arquivo novo entra no lugar quando o Windows reiniciar.
+
 ### Opções do instalador
 
 São **valores iniciais** para quem usa o Atlas pela primeira vez no computador; cada pessoa pode mudá-los depois. O idioma que alguém escolhe nas páginas da instalação também vale para essa pessoa. Para impor um valor, use [políticas](Implantacao-Corporativa-Intune-e-ADMX).

@@ -91,10 +91,13 @@ try {
     [void](Invoke-Intune "Register-AtlasGuardianScheduledTask")
     Assert-Settled $Version
 
+    $others = Open-OthersWindow
     Start-Releases $Next $NextVersion
     $a = Invoke-Intune "Remediate-AtlasScreenShot" "-TimeoutMinutes", "5"
     Assert ($a.Code -eq 0 -and $a.Said -match "updated from $Version to $NextVersion") "the remediation of Intune updates it"
     Assert-Settled $NextVersion
+    foreach ($p in $others) { Assert (-not $p.HasExited) "$($p.Name), in the window of somebody else, is still open" }
+    Stop-Process -InputObject $others
 
     # Windows is installing something else, for as long as that takes. The remediation has its own limit, and says so.
     $later = (New-Item (Join-Path $Work "later") -ItemType Directory -Force).FullName
