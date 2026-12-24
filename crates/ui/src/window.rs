@@ -182,6 +182,16 @@ enum Item<M> {
     Ask(Id, uia::Act),
 }
 
+impl<M> Item<M> {
+    fn is_from_the_person(&self) -> bool {
+        match self {
+            Item::Pointer(kind, ..) => *kind != PointerKind::Leave,
+            Item::Key(..) | Item::Char(_) | Item::Ask(..) => true,
+            Item::Msg(_) | Item::Event(_) => false,
+        }
+    }
+}
+
 struct Surface {
     canvas: Canvas,
     swap: IDXGISwapChain1,
@@ -593,8 +603,21 @@ impl<V: View> Window<V> {
 }
 
 thread_local! {
-    /// Windows with a dialog of Windows over them, the last one on top.
-    static UNDER_DIALOGS: RefCell<Vec<HWND>> = const { RefCell::new(Vec::new()) };
+    /// Windows with a dialog of Windows over them, the last one on top, and whether that dialog is over. It only gives the
+    /// control back after the ones that opened later.
+    static UNDER_DIALOGS: RefCell<Vec<(HWND, bool)>> = const { RefCell::new(Vec::new()) };
+    static ENDING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Ends the messages of the program. The dialog that chooses a folder takes this for itself, so each one that ends says it
+/// again to whoever was waiting for it.
+pub fn quit() {
+    ENDING.set(true);
+    unsafe { PostQuitMessage(0) }
+}
+
+pub fn is_ending() -> bool {
+    ENDING.get()
 }
 
 /// Runs what opens a dialog of Windows over this window. Until it is over the window hears nothing from the person and does
@@ -604,15 +627,32 @@ pub fn under_a_dialog<R>(owner: HWND, run: impl FnOnce() -> R) -> R {
     impl Drop for Over {
         fn drop(&mut self) {
             UNDER_DIALOGS.with_borrow_mut(Vec::pop);
+            if is_ending() {
+                quit();
+            }
         }
     }
-    UNDER_DIALOGS.with_borrow_mut(|all| all.push(owner));
+    UNDER_DIALOGS.with_borrow_mut(|all| all.push((owner, false)));
     let _over = Over;
     run()
 }
 
 fn is_under_a_dialog(h: HWND) -> bool {
-    UNDER_DIALOGS.with_borrow(|all| all.contains(&h))
+    UNDER_DIALOGS.with_borrow(|all| all.contains(&(h, false)))
+}
+
+/// Whoever opened a dialog over this window has not got its answer yet.
+fn waits_for_a_dialog(h: HWND) -> bool {
+    UNDER_DIALOGS.with_borrow(|all| all.iter().any(|d| d.0 == h))
+}
+
+/// Windows gives a window back to the person as soon as its dialog ends.
+fn dialog_ended(h: HWND) {
+    UNDER_DIALOGS.with_borrow_mut(|all| {
+        if let Some(d) = all.iter_mut().rev().find(|d| **d == (h, false)) {
+            d.1 = true;
+        }
+    });
 }
 
 /// Windows only lets the foreground process change the foreground window. An application started by a shortcut key or by
@@ -950,14 +990,6 @@ impl<V: View> Inner<V> {
 
     /// Queues an item and handles everything pending, unless something is being handled right now.
     fn push(self: &Rc<Self>, item: Item<V::Msg>) {
-        let from_the_person = match &item {
-            Item::Pointer(kind, ..) => *kind != PointerKind::Leave,
-            Item::Key(..) | Item::Char(_) | Item::Ask(..) => true,
-            Item::Msg(_) | Item::Event(_) => false,
-        };
-        if from_the_person && is_under_a_dialog(self.hwnd.get()) {
-            return;
-        }
         self.queue.borrow_mut().push_back(item);
         self.drain();
     }
@@ -968,6 +1000,9 @@ impl<V: View> Inner<V> {
         }
         loop {
             let Some(item) = self.queue.borrow_mut().pop_front() else { break };
+            if item.is_from_the_person() && is_under_a_dialog(self.hwnd.get()) {
+                continue;
+            }
             self.busy.set(true);
             let fx = self.handle(item);
             self.busy.set(false);
@@ -991,11 +1026,14 @@ impl<V: View> Inner<V> {
         let h = self.hwnd.get();
         if self.closing.get() && !self.busy.get() && !h.is_invalid() {
             unsafe {
-                if is_under_a_dialog(h) {
+                if waits_for_a_dialog(h) {
                     // One that is still opening is not there to hear it.
                     let dialog = GetLastActivePopup(h);
                     if dialog != h {
                         let _ = PostMessageW(Some(dialog), WM_CLOSE, WPARAM(0), LPARAM(0));
+                    }
+                    if !is_under_a_dialog(h) {
+                        let _ = ShowWindow(h, SW_HIDE);
                     }
                     SetTimer(Some(h), LEAVING, 100, None);
                     return;
@@ -1547,6 +1585,10 @@ impl<V: View> Proc for Inner<V> {
                     }
                     None
                 }
+                WM_ENABLE if wp.0 != 0 => {
+                    dialog_ended(h);
+                    None
+                }
                 WM_ACTIVATE => {
                     let on = (wp.0 & 0xFFFF) as u32 != WA_INACTIVE;
                     self.active.set(on);
@@ -1997,10 +2039,12 @@ mod tests {
         }
 
         fn view(&mut self, _: &Info) -> Node<()> {
-            col()
+            col().fill().role(Role::Button).label("all of it").on_click(())
         }
 
-        fn update(&mut self, _: (), _: &mut Host) {}
+        fn update(&mut self, _: (), _: &mut Host) {
+            self.0.set(self.0.get() + 1);
+        }
 
         fn event(&mut self, ev: Event, _: &mut Host) -> bool {
             if matches!(ev, Event::Key { .. } | Event::KeyUp(_)) {
@@ -2015,6 +2059,14 @@ mod tests {
         set_shy(true);
         let opt = Options { frame: Frame::Popup { activate: false }, size: size(40.0, 40.0), ..Default::default() };
         Window::open(opt, Keys(seen.clone())).unwrap()
+    }
+
+    /// The person presses Esc in it.
+    fn esc(w: &Window<Keys>) {
+        unsafe {
+            SetMessageExtraInfo(LPARAM(0));
+            SendMessageW(w.hwnd(), WM_KEYDOWN, Some(WPARAM(VK_ESCAPE.0 as usize)), Some(LPARAM(0)));
+        }
     }
 
     /// Handles what is waiting until this is true, for one second at most.
@@ -2035,10 +2087,6 @@ mod tests {
     #[test]
     fn a_window_waits_for_the_dialog_that_is_over_it() {
         let seen = Rc::default();
-        let esc = |w: &Window<Keys>| unsafe {
-            SetMessageExtraInfo(LPARAM(0));
-            SendMessageW(w.hwnd(), WM_KEYDOWN, Some(WPARAM(VK_ESCAPE.0 as usize)), Some(LPARAM(0)))
-        };
         let w = small(&seen);
         let h = w.hwnd();
         under_a_dialog(h, || {
@@ -2063,6 +2111,67 @@ mod tests {
         assert_eq!(seen.get(), 1, "after it, the window hears again");
         w.close();
         assert!(!w.is_open());
+    }
+
+    /// Two windows may be saving at the same time. The dialog that ends first waits for the other one before it gives the
+    /// control back, and the person already sees the window that was under it.
+    #[test]
+    fn a_window_hears_again_as_soon_as_its_dialog_ends() {
+        let seen = Rc::default();
+        let w = small(&seen);
+        let h = w.hwnd();
+        // Windows does this when a dialog opens over a window, and when it ends.
+        let enable = |on: bool| unsafe {
+            let _ = EnableWindow(h, on);
+        };
+        under_a_dialog(h, || {
+            enable(false);
+            enable(true);
+            esc(&w);
+            assert_eq!(seen.get(), 1);
+            under_a_dialog(h, || {
+                esc(&w);
+                assert_eq!(seen.get(), 1, "there is another one on its way");
+                enable(false);
+                enable(true);
+            });
+            w.close();
+            assert!(w.is_open(), "whoever opened the dialog is still in the middle of it");
+            assert!(!unsafe { IsWindowVisible(h) }.as_bool());
+        });
+        assert!(until(|| !w.is_open()));
+    }
+
+    /// A screen reader does not go through the mouse or the keyboard, which Windows keeps away from such a window.
+    #[test]
+    fn a_screen_reader_does_not_use_what_is_under_a_dialog() {
+        use uia::Source;
+        let seen = Rc::default();
+        let w = small(&seen);
+        let button = *w.0.elements().last().unwrap();
+        w.0.act(button, uia::Act::Invoke);
+        assert!(until(|| seen.get() == 1));
+        under_a_dialog(w.hwnd(), || {
+            w.0.act(button, uia::Act::Invoke);
+            until(|| seen.get() == 2);
+        });
+        assert_eq!(seen.get(), 1);
+        w.close();
+    }
+
+    /// The one that chooses a folder takes for itself the message that ends the program.
+    #[test]
+    fn whoever_is_under_a_dialog_also_hears_that_the_program_ends() {
+        let told = || unsafe { PeekMessageW(&mut MSG::default(), None, WM_QUIT, WM_QUIT, PM_REMOVE) }.as_bool();
+        let w = small(&Rc::default());
+        under_a_dialog(w.hwnd(), || ());
+        assert!(!told(), "nobody asked for it");
+        under_a_dialog(w.hwnd(), || {
+            quit();
+            assert!(told() && !told(), "the dialog takes it");
+        });
+        assert!(told());
+        w.close();
     }
 
     /// The menu may have closed by itself a moment before the key arrived.

@@ -323,7 +323,7 @@ pub fn run(start: Start) -> i32 {
 
     let mut msg = MSG::default();
     unsafe {
-        while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
+        while !window::is_ending() && GetMessageW(&mut msg, None, 0, 0).0 > 0 {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
@@ -1532,7 +1532,7 @@ impl App {
                 self.save_at_last();
             }
         }
-        unsafe { PostQuitMessage(0) }
+        window::quit();
     }
 
     /// Last actions, after the messages end. Returns the new version that is waiting to take over.

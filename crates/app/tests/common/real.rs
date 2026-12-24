@@ -99,14 +99,21 @@ impl Lab {
         self.every_window().into_iter().find(|w| w.0 == "AtlasScreenShot.Host").unwrap().1
     }
 
+    /// Windows of Windows that choose a file or a folder.
+    pub fn dialogs(&self) -> Vec<HWND> {
+        let open = |w: &(String, HWND)| w.0 == "#32770" && unsafe { IsWindowVisible(w.1) }.as_bool();
+        self.all_windows().into_iter().filter(open).map(|w| w.1).collect()
+    }
+
     fn every_window(&self) -> Vec<(String, HWND)> {
+        self.all_windows().into_iter().filter(|w| w.0.starts_with("AtlasScreenShot.")).collect()
+    }
+
+    fn all_windows(&self) -> Vec<(String, HWND)> {
         unsafe extern "system" fn each(h: HWND, out: LPARAM) -> BOOL {
             let mut b = [0u16; 128];
             let n = unsafe { GetClassNameW(h, &mut b) } as usize;
-            let class = String::from_utf16_lossy(&b[..n]);
-            if class.starts_with("AtlasScreenShot.") {
-                unsafe { &mut *(out.0 as *mut Vec<(String, HWND)>) }.push((class, h));
-            }
+            unsafe { &mut *(out.0 as *mut Vec<(String, HWND)>) }.push((String::from_utf16_lossy(&b[..n]), h));
             true.into()
         }
         let mut v: Vec<(String, HWND)> = Vec::new();
@@ -398,6 +405,24 @@ pub fn press(lab: &Lab, window: HWND, name: &str) {
         });
         let invoke: IUIAutomationInvokePattern = button.GetCurrentPatternAs(UIA_InvokePatternId).unwrap();
         invoke.Invoke().unwrap();
+    });
+}
+
+/// Goes to a page or to a tab by its name, as a screen reader does.
+pub fn choose(lab: &Lab, window: HWND, name: &str) {
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Accessibility::*;
+    let h = window.0 as isize;
+    lab.there(|| unsafe {
+        let uia: IUIAutomation2 = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).unwrap();
+        uia.SetAutoSetFocus(false).unwrap();
+        let root = wait("the window to answer", || uia.ElementFromHandle(HWND(h as _)).ok());
+        let named = uia.CreatePropertyCondition(UIA_NamePropertyId, &name.into()).unwrap();
+        // A page may take a moment to be drawn.
+        let item: IUIAutomationSelectionItemPattern = wait(name, || {
+            root.FindFirst(TreeScope_Descendants, &named).ok()?.GetCurrentPatternAs(UIA_SelectionItemPatternId).ok()
+        });
+        item.Select().unwrap();
     });
 }
 

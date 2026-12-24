@@ -192,7 +192,7 @@ impl App {
         self.give_back_print.set(false);
         self.save();
         self.updates.borrow_mut().swap = Some(s);
-        unsafe { PostQuitMessage(0) }
+        window::quit();
     }
 
     pub(super) fn late_time(&self) {

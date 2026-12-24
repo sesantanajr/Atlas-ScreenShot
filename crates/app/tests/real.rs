@@ -5,9 +5,11 @@ mod real;
 
 use std::time::{Duration, Instant};
 
-use atlas_app::instance;
+use atlas_app::strings::{T, set_language, t};
 use atlas_app::tray::WM_TRAY;
+use atlas_app::{instance, tools};
 use atlas_core::reg;
+use atlas_core::settings::Language;
 use real::*;
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -243,7 +245,6 @@ fn assistive_technologies_can_use_it() {
 /// One key does not close a capture with something drawn. Whoever cannot see the warning has to hear it.
 #[test]
 fn a_warning_is_read_out_loud() {
-    use atlas_app::strings::{T, t};
     let _only = alone();
     let lab = Lab::new("aviso");
     std::fs::write(
@@ -311,8 +312,6 @@ fn a_drawing_survives_what_closes_the_capture() {
 /// A picture leaves in many ways, and the company wants its watermark in all of them.
 #[test]
 fn the_watermark_of_the_company_is_in_everything_that_leaves() {
-    use atlas_app::strings::{T, set_language, t};
-    use atlas_core::settings::Language;
     let _only = alone();
     let lab = Lab::new("marca");
     let company = Company::new();
@@ -376,8 +375,6 @@ fn the_watermark_of_the_company_is_in_everything_that_leaves() {
 /// The editor closes without asking, because the picture is on the screen. When it leaves the screen, it is not lost.
 #[test]
 fn a_picture_that_is_pinned_from_the_editor_is_also_a_recent_capture() {
-    use atlas_app::strings::{T, set_language, t};
-    use atlas_core::settings::Language;
     let _only = alone();
     let lab = Lab::new("fixada");
     set_language(Language::En);
@@ -623,6 +620,41 @@ fn a_request_to_quit_is_heard_from_the_first_moment() {
 }
 
 /// Just after the sign-in, the copy that starts with Windows can take seconds to be ready.
+/// The window of Windows that chooses a folder takes for itself the message that ends a program, and tells nobody.
+#[test]
+fn a_window_that_chooses_does_not_hold_a_program_that_ends() {
+    let _only = alone();
+    // Alone, under the one that saves a capture, and over it.
+    for order in ["folder", "folder save", "save folder"] {
+        let lab = Lab::new("escolha");
+        set_language(Language::En);
+        let choices = r#"{"Language":"en-US","PostCaptureWorkflow":"Annotate","EnableAutoUpdate":false}"#;
+        std::fs::write(lab.folder.join("settings.json"), choices).unwrap();
+        let app = lab.start(&exe(), "--background");
+        wait("the program to be ready", || instance::send("ANYBODY").then_some(()));
+        for (i, what) in order.split(' ').enumerate() {
+            if what == "folder" {
+                assert!(instance::send("ACTIVATE"));
+                let hub = lab.wait_window("Window");
+                choose(&lab, hub, t(T::NavPreferences));
+                choose(&lab, hub, t(T::TabFiles));
+                press(&lab, hub, t(T::Choose));
+            } else {
+                assert!(instance::send("CAPTURE:Region"));
+                let overlay = lab.wait_window("Overlay");
+                std::thread::sleep(Duration::from_millis(300));
+                drag(overlay, (100, 100), (900, 600));
+                press(&lab, overlay, &tools::with_key(t(T::SaveFile), "Ctrl+S"));
+            }
+            wait(&format!("{what}, in {order}"), || (lab.dialogs().len() == i + 1).then_some(()));
+            // Until it hears what is asked.
+            std::thread::sleep(Duration::from_millis(1000));
+        }
+        assert!(instance::ask_to_quit());
+        assert_eq!(app.ends(SOON), Some(0), "{order}");
+    }
+}
+
 #[test]
 fn the_shortcut_waits_for_a_copy_that_is_opening() {
     let _only = alone();
@@ -1053,8 +1085,6 @@ fn what_it_remembers_may_be_out_of_reach_too() {
 /// What the person chose is in that file, and nobody knows it from the settings when it is equal to how the program came.
 #[test]
 fn a_choice_that_is_known_later_is_seen_at_once() {
-    use atlas_app::strings::{T, set_language, t};
-    use atlas_core::settings::Language;
     let _only = alone();
     let lab = Lab::new("depois");
     let state = lab.folder.join("state.json");
@@ -1143,7 +1173,6 @@ impl PrintScreen {
 /// What the key did before Atlas is in the settings, and somebody may leave while they are out of reach.
 #[test]
 fn print_screen_goes_back_to_windows_when_the_person_leaves() {
-    use atlas_app::strings::{T, t};
     let _only = alone();
     let lab = Lab::new("sair");
     let menu = || {
@@ -1359,7 +1388,6 @@ fn the_help_is_in_the_language_of_the_person() {
 /// The setup opens the program beside the clock. The window comes with the last page of the setup, or days later.
 #[test]
 fn the_first_window_says_how_to_begin() {
-    use atlas_app::strings::{T, t};
     let _only = alone();
     let lab = Lab::new("primeira");
     let said = |text: &str, s: T| text.contains(t(s).split('{').next().unwrap());
