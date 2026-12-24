@@ -24,7 +24,7 @@ use windows::Win32::Foundation::{ERROR_SHARING_VIOLATION, HWND};
 use windows::Win32::Storage::FileSystem::{DELETE, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE};
 
 use crate::instance::{Lock, Signal, Turn, sandbox};
-use crate::model::{Installed, Model, VERSION};
+use crate::model::{Installed, Model, VERSION, version};
 use crate::proc::{self, EXE, Elevated};
 use crate::{guard, install, tasks, zip};
 
@@ -127,7 +127,7 @@ pub fn check(net: &dyn Fetch, s: &Settings) -> Result<Option<Release>, UpdateErr
     let source = Source::parse(&s.custom_update_url)
         .ok_or_else(|| UpdateError::Verification("the address of the updates in the policies is not valid".into()))?;
     let r = update::latest(net, &source)?;
-    Ok(is_newer(&r.version, VERSION).then_some(r))
+    Ok(is_newer(&r.version, version()).then_some(r))
 }
 
 pub fn check_step(s: &Settings) -> Step {

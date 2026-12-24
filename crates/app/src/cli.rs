@@ -7,7 +7,7 @@ use atlas_core::policy::Enforcement;
 use atlas_core::settings::{self, Language, Mode, Settings};
 use atlas_core::{chosen, state};
 
-use crate::model::{Installed, VERSION};
+use crate::model::{Installed, VERSION, version};
 use crate::strings::{self, T, t};
 use crate::tasks::{self, Task};
 use crate::{guard, install, instance, keys, proc, updater};
@@ -239,7 +239,7 @@ fn choose(c: Option<Choices>) -> i32 {
         state.chosen.begin();
         // Settings of somebody who never opened the program would be taken for the ones of a version 1.
         if state.version.is_empty() {
-            state.version = VERSION.into();
+            state.version = version().into();
         }
     } else if remembered.is_some() && state.may_have_orders() {
         state.chosen.complete(&s, &policies.came(&s));
@@ -309,7 +309,7 @@ pub fn status() -> String {
     });
     let fields: Vec<(&str, serde_json::Value)> = vec![
         ("product", "Atlas ScreenShot".into()),
-        ("version", VERSION.into()),
+        ("version", version().into()),
         ("installScope", install::label(k).into()),
         ("machineMsiInstalled", install::machine_exe().is_some().into()),
         ("language", s.language.as_str().into()),

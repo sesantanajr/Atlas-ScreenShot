@@ -20,6 +20,12 @@ use crate::style::Style;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// The same, to compare and to write down. The compiler puts a short text that it knows inside the instructions, and the
+/// tests of the update, which give this program another number, only find it as a text.
+pub fn version() -> &'static str {
+    std::hint::black_box(VERSION)
+}
+
 /// Request from a window to the application.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cmd {

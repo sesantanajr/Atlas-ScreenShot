@@ -13,7 +13,7 @@ use windows::Win32::UI::Shell::*;
 use windows::core::{HSTRING, Interface};
 
 use crate::instance::{self, Primary, sandbox};
-use crate::model::{Installed, VERSION};
+use crate::model::{Installed, version};
 use crate::proc::{self, EXE};
 use crate::tasks::{self, Task};
 use crate::{guard, keys, updater};
@@ -46,7 +46,7 @@ pub fn after_restart() -> Option<String> {
     let exe = machine_exe()?;
     let waits = replaced_at_start(&reg::get_list(Root::Machine, SESSION_MANAGER, MOVES), &exe);
     let v = reg::get_text(Root::Machine, MACHINE_DEFAULTS_KEY, "InstalledVersion")?;
-    (waits && v != VERSION).then_some(v)
+    (waits && v != version()).then_some(v)
 }
 
 /// A path in the list of what Windows moves when it starts: \??\C:\…, after a mark or two that depend on the version.
@@ -191,7 +191,7 @@ fn register(exe: &Path) {
     let folder = exe.parent().unwrap_or(exe).display().to_string();
     for (name, value) in [
         ("DisplayName", NAME),
-        ("DisplayVersion", VERSION),
+        ("DisplayVersion", version()),
         ("Publisher", "Jornada 365"),
         ("DisplayIcon", &path),
         ("InstallLocation", &folder),
@@ -216,7 +216,7 @@ pub fn settle(k: Installed) {
     let exe = proc::this_exe();
     if k == Installed::User
         && reg::exists(Root::User, UNINSTALL)
-        && reg::get_text(Root::User, UNINSTALL, "DisplayVersion").as_deref() != Some(VERSION)
+        && reg::get_text(Root::User, UNINSTALL, "DisplayVersion").as_deref() != Some(version())
     {
         register(&exe);
     }
@@ -420,7 +420,7 @@ pub fn setup_rollback() -> i32 {
 fn end_setup() {
     let exe = proc::this_exe();
     // With another number there, this copy is the one of before and the new one waits for Windows: nothing is old.
-    if reg::get_text(Root::Machine, MACHINE_DEFAULTS_KEY, "InstalledVersion").as_deref() == Some(VERSION) {
+    if reg::get_text(Root::Machine, MACHINE_DEFAULTS_KEY, "InstalledVersion").as_deref() == Some(version()) {
         drop_old_moves();
     }
     guard::end_setup();

@@ -182,7 +182,7 @@ impl Choices {
 /// Settings without this file were written by a version that did not have it.
 fn dated(s: State, first_run: bool) -> State {
     let version = match s.version.as_str() {
-        "" if first_run => VERSION.into(),
+        "" if first_run => version().into(),
         "" => ONE.into(),
         _ => s.version,
     };
@@ -202,7 +202,7 @@ pub fn run(start: Start) -> i32 {
     }
     // Portable copies up to 1.2.3 open their successor without telling it that they are still closing.
     let after_update = start.after_update
-        || (updater::left_by_one(&proc::this_exe()) && state::load().is_none_or(|s| s.version != VERSION));
+        || (updater::left_by_one(&proc::this_exe()) && state::load().is_none_or(|s| s.version != version()));
     let start = Start { after_update, ..start };
     let patience = if after_update { Duration::from_secs(20) } else { Duration::ZERO };
     let mut tries = 0;
@@ -233,9 +233,8 @@ pub fn run(start: Start) -> i32 {
     if guard::starts_in_vain() && unread.is_none() && updater::rescue(&now, start.background) {
         return 0;
     }
-    // The same for one version only. The number stays out of the instructions: the tests change it in the program.
-    let number = std::hint::black_box(VERSION);
-    if cfg!(debug_assertions) && sandbox() && std::env::var_os("ATLAS_TEST_BROKEN").is_some_and(|v| v == number) {
+    // The same for one version only.
+    if cfg!(debug_assertions) && sandbox() && std::env::var_os("ATLAS_TEST_BROKEN").is_some_and(|v| v == version()) {
         return 3;
     }
 
@@ -270,7 +269,7 @@ pub fn run(start: Start) -> i32 {
         state: match remembered {
             Some(s) => dated(s, first_run || away.0),
             // Nobody knows what this person has already seen: there is nothing to tell.
-            None => State { version: VERSION.into(), welcomed: true, ..State::default() },
+            None => State { version: version().into(), welcomed: true, ..State::default() },
         },
         installed,
         system_dark: system_dark(),
@@ -1296,13 +1295,13 @@ impl App {
         let (place, maximized, news) = {
             let mut m = self.shared.edit();
             m.system_dark = system_dark();
-            let old = std::mem::replace(&mut m.state.version, VERSION.into());
+            let old = std::mem::replace(&mut m.state.version, version().into());
             let known = std::mem::replace(&mut m.state.welcomed, true);
             let key = hub::spoken(&m.now.primary_print_hotkey);
             let news = match old.as_str() {
                 ONE => Some(t(T::FromOne).into()),
-                VERSION if known || key.is_empty() => None,
-                VERSION => Some(tf(T::FirstRun, &[("key", &key)])),
+                v if v == version() && (known || key.is_empty()) => None,
+                v if v == version() => Some(tf(T::FirstRun, &[("key", &key)])),
                 _ => Some(tf(T::Updated, &[("v", VERSION)])),
             };
             (m.state.window, m.state.maximized, news)
