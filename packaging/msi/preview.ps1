@@ -171,7 +171,8 @@ public static class MsiPages
         Check(MsiPreviewDialogW(preview, page), page);
         // Another thread puts the controls in their places, one by one.
         var w = IntPtr.Zero;
-        for (var end = DateTime.Now.AddSeconds(10); w == IntPtr.Zero; Thread.Sleep(20))
+        var end = DateTime.Now.AddSeconds(10);
+        for (; w == IntPtr.Zero; Thread.Sleep(20))
         {
             w = Windows(e => EnumWindows(e, IntPtr.Zero)).Find(x => IsPage(x, controls));
             if (w == IntPtr.Zero && DateTime.Now > end) throw new Exception(page + " did not open with its " + controls + " controls");
@@ -182,7 +183,10 @@ public static class MsiPages
         Height = r.B;
         var dc = CreateCompatibleDC(IntPtr.Zero);
         SelectObject(dc, CreateDIBSection(dc, new[] { 40, Width, -Height, 1 | 32 << 16, 0, 0, 0, 0, 0, 0, 0 }, 0, out var bits, IntPtr.Zero, 0));
-        PrintWindow(w, dc, 1);
+        // The art on the left comes last. Until then, the first corner has the colour of the last one.
+        bool art = Rows("SELECT `Control` FROM `Control` WHERE `Dialog_` = '" + page + "' AND `Type` = 'Bitmap'") != 0;
+        do PrintWindow(w, dc, 1);
+        while (art && Marshal.ReadInt32(bits) == Marshal.ReadInt32(bits, (Width - 1) * 4) && DateTime.Now < end);
         return bits;
     }
 

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Every text of the wizard, in the three languages of the program. Windows Installer has no languages inside a package:
      the pages ask for [[Lang]_Name], where Lang is Pt, Es or En. The ones that begin with Installing, Updating, Repairing
-     or Removing are chosen by Mode.
+     or Removing are chosen by Mode. The letter after an & presses that button with Alt.
 
-     packaging/msi/check.ps1 compares the three lists and packaging/msi/preview.ps1 looks for texts that do not fit. -->
+     packaging/msi/check.ps1 compares the three lists and measures the texts. packaging/msi/preview.ps1 draws the pages. -->
 <Include xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <!-- ================================================ Português ================================================ -->
-  <Property Id="Pt_Name" Value="Português (Brasil)" />
+  <Property Id="Pt_Name" Value="&amp;Português (Brasil)" />
   <Property Id="Pt_Tag" Value="pt-BR" />
 
   <Property Id="Pt_LanguageTitle" Value="Escolha o idioma" />
@@ -14,37 +14,39 @@
 
   <Property Id="Pt_InstallingTitle" Value="Instalar o Atlas" />
   <Property Id="Pt_InstallingText" Value="Captura e anotação de tela, para todas as pessoas que usam este computador." />
-  <Property Id="Pt_InstallingButton" Value="Instalar" />
+  <Property Id="Pt_InstallingButton" Value="&amp;Instalar" />
   <Property Id="Pt_Installing" Value="Instalando…" />
   <Property Id="Pt_InstallingDone" Value="Tudo pronto" />
 
   <Property Id="Pt_UpdatingTitle" Value="Atualizar o Atlas" />
   <Property Id="Pt_UpdatingText" Value="Suas imagens, atalhos e preferências continuam como estão." />
-  <Property Id="Pt_UpdatingButton" Value="Atualizar" />
+  <Property Id="Pt_UpdatingButton" Value="&amp;Atualizar" />
   <Property Id="Pt_Updating" Value="Atualizando…" />
   <Property Id="Pt_UpdatingDone" Value="Atlas atualizado" />
 
   <Property Id="Pt_RepairingTitle" Value="Reparar o Atlas" />
   <Property Id="Pt_RepairingText" Value="Os arquivos do programa voltam a ser como vieram. Suas imagens e preferências não mudam." />
-  <Property Id="Pt_RepairingButton" Value="Reparar" />
+  <Property Id="Pt_RepairingButton" Value="&amp;Reparar" />
   <Property Id="Pt_Repairing" Value="Reparando…" />
   <Property Id="Pt_RepairingDone" Value="Atlas reparado" />
 
   <Property Id="Pt_RemovingTitle" Value="Remover o Atlas" />
   <Property Id="Pt_RemovingText" Value="Suas imagens e preferências continuam neste computador." />
-  <Property Id="Pt_RemovingButton" Value="Remover" />
+  <Property Id="Pt_RemovingButton" Value="&amp;Remover" />
   <Property Id="Pt_Removing" Value="Removendo…" />
   <Property Id="Pt_RemovingDone" Value="Atlas removido" />
 
-  <Property Id="Pt_Start" Value="Abrir junto com o Windows" />
-  <Property Id="Pt_Desktop" Value="Atalho na área de trabalho" />
+  <Property Id="Pt_Start" Value="Abrir junto com o &amp;Windows" />
+  <Property Id="Pt_Desktop" Value="Atalho na área de &amp;trabalho" />
   <Property Id="Pt_License" Value="Software livre, com a &lt;a href=&quot;$(License)&quot;&gt;licença MIT&lt;/a&gt;." />
   <Property Id="Pt_Wait" Value="Leva alguns segundos. O Windows pode pedir a sua permissão." />
   <Property Id="Pt_DoneText" Value="Aperte Print Screen para capturar. O Atlas também fica ao lado do relógio." />
-  <Property Id="Pt_Open" Value="Abrir o Atlas agora" />
+  <Property Id="Pt_Open" Value="Mostrar a &amp;janela do Atlas" />
 
   <Property Id="Pt_InstalledTitle" Value="O Atlas já está instalado" />
   <Property Id="Pt_InstalledText" Value="O idioma, os atalhos e as outras opções ficam dentro do Atlas, em Preferências." />
+  <Property Id="Pt_Repair" Value="&amp;Reparar o Atlas" />
+  <Property Id="Pt_Remove" Value="Re&amp;mover o Atlas" />
   <Property Id="Pt_FailedTitle" Value="Não deu certo" />
   <Property Id="Pt_FailedText" Value="Nada mudou: o computador voltou a ser como estava. Se acontecer de novo, conte para nós." />
   <Property Id="Pt_FailedLink" Value="&lt;a href=&quot;$(Issues)&quot;&gt;Contar o que aconteceu&lt;/a&gt;" />
@@ -57,19 +59,19 @@
   <Property Id="Pt_Costing" Value="Verificando o espaço em disco…" />
   <Property Id="Pt_Newer" Value="Uma versão mais recente do Atlas ScreenShot já está instalada." />
 
-  <Property Id="Pt_Back" Value="Voltar" />
+  <Property Id="Pt_Back" Value="&amp;Voltar" />
   <Property Id="Pt_Cancel" Value="Cancelar" />
   <Property Id="Pt_Finish" Value="Concluir" />
   <Property Id="Pt_Close" Value="Fechar" />
-  <Property Id="Pt_Continue" Value="Continuar" />
-  <Property Id="Pt_Yes" Value="Sim" />
-  <Property Id="Pt_No" Value="Não" />
+  <Property Id="Pt_Continue" Value="&amp;Continuar" />
+  <Property Id="Pt_Yes" Value="&amp;Sim" />
+  <Property Id="Pt_No" Value="&amp;Não" />
   <Property Id="Pt_Ok" Value="OK" />
-  <Property Id="Pt_Retry" Value="Tentar de novo" />
-  <Property Id="Pt_Ignore" Value="Ignorar" />
+  <Property Id="Pt_Retry" Value="&amp;Tentar de novo" />
+  <Property Id="Pt_Ignore" Value="&amp;Ignorar" />
 
   <!-- ================================================ Español ================================================ -->
-  <Property Id="Es_Name" Value="Español" />
+  <Property Id="Es_Name" Value="E&amp;spañol" />
   <Property Id="Es_Tag" Value="es-ES" />
 
   <Property Id="Es_LanguageTitle" Value="Elija el idioma" />
@@ -77,37 +79,39 @@
 
   <Property Id="Es_InstallingTitle" Value="Instalar Atlas" />
   <Property Id="Es_InstallingText" Value="Captura y anotación de pantalla, para todas las personas que usan este equipo." />
-  <Property Id="Es_InstallingButton" Value="Instalar" />
+  <Property Id="Es_InstallingButton" Value="&amp;Instalar" />
   <Property Id="Es_Installing" Value="Instalando…" />
   <Property Id="Es_InstallingDone" Value="Todo listo" />
 
   <Property Id="Es_UpdatingTitle" Value="Actualizar Atlas" />
   <Property Id="Es_UpdatingText" Value="Sus imágenes, atajos y preferencias siguen como están." />
-  <Property Id="Es_UpdatingButton" Value="Actualizar" />
+  <Property Id="Es_UpdatingButton" Value="&amp;Actualizar" />
   <Property Id="Es_Updating" Value="Actualizando…" />
   <Property Id="Es_UpdatingDone" Value="Atlas actualizado" />
 
   <Property Id="Es_RepairingTitle" Value="Reparar Atlas" />
   <Property Id="Es_RepairingText" Value="Los archivos del programa vuelven a su estado original. Sus imágenes y preferencias no cambian." />
-  <Property Id="Es_RepairingButton" Value="Reparar" />
+  <Property Id="Es_RepairingButton" Value="&amp;Reparar" />
   <Property Id="Es_Repairing" Value="Reparando…" />
   <Property Id="Es_RepairingDone" Value="Atlas reparado" />
 
   <Property Id="Es_RemovingTitle" Value="Quitar Atlas" />
   <Property Id="Es_RemovingText" Value="Sus imágenes y preferencias siguen en este equipo." />
-  <Property Id="Es_RemovingButton" Value="Quitar" />
+  <Property Id="Es_RemovingButton" Value="&amp;Quitar" />
   <Property Id="Es_Removing" Value="Quitando…" />
   <Property Id="Es_RemovingDone" Value="Atlas eliminado" />
 
-  <Property Id="Es_Start" Value="Abrir al iniciar Windows" />
-  <Property Id="Es_Desktop" Value="Acceso directo en el escritorio" />
+  <Property Id="Es_Start" Value="Abrir al iniciar &amp;Windows" />
+  <Property Id="Es_Desktop" Value="Acceso directo en el &amp;escritorio" />
   <Property Id="Es_License" Value="Software libre, con la &lt;a href=&quot;$(License)&quot;&gt;licencia MIT&lt;/a&gt;." />
   <Property Id="Es_Wait" Value="Tarda unos segundos. Windows puede pedirle permiso." />
   <Property Id="Es_DoneText" Value="Pulse Impr Pant para capturar. Atlas también queda junto al reloj." />
-  <Property Id="Es_Open" Value="Abrir Atlas ahora" />
+  <Property Id="Es_Open" Value="Mostrar la &amp;ventana de Atlas" />
 
   <Property Id="Es_InstalledTitle" Value="Atlas ya está instalado" />
   <Property Id="Es_InstalledText" Value="El idioma, los atajos y las demás opciones están dentro de Atlas, en Preferencias." />
+  <Property Id="Es_Repair" Value="&amp;Reparar Atlas" />
+  <Property Id="Es_Remove" Value="&amp;Quitar Atlas" />
   <Property Id="Es_FailedTitle" Value="No se pudo completar" />
   <Property Id="Es_FailedText" Value="No cambió nada: el equipo quedó como estaba. Si vuelve a ocurrir, cuéntenos." />
   <Property Id="Es_FailedLink" Value="&lt;a href=&quot;$(Issues)&quot;&gt;Contar lo que pasó&lt;/a&gt;" />
@@ -120,19 +124,19 @@
   <Property Id="Es_Costing" Value="Comprobando el espacio en disco…" />
   <Property Id="Es_Newer" Value="Ya hay una versión más reciente de Atlas ScreenShot instalada." />
 
-  <Property Id="Es_Back" Value="Atrás" />
+  <Property Id="Es_Back" Value="A&amp;trás" />
   <Property Id="Es_Cancel" Value="Cancelar" />
   <Property Id="Es_Finish" Value="Finalizar" />
   <Property Id="Es_Close" Value="Cerrar" />
-  <Property Id="Es_Continue" Value="Continuar" />
-  <Property Id="Es_Yes" Value="Sí" />
-  <Property Id="Es_No" Value="No" />
+  <Property Id="Es_Continue" Value="&amp;Continuar" />
+  <Property Id="Es_Yes" Value="&amp;Sí" />
+  <Property Id="Es_No" Value="&amp;No" />
   <Property Id="Es_Ok" Value="Aceptar" />
-  <Property Id="Es_Retry" Value="Reintentar" />
-  <Property Id="Es_Ignore" Value="Omitir" />
+  <Property Id="Es_Retry" Value="&amp;Reintentar" />
+  <Property Id="Es_Ignore" Value="&amp;Omitir" />
 
   <!-- ================================================ English ================================================ -->
-  <Property Id="En_Name" Value="English" />
+  <Property Id="En_Name" Value="&amp;English" />
   <Property Id="En_Tag" Value="en-US" />
 
   <Property Id="En_LanguageTitle" Value="Choose your language" />
@@ -140,37 +144,39 @@
 
   <Property Id="En_InstallingTitle" Value="Install Atlas" />
   <Property Id="En_InstallingText" Value="Screen capture and markup, for everyone who uses this computer." />
-  <Property Id="En_InstallingButton" Value="Install" />
+  <Property Id="En_InstallingButton" Value="&amp;Install" />
   <Property Id="En_Installing" Value="Installing…" />
   <Property Id="En_InstallingDone" Value="All set" />
 
   <Property Id="En_UpdatingTitle" Value="Update Atlas" />
   <Property Id="En_UpdatingText" Value="Your pictures, shortcuts and preferences stay as they are." />
-  <Property Id="En_UpdatingButton" Value="Update" />
+  <Property Id="En_UpdatingButton" Value="&amp;Update" />
   <Property Id="En_Updating" Value="Updating…" />
   <Property Id="En_UpdatingDone" Value="Atlas is up to date" />
 
   <Property Id="En_RepairingTitle" Value="Repair Atlas" />
   <Property Id="En_RepairingText" Value="The files of the program go back to how they came. Your pictures and preferences do not change." />
-  <Property Id="En_RepairingButton" Value="Repair" />
+  <Property Id="En_RepairingButton" Value="&amp;Repair" />
   <Property Id="En_Repairing" Value="Repairing…" />
   <Property Id="En_RepairingDone" Value="Atlas repaired" />
 
   <Property Id="En_RemovingTitle" Value="Remove Atlas" />
   <Property Id="En_RemovingText" Value="Your pictures and preferences stay on this computer." />
-  <Property Id="En_RemovingButton" Value="Remove" />
+  <Property Id="En_RemovingButton" Value="&amp;Remove" />
   <Property Id="En_Removing" Value="Removing…" />
   <Property Id="En_RemovingDone" Value="Atlas removed" />
 
-  <Property Id="En_Start" Value="Open when Windows starts" />
-  <Property Id="En_Desktop" Value="Desktop shortcut" />
+  <Property Id="En_Start" Value="Open when &amp;Windows starts" />
+  <Property Id="En_Desktop" Value="&amp;Desktop shortcut" />
   <Property Id="En_License" Value="Free software, under the &lt;a href=&quot;$(License)&quot;&gt;MIT license&lt;/a&gt;." />
   <Property Id="En_Wait" Value="It takes a few seconds. Windows may ask for your permission." />
   <Property Id="En_DoneText" Value="Press Print Screen to capture. Atlas also stays next to the clock." />
-  <Property Id="En_Open" Value="Open Atlas now" />
+  <Property Id="En_Open" Value="&amp;Show the Atlas window" />
 
   <Property Id="En_InstalledTitle" Value="Atlas is already installed" />
   <Property Id="En_InstalledText" Value="The language, the shortcuts and the other options are inside Atlas, in Preferences." />
+  <Property Id="En_Repair" Value="&amp;Repair Atlas" />
+  <Property Id="En_Remove" Value="Re&amp;move Atlas" />
   <Property Id="En_FailedTitle" Value="It did not work" />
   <Property Id="En_FailedText" Value="Nothing changed: the computer is as it was. If it happens again, let us know." />
   <Property Id="En_FailedLink" Value="&lt;a href=&quot;$(Issues)&quot;&gt;Tell us what happened&lt;/a&gt;" />
@@ -183,14 +189,14 @@
   <Property Id="En_Costing" Value="Checking the disk space…" />
   <Property Id="En_Newer" Value="A newer version of Atlas ScreenShot is already installed." />
 
-  <Property Id="En_Back" Value="Back" />
+  <Property Id="En_Back" Value="&amp;Back" />
   <Property Id="En_Cancel" Value="Cancel" />
   <Property Id="En_Finish" Value="Finish" />
   <Property Id="En_Close" Value="Close" />
-  <Property Id="En_Continue" Value="Continue" />
-  <Property Id="En_Yes" Value="Yes" />
-  <Property Id="En_No" Value="No" />
+  <Property Id="En_Continue" Value="&amp;Continue" />
+  <Property Id="En_Yes" Value="&amp;Yes" />
+  <Property Id="En_No" Value="&amp;No" />
   <Property Id="En_Ok" Value="OK" />
-  <Property Id="En_Retry" Value="Try again" />
-  <Property Id="En_Ignore" Value="Ignore" />
+  <Property Id="En_Retry" Value="&amp;Try again" />
+  <Property Id="En_Ignore" Value="&amp;Ignore" />
 </Include>

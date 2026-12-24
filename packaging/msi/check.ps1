@@ -94,7 +94,7 @@ Assert ($number -eq "$Version.0") "the file AtlasScreenShot.exe has the version 
 
 $at = @{}
 Get-Rows 'SELECT `Action`, `Sequence` FROM `InstallExecuteSequence`' 2 | ForEach-Object { $at[$_[0]] = [int]$_[1] }
-$order = "AskToClose", "InstallValidate", "InstallInitialize", "RemoveExistingProducts", "UndoMaintenance", "SetupRollback",
+$order = "AskToClose", "AskAgain", "InstallValidate", "InstallInitialize", "RemoveExistingProducts", "UndoMaintenance", "SetupRollback",
     "SetupPrepare", "RemoveFiles", "InstallFiles", "WriteRegistryValues", "SetupFinish", "InstallFinalize"
 for ($i = 1; $i -lt $order.Count; $i++) {
     Assert ($at[$order[$i - 1]] -lt $at[$order[$i]]) "$($order[$i - 1]) ($($at[$order[$i - 1]])) should come before $($order[$i]) ($($at[$order[$i]]))"
@@ -114,6 +114,8 @@ foreach ($name in "MSIRESTARTMANAGERCONTROL", "MSIDISABLERMRESTART", "MSIRMSHUTD
 }
 
 # ---- Pages ----------------------------------------------------------------------------------------------------------
+
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 
 # A page asks for [[Lang]_Name]. A name that one of the languages does not have would leave a hole on it.
 $languages = "Pt", "Es", "En"
@@ -144,8 +146,42 @@ function Get-Names([string]$where, [string]$text) {
 }
 Get-Rows 'SELECT `Condition`, `Description` FROM `LaunchCondition`' 2 | ForEach-Object { [void](Get-Names $_[0] $_[1]) }
 
+$parts = Get-Rows 'SELECT `Dialog_`, `Control`, `X`, `Y`, `Width`, `Height`, `Type` FROM `Control`' 7 |
+    ForEach-Object { [pscustomobject]@{ Page = $_[0]; Name = $_[1]; Type = $_[6]; Place = [System.Drawing.Rectangle]::new($_[2], $_[3], $_[4], $_[5]) } }
+foreach ($page in $parts | Group-Object Page) {
+    # Windows puts the buttons of the errors in their places, and the last page shows one of its two texts.
+    $still = @($page.Group | Where-Object { $page.Name -ne "ErrorDlg" -and "$($page.Name).$($_.Name)" -ne "DoneDlg.Removed" })
+    for ($i = 1; $i -lt $still.Count; $i++) {
+        $still[0..($i - 1)] | Where-Object { $_.Place.IntersectsWith($still[$i].Place) } |
+            ForEach-Object { Assert $false "$($page.Name).$($_.Name) and $($page.Name).$($still[$i].Name) are in the same place" }
+    }
+}
+# A double click on a button that changes the page would also press whatever is in the same place of the next one.
+foreach ($e in Get-Rows 'SELECT `Dialog_`, `Control_`, `Argument` FROM `ControlEvent` WHERE `Event` = ''NewDialog''' 3) {
+    $button = $parts | Where-Object { $_.Page -eq $e[0] -and $_.Name -eq $e[1] }
+    $parts | Where-Object { $_.Page -eq $e[2] -and $_.Type -in "PushButton", "CheckBox", "Hyperlink" -and $_.Place.IntersectsWith($button.Place) } |
+        ForEach-Object { Assert $false "$($_.Page).$($_.Name) is in the place of $($e[0]).$($e[1]), which leads to it" }
+}
+
+# Every button and check box works with Alt and a letter that no other of the same page has. Enter and Esc are enough for
+# the others.
+$escape = @{}
+Get-Rows 'SELECT `Dialog`, `Control_Cancel` FROM `Dialog`' 2 | ForEach-Object { $escape[$_[0]] = $_[1] }
+$letters = @{}
+foreach ($c in Get-Rows 'SELECT `Dialog_`, `Control`, `Type`, `Text` FROM `Control`' 4) {
+    if ($c[2] -notin "PushButton", "CheckBox" -or $c[1] -eq $escape[$c[0]] -or $c[3] -match "_(Ok|Cancel)\]$") { continue }
+    foreach ($l in $languages) {
+        foreach ($m in $modes) {
+            $words = $property[($c[3] -replace "\[Lang\]", $l -replace "\[Mode\]", $m).Trim("[", "]")]
+            if ($words -notmatch "&(\w)") { Assert $false "$($c[0]).$($c[1]) has no letter for Alt in: $words"; continue }
+            $place = "$($c[0]) in $l, $m, with Alt+$($Matches[1].ToUpper())"
+            Assert (-not $letters[$place]) "$place is $($c[1]) and also $($letters[$place])"
+            $letters[$place] = $c[1]
+        }
+    }
+}
+
 # Every text has to fit in its place. The unit of Windows Installer is the point: 96 pixels are 72 units.
-Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 $fonts = @{}
 Get-Rows 'SELECT `TextStyle`, `FaceName`, `Size` FROM `TextStyle`' 3 | ForEach-Object { $fonts[$_[0]] = [System.Drawing.Font]::new($_[1], [int]$_[2]) }
 foreach ($c in Get-Rows 'SELECT `Dialog_`, `Control`, `Type`, `Text`, `Width`, `Height`, `Attributes` FROM `Control`' 7) {
@@ -162,6 +198,8 @@ foreach ($c in Get-Rows 'SELECT `Dialog_`, `Control`, `Type`, `Text`, `Width`, `
     foreach ($l in $languages) {
         foreach ($n in $names) {
             $words = $property["${l}_$n"] -replace '<[^>]*>', ''
+            if ($type -in "PushButton", "CheckBox") { $words = $words -replace "&", "" }
+            Assert ($words -notmatch "&") "$where would show the & of: $words"
             $need = [System.Windows.Forms.TextRenderer]::MeasureText($words, $font, $place, $flags)
             Assert ($need.Width -le $place.Width -and $need.Height -le $place.Height) "$where has $($place.Width)x$($place.Height) and needs $($need.Width)x$($need.Height) for: $words"
         }

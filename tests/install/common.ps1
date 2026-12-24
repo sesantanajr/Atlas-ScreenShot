@@ -79,7 +79,7 @@ function Test-OfSetup($log) { $log.Name -match "^(msi-update|install|update|repa
 # $InUse says whether it found any.
 function Show-FilesInUse([datetime]$since) {
     $script:InUse = $false
-    $steps = "AskToClose|InstallValidate|InstallInitialize|InstallFinalize"
+    $steps = "AskToClose|AskAgain|InstallValidate|InstallInitialize|InstallFinalize|OpenAgain"
     foreach ($log in Get-Logs | Where-Object { (Test-OfSetup $_) -and $_.LastWriteTime -ge $since }) {
         $found = Select-String -Path $log.FullName -Pattern "RESTART MANAGER|Info 1603|critical application|is returning|Doing action: ($steps)\s*$"
         $lines = $found | ForEach-Object { $_.Line.Trim() -replace "^MSI \((.)\) \(\S+\) \[(.+?)\]:", '$1 $2' -replace "RESTART MANAGER", "RM" }
@@ -123,6 +123,13 @@ function Get-Program([int]$except) {
         Select-Object -First 1
 }
 
+# Another copy, if one opens in a minute.
+function Wait-Program([int]$except) {
+    $end = (Get-Date).AddMinutes(1)
+    while (-not ($p = Get-Program $except) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 500 }
+    $p
+}
+
 # The one that was open takes a moment to leave after it is asked to. Where a policy does not let it close, it does so
 # because of the mark of the setup.
 function Close-Program {
@@ -153,8 +160,7 @@ function Assert-Window {
 }
 
 function Assert-Reopened([int]$before, [string]$version) {
-    $end = (Get-Date).AddMinutes(1)
-    while (-not ($p = Get-Program $before) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 500 }
+    $p = Wait-Program $before
     Assert $p "the program is open again, without anybody opening it"
     # What somebody waits for. It also appears in the page of the run.
     $away = [int]($p.CreationDate - $script:Began).TotalSeconds
@@ -196,7 +202,9 @@ function Stop-Releases {
 # What somebody would look for after a failure. tools/ci.mjs takes it to the page of the run.
 function Show-Evidence {
     Write-Host "---- Session $Session. Installed: $((Get-Installed).DisplayVersion -join ', ')"
-    Write-Host "updater: $(Get-Updater | Select-Object * -ExcludeProperty PS* | ConvertTo-Json -Compress)"
+    foreach ($k in $Key, "$Key\Updater", "HKCU:\Software\AtlasScreenShot") {
+        Write-Host "${k}: $(Get-ItemProperty $k -ErrorAction SilentlyContinue | Select-Object * -ExcludeProperty PS* | ConvertTo-Json -Compress)"
+    }
     Get-ScheduledTask -TaskPath $Tasks -ErrorAction SilentlyContinue | ForEach-Object {
         Write-Host "$($_.TaskName): $($_.State), last result $(($_ | Get-ScheduledTaskInfo).LastTaskResult)"
     }

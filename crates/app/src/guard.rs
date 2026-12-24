@@ -26,7 +26,7 @@ pub const MAINTENANCE: &str = "MaintenanceMode";
 const NOT_NEEDED: u32 = 3;
 const HOUR: i64 = 3600 * time::TICKS_PER_SECOND;
 
-fn user_key() -> &'static str {
+pub fn user_key() -> &'static str {
     static KEY: OnceLock<String> = OnceLock::new();
     KEY.get_or_init(|| {
         if sandbox() { format!("Software\\AtlasScreenShotTests\\{}", sandbox_name()) } else { MACHINE_KEY.into() }
@@ -131,10 +131,17 @@ fn machine_enforced(p: &Policies) -> bool {
 
 /// Closing is authorized: Windows is shutting down or an installer is working.
 pub fn may_close() -> bool {
+    windows_ends() || maintenance()
+}
+
+fn windows_ends() -> bool {
+    unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) != 0 }
+}
+
+/// The marks of an installer that is working.
+fn maintenance() -> bool {
     let now = time::now_ticks();
-    let windows_ends = unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0;
-    windows_ends
-        || machine_maintenance()
+    machine_maintenance()
         || closing_now(ticks(Root::Machine, MACHINE_KEY, UNTIL), now)
         || (ticks(Root::User, user_key(), UNTIL) > now && !machine_enforced(&Policies::read()))
 }
@@ -163,43 +170,66 @@ struct Facts {
     at_logon: bool,
     /// A setup has just finished.
     after_setup: bool,
+    /// It is the setup itself that says so.
+    reopen: bool,
+    /// The person did not let the setup go on, or it met a failure.
+    gave_up: bool,
+    /// The settings are out of reach, and these are not the ones of the person.
+    unread: bool,
     /// The application was open when the setup closed it.
     asked: bool,
     auto_start: bool,
     protected: bool,
-    may_close: bool,
+    windows_ends: bool,
+    maintenance: bool,
     running: bool,
 }
 
 /// Arguments to start the application with, or nothing to start.
 fn decide(f: Facts) -> Option<&'static str> {
-    if f.running || f.may_close {
+    if f.running || f.windows_ends || f.maintenance && !f.reopen {
         return None;
     }
-    if (f.at_logon || f.after_setup) && (f.auto_start || f.asked) {
-        return Some(if f.after_setup { "--background --after-update" } else { "--background" });
+    // Whoever gave the setup up finds everything as it was: closed, if it was closed.
+    let wanted = f.asked || f.auto_start && !f.gave_up;
+    if !wanted || !(f.at_logon || f.after_setup) {
+        return f.protected.then_some("--background");
     }
-    f.protected.then_some("--background")
+    // It leaves by itself if the settings say, when they can be read, that the person does not want it.
+    let unsure = f.unread && !f.asked;
+    Some(match (f.after_setup, unsure) {
+        (false, false) => "--background",
+        (false, true) => "--background --at-logon",
+        (true, false) => "--background --after-update",
+        (true, true) => "--background --after-update --at-logon",
+    })
 }
 
 /// Brings the application back when it should be running. Used by the scheduled tasks and by the setup, which says so
-/// with `reopen`.
-pub fn ensure_running(at_logon: bool, reopen: bool) -> i32 {
+/// with `reopen`, and with `gave_up` when it changed nothing.
+pub fn ensure_running(at_logon: bool, reopen: bool, gave_up: bool) -> i32 {
     let after_setup = setup_finished() | reopen;
     if reopen {
-        // The setup is over even when it failed, and then there is no new date to tell.
+        // The setup is over even when it failed, and then there is no new date to tell. Whoever is not an administrator
+        // cannot take away the marks of the computer, which end by themselves.
         end_maintenance();
+        end_setup();
     }
     let asked = after_setup && relaunch_asked();
-    let s = settings_in_force();
+    let file = settings::load();
+    let s = Policies::read().resolve(&file.settings);
     let p = s.protection();
     let args = decide(Facts {
         at_logon,
         after_setup,
+        reopen,
+        gave_up,
+        unread: file.unread.is_some(),
         asked,
         auto_start: s.start_with_windows,
         protected: p.prevent_exit || p.watchdog,
-        may_close: may_close(),
+        windows_ends: windows_ends(),
+        maintenance: maintenance(),
         running: Primary::is_running(),
     });
     match args {
@@ -413,7 +443,20 @@ mod tests {
         let protected = Facts { protected: true, ..f };
         assert_eq!(decide(protected), Some("--background"));
         assert_eq!(decide(Facts { running: true, ..protected }), None);
-        assert_eq!(decide(Facts { may_close: true, ..protected }), None, "a setup is working");
+        assert_eq!(decide(Facts { maintenance: true, ..protected }), None, "a setup is working");
+        let over = Facts { reopen: true, asked: true, ..setup };
+        let back = Some("--background --after-update");
+        assert_eq!(decide(Facts { maintenance: true, ..over }), back, "its mark for the computer may outlive it");
+        assert_eq!(decide(Facts { windows_ends: true, ..over }), None);
+        let gave_up = Facts { reopen: true, gave_up: true, auto_start: true, ..setup };
+        assert_eq!(decide(gave_up), None, "nothing changed, and the person had closed it");
+        assert_eq!(decide(Facts { asked: true, ..gave_up }), back);
+        // It leaves by itself when it can read that the person does not want it.
+        let unread = Facts { unread: true, auto_start: true, ..setup };
+        assert_eq!(decide(unread), Some("--background --after-update --at-logon"));
+        assert_eq!(decide(Facts { asked: true, ..unread }), back);
+        let entry = Facts { after_setup: false, at_logon: true, ..unread };
+        assert_eq!(decide(entry), Some("--background --at-logon"));
     }
 
     #[test]

@@ -1,32 +1,46 @@
 <#
 .SYNOPSIS
-    Somebody installs and removes the program with the mouse: chooses Spanish, does not want the shortcut, and opens it in
-    the last page.
+    Somebody uses the pages of the setup on a computer without the program: gives up, meets a failure, installs it,
+    repairs it, removes it, and opens the installer of an older version.
 #>
-param([Parameter(Mandatory)][string]$Release, [Parameter(Mandatory)][string]$Version)
+param(
+    [Parameter(Mandatory)][string]$Release,
+    [Parameter(Mandatory)][string]$Version,
+    # Folders with this version in a package that breaks at the end, and with the version that comes after it.
+    [Parameter(Mandatory)][string]$Broken,
+    [Parameter(Mandatory)][string]$Next,
+    [Parameter(Mandatory)][string]$NextVersion
+)
 . "$PSScriptRoot\common.ps1"
 . "$PSScriptRoot\pages.ps1"
 
-$msi = (Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path
-function Start-Wizard([string]$name) {
-    Start-Process msiexec.exe -ArgumentList "/i", "`"$msi`"", "/l*v", "`"$(Join-Path $Logs "$name.log")`"" -PassThru
-}
-function Assert-Closed($wizard) {
-    Assert ($wizard.WaitForExit(60000) -and $wizard.ExitCode -eq 0) "the setup closes without errors (code $($wizard.ExitCode))"
-}
-
-if ($Session -eq 0) {
-    Write-Host "::notice::Nobody is signed in on this computer, so the pages of the setup were not tested."
-    exit 0
-}
+$msi = "$Release\Atlas-ScreenShot-$Version-x64.msi"
 
 try {
-    # ---- Install ----------------------------------------------------------------------------------------------------
-    $wizard = Start-Wizard "install-wizard"
-    $page = Wait-Page "Español"
-    foreach ($l in "English", "Português (Brasil)", "Español") { Assert ($page -contains $l) "the first page offers $l" }
-    Push-Button "Español"
+    # ---- Gives up in the first page ---------------------------------------------------------------------------------
+    $wizard = Start-Wizard $msi "install-canceled"
+    # Windows shows a box of its own before the first page, and that one also has a button to cancel.
+    $page = Wait-Page "English"
+    foreach ($l in "Português (Brasil)", "Español") { Assert ($page -contains $l) "the first page also offers $l" }
+    Push-Button "Cancel"
+    # Nobody has to be told that nothing was done.
+    Assert-Closed $wizard 1602
+    Assert-Removed
 
+    # ---- Something breaks at the end --------------------------------------------------------------------------------
+    $wizard = Start-Wizard "$Broken\Atlas-ScreenShot-$Version-x64.msi" "install-broken"
+    Push-Button "English"
+    Push-Button "Install"
+    # What Windows says about it, and then our last page.
+    Push-Button "OK" -Seconds 60
+    Assert ((Wait-Page "Close" -Seconds 60) -contains "It did not work") "the last page says that it did not work"
+    Push-Button "Close"
+    Assert-Closed $wizard 1603
+    Assert-Removed
+
+    # ---- Install ----------------------------------------------------------------------------------------------------
+    $wizard = Start-Wizard $msi "install-wizard"
+    Push-Button "Español"
     $page = Wait-Page "Instalar"
     Assert ($page -contains "[x] Abrir al iniciar Windows") "it is going to start with Windows"
     Assert ($page -contains "[x] Acceso directo en el escritorio") "it is going to have a shortcut"
@@ -35,32 +49,84 @@ try {
     $start = Get-Date
     Push-Button "Instalar"
 
-    $page = Wait-Page "Finalizar" -Seconds 180
+    $page = Wait-Page "Finalizar" -Seconds 60
     Write-Host "  installed in $([int]((Get-Date) - $start).TotalSeconds) s"
-    Assert ($page -contains "[x] Abrir Atlas ahora") "it is going to open"
+    Assert ($page -contains "[x] Mostrar la ventana de Atlas") "its window is going to open"
     Push-Button "Finalizar"
     Assert-Closed $wizard
 
-    # ---- What was chosen --------------------------------------------------------------------------------------------
-    Assert-Settled $Version
+    Assert-Settled $Version -OnDesktop $false
     $d = Get-ItemProperty "$Key\Defaults"
     Assert ("$($d.DefaultLanguage) $($d.AutoStart)" -eq "es-ES 1") "the choices are the ones of the computer ($($d.DefaultLanguage) $($d.AutoStart))"
-    Assert (-not (Test-Path "$env:PUBLIC\Desktop\Atlas ScreenShot.lnk")) "there is no shortcut on the desktop"
-    Assert (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Atlas ScreenShot\Atlas ScreenShot.lnk") "it is in the Start menu"
-    $end = (Get-Date).AddSeconds(30)
-    while (-not ($window = Get-Process AtlasScreenShot -ErrorAction SilentlyContinue | Where-Object MainWindowTitle) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 300 }
-    Assert $window "the window of the program is open"
+    Assert-Window
     Assert ((Get-Status).language -eq "es-ES") "the program speaks Spanish"
 
-    # ---- Remove, with the program open ------------------------------------------------------------------------------
-    $wizard = Start-Wizard "uninstall-wizard"
+    # ---- Repair, with the program open ------------------------------------------------------------------------------
+    Set-Content (Join-Path (Split-Path $Exe) "LICENSE") "changed"
+    $program = (Get-Process AtlasScreenShot | Where-Object MainWindowTitle).Id
+    $since = Get-Date
+    $wizard = Start-Wizard $msi "repair-wizard"
     # The setup remembers the language.
-    Assert ((Wait-Page "Quitar Atlas") -contains "Reparar Atlas") "the program can also be repaired"
+    Assert ((Wait-Page "Reparar Atlas") -contains "Quitar Atlas") "the program can also be removed"
+    Push-Button "Reparar Atlas"
+    $page = Wait-Page "Finalizar" -Seconds 60
+    Push-Button "Mostrar la ventana de Atlas"
+    Push-Button "Finalizar"
+    Assert-Closed $wizard
+    Show-FilesInUse $since
+    Assert-Settled $Version -OnDesktop $false
+    Assert ((Get-Content (Join-Path (Split-Path $Exe) "LICENSE") -Raw) -match "MIT") "a repair brings the files back"
+    Assert (Get-Program $program) "the program that was open is open again"
+
+    # ---- Gives up because another program has a file, with the program open and with it closed -----------------------
+    $held = [System.IO.File]::Open((Join-Path (Split-Path $Exe) "LICENSE"), "Open", "Read", "Read")
+    try {
+        foreach ($open in $true, $false) {
+            $program = (Get-Program).ProcessId
+            if (-not $open) {
+                Close-Program
+                # That is how a setup closes it, and then it comes back. Here it was the person.
+                Remove-ItemProperty "HKCU:\Software\AtlasScreenShot" -Name "RelaunchAfterSetupUtcTicks"
+            }
+            $since = Get-Date
+            $wizard = Start-Wizard $msi "repair-canceled-$open"
+            Push-Button "Reparar Atlas"
+            Assert ((Wait-Page "Continuar" -Seconds 60) -contains "Archivos en uso") "a page says who has the files"
+            Push-Button "Cancelar"
+            Assert ((Wait-Page "Cerrar") -contains "Cancelado") "the last page says that nothing changed"
+            Push-Button "Cerrar"
+            Assert-Closed $wizard 1602
+            Show-FilesInUse $since
+            if ($open) {
+                # By then the setup had already closed it.
+                Assert (Wait-Program $program) "the program that was open is open again"
+            } else {
+                Start-Sleep -Seconds 5
+                Assert (-not (Get-Program)) "the program that was closed stays closed"
+            }
+        }
+    } finally { $held.Dispose() }
+    Assert-Settled $Version -OnDesktop $false
+    Start-Process $Exe -ArgumentList "--background"
+    Assert (Wait-Program) "the program opens beside the clock"
+
+    # ---- Remove, with the program open ------------------------------------------------------------------------------
+    $wizard = Start-Wizard $msi "uninstall-wizard"
     Push-Button "Quitar Atlas"
     Push-Button "Quitar"
-    Push-Button "Finalizar" -Seconds 180
+    Push-Button "Finalizar" -Seconds 60
     Assert-Closed $wizard
     Assert-Removed
+
+    # ---- An older version -------------------------------------------------------------------------------------------
+    Invoke-Msi "install-$NextVersion" @("/i", "`"$((Resolve-Path "$Next\Atlas-ScreenShot-$NextVersion-x64.msi").Path)`"")
+    $wizard = Start-Wizard $msi "install-older"
+    Assert ((Wait-Page "OK") -contains "A newer version of Atlas ScreenShot is already installed.") "an older version is refused"
+    Push-Button "OK"
+    # Nothing broke: no page asks the person to tell us about it.
+    Assert-Closed $wizard 1603
+    Assert-Settled $NextVersion
+    Remove-Everything
 }
 catch { Show-Evidence; Show-Pages; throw }
 Write-Host "Pages of the setup of ${Version}: ok"

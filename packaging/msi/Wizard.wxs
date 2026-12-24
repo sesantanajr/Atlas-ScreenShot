@@ -50,6 +50,8 @@
     <CustomAction Id="ChooseLanguage" FileRef="AtlasScreenShotExe" ExeCommand="--language [DEFAULTLANG]" Impersonate="yes" Return="ignore" />
     <CustomAction Id="ChooseStart" FileRef="AtlasScreenShotExe" ExeCommand="--start-with-windows [AUTOSTART]" Impersonate="yes" Return="ignore" />
     <CustomAction Id="LaunchApplication" FileRef="AtlasScreenShotExe" ExeCommand="" Impersonate="yes" Return="asyncNoWait" />
+    <!-- Nothing changed, but the program was closed on the way. It comes back for whoever had it open. -->
+    <CustomAction Id="OpenAgain" FileRef="AtlasScreenShotExe" ExeCommand="--ensure-running --reopen --gave-up" Impersonate="yes" Return="asyncNoWait" />
 
     <InstallUISequence>
       <Show Dialog="LanguagePtDlg" After="SetDesktopOption" Condition="NOT Installed AND NOT LanguageChosen AND Lang = &quot;Pt&quot;" />
@@ -63,7 +65,8 @@
       <Show Dialog="DoneDlg" OnExit="success" />
       <!-- Whoever leaves before anything was done does not need to be told that nothing was done. -->
       <Show Dialog="CanceledDlg" OnExit="cancel" Condition="Working" />
-      <Show Dialog="FailedDlg" OnExit="error" />
+      <!-- An older version was refused, and Windows has already said why. -->
+      <Show Dialog="FailedDlg" OnExit="error" Condition="NOT WIX_DOWNGRADE_DETECTED" />
     </InstallUISequence>
 
     <!-- For "msiexec /a", which only copies the files. -->
@@ -87,6 +90,8 @@
       <?define First = Es?><?define Second = Pt?><?define Third = En?><?include Language.wxi?>
       <?define First = En?><?define Second = Pt?><?define Third = Es?><?include Language.wxi?>
 
+      <!-- The page before this one has the languages from Y 136 to Y 220. Here nothing can be pressed in that place: some
+           people click twice on everything. -->
       <Dialog Id="OptionsDlg" Width="400" Height="280" Title="$(Title)">
         <Control Id="Go" Type="PushButton" X="232" Y="250" Width="80" Height="18" Default="yes" ElevationShield="yes" Text="[[Lang]_[Mode]Button]">
           <Publish Property="AUTOSTART" Value="1" Order="1" Condition="StartOption" />
@@ -98,9 +103,9 @@
           <Publish Event="SpawnWaitDialog" Value="WaitDlg" Order="7" Condition="CostingComplete = 1" />
           <Publish Event="EndDialog" Value="Return" Order="8" />
         </Control>
-        <Control Id="Start" Type="CheckBox" X="156" Y="118" Width="228" Height="17" Property="StartOption" CheckBoxValue="1" Text="[[Lang]_Start]" />
-        <Control Id="Desktop" Type="CheckBox" X="156" Y="140" Width="228" Height="17" Property="DesktopOption" CheckBoxValue="1" Text="[[Lang]_Desktop]" />
-        <Control Id="License" Type="Hyperlink" X="156" Y="172" Width="228" Height="17" Text="[[Lang]_License]" />
+        <Control Id="Start" Type="CheckBox" X="156" Y="98" Width="228" Height="17" Property="StartOption" CheckBoxValue="1" Text="[[Lang]_Start]" />
+        <Control Id="Desktop" Type="CheckBox" X="156" Y="116" Width="228" Height="17" Property="DesktopOption" CheckBoxValue="1" Text="[[Lang]_Desktop]" />
+        <Control Id="License" Type="Hyperlink" X="156" Y="224" Width="228" Height="17" Text="[[Lang]_License]" />
         <Control Id="Cancel" Type="PushButton" X="318" Y="250" Width="66" Height="18" Cancel="yes" Text="[[Lang]_Cancel]">
           <Publish Event="EndDialog" Value="Exit" />
         </Control>
@@ -111,18 +116,19 @@
         </Control>
         <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />
         <Control Id="Title" Type="Text" X="156" Y="32" Width="228" Height="24" NoPrefix="yes" Text="{\Title}[[Lang]_[Mode]Title]" />
-        <Control Id="Text" Type="Text" X="156" Y="64" Width="228" Height="40" NoPrefix="yes" Text="[[Lang]_[Mode]Text]" />
+        <Control Id="Text" Type="Text" X="156" Y="64" Width="228" Height="28" NoPrefix="yes" Text="[[Lang]_[Mode]Text]" />
       </Dialog>
 
       <!-- The program is already installed: what the button Modify of Windows opens. -->
       <Dialog Id="InstalledDlg" Width="400" Height="280" Title="$(Title)">
-        <Control Id="Repair" Type="PushButton" X="156" Y="120" Width="228" Height="24" Text="[[Lang]_RepairingTitle]">
-          <Publish Event="ReinstallMode" Value="ecmus" Order="1" />
+        <Control Id="Repair" Type="PushButton" X="156" Y="136" Width="228" Height="24" Text="[[Lang]_Repair]">
+          <!-- a: every file, also the ones that somebody changed. -->
+          <Publish Event="ReinstallMode" Value="amus" Order="1" />
           <Publish Event="Reinstall" Value="ALL" Order="2" />
           <Publish Property="Working" Value="1" Order="3" />
           <Publish Event="EndDialog" Value="Return" Order="4" />
         </Control>
-        <Control Id="Remove" Type="PushButton" X="156" Y="150" Width="228" Height="24" ElevationShield="yes" Text="[[Lang]_RemovingTitle]">
+        <Control Id="Remove" Type="PushButton" X="156" Y="166" Width="228" Height="24" ElevationShield="yes" Text="[[Lang]_Remove]">
           <Publish Property="Mode" Value="Removing" Order="1" />
           <Publish Event="NewDialog" Value="ConfirmDlg" Order="2" />
         </Control>
@@ -206,8 +212,9 @@
         </Control>
       </Dialog>
 
-      <!-- Atlas closes itself before Windows looks for files in use, so only another program can bring these two. The names
-           are part of Windows Installer; the second one is for computers without the Restart Manager. -->
+      <!-- Atlas closes itself before Windows looks for files in use, so it is almost always another program that brings
+           these two. Where the organization does not let anybody close Atlas, it can be Atlas too. The names are part of
+           Windows Installer; the second one is for computers without the Restart Manager. -->
       <Dialog Id="MsiRMFilesInUse" Width="400" Height="280" Title="$(Title)" KeepModeless="yes">
         <Control Id="Continue" Type="PushButton" X="232" Y="250" Width="80" Height="18" Default="yes" Text="[[Lang]_Continue]">
           <Publish Event="EndDialog" Value="Return" Order="1" />
@@ -245,16 +252,17 @@
           <Publish Event="DoAction" Value="LaunchApplication" Order="1" Condition="OpenNow AND Mode &lt;&gt; &quot;Removing&quot; AND ACTION &lt;&gt; &quot;ADMIN&quot;" />
           <Publish Event="EndDialog" Value="Return" Order="2" />
         </Control>
-        <Control Id="OpenNow" Type="CheckBox" X="156" Y="118" Width="228" Height="17" Property="OpenNow" CheckBoxValue="1" Text="[[Lang]_Open]" HideCondition="Mode = &quot;Removing&quot; OR ACTION = &quot;ADMIN&quot;" />
+        <Control Id="OpenNow" Type="CheckBox" X="156" Y="98" Width="228" Height="17" Property="OpenNow" CheckBoxValue="1" Text="[[Lang]_Open]" HideCondition="Mode = &quot;Removing&quot; OR ACTION = &quot;ADMIN&quot;" />
         <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />
         <Control Id="Title" Type="Text" X="156" Y="32" Width="228" Height="24" NoPrefix="yes" Text="{\Title}[[Lang]_[Mode]Done]" />
-        <Control Id="Text" Type="Text" X="156" Y="64" Width="228" Height="40" NoPrefix="yes" Text="[[Lang]_DoneText]" HideCondition="Mode = &quot;Removing&quot;" />
-        <Control Id="Removed" Type="Text" X="156" Y="64" Width="228" Height="40" NoPrefix="yes" Hidden="yes" Text="[[Lang]_RemovingText]" ShowCondition="Mode = &quot;Removing&quot;" />
+        <Control Id="Text" Type="Text" X="156" Y="64" Width="228" Height="28" NoPrefix="yes" Text="[[Lang]_DoneText]" HideCondition="Mode = &quot;Removing&quot;" />
+        <Control Id="Removed" Type="Text" X="156" Y="64" Width="228" Height="28" NoPrefix="yes" Hidden="yes" Text="[[Lang]_RemovingText]" ShowCondition="Mode = &quot;Removing&quot;" />
       </Dialog>
 
       <Dialog Id="CanceledDlg" Width="400" Height="280" Title="$(Title)">
         <Control Id="Close" Type="PushButton" X="304" Y="250" Width="80" Height="18" Default="yes" Cancel="yes" Text="[[Lang]_Close]">
-          <Publish Event="EndDialog" Value="Exit" />
+          <Publish Event="DoAction" Value="OpenAgain" Order="1" Condition="Installed OR WIX_UPGRADE_DETECTED" />
+          <Publish Event="EndDialog" Value="Exit" Order="2" />
         </Control>
         <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />
         <Control Id="Title" Type="Text" X="156" Y="32" Width="228" Height="24" NoPrefix="yes" Text="{\Title}[[Lang]_CanceledTitle]" />
@@ -263,7 +271,8 @@
 
       <Dialog Id="FailedDlg" Width="400" Height="280" Title="$(Title)">
         <Control Id="Close" Type="PushButton" X="304" Y="250" Width="80" Height="18" Default="yes" Cancel="yes" Text="[[Lang]_Close]">
-          <Publish Event="EndDialog" Value="Exit" />
+          <Publish Event="DoAction" Value="OpenAgain" Order="1" Condition="Installed OR WIX_UPGRADE_DETECTED" />
+          <Publish Event="EndDialog" Value="Exit" Order="2" />
         </Control>
         <Control Id="Tell" Type="Hyperlink" X="156" Y="118" Width="228" Height="17" Text="[[Lang]_FailedLink]" />
         <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />

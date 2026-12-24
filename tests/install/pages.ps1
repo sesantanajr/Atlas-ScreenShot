@@ -1,8 +1,9 @@
-# Reads and uses the pages of the setup, as somebody with a mouse would.
+# Reads and uses the pages of the setup, as somebody with a mouse or a keyboard would.
 
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -19,6 +20,8 @@ public static class SetupPages
     [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr w);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr w, int i);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out uint process);
+    [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
 
     static List<IntPtr> Visible(Action<Each> list)
     {
@@ -28,35 +31,65 @@ public static class SetupPages
     }
     static string Class(IntPtr w) { var s = new StringBuilder(128); GetClassNameW(w, s, 128); return s.ToString(); }
     static string Text(IntPtr w) { var s = new StringBuilder(1024); SendMessageTimeoutW(w, 0x0D, (IntPtr)1024, s, 2, 1000, out _); return s.ToString(); }
+    /// What a person reads: the & only marks the letter that works with Alt.
+    static string Shown(IntPtr w) { return Class(w) == "Button" ? Text(w).Replace("&", "") : Text(w); }
     static bool IsBox(IntPtr w) { return Class(w) == "Button" && (GetWindowLong(w, -16) & 0xF) is 2 or 3; }
     static bool IsTicked(IntPtr w) { SendMessageTimeoutW(w, 0xF0, IntPtr.Zero, null, 2, 1000, out var r); return r == (IntPtr)1; }
+
+    /// Our pages and the boxes that Windows Installer shows by itself.
+    static bool IsPage(IntPtr w)
+    {
+        if (!Class(w).StartsWith("MsiDialog") && Class(w) != "#32770") return false;
+        GetWindowThreadProcessId(w, out var process);
+        try { return Process.GetProcessById((int)process).ProcessName == "msiexec"; } catch (ArgumentException) { return false; }
+    }
 
     /// The page in front, and what it has.
     static (IntPtr page, List<IntPtr> parts) Front()
     {
         foreach (var w in Visible(e => EnumWindows(e, IntPtr.Zero)))
-            if (Class(w).StartsWith("MsiDialog") && IsWindowEnabled(w)) return (w, Visible(e => EnumChildWindows(w, e, IntPtr.Zero)));
+            if (IsWindowEnabled(w) && IsPage(w)) return (w, Visible(e => EnumChildWindows(w, e, IntPtr.Zero)));
         return (IntPtr.Zero, new List<IntPtr>());
     }
 
     /// Every text of the page. The check boxes begin with [x] or [ ].
     public static string[] Read()
     {
-        return Front().parts.Where(w => Text(w) != "").Select(w => (IsBox(w) ? IsTicked(w) ? "[x] " : "[ ] " : "") + Text(w)).ToArray();
+        return Front().parts.Where(w => Text(w) != "").Select(w => (IsBox(w) ? IsTicked(w) ? "[x] " : "[ ] " : "") + Shown(w)).ToArray();
     }
 
     /// Presses a button or a check box. False when it is not there, or does not answer now.
     public static bool Press(string text)
     {
         var (page, parts) = Front();
-        var button = parts.Find(w => Class(w) == "Button" && Text(w) == text && IsWindowEnabled(w));
+        var button = parts.Find(w => Class(w) == "Button" && Shown(w) == text && IsWindowEnabled(w));
         if (button == IntPtr.Zero) return false;
         // A button of a window that is not active ignores BM_CLICK.
         SetForegroundWindow(page);
         return PostMessageW(button, 0xF5, IntPtr.Zero, IntPtr.Zero);
     }
+
+    /// Presses Enter in the page in front, without choosing anything first.
+    public static void Enter()
+    {
+        SetForegroundWindow(Front().page);
+        keybd_event(0x0D, 0, 0, UIntPtr.Zero);
+        keybd_event(0x0D, 0, 2, UIntPtr.Zero);
+    }
 }
 '@
+
+function Start-Wizard([string]$msi, [string]$name) {
+    $log = Join-Path $Logs "$name.log"
+    Start-Process msiexec.exe -ArgumentList "/i", "`"$((Resolve-Path $msi).Path)`"", "/l*v", "`"$log`"" -PassThru
+}
+
+# 0 = done. 1602 = the person gave up. 1603 = it failed.
+function Assert-Closed($wizard, [int]$expected = 0) {
+    $closed = $wizard.WaitForExit(60000)
+    if (-not $closed) { Show-Pages }
+    Assert ($closed -and $wizard.ExitCode -eq $expected) "the setup closes with the code $expected ($($wizard.ExitCode))"
+}
 
 # What the page with this button has.
 function Wait-Page([string]$button, [int]$seconds = 30) {

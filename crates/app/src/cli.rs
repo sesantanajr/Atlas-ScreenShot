@@ -44,6 +44,7 @@ enum Order {
     EnsureRunning {
         at_logon: bool,
         reopen: bool,
+        gave_up: bool,
     },
     Watch(u32),
     Install {
@@ -105,7 +106,7 @@ fn parse(args: &[String]) -> Order {
     } else if has("--quit") {
         Order::Quit { forget }
     } else if has("--ensure-running") {
-        Order::EnsureRunning { at_logon: has("--at-logon"), reopen: has("--reopen") }
+        Order::EnsureRunning { at_logon: has("--at-logon"), reopen: has("--reopen"), gave_up: has("--gave-up") }
     } else if has("--watchdog") {
         Order::Watch(after("--watchdog").and_then(|p| p.parse().ok()).unwrap_or(0))
     } else if has("--status") {
@@ -164,7 +165,7 @@ pub fn run(args: &[String]) -> Result<Start, i32> {
             0
         }
         Order::Quit { forget } => install::quit(forget),
-        Order::EnsureRunning { at_logon, reopen } => guard::ensure_running(at_logon, reopen),
+        Order::EnsureRunning { at_logon, reopen, gave_up } => guard::ensure_running(at_logon, reopen, gave_up),
         Order::Watch(pid) => guard::watch(pid),
         Order::Install { silent, desktop } => match install::install_for_me(desktop) {
             Ok(exe) => {
@@ -351,7 +352,10 @@ mod tests {
         assert_eq!(p("--status"), Order::Status);
         assert_eq!(p("--quit"), Order::Quit { forget: false });
         assert_eq!(p("/quit"), Order::Quit { forget: false });
-        assert_eq!(p("--ensure-running --at-logon"), Order::EnsureRunning { at_logon: true, reopen: false });
+        let back = |at_logon, reopen, gave_up| Order::EnsureRunning { at_logon, reopen, gave_up };
+        assert_eq!(p("--ensure-running --at-logon"), back(true, false, false));
+        assert_eq!(p("--ensure-running --reopen"), back(false, true, false));
+        assert_eq!(p("--ensure-running --reopen --gave-up"), back(false, true, true));
         assert_eq!(p("--watchdog 812"), Order::Watch(812));
         assert_eq!(p("--install --quiet"), Order::Install { silent: true, desktop: false });
         assert_eq!(p("--setup"), Order::Install { silent: false, desktop: false });
