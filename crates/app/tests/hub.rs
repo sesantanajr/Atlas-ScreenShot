@@ -439,6 +439,63 @@ fn an_update_changes_nothing_where_the_company_gives_initial_values() {
     }
 }
 
+/// Until 2.0.1 the first run wrote in the file what the company required, as if the person had chosen it.
+#[test]
+fn what_was_required_leaves_the_file_once_it_is_known_that_nobody_chose_it() {
+    let _only = alone();
+    let v = [("AppLanguage", Value::Str("es-ES".into())), ("PreventUserExit", Value::Int(1))];
+    let company = || Policies::new(v.clone().into_iter().collect(), Default::default());
+    let mine = |s: Settings| Settings { jpeg_quality: 60, ..s };
+    let began = || mine(company().resolve(&Settings::default()));
+    let known = |names: &[&str]| {
+        let mut s = State::default();
+        s.chosen.begin();
+        s.chosen.add(names.iter().copied());
+        s
+    };
+    let same = || mine(Settings { language: Language::Es, ..Settings::default() });
+    // What is in the record, what is in the file and what stays there.
+    for (record, file, stays) in [
+        (State::default(), began(), mine(Settings::default())),
+        (known(&["JpegQuality", "Language"]), same(), same()),
+        (known(&["JpegQuality", "Language", "PreventUserExit"]), began(), began()),
+    ] {
+        // Which of the two files is out of reach in the beginning, and which one comes first.
+        for (no_settings, no_record, record_first) in
+            [(false, false, false), (true, false, false), (false, true, false), (true, true, false), (true, true, true)]
+        {
+            let shared = model(|m| {
+                m.policies = company();
+                m.user = if no_settings { Settings::default() } else { file.clone() };
+                m.state = if no_record { State::default() } else { record.clone() };
+                m.stand_in(no_settings, no_record);
+                if !no_settings {
+                    m.note_choices(false);
+                }
+            });
+            let in_force = shared.get().now.clone();
+            if no_record {
+                assert!(no_settings || shared.get().user == file, "nobody knows yet");
+            }
+            if record_first {
+                shared.edit().found_state(&record);
+            }
+            shared.edit().found_settings(&file);
+            shared.edit().found_state(&record);
+            shared.resolve();
+            let case = (&record.chosen, no_settings, no_record, record_first);
+            assert_eq!(shared.get().user, stays, "{case:?}");
+            assert_eq!(shared.get().now.language, in_force.language, "{case:?} with the policy");
+            assert!(shared.get().now.prevent_user_exit, "{case:?} with the policy");
+            assert!(shared.get().state.chosen.has("JpegQuality"), "{case:?}");
+            assert_eq!(shared.get().state.chosen.has("Language"), record.chosen.has("Language"), "{case:?}");
+            shared.edit().policies = Policies::default();
+            shared.resolve();
+            assert_eq!(shared.get().now, stays, "{case:?} without the policy");
+        }
+    }
+}
+
 type Change = Box<dyn Fn(&mut Settings)>;
 
 /// A control that is not locked: how the test calls it, the name that it has in the policies and what it changes.

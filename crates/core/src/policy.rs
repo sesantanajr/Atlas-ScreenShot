@@ -3,7 +3,10 @@
 //! What the company requires is worth more than what the person chose, and that is worth more than what the company only
 //! suggests, which is in a key of its own, as in the browsers.
 
-use crate::chosen::Chosen;
+use std::collections::BTreeSet;
+
+use crate::chosen::{Chosen, with_these};
+use crate::files::parts;
 use crate::hotkey::Binding;
 use crate::protection::{Protection, ProtectionPolicy};
 use crate::reg::{self, Root, Values};
@@ -316,7 +319,7 @@ impl Policies {
         let mut s = user.clone();
         if !self.suggested.is_empty() {
             apply(&mut s, &self.suggested);
-            s = chosen.keep(user, || self.came(), s);
+            s = chosen.keep(user, || self.came(user), s);
             settle(&mut s, user);
         }
         let v = self.enforced();
@@ -329,12 +332,7 @@ impl Policies {
             s.auto_update_mode = UpdateMode::Off;
         }
         // What the person wants stays in the file for the day when it is allowed.
-        if s.disable_save_to_disk {
-            s.auto_save_captures = false;
-            if s.post_capture_workflow == Workflow::SaveAndCopy {
-                s.post_capture_workflow = Workflow::Copy;
-            }
-        }
+        save_nothing_if_forbidden(&mut s);
         if s.disable_ocr && s.tray_click_action == TrayClick::Ocr {
             s.tray_click_action = TrayClick::Capture;
         }
@@ -344,23 +342,42 @@ impl Policies {
     /// First settings of a person in the mode of the initial values. They stay when the policy goes away, and then the
     /// person can change them. What is required also in that mode goes with the policy.
     pub fn seed(&self, user: &Settings) -> Settings {
-        self.begin(user, always_enforced)
-    }
-
-    /// How a new installation began here until 2.0.1.
-    pub fn came(&self) -> Settings {
-        self.begin(&factory(), only_of_the_company)
-    }
-
-    fn begin(&self, with: &Settings, but: fn(&str) -> bool) -> Settings {
-        let mut s = with.clone();
+        let mut s = user.clone();
         if self.mode == Enforcement::Seed {
             let mut v = self.merged.clone();
-            v.retain(|n| !but(n));
+            v.retain(|n| !always_enforced(n));
             apply(&mut s, &v);
             s.normalize();
         }
         s
+    }
+
+    /// How this file began here, for whoever has it from a version that did not write down what the person chose.
+    pub fn came(&self, file: &Settings) -> Settings {
+        let orders = self.orders(file);
+        with_these(&self.seed(&factory()), file, |n| orders.contains(n))
+    }
+
+    /// The same file without what is there only because the company requires it, which is to leave with the policy.
+    pub fn without_orders(&self, file: &Settings) -> Settings {
+        let orders = self.orders(file);
+        with_these(file, &factory(), |n| orders.contains(n))
+    }
+
+    /// Names of what the company requires that are also in the file. Until 2.0.1 the first run wrote there everything that was
+    /// required. Whoever has something else in one of them began before the policies, and what is there was chosen.
+    fn orders(&self, file: &Settings) -> BTreeSet<String> {
+        let before = factory();
+        let mut after = before.clone();
+        apply(&mut after, &self.enforced());
+        save_nothing_if_forbidden(&mut after);
+        after.normalize();
+        after.take_orders(&before);
+        let (before, file) = (parts(&before), parts(file));
+        let mut required = parts(&after);
+        required.retain(|n, v| before.get(n) != Some(v));
+        let here = required.iter().all(|(n, v)| file.get(n) == Some(v));
+        if here { required.into_iter().map(|(n, _)| n).collect() } else { BTreeSet::new() }
     }
 
     /// What this person has. Whoever has no file begins as somebody new, and so does, for now, whoever has one that is out
@@ -400,6 +417,15 @@ impl Policies {
                 && one_of(&["PreventUserExit", "AlwaysShowTrayIcon", "StartWithWindows", "CloseToTray"])
             || (profile >= 2 || on("PreventUserExit") && profile != 1)
                 && one_of(&["EnableWatchdogGuardian", "ProtectProcessDacl"])
+    }
+}
+
+fn save_nothing_if_forbidden(s: &mut Settings) {
+    if s.disable_save_to_disk {
+        s.auto_save_captures = false;
+        if s.post_capture_workflow == Workflow::SaveAndCopy {
+            s.post_capture_workflow = Workflow::Copy;
+        }
     }
 }
 
@@ -1076,9 +1102,82 @@ mod tests {
                 file.auto_update_mode = UpdateMode::Off;
             }
             let mut chosen = Chosen::default();
-            chosen.complete(&file, &policies(&[("PolicyEnforcementMode", "1"), one], &[]).came());
+            chosen.complete(&file, &policies(&[("PolicyEnforcementMode", "1"), one], &[]).came(&file));
             assert_eq!(chosen, untouched(), "{one:?}");
         }
+    }
+
+    /// The file of whoever opened the program for the first time in 2.0.1, with these policies.
+    fn began_in_2_0_1(p: &Policies) -> Settings {
+        let mut file = factory();
+        apply(&mut file, &p.merged);
+        save_nothing_if_forbidden(&mut file);
+        file.normalize();
+        // As when it is read.
+        file.take_orders(&factory());
+        file
+    }
+
+    /// Until 2.0.1 it did not leave with the policy: it was in the file, as if the person had chosen it.
+    #[test]
+    fn what_was_required_when_somebody_began_leaves_with_the_policy() {
+        let all: [&[(&str, &str)]; 9] = [
+            &[("PreventUserExit", "1")],
+            &[("ProtectionProfile", "2")],
+            &[("ProtectionProfile", "1"), ("StartWithWindows", "1"), ("CloseToTray", "1")],
+            &[("LockHotkeys", "1"), ("RegionHotkey", "F9"), ("PrimaryPrintHotkeyPreset", "Ctrl+PrintScreen")],
+            &[("ForcePrintScreenKey", "1"), ("InterceptWinShiftS", "1")],
+            &[("AppLanguage", "pt-BR"), ("AppThemeMode", "Dark"), ("ThemeAccentColor", "#22C55E")],
+            &[("EnforceWatermark", "1"), ("WatermarkTemplate", "{company}"), ("CompanyName", "Contoso")],
+            &[
+                ("DisableSaveToDisk", "1"),
+                ("PostCaptureWorkflow", "SaveAndCopy"),
+                ("DefaultSaveFolder", "C:\\Pictures"),
+            ],
+            &[("EnableAutoUpdate", "0"), ("UpdateCheckIntervalHours", "72"), ("DimOpacityPercent", "70")],
+        ];
+        for one in all {
+            for mode in ["0", "2"] {
+                let p = policies(&[one, &[("PolicyEnforcementMode", mode)]].concat(), &[]);
+                let file = began_in_2_0_1(&p);
+                assert_ne!(file, factory(), "{one:?}");
+                let mut chosen = Chosen::default();
+                chosen.complete(&file, &p.came(&file));
+                assert_eq!(chosen, untouched(), "{one:?}");
+                assert_eq!(p.without_orders(&file), factory(), "{one:?}");
+                assert_eq!(p.resolve_for(&factory(), &chosen), p.resolve_for(&file, &chosen), "{one:?} today");
+            }
+        }
+    }
+
+    /// In the mode of the initial values, these stay, and only the shortcuts and the protection are required.
+    #[test]
+    fn the_initial_values_stay_when_what_was_required_leaves() {
+        let p = policies(
+            &[
+                ("PolicyEnforcementMode", "1"),
+                ("AppThemeMode", "Dark"),
+                ("RegionHotkey", "F9"),
+                ("ProtectionProfile", "2"),
+            ],
+            &[],
+        );
+        let file = began_in_2_0_1(&p);
+        let mut chosen = Chosen::default();
+        chosen.complete(&file, &p.came(&file));
+        assert_eq!(chosen, untouched());
+        assert_eq!(p.without_orders(&file), Settings { theme_mode: ThemeMode::Dark, ..factory() });
+    }
+
+    /// The policies may have come later. What somebody chose may be the same as one of them, and is still a choice.
+    #[test]
+    fn whoever_began_before_the_policies_keeps_everything() {
+        let p = policies(&[("AppLanguage", "pt-BR"), ("PreventUserExit", "1"), ("RegionHotkey", "F9")], &[]);
+        let file = Settings { language: Language::Pt, prevent_user_exit: true, jpeg_quality: 60, ..factory() };
+        let mut chosen = Chosen::default();
+        chosen.complete(&file, &p.came(&file));
+        assert!(["Language", "PreventUserExit", "JpegQuality"].iter().all(|n| chosen.has(n)));
+        assert_eq!(p.without_orders(&file), file);
     }
 
     /// They are in force while the policy is there, and nobody may have to look for them in the file on the day it goes.

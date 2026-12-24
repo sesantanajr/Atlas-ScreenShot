@@ -241,8 +241,11 @@ fn choose(c: Option<Choices>) -> i32 {
         if state.version.is_empty() {
             state.version = VERSION.into();
         }
-    } else {
-        state.chosen.complete(&s, &policies.came());
+    } else if !state.chosen.is_complete() {
+        state.chosen.complete(&s, &policies.came(&s));
+        if remembered.is_some() {
+            s = policies.without_orders(&s);
+        }
     }
     let decide = |s: &mut Settings| {
         s.language = c.language.unwrap_or(s.language);

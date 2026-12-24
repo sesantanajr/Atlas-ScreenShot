@@ -282,10 +282,8 @@ pub fn run(start: Start) -> i32 {
     };
     let shared = Shared::new(model);
     shared.edit().stand_in(away.0, away.1);
-    if !away.0 {
-        shared.edit().note_choices(first_run);
-        shared.resolve();
-    }
+    let news = !away.0 && shared.edit().note_choices(first_run);
+    shared.resolve();
     let now = shared.get().now.clone();
     let app = Rc::new(App {
         hwnd,
@@ -297,7 +295,7 @@ pub fn run(start: Start) -> i32 {
         mail,
         notes,
         started: Instant::now(),
-        unsaved: Cell::new(first_run),
+        unsaved: Cell::new(news),
         refusals: Cell::new(0),
         by_windows: Cell::new(start.at_logon),
         hub: RefCell::default(),
@@ -324,7 +322,7 @@ pub fn run(start: Start) -> i32 {
         updates: RefCell::default(),
     });
     APP.set(Some(app.clone()));
-    app.open(&start, first_run);
+    app.open(&start);
 
     let mut msg = MSG::default();
     unsafe {
@@ -490,7 +488,7 @@ extern "system" fn host_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
 }
 
 impl App {
-    fn open(self: &Rc<Self>, start: &Start, first_run: bool) {
+    fn open(self: &Rc<Self>, start: &Start) {
         let h = self.hwnd.0 as isize;
         self.shared.edit().wake = Some(Box::new(move || unsafe {
             let _ = PostMessageW(Some(HWND(h as _)), WM_WAKE, WPARAM(0), LPARAM(0));
@@ -533,7 +531,7 @@ impl App {
         } else {
             session::clear();
         }
-        if first_run {
+        if self.unsaved.get() {
             self.save_soon();
         }
         let s = self.now();

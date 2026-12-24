@@ -486,7 +486,7 @@ impl Settings {
     }
 
     /// Whatever only the company decides becomes as in `now`.
-    fn take_orders(&mut self, now: &Settings) {
+    pub(crate) fn take_orders(&mut self, now: &Settings) {
         self.disable_ocr = now.disable_ocr;
         self.disable_pin_to_screen = now.disable_pin_to_screen;
         self.disable_qr_scanner = now.disable_qr_scanner;

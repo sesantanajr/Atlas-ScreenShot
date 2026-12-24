@@ -47,6 +47,11 @@ impl Chosen {
         self.names.contains(name)
     }
 
+    /// Whether what the person had before is already here.
+    pub fn is_complete(&self) -> bool {
+        self.complete
+    }
+
     /// What the person had before anybody wrote it down. `came` is how a new installation begins here.
     pub fn complete(&mut self, user: &Settings, came: &Settings) {
         if !std::mem::replace(&mut self.complete, true) {
@@ -61,13 +66,15 @@ impl Chosen {
             all.complete(user, &came());
             return all.keep(user, came, s);
         }
-        if self.names.is_empty() {
-            return s;
-        }
-        let mut all = parts(&s);
-        all.extend(parts(user).into_iter().filter(|(name, _)| self.has(name)));
-        serde_json::from_value(serde_json::Value::Object(all)).unwrap_or(s)
+        if self.names.is_empty() { s } else { with_these(&s, user, |name| self.has(name)) }
     }
+}
+
+/// `s` with some of its preferences as in `other`.
+pub(crate) fn with_these(s: &Settings, other: &Settings, these: impl Fn(&str) -> bool) -> Settings {
+    let mut all = parts(s);
+    all.extend(parts(other).into_iter().filter(|(name, _)| these(name)));
+    serde_json::from_value(serde_json::Value::Object(all)).unwrap_or_else(|_| s.clone())
 }
 
 /// Names of the preferences that are not the same in both.

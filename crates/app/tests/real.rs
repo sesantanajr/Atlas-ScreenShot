@@ -771,6 +771,38 @@ fn the_inventory_tells_who_is_new() {
     assert_eq!(seen(status()), (71, "System".into()));
 }
 
+/// Until 2.0.1 the first run wrote it in the file. It is taken out as soon as the program or the setup writes there, while
+/// the policy is still there to say what it was.
+#[test]
+fn what_was_required_in_the_first_run_does_not_stay_with_the_person() {
+    let _only = alone();
+    let mine = r#""BlurStrength":21,"EnableAutoUpdate":false,"AutoUpdateMode":"Off""#;
+    let as_it_came = serde_json::to_value(atlas_core::settings::Settings::default()).unwrap();
+    for line in ["--background", "--language en-US"] {
+        let lab = Lab::new("exigido");
+        let company = Company::new();
+        company.requires(&[("AppThemeMode", "Dark"), ("JpegQuality", "71")]);
+        let file = format!(r#"{{"ThemeMode":"Dark","JpegQuality":71,{mine}}}"#);
+        std::fs::write(lab.folder.join("settings.json"), file).unwrap();
+        std::fs::write(lab.folder.join("state.json"), r#"{"version":"2.0.1","welcomed":true,"sequence":41}"#).unwrap();
+        let app = lab.start(&exe(), line);
+        wait("the program to take it out", || (saved(&lab, "ThemeMode")? == "System").then_some(()));
+        let read = || std::fs::read_to_string(lab.folder.join("state.json")).unwrap();
+        wait("the record", || read().contains(r#""complete": true"#).then_some(()));
+        // The computer is turned off before anybody opens the window.
+        drop(app);
+        company.requires(&[]);
+        let out = std::process::Command::new(exe()).arg("--status").output().unwrap();
+        let now: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        for (seen, name) in [("themeMode", "ThemeMode"), ("jpegQuality", "JpegQuality")] {
+            assert_eq!(now[seen], as_it_came[name], "{line}");
+            assert!(!read().contains(name), "{line}: {}", read());
+        }
+        assert_eq!(saved(&lab, "BlurStrength"), Some(21.into()));
+        assert!(read().contains(r#""BlurStrength""#) && read().contains("41"), "{line}: {}", read());
+    }
+}
+
 /// The PowerShell of Windows writes in UTF-16 or in the encoding of the computer, and so do old editors.
 #[test]
 fn settings_written_by_other_programs_are_understood() {

@@ -225,6 +225,9 @@ impl Model {
     pub fn found_state(&mut self, file: &State) {
         if let Some(here) = self.away.state.take() {
             self.state = file.with(&here, &self.state);
+            if self.away.settings.is_none() && !file.chosen.is_complete() {
+                self.user = self.policies.without_orders(&self.user);
+            }
         }
     }
 
@@ -234,19 +237,26 @@ impl Model {
         (settings, self.away.state.as_ref().is_some_and(|here| here.has_news(&self.state)))
     }
 
-    /// From here on, what the person changes is written down.
-    pub fn note_choices(&mut self, first_run: bool) {
+    /// From here on, what the person changes is written down. Says whether there is something to save.
+    pub fn note_choices(&mut self, first_run: bool) -> bool {
+        let known = self.state.chosen.is_complete();
         if first_run {
             self.decide_state(|s| s.chosen.begin());
         } else {
             self.note_what_was_chosen(self.user.clone());
         }
+        first_run || !known
     }
 
     /// Nobody did it until 2.0.1, so whatever is not as it came counts as chosen. Here it comes with the initial values of
-    /// the company.
+    /// the company, and what it required in the first run is in the file too: it is taken out, because the day when the
+    /// policy goes nobody would know why it is there.
     fn note_what_was_chosen(&mut self, file: Settings) {
-        let came = self.policies.came();
+        let came = self.policies.came(&file);
+        // A record that is out of reach may say that the person chose the same as the company.
+        if self.away.state.is_none() && !self.state.chosen.is_complete() {
+            self.user = self.policies.without_orders(&self.user);
+        }
         self.decide_state(move |s| s.chosen.complete(&file, &came));
     }
 
