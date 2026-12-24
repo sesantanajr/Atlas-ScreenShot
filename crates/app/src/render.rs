@@ -378,6 +378,14 @@ mod tests {
         Gfx::new(Driver::Software).unwrap()
     }
 
+    /// For a person to look at, when `ATLAS_SHOTS` says where.
+    fn keep(name: &str, px: &Pixels) {
+        if let Some(d) = std::env::var_os("ATLAS_SHOTS").map(std::path::PathBuf::from) {
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join(name).with_added_extension("png"), atlas_ui::gfx::encode_png(px).unwrap()).unwrap();
+        }
+    }
+
     fn doc(cut: Cut) -> Document {
         Document { image: solid(200, 120, [30, 60, 200, 255]), cut, items: Vec::new(), unit: 1.0 }
     }
@@ -476,12 +484,8 @@ mod tests {
                 let edge = |(x, y): &(u32, u32)| *x == 0 || *y == 0 || *x + 1 == out.w || *y + 1 == out.h;
                 assert!(!letters.iter().any(edge), "{case}");
                 assert!(out != with(2027), "{case}: the end of the text is not there");
-                if let Some(d) = std::env::var_os("ATLAS_SHOTS") {
-                    let name =
-                        format!("marca-{w}x{h}-{}-{unit}.png", if cut == Cut::Rect { "reto" } else { "redondo" });
-                    std::fs::write(std::path::PathBuf::from(d).join(name), atlas_ui::gfx::encode_png(&out).unwrap())
-                        .unwrap();
-                }
+                let shape = if cut == Cut::Rect { "reto" } else { "redondo" };
+                keep(&format!("marca-{w}x{h}-{shape}-{unit}"), &out);
             }
         }
     }
@@ -503,10 +507,7 @@ mod tests {
         assert!(letters > 40, "{letters}");
         let m = ((out.w - 60) / 2, (out.h - 30) / 2);
         assert_eq!(out.get(m.0 + 30, m.1 + 10).unwrap(), [200, 60, 30, 255], "the capture is still seen");
-        if let Some(d) = std::env::var_os("ATLAS_SHOTS") {
-            let name = std::path::PathBuf::from(d).join("marca-na-moldura.png");
-            std::fs::write(name, atlas_ui::gfx::encode_png(&out).unwrap()).unwrap();
-        }
+        keep("marca-na-moldura", &out);
     }
 
     /// Part of a round capture has real transparent corners, and so has a picture opened from a file.

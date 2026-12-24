@@ -323,6 +323,7 @@ pub fn hold(path: &Path, others: u32) -> std::fs::File {
 pub fn keep(name: &str, px: &atlas_ui::Pixels) {
     if let Some(d) = std::env::var_os("ATLAS_SHOTS") {
         atlas_ui::gfx::init_com();
+        std::fs::create_dir_all(&d).unwrap();
         std::fs::write(PathBuf::from(d).join(format!("{name}.png")), atlas_ui::gfx::encode_png(px).unwrap()).unwrap();
     }
 }
@@ -390,7 +391,11 @@ pub fn press(lab: &Lab, window: HWND, name: &str) {
         uia.SetAutoSetFocus(false).unwrap();
         let root = wait("the window to answer", || uia.ElementFromHandle(HWND(h as _)).ok());
         let named = uia.CreatePropertyCondition(UIA_NamePropertyId, &name.into()).unwrap();
-        let button = wait(name, || root.FindFirst(TreeScope_Descendants, &named).ok());
+        // The last one is on top. Windows gives names to the buttons of the frame too, in its own language.
+        let button = wait(name, || {
+            let all = root.FindAll(TreeScope_Descendants, &named).ok()?;
+            all.GetElement(all.Length().ok()? - 1).ok()
+        });
         let invoke: IUIAutomationInvokePattern = button.GetCurrentPatternAs(UIA_InvokePatternId).unwrap();
         invoke.Invoke().unwrap();
     });
