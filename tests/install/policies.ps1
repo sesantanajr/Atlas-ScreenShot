@@ -8,9 +8,12 @@ param([Parameter(Mandatory)][string]$Release, [Parameter(Mandatory)][string]$Ver
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
 Add-Type -TypeDefinition @'
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 public static class Desk
 {
@@ -20,6 +23,7 @@ public static class Desk
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr w, StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr w, StringBuilder s, int n);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out int process);
     [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
 
@@ -43,6 +47,27 @@ public static class Desk
 
     /// The window that has the keyboard.
     public static string Front() { return Name(GetForegroundWindow()); }
+
+    static readonly ConcurrentDictionary<string, bool> seen = new ConcurrentDictionary<string, bool>();
+
+    /// From now on, it notes every window that has the keyboard, for however little time, and its title.
+    public static void Watch()
+    {
+        var eyes = new Thread(() =>
+        {
+            for (; ; Thread.Sleep(15))
+            {
+                var w = GetForegroundWindow();
+                var title = new StringBuilder(128);
+                GetWindowTextW(w, title, 128);
+                seen[Name(w) + ":" + title] = true;
+            }
+        });
+        eyes.IsBackground = true;
+        eyes.Start();
+    }
+    public static string[] Seen() { return seen.Keys.ToArray(); }
+    public static void Forget() { seen.Clear(); }
 
     /// Brings a window to the front. Windows only lets whoever sent the last key do it.
     public static bool Take(IntPtr w) { Press(0x7E); return SetForegroundWindow(w) && GetForegroundWindow() == w; }
@@ -101,8 +126,8 @@ function Set-MyLanguage([string]$language) {
 function Get-SnippingTool { (Get-ItemProperty $Keyboard).$SnippingTool }
 
 # Who has the keyboard now, and who still has it after two seconds.
-function Assert-Front([string]$pattern, [string]$fact) {
-    Assert (Wait-For { [Desk]::Front() -match $pattern } 6) "$fact ($([Desk]::Front()))"
+function Assert-Front([string]$pattern, [string]$fact, [int]$seconds = 6) {
+    Assert (Wait-For { [Desk]::Front() -match $pattern } $seconds) "$fact ($([Desk]::Front()))"
 }
 function Assert-Stays([string]$pattern, [string]$fact) {
     Start-Sleep -Seconds 2
@@ -113,6 +138,31 @@ $OfCapture = "^$([regex]::Escape($Capture))$"
 function Close-Capture {
     [Desk]::Press($Escape)
     Assert (Wait-For { [Desk]::Windows() -notcontains $Capture }) "Esc closes the capture"
+}
+
+# The computers of GitHub with Windows 11 open windows by themselves: every minute and a half a terminal that offers WSL,
+# because their agent looks for it, and the first questions of Windows. With one of them in front, what follows says
+# nothing about Atlas. It is closed, and that part begins again. In the other ones the agent itself lives in a terminal.
+$Intruder = "^(WWAHost:|WindowsTerminal:.*\\wsl\.exe$)"
+function Stop-Intruder {
+    Get-Process WWAHost, WindowsTerminal -ErrorAction SilentlyContinue |
+        Where-Object { "$($_.Name):$($_.MainWindowTitle)" -match $Intruder } | Stop-Process -Force
+}
+function Invoke-Undisturbed([scriptblock]$part) {
+    foreach ($i in 1..3) {
+        [Desk]::Forget()
+        try { return & $part }
+        catch {
+            $who = [Desk]::Seen() -match $Intruder
+            if (-not $who -or $i -eq 3) { throw }
+            Write-Host "  --  $who came to the front by itself, and this part begins again. $_"
+            Stop-Intruder
+            foreach ($k in 1..8) {
+                Start-Sleep -Seconds 1
+                if ([Desk]::Windows() -contains $Capture -or [Desk]::Front() -match $OfMenu) { [Desk]::Press($Escape) }
+            }
+        }
+    }
 }
 
 # The keys open the capture of Atlas, and only that one, even for somebody who goes on typing: Windows prefers to leave
@@ -133,7 +183,7 @@ function Assert-Capture([byte[]]$keys, [string]$fact) {
 $OfMenu = ":(Windows\.UI\.Core\.CoreWindow|ControlCenterWindow|XamlExplorerHostIslandWindow)$"
 function Open-Menu([byte[]]$keys, [string]$name) {
     [Desk]::Press($keys)
-    Assert-Front $OfMenu "$name is open"
+    Assert-Front $OfMenu "$name is open" 20
     Start-Sleep -Seconds 1
 }
 
@@ -147,11 +197,13 @@ function Open-Capture {
 function Assert-CaptureKeepsKeyboard {
     Open-Capture
     $late = [System.Windows.Forms.Form]::new()
-    $late.Show()
-    Assert ([Desk]::Take($late.Handle)) "a program that takes long to open comes to the front"
-    Assert-Front $OfCapture "the capture has the keyboard again"
-    Close-Capture
-    $late.Dispose()
+    try {
+        $late.Show()
+        Assert ([Desk]::Take($late.Handle)) "a program that takes long to open comes to the front"
+        Assert-Front $OfCapture "the capture has the keyboard again"
+        Close-Capture
+    }
+    finally { $late.Dispose() }
 }
 
 # What the person opens over a capture stays there for as long as they want.
@@ -160,28 +212,36 @@ function Assert-CaptureWaits {
     Open-Menu $Start "over the capture, the Start menu"
     Assert-Stays $OfMenu "it stays open"
     [Desk]::Press($Notifications)
-    Assert-Stays $OfMenu "so does the list of notifications after it"
-    [Desk]::Press($Escape)
-    Assert-Front $OfCapture "when it is closed the capture has the keyboard again"
+    Assert-Front "^ShellExperienceHost:" "the list of notifications opens after it" 20
+    Assert-Stays "^ShellExperienceHost:" "and stays open too"
+    # Start is still open below it, with or without Atlas: each Esc closes one of them.
+    foreach ($i in 1..2) { if ([Desk]::Front() -match $OfMenu) { [Desk]::Press($Escape); Start-Sleep -Seconds 2 } }
+    Assert-Front $OfCapture "when they are closed the capture has the keyboard again"
     Open-Menu $Start "the Start menu, once more,"
     [Desk]::Press($PrintScreen)
     Assert-Front $OfCapture "Print Screen takes it away"
     # Until half a second after that key, what comes to the front is part of the menu that is leaving.
     Start-Sleep -Milliseconds 1500
 
+    # What nobody asked for, Windows opens below every window of the program in use. This one goes up there by itself, and
+    # on a slow computer the capture may have the keyboard again before that.
     $over = [System.Windows.Forms.Form]::new()
-    $over.TopMost = $true
-    $over.Show()
-    Assert ([Desk]::Take($over.Handle)) "a program that stays on top of everything comes to the front"
-    Assert-Stays "^pwsh:" "it can be used"
-    $over.Dispose()
+    try {
+        $over.Show()
+        [void][Desk]::Take($over.Handle)
+        $over.TopMost = $true
+        Assert ([Desk]::Take($over.Handle)) "a program that stays on top of everything comes to the front"
+        Assert-Stays "^pwsh:" "it can be used"
+    }
+    finally { $over.Dispose() }
     Assert-Front $OfCapture "when it is closed the capture has the keyboard again"
 
     # The whole screen, and the window that asks where to save it.
     [Desk]::Press($Enter)
     Start-Sleep -Milliseconds 700
     [Desk]::Press($SaveAs)
-    Assert-Front "^AtlasScreenShot:#32770$" "the window that saves the picture is open"
+    # The first time, Windows can take ten seconds to open it on a computer that emulates another processor.
+    Assert-Front "^AtlasScreenShot:#32770$" "the window that saves the picture is open" 40
     Assert-Stays "^AtlasScreenShot:#32770$" "it can be used"
     [Desk]::Press($Escape)
     Assert-Front $OfCapture "without saving, the capture has the keyboard again"
@@ -292,26 +352,23 @@ try {
     Assert-Language "en-US" "without policies, the person chooses again"
 
     Write-Host "Print Screen belongs to Atlas"
-    # On a computer where nobody signed in before, the first questions of Windows 11 cover everything and keep the keyboard.
-    Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+    Stop-Intruder
+    [Desk]::Watch()
     Set-ItemProperty $Keyboard -Name $SnippingTool -Value 1 -Type DWord
     Set-Intune "Pol_ForcePrintScreenKey"
     Assert (Wait-For { (Get-SnippingTool) -eq 0 }) "Windows does not open its own tool with the key"
-    Assert-Capture $PrintScreen "Print Screen opens Atlas: the company requires it"
+    Invoke-Undisturbed { Assert-Capture $PrintScreen "Print Screen opens Atlas: the company requires it" }
     Set-ItemProperty $Keyboard -Name $SnippingTool -Value 1 -Type DWord
     Assert (Wait-For { (Get-SnippingTool) -eq 0 }) "somebody turned that option of Windows on, and it is off again"
-    Assert-Capture $PrintScreen "Print Screen still opens Atlas"
-    Assert-CaptureKeepsKeyboard
-    Assert-CaptureWaits
-    Open-Menu $Start "the Start menu"
-    Assert-Capture $PrintScreen "Print Screen opens Atlas over it"
-    Open-Menu $Search "the search"
-    Assert-Capture $PrintScreen "and over this one"
-    Open-Menu $Notifications "the list of notifications"
-    Assert-Capture $PrintScreen "and over this one too"
+    Invoke-Undisturbed { Assert-Capture $PrintScreen "Print Screen still opens Atlas" }
+    Invoke-Undisturbed { Assert-CaptureKeepsKeyboard }
+    Invoke-Undisturbed { Assert-CaptureWaits }
+    Invoke-Undisturbed { Open-Menu $Start "the Start menu"; Assert-Capture $PrintScreen "Print Screen opens Atlas over it" }
+    Invoke-Undisturbed { Open-Menu $Search "the search"; Assert-Capture $PrintScreen "and over this one" }
+    Invoke-Undisturbed { Open-Menu $Notifications "the list of notifications"; Assert-Capture $PrintScreen "and over this one too" }
     Set-Intune "Pol_InterceptWinShiftS"
     Start-Sleep -Seconds 2
-    Assert-Capture $WinShiftS "Win + Shift + S opens Atlas too"
+    Invoke-Undisturbed { Assert-Capture $WinShiftS "Win + Shift + S opens Atlas too" }
     Clear-Intune "Pol_InterceptWinShiftS"
     Clear-Intune "Pol_ForcePrintScreenKey"
 
