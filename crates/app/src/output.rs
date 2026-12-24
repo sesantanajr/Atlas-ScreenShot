@@ -463,9 +463,11 @@ mod tests {
     fn the_company_decides_where_saving_begins() {
         gfx::init_com();
         let root = std::env::temp_dir().join(format!("atlas-begin-{}", std::process::id()));
-        let (last, company) = (root.join("last"), root.join("company"));
-        std::fs::create_dir_all(&last).unwrap();
-        std::fs::create_dir_all(&company).unwrap();
+        let [last, company] = ["last", "company"].map(|name| {
+            std::fs::create_dir_all(root.join(name)).unwrap();
+            // The temporary folder can have a short name, such as RUNNER~1, and the dialog answers with the whole one.
+            item_path(&shell_folder(&root.join(name)).unwrap()).unwrap()
+        });
         let begins = |required: bool| unsafe {
             let d: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).unwrap();
             // Where the person was the last time.
