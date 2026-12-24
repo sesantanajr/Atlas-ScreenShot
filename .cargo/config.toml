@@ -1,6 +1,12 @@
 [alias]
 xtask = "run --quiet --package xtask --"
 
+# What cargo starts, tests and copies in development, never meets the Atlas ScreenShot of whoever works here: it has other
+# names and other settings, and changes nothing in Windows.
+[env]
+ATLAS_SANDBOX = "1"
+ATLAS_SCREENSHOT_DATA = { value = "target/test-data", relative = true }
+
 # The program is a single file: it does not depend on the Visual C++ redistributable.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]

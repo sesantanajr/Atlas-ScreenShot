@@ -28,7 +28,7 @@ Windows 10 or 11, 64-bit, with:
 | Draw the pages of the installer | `pwsh packaging/msi/preview.ps1 -Msi dist/Atlas-ScreenShot-2.0.1-x64.msi -Out pages` |
 | Check that the 1.x versions accept the files | `pwsh tests/legacy/run.ps1 -Release dist` |
 
-To try the program without touching your own Atlas, set two variables first. It then ignores the installed copy, uses another data folder and does not register shortcuts or change Windows settings:
+What cargo starts never touches your own Atlas: `.cargo/config.toml` sets two variables that make it ignore the installed copy, use another data folder and leave the shortcuts and the settings of Windows alone. If you open the program in another way, set them first:
 
 ```powershell
 $env:ATLAS_SANDBOX = "1"; $env:ATLAS_SCREENSHOT_DATA = "$env:TEMP\atlas-dev"

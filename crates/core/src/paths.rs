@@ -24,20 +24,22 @@ pub fn known_folder(id: &GUID) -> Option<PathBuf> {
 /// Another place for the settings, the logs and the downloads. Used by tests and by portable setups.
 pub const DATA_VARIABLE: &str = "ATLAS_SCREENSHOT_DATA";
 
+/// The other place, if there is one. The tests of this crate always have theirs.
+fn elsewhere() -> Option<PathBuf> {
+    let chosen = std::env::var(DATA_VARIABLE).ok().filter(|d| !d.trim().is_empty()).map(PathBuf::from);
+    chosen.or_else(|| cfg!(test).then(|| std::env::temp_dir().join("AtlasTests")))
+}
+
 /// Folder of `settings.json`.
 pub fn data_dir() -> PathBuf {
-    match std::env::var(DATA_VARIABLE) {
-        Ok(d) if !d.trim().is_empty() => PathBuf::from(d),
-        _ => known_folder(&FOLDERID_RoamingAppData).unwrap_or_default().join("AtlasScreenShot"),
-    }
+    elsewhere().unwrap_or_else(|| known_folder(&FOLDERID_RoamingAppData).unwrap_or_default().join("AtlasScreenShot"))
 }
 
 /// Logs and downloads. Follows the data folder when it is overridden.
 pub fn local_dir() -> PathBuf {
-    match std::env::var(DATA_VARIABLE) {
-        Ok(d) if !d.trim().is_empty() => PathBuf::from(d).join("Local"),
-        _ => known_folder(&FOLDERID_LocalAppData).unwrap_or_default().join("AtlasScreenShot"),
-    }
+    elsewhere()
+        .map(|d| d.join("Local"))
+        .unwrap_or_else(|| known_folder(&FOLDERID_LocalAppData).unwrap_or_default().join("AtlasScreenShot"))
 }
 
 pub fn logs_dir() -> PathBuf {
@@ -133,6 +135,15 @@ pub fn safe_local_image(raw: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// These tests run on the computer of somebody who uses the program.
+    #[test]
+    fn the_tests_stay_away_from_what_the_person_has() {
+        for (used, theirs) in [(data_dir(), FOLDERID_RoamingAppData), (local_dir(), FOLDERID_LocalAppData)] {
+            let theirs = known_folder(&theirs).unwrap().join("AtlasScreenShot");
+            assert!(!used.starts_with(&theirs), "{}", used.display());
+        }
+    }
 
     #[test]
     fn network_images_are_refused() {
