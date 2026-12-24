@@ -434,6 +434,8 @@ strings! {
     FirstRun: "Tudo pronto. Use {key} para capturar quando quiser.", "Todo listo. Use {key} para capturar cuando quiera.", "All set. Press {key} to capture whenever you like.";
     UpdateCard: "Instale quando quiser: o Atlas fecha e volta sozinho em instantes.", "Instálela cuando quiera: Atlas se cierra y vuelve solo en instantes.", "Install it whenever you like: Atlas closes and comes back by itself in a moment.";
     ExitBusy: "Há edições abertas que ainda não foram salvas", "Hay ediciones abiertas que aún no se guardaron", "There are open edits that have not been saved yet";
+    PinsBusy: "Feche antes as capturas fixadas na tela", "Cierre antes las capturas fijadas en la pantalla", "Close the captures pinned to the screen first";
+    PinsBusyText: "Aqui elas não podem ser salvas e se perderiam. Copie o que quiser guardar.", "Aquí no se pueden guardar y se perderían. Copie lo que quiera conservar.", "They cannot be saved here and would be lost. Copy what you want to keep.";
     InstallFailed: "Não foi possível instalar: {why}", "No fue posible instalar: {why}", "Could not install: {why}";
     FileGone: "O arquivo não está mais na pasta", "El archivo ya no está en la carpeta", "The file is no longer in the folder";
     OpenFile: "Mostrar na pasta", "Mostrar en la carpeta", "Show in folder";

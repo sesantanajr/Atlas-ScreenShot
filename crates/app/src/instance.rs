@@ -26,6 +26,8 @@ use crate::model::Installed;
 #[derive(Debug)]
 pub enum Note {
     Quit,
+    /// The same, because a new version is already in the place of this one. It can also open the next time.
+    Replaced,
     Activate,
     Capture(Option<Mode>),
     /// The program is being removed: Print Screen goes back to Windows.
@@ -389,6 +391,7 @@ fn parse(command: &str) -> Option<Note> {
     let c = command.lines().next()?.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}' || c == '\0');
     let (verb, arg) = c.split_once(':').unwrap_or((c, ""));
     match verb.to_ascii_uppercase().as_str() {
+        "QUIT" if arg.eq_ignore_ascii_case("REPLACED") => Some(Note::Replaced),
         "QUIT" => Some(Note::Quit),
         "ACTIVATE" => Some(Note::Activate),
         "CAPTURE" => Some(Note::Capture(Mode::parse(arg))),
@@ -574,6 +577,7 @@ mod tests {
     #[test]
     fn commands_of_both_versions() {
         assert!(matches!(parse("QUIT\n"), Some(Note::Quit)));
+        assert!(matches!(parse("QUIT:REPLACED\n"), Some(Note::Replaced)));
         assert!(matches!(parse("\u{feff}ACTIVATE\r\nx"), Some(Note::Activate)));
         assert!(matches!(parse("CAPTURE:Window\n"), Some(Note::Capture(Some(Mode::Window)))));
         assert!(matches!(parse("capture:fullscreen"), Some(Note::Capture(Some(Mode::FullScreen)))));

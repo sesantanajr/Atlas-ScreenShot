@@ -670,6 +670,8 @@ impl App {
     fn note(self: &Rc<Self>, n: Note) {
         match n {
             Note::Quit => self.asked_to_quit(),
+            Note::Replaced if self.asks_about_pictures() => {}
+            Note::Replaced => self.asked_to_quit(),
             Note::Activate => self.open_hub(None),
             Note::Capture(mode) => {
                 let mode = mode.unwrap_or(self.shared.get().now.default_capture_mode);

@@ -14,8 +14,8 @@ use atlas_app::{instance, tools, zip};
 use atlas_core::crypto;
 use atlas_core::settings::Language;
 use real::*;
-use windows::Win32::Foundation::{HWND, RECT};
-use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, PostMessageW, WM_CLOSE};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
 
 const THIS: &str = env!("CARGO_PKG_VERSION");
 const LIMIT: Duration = Duration::from_secs(30);
@@ -374,25 +374,24 @@ fn a_version_waits_for_the_window_and_asks_again_what_to_do() {
     }
 }
 
-/// The company keeps the pictures out of the disk, so what somebody is drawing cannot go from one version to the next.
-#[test]
-fn an_update_does_not_take_a_drawing_that_cannot_be_kept() {
-    let _only = alone();
-    let c = case("desenho");
+/// The company keeps the pictures out of the disk, so they cannot go from one version to the next.
+fn without_saving(c: &Case, more: &[(&str, &str)]) -> (Company, Running, HWND) {
     std::fs::write(c.lab.folder.join("settings.json"), r#"{"AutoUpdateMode":"NotifyOnly"}"#).unwrap();
     let company = Company::new();
-    company.requires(&[("DisableSaveToDisk", "1"), ("PostCaptureWorkflow", "Annotate"), ("AppLanguage", "en-US")]);
+    let all = [("DisableSaveToDisk", "1"), ("PostCaptureWorkflow", "Annotate"), ("AppLanguage", "en-US")];
+    company.requires(&[&all, more].concat());
     set_language(Language::En);
     let app = c.lab.start(&c.exe, "");
     let hub = c.lab.wait_window("Window");
     let title = tf(T::UpdateReady, &[("v", &next())]);
-    shows(&c, hub, &title);
+    shows(c, hub, &title);
     press(&c.lab, hub, &title);
-    shows(&c, hub, t(T::InstallNow));
+    shows(c, hub, t(T::InstallNow));
+    (company, app, hub)
+}
 
-    // Somebody asks for the update and draws while it is on its way. The window stays out of the picture.
-    let held = hold(&c.exe, 1);
-    press(&c.lab, hub, t(T::InstallNow));
+/// Somebody selects an area and draws a rectangle there.
+fn draw(c: &Case) -> HWND {
     assert!(instance::send("CAPTURE:Region"));
     let overlay = c.lab.wait_window("Overlay");
     std::thread::sleep(Duration::from_millis(300));
@@ -400,29 +399,86 @@ fn an_update_does_not_take_a_drawing_that_cannot_be_kept() {
     key(overlay, b'R' as u16);
     drag(overlay, (200, 200), (400, 300));
     std::thread::sleep(Duration::from_millis(200));
-    drop(held);
-    wait("the new version to be in place", || files(&c.exe).iter().any(|f| f.ends_with(".old")).then_some(()));
-    std::thread::sleep(Duration::from_secs(1));
-    assert!(c.lab.window("Overlay").is_some(), "the capture went away: {}", log(&c.lab));
+    overlay
+}
 
-    // It goes on in the editor, which asks before it closes.
+#[test]
+fn an_update_does_not_take_a_drawing_that_cannot_be_kept() {
+    let _only = alone();
+    // Whoever does not copy each capture by itself has the drawing nowhere else, even before changing it in the editor.
+    for copies in ["1", "0"] {
+        let c = case("desenho");
+        let (_company, app, hub) = without_saving(&c, &[("AutoCopyToClipboard", copies)]);
+
+        // Somebody asks for the update and draws while it is on its way. The window stays out of the picture.
+        let held = hold(&c.exe, 1);
+        press(&c.lab, hub, t(T::InstallNow));
+        let overlay = draw(&c);
+        drop(held);
+        wait("the new version to be in place", || files(&c.exe).iter().any(|f| f.ends_with(".old")).then_some(()));
+        std::thread::sleep(Duration::from_secs(1));
+        assert!(c.lab.window("Overlay").is_some(), "the capture went away: {}", log(&c.lab));
+
+        // It goes on in the editor, which asks before it closes.
+        press(&c.lab, overlay, &tools::with_key(t(T::OpenEditor), "Ctrl+E"));
+        let editor = c.lab.wait_window("Editor");
+        if copies == "1" {
+            draw_in_the_editor(editor);
+        }
+        let hub = c.lab.wait_window("Window");
+        shows(&c, hub, t(T::UpdateInPlaceText));
+        press(&c.lab, hub, t(T::RestartNow));
+        shows(&c, editor, t(T::DiscardTitle));
+        assert!(app.is_running(), "{}", log(&c.lab));
+        press(&c.lab, editor, t(T::DiscardClose));
+        c.lab.wait_no_window("Editor");
+        press(&c.lab, hub, t(T::RestartNow));
+        changes(&c, &app);
+    }
+}
+
+/// It is on the screen because somebody needs it there, and it is nowhere else.
+#[test]
+fn an_update_does_not_take_a_picture_that_is_pinned() {
+    let _only = alone();
+    let c = case("fixada");
+    let (_company, app, hub) = without_saving(&c, &[]);
+    let overlay = draw(&c);
+    press(&c.lab, overlay, &tools::with_key(t(T::Pin), "Ctrl+P"));
+    let pin = c.lab.wait_window("Pin");
+    press(&c.lab, hub, t(T::InstallNow));
+    let card = c.lab.wait_window("Card");
+    shows(&c, card, t(T::PinsBusy));
+    assert!(app.is_running() && c.lab.window("Pin").is_some(), "{}", log(&c.lab));
+    assert_eq!(version_of(&c.exe), THIS);
+    unsafe { PostMessageW(Some(pin), WM_CLOSE, Default::default(), Default::default()).unwrap() };
+    c.lab.wait_no_window("Pin");
+    press(&c.lab, hub, t(T::InstallNow));
+    changes(&c, &app);
+}
+
+/// A script updates the program while somebody draws. The new version is in its place, and opens the next time.
+#[test]
+fn the_command_line_does_not_take_a_drawing_that_cannot_be_kept() {
+    let _only = alone();
+    let c = case("script");
+    let (_company, app, _) = without_saving(&c, &[]);
+    let overlay = draw(&c);
     press(&c.lab, overlay, &tools::with_key(t(T::OpenEditor), "Ctrl+E"));
     let editor = c.lab.wait_window("Editor");
-    let mut r = RECT::default();
-    unsafe { GetClientRect(editor, &mut r).unwrap() };
-    let (x, y) = (r.right / 3, r.bottom / 2);
-    std::thread::sleep(Duration::from_millis(300));
-    key(editor, b'R' as u16);
-    drag(editor, (x, y), (x + 100, y + 60));
-    let hub = c.lab.wait_window("Window");
-    shows(&c, hub, t(T::UpdateInPlaceText));
-    press(&c.lab, hub, t(T::RestartNow));
+    draw_in_the_editor(editor);
+    let command = c.lab.start(&c.exe, "--update --silent");
     shows(&c, editor, t(T::DiscardTitle));
-    assert!(app.is_running(), "{}", log(&c.lab));
+    assert_eq!(command.ends(LIMIT), Some(0), "{}", log(&c.lab));
+    assert!(app.is_running() && c.lab.window("Editor").is_some(), "{}", log(&c.lab));
+    assert_eq!(version_of(&c.exe), next());
     press(&c.lab, editor, t(T::DiscardClose));
     c.lab.wait_no_window("Editor");
-    press(&c.lab, hub, t(T::RestartNow));
+    // The program that is open does not know what the script did, and the button still takes it to the new version.
+    let hub = c.lab.wait_window("Window");
+    press(&c.lab, hub, t(T::InstallNow));
     changes(&c, &app);
+    assert_eq!(version_of(&c.exe), next());
 }
 
 /// Somebody who does not want updates does not get one because the file that says so was out of reach.

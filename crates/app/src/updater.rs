@@ -822,13 +822,17 @@ fn apply(_held_open: &File, msi: &Path, version: &str) -> i32 {
     !ok as i32
 }
 
-/// After `--update` on a copy that is open: it closes, and the new file starts in its place.
+/// After `--update` on a copy that is open: it closes, and the new file starts in its place. One with pictures that the
+/// company does not let it keep asks the person about them and stays open, and the new version opens the next time.
 fn restart_running_copy() {
     if !crate::instance::Primary::is_running() {
         return;
     }
     guard::begin_maintenance(Duration::from_secs(60));
-    crate::instance::ask_to_quit();
+    // 2.0.0 and 2.0.1 only understand the first word, and close.
+    if !crate::instance::send("QUIT:REPLACED") {
+        crate::instance::ask_to_quit();
+    }
     if crate::instance::wait_gone(Duration::from_secs(20)) {
         proc::start(&proc::this_exe(), "--background --after-update");
     }

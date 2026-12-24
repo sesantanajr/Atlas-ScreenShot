@@ -373,6 +373,43 @@ fn the_watermark_of_the_company_is_in_everything_that_leaves() {
     }
 }
 
+/// The editor closes without asking, because the picture is on the screen. When it leaves the screen, it is not lost.
+#[test]
+fn a_picture_that_is_pinned_from_the_editor_is_also_a_recent_capture() {
+    use atlas_app::strings::{T, set_language, t};
+    use atlas_core::settings::Language;
+    let _only = alone();
+    let lab = Lab::new("fixada");
+    set_language(Language::En);
+    let out = lab.folder.join("capturas");
+    let choices = serde_json::json!({
+        "Language": "en-US", "PostCaptureWorkflow": "OpenStudio", "AutoSaveCaptures": true, "SaveFolder": out,
+        "AutoCopyToClipboard": false, "EnableAutoUpdate": false,
+    });
+    std::fs::write(lab.folder.join("settings.json"), choices.to_string()).unwrap();
+    let app = lab.start(&exe(), "--capture region");
+    let overlay = lab.wait_window("Overlay");
+    std::thread::sleep(Duration::from_millis(300));
+    drag(overlay, (100, 100), (900, 600));
+    let editor = lab.wait_window("Editor");
+    draw_in_the_editor(editor);
+    press(&lab, editor, t(T::Pin));
+    let pin = lab.wait_window("Pin");
+    unsafe {
+        PostMessageW(Some(editor), WM_CLOSE, Default::default(), Default::default()).unwrap();
+        PostMessageW(Some(pin), WM_CLOSE, Default::default(), Default::default()).unwrap();
+    }
+    lab.wait_no_window("Editor");
+    lab.wait_no_window("Pin");
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
+    let kept = std::fs::read_to_string(lab.folder.join("Local/Session/index.json")).unwrap_or_default();
+    assert_eq!(kept.matches("\"file\":").count(), 2, "{kept}");
+    // What is saved without being asked for is the capture, and not each thing that is done with it.
+    assert_eq!(std::fs::read_dir(out).unwrap().count(), 1);
+}
+
 /// It belongs to whoever is using this computer, and a test that copies would take away what they had there.
 #[test]
 fn a_test_does_not_touch_the_clipboard() {

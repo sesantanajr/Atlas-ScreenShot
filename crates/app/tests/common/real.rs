@@ -405,6 +405,16 @@ pub fn drag(h: HWND, from: (i32, i32), to: (i32, i32)) {
     mouse(h, WM_LBUTTONUP, to.0, to.1, 0);
 }
 
+/// A rectangle in the middle of the picture.
+pub fn draw_in_the_editor(h: HWND) {
+    let mut r = RECT::default();
+    unsafe { GetClientRect(h, &mut r).unwrap() };
+    let (x, y) = (r.right / 3, r.bottom / 2);
+    std::thread::sleep(Duration::from_millis(300));
+    key(h, b'R' as u16);
+    drag(h, (x, y), (x + 100, y + 60));
+}
+
 pub fn key(h: HWND, vk: u16) {
     unsafe {
         PostMessageW(Some(h), WM_KEYDOWN, WPARAM(vk as usize), LPARAM(1)).unwrap();

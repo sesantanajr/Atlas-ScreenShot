@@ -82,9 +82,8 @@ impl App {
 
     /// Installs the version that was found. Without being asked, only when nobody would notice.
     pub(super) fn install_update(self: &Rc<Self>, asked: bool) {
-        if asked && self.would_lose_a_drawing() {
-            self.close_editors();
-            return self.tell(Content::note(false, t(T::ExitBusy), ""));
+        if asked && self.asks_about_pictures() {
+            return;
         }
         let ready = if asked { self.updates.borrow_mut().ready.take() } else { None };
         if let Some(s) = ready {
@@ -235,7 +234,7 @@ impl App {
                     u.busy = false;
                     std::mem::take(&mut u.asked)
                 };
-                if self.is_quiet() || asked && !self.would_lose_a_drawing() {
+                if self.is_quiet() || asked && !self.would_lose_a_picture() {
                     return self.give_way(s);
                 }
                 self.show_update(UpdateStatus::InPlace(version));

@@ -23,6 +23,17 @@ struct Ready {
     bare: Option<Image>,
 }
 
+/// Where a picture that leaves comes from.
+#[derive(Clone, Copy, PartialEq)]
+enum Origin {
+    /// A new capture: it goes to the recent ones, and what the person wants for every capture is done with it.
+    Screen,
+    /// Changed in the editor. It goes to the recent captures once, however many times it leaves from there.
+    Editor,
+    /// From the recent captures, or from a window that shows one.
+    Known,
+}
+
 impl App {
     // ---- Capture -------------------------------------------------------------------------------------------------
 
@@ -206,14 +217,17 @@ impl App {
                 let from = self.studios.borrow().iter().find(|s| s.id == window).map(|s| (s.mode, s.unit));
                 let (mode, unit) = from.unwrap_or((Mode::Region, 1.0));
                 let image = Image::new(px);
+                let (id, origin, reply) = match window {
+                    BY_CARD => (self.next_id(), Origin::Known, Reply::Card),
+                    // It is about to be on the screen.
+                    w if act == Act::Pin => (w, Origin::Editor, Reply::Quiet),
+                    w => (w, Origin::Editor, Reply::Editor(w)),
+                };
+                let source = Source::Pixels(image.clone());
+                self.deliver(Ready { id, mode, unit, source, bare: bare.map(Image::new) }, act, path, origin, reply);
                 if act == Act::Pin {
-                    return self.open_pin(image, unit, None);
+                    self.open_pin(image, unit, None);
                 }
-                // A picture edited here goes to the recent captures once, however many times it is exported.
-                let reply = if window == BY_CARD { Reply::Card } else { Reply::Editor(window) };
-                let id = if window == BY_CARD { self.next_id() } else { window };
-                let ready = Ready { id, mode, unit, source: Source::Pixels(image), bare: bare.map(Image::new) };
-                self.deliver(ready, act, path, window != BY_CARD, reply);
             }
         }
     }
@@ -232,18 +246,23 @@ impl App {
             (Act::Edit, ready) => {
                 if let Some((_, r)) = ready {
                     let act = if s.auto_copy_to_clipboard { Act::Copy } else { Act::Edit };
-                    self.deliver(r, act, None, true, Reply::Quiet);
+                    self.deliver(r, act, None, Origin::Screen, Reply::Quiet);
                 }
-                self.open_editor(doc, mode, framed);
+                // Where nothing can be saved, the recent captures go when the program closes: this one is nowhere else.
+                let alone = s.disable_save_to_disk && !s.auto_copy_to_clipboard && !doc.items.is_empty();
+                let view = Editor::new(self.shared.clone(), self.next_id(), doc, framed);
+                self.open_studio(if alone { view.unsaved() } else { view }, mode);
             }
             (_, None) => self.tell(Content::note(false, t(T::CaptureFailed), "")),
             (Act::Text, Some((i, _))) => jobs::read(&self.mail, false, Source::Pixels(i), BY_CARD),
             (Act::Pin, Some((i, r))) => {
-                self.deliver(r, Act::Pin, None, true, Reply::Quiet);
+                self.deliver(r, Act::Pin, None, Origin::Screen, Reply::Quiet);
                 let place = if mode == Mode::FullScreen || framed { None } else { self.shared.get().state.last_region };
                 self.open_pin(i, unit, place);
             }
-            (Act::Copy | Act::Save | Act::SaveAndCopy, Some((_, r))) => self.deliver(r, act, path, true, Reply::Card),
+            (Act::Copy | Act::Save | Act::SaveAndCopy, Some((_, r))) => {
+                self.deliver(r, act, path, Origin::Screen, Reply::Card)
+            }
         }
         self.save_soon();
     }
@@ -271,13 +290,13 @@ impl App {
     // ---- Results -------------------------------------------------------------------------------------------------
 
     /// Copies and saves a picture in the background, according to what was asked for and to the preferences.
-    fn deliver(&self, r: Ready, act: Act, path: Option<PathBuf>, keep: bool, reply: Reply) {
+    fn deliver(&self, r: Ready, act: Act, path: Option<PathBuf>, origin: Origin, reply: Reply) {
         let Ready { id, mode, unit, source, bare } = r;
         let (s, sequence) = {
             let m = self.shared.get();
             (m.now.clone(), m.state.sequence)
         };
-        let fresh = matches!(reply, Reply::Card | Reply::Quiet) && keep;
+        let fresh = origin == Origin::Screen;
         let copy =
             matches!(act, Act::Copy | Act::SaveAndCopy) || (fresh && s.auto_copy_to_clipboard && act != Act::Pin);
         let save = matches!(act, Act::Save | Act::SaveAndCopy) || (fresh && s.auto_save_captures);
@@ -297,7 +316,7 @@ impl App {
                 save: (save && !s.disable_save_to_disk).then_some(place),
                 settings: s,
                 sequence,
-                keep,
+                keep: origin != Origin::Known,
                 reply,
             },
         );
@@ -418,7 +437,7 @@ impl App {
                     self.open_editor(Document { unit: s.unit, ..Document::plain(image) }, s.mode, false);
                 }
             }
-            ShotCmd::Copy => self.deliver(ready(), Act::Copy, None, false, Reply::Card),
+            ShotCmd::Copy => self.deliver(ready(), Act::Copy, None, Origin::Known, Reply::Card),
             ShotCmd::Text => jobs::read(&self.mail, false, Source::Png(s.clean()), BY_CARD),
             ShotCmd::Pin => {
                 if let Some(image) = picture(&s.png) {
@@ -428,7 +447,7 @@ impl App {
             ShotCmd::Save => {
                 let owner = self.hub_window();
                 if let Some(p) = output::ask_path(owner, &self.shared) {
-                    self.deliver(ready(), Act::Save, Some(p), false, Reply::Card);
+                    self.deliver(ready(), Act::Save, Some(p), Origin::Known, Reply::Card);
                 }
             }
             ShotCmd::Remove => {
@@ -526,14 +545,33 @@ impl App {
 
     // ---- Captures across an update -------------------------------------------------------------------------------
 
-    /// Something was drawn that would not be there when the program opens again: the company keeps it out of the disk.
-    pub(super) fn would_lose_a_drawing(&self) -> bool {
+    /// The company keeps the pictures out of the disk, and there are some on the screen that would not be there when the
+    /// program opens again: whether somebody was drawing on one, and whether one is pinned.
+    fn at_stake(&self) -> (bool, bool) {
         if !self.shared.get().now.disable_save_to_disk {
-            return false;
+            return (false, false);
         }
         let open = self.overlay.borrow().clone();
-        self.studios.borrow().iter().any(|s| s.window.peek(Editor::is_dirty).unwrap_or(false))
-            || open.is_some_and(|w| w.peek(|o| o.unfinished().is_some()).unwrap_or(false))
+        let drawing = self.studios.borrow().iter().any(|s| s.window.peek(Editor::is_dirty).unwrap_or(false))
+            || open.is_some_and(|w| w.peek(|o| o.unfinished().is_some()).unwrap_or(false));
+        (drawing, !self.pins.borrow().is_empty())
+    }
+
+    pub(super) fn would_lose_a_picture(&self) -> bool {
+        self.at_stake() != (false, false)
+    }
+
+    /// Somebody wants the new version now, and that has to wait for what the person decides about each picture.
+    pub(super) fn asks_about_pictures(self: &Rc<Self>) -> bool {
+        match self.at_stake() {
+            (false, false) => return false,
+            (true, _) => {
+                self.close_editors();
+                self.tell(Content::note(false, t(T::ExitBusy), ""));
+            }
+            (false, true) => self.tell(Content::note(false, t(T::PinsBusy), t(T::PinsBusyText))),
+        }
+        true
     }
 
     /// Leaves the recent captures, and what was drawn and nobody saved, for the version that opens next.
