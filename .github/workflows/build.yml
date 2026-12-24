@@ -279,8 +279,9 @@ jobs:
           $broken = if ($env:HOW -eq "Task") { "-Broken", "test-packages/broken" }
           node tools/ci.mjs pwsh -NoProfile -File tests/install/upgrade.ps1 -From $env:FROM -OldMsi "old/Atlas-ScreenShot-$env:FROM-x64.msi" -Release dist -Version $env:VERSION -How $env:HOW @broken
 
+      # Also when it takes too long and GitHub ends it.
       - name: Logs
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: logs-${{ strategy.job-index }}

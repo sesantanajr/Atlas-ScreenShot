@@ -109,7 +109,9 @@ try {
         $a = Invoke-Intune "Remediate-AtlasScreenShot" "-TimeoutMinutes", "1"
         $minutes = ((Get-Date) - $start).TotalMinutes
         Assert ($a.Code -eq 1 -and $a.Said -match "Updater: waiting 99.0.0") "the remediation says that the update waits for its turn"
-        Assert ($minutes -lt 2) "it did not take longer than it was told to ($minutes minutes)"
+        # Without a limit of its own it would wait for as long as this test does. Windows PowerShell needs more than a minute
+        # only to open on a Windows 11 that has just started.
+        Assert ($minutes -lt 5) "it did not take much longer than it was told to ($minutes minutes)"
         # Now somebody removes the program, and does not want it back.
         $helper = Get-Process AtlasUpdate
         [System.Diagnostics.Process]::EnterDebugMode()
