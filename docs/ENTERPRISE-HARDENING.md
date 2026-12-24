@@ -1,6 +1,6 @@
 # Protection: what it does and what it does not
 
-For administrators who want Atlas always available on managed computers, and for whoever reviews its security. The values are in the [policy reference](GROUP-POLICY-ADMX.md#protection-of-the-program).
+For administrators who want Atlas always available on managed computers, and for whoever reviews its security. The values are in the [policy reference](GROUP-POLICY-ADMX.md#keep-atlas-always-running).
 
 ## Keeping the program running
 

@@ -1,353 +1,1129 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Atlas ScreenShot: written by tools/policies/generate.mjs. Change tools/policies/policies.mjs instead of this file. -->
 <policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema"
                            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                           revision="2.0"
+                           revision="2.1"
                            schemaVersion="1.0"
                            xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
-  <displayName>Atlas ScreenShot 2 (Jornada 365)</displayName>
-  <description>Plantillas administrativas ADMX/ADML (49 directivas) para configurar, personalizar y blindar Atlas ScreenShot 2 en Windows 10/11 mediante GPO y Microsoft Intune.</description>
+  <displayName>Atlas ScreenShot</displayName>
+  <description>Plantillas administrativas de Atlas ScreenShot para directiva de grupo y Microsoft Intune.</description>
   <resources>
     <stringTable>
-      <string id="Cat_AtlasScreenShot">Atlas ScreenShot (Jornada 365)</string>
-      <string id="Cat_AtlasScreenShot_Explain">Conjunto de 49 directivas empresariales que Atlas ScreenShot 2 aplica sin reiniciar (captura, anotaciones, OCR y QR sin conexión, DLP, modo quiosco, icono permanente en la bandeja y protección contra el cierre). Las mismas directivas sirven para las versiones 1.x. Creado por Sergio Sant'Ana Júnior (Jornada 365).</string>
-      <string id="Cat_CaptureHotkeys">Captura y Atajos</string>
-      <string id="Cat_CaptureHotkeys_Explain">Configura atajos de teclado, reemplazo de PrintScreen, modo predeterminado y temporizador.</string>
-      <string id="Cat_AppearanceLanguage">Apariencia e Idioma</string>
-      <string id="Cat_AppearanceLanguage_Explain">Controla el tema claro/oscuro, el color de acento corporativo y el idioma de la interfaz.</string>
-      <string id="Cat_StartupStorage">Inicio y Almacenamiento</string>
-      <string id="Cat_StartupStorage_Explain">Administra el inicio automático con Windows, la carpeta de destino y el formato de imagen.</string>
-      <string id="Cat_AnnotationsGovernance">Anotaciones y Gobernanza</string>
-      <string id="Cat_AnnotationsGovernance_Explain">Controla la numeración secuencial inicial, marca de agua corporativa, historial, OCR y fijación en pantalla.</string>
-      <string id="Cat_UpdatesMaintenance">Actualizaciones Automáticas (GitHub)</string>
-      <string id="Cat_UpdatesMaintenance_Explain">Administra las actualizaciones automáticas silenciosas desde GitHub Releases (solo versiones estables), el intervalo y el servidor espejo.</string>
-      <string id="Cat_SecurityPersistence">Seguridad y Persistencia (Anti-Cierre)</string>
-      <string id="Cat_SecurityPersistence_Explain">Controla directivas que impiden al usuario cerrar la aplicación, activan recuperación automática ante cierre forzado en el Administrador de tareas y endurecen la DACL del proceso.</string>
-      <string id="Cat_EnterpriseBranding">Personalización Corporativa y Marca</string>
-      <string id="Cat_EnterpriseBranding_Explain">Permite personalizar el nombre de la empresa, logotipo, enlace de Soporte TI, nombres de archivo y visibilidad de pestañas en equipos corporativos.</string>
+      <string id="SUPPORTED_Atlas_1_2">Atlas ScreenShot 1.2 o posterior</string>
+      <string id="SUPPORTED_Atlas_2_0_2">Atlas ScreenShot 2.0.2 o posterior</string>
+      <string id="Cat_AtlasScreenShot">Atlas ScreenShot</string>
+      <string id="Cat_AtlasScreenShot_Explain">Captura de pantalla con anotaciones. Las directivas se aplican al instante, sin reiniciar Atlas, y el equipo vale más que el usuario.</string>
+      <string id="Cat_CaptureHotkeys">Captura y atajos</string>
+      <string id="Cat_CaptureHotkeys_Explain">Tecla Imprimir pantalla, atajos, modo de captura y qué ocurre después de capturar.</string>
+      <string id="Cat_AppearanceLanguage">Apariencia e idioma</string>
+      <string id="Cat_AppearanceLanguage_Explain">Idioma, tema, color de énfasis y lo que aparece durante la selección.</string>
+      <string id="Cat_StartupStorage">Inicio y archivos</string>
+      <string id="Cat_StartupStorage_Explain">Inicio con Windows, portapapeles, carpeta, nombre y formato de los archivos.</string>
+      <string id="Cat_AnnotationsGovernance">Anotaciones y protección de datos</string>
+      <string id="Cat_AnnotationsGovernance_Explain">Marca de agua, bloqueo de guardar en disco, lectura de texto y códigos, y estilo de las anotaciones.</string>
+      <string id="Cat_UpdatesMaintenance">Actualizaciones</string>
+      <string id="Cat_UpdatesMaintenance_Explain">Si Atlas se actualiza solo, con qué frecuencia busca y de dónde descarga. Defina estas directivas en el equipo: quien instala es una tarea del sistema, que no lee las directivas del usuario.</string>
+      <string id="Cat_SecurityPersistence">Mantener Atlas siempre activo</string>
+      <string id="Cat_SecurityPersistence_Explain">Impide que la persona cierre Atlas y lo trae de vuelta si se cierra. Apagar Windows, cerrar la sesión y actualizar Atlas nunca se bloquean.</string>
+      <string id="Cat_EnterpriseBranding">Marca e interfaz</string>
+      <string id="Cat_EnterpriseBranding_Explain">Nombre y logotipo de la empresa, botón de soporte y partes de la ventana que se pueden ocultar.</string>
+      <string id="Cat_AtlasScreenShot_Recommended">Valores predeterminados (la persona puede cambiarlos)</string>
+      <string id="Cat_AtlasScreenShot_Recommended_Explain">Las mismas opciones, como sugerencia: se aplican a quien nunca las cambió, y la elección de la persona vale más. Si la misma opción también está definida como obligatoria, se aplica la obligatoria.</string>
+      <string id="Pol_PolicyEnforcementMode">Qué significan las directivas</string>
+      <string id="Pol_PolicyEnforcementMode_Explain">Decide si las directivas de esta carpeta son obligatorias. Para elegir opción por opción, deje Obligatorio y use también la carpeta “Valores predeterminados (la persona puede cambiarlos)”.
 
-      <string id="Pol_PolicyEnforcementMode">Modo de aplicación de directivas</string>
-      <string id="Pol_PolicyEnforcementMode_Explain">Elige si las directivas serán obligatorias (bloqueando cambios del usuario) o valores iniciales predeterminados (permitiendo personalización). Las directivas de atajos y de protección de salida/Guardian son siempre obligatorias, incluso cuando las demás directivas son solo valores iniciales.</string>
-      <string id="Opt_Enforced">Obligatorio (bloquear controles gestionados en la interfaz)</string>
-      <string id="Opt_SeedDefaults">Valores iniciales (permitir edición posterior al usuario)</string>
-      <string id="Opt_EnforcedLockedUi">Kiosco Corporativo Conciso (imponer directivas y ocultar pestañas de ajustes)</string>
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Se aplica Obligatorio.
 
-      <string id="Pol_ReplacePrintScreen">Reemplazar la tecla PrintScreen predeterminada de Windows</string>
-      <string id="Pol_ReplacePrintScreen_Explain">Habilita esta opción para interceptar la tecla PrintScreen antes de Recortes de Windows y abrir Atlas ScreenShot al instante.</string>
+Registro: Software\Policies\AtlasScreenShot, PolicyEnforcementMode = 0, 1, 2 (REG_DWORD)</string>
+      <string id="Opt_Enforced">Obligatorio: la persona no cambia lo que define la directiva</string>
+      <string id="Opt_SeedDefaults">Valor predeterminado: la persona puede cambiarlo (atajos y protección siguen siendo obligatorios)</string>
+      <string id="Opt_EnforcedLockedUi">Quiosco: obligatorio, y la ventana solo muestra la página de captura</string>
+      <string id="Pol_ForcePrintScreenKey">Imprimir pantalla siempre abre Atlas</string>
+      <string id="Pol_ForcePrintScreenKey_Explain">La tecla Imprimir pantalla abre Atlas aunque el atajo principal sea otro.
+Es la directiva que convierte a Atlas en el programa de captura del equipo: la opción que devuelve la tecla a Windows queda bloqueada, y Atlas vuelve a desactivar la captura del propio Windows en la tecla Imprimir pantalla si alguien la activa en Configuración › Accesibilidad › Teclado.
 
-      <string id="Pol_PrimaryPrintHotkey">Atajo principal de captura</string>
-      <string id="Pol_PrimaryPrintHotkey_Explain">Selecciona un atajo predefinido verificado (ej.: PrintScreen, Ctrl+Shift+S, F12) o indica una combinación personalizada. Al elegir PrintScreen se activa automáticamente el motor híbrido Win32 RegisterHotKey + Hook (compatible con portátiles Fn+Print y ventanas elevadas).</string>
-      <string id="HkPreset_PrintScreen">PrintScreen (Recomendado — Escritorio y Portátil)</string>
-      <string id="HkPreset_FnPrintScreen">Fn+PrintScreen (Portátil con compatibilidad Win+Shift+S)</string>
-      <string id="HkPreset_CtrlShiftS">Ctrl+Shift+S (Ideal para portátiles compactos)</string>
-      <string id="HkPreset_CtrlShiftP">Ctrl+Shift+P (Captura rápida alternativa)</string>
-      <string id="HkPreset_F12">F12 (Tecla única)</string>
-      <string id="HkPreset_F10">F10 (Tecla única)</string>
-      <string id="HkPreset_AltPrint">Alt+PrintScreen</string>
-      <string id="HkPreset_CtrlPrint">Ctrl+PrintScreen</string>
-      <string id="HkPreset_ShiftPrint">Shift+PrintScreen</string>
-      <string id="HkPreset_Custom">Usar campo personalizado abajo</string>
+Habilitada: Imprimir pantalla siempre es de Atlas.
+Deshabilitada: Imprimir pantalla solo abre Atlas cuando es el atajo principal o cuando la directiva “Capturar con la tecla Imprimir pantalla” está habilitada.
+No configurada: Cada persona decide. Viene desactivado.
 
-      <string id="Pol_SecondaryHotkeys">Atajos secundarios por modo de captura</string>
-      <string id="Pol_SecondaryHotkeys_Explain">Personaliza los atajos globales para área rectangular, circular, ventana, monitor, pantalla completa y captura con retraso.</string>
+Registro: Software\Policies\AtlasScreenShot, ForcePrintScreenKey = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_ReplacePrintScreen">Capturar con la tecla Imprimir pantalla</string>
+      <string id="Pol_ReplacePrintScreen_Explain">Decide quién responde a la tecla Imprimir pantalla: Atlas o la Herramienta Recortes de Windows.
 
+Habilitada: Imprimir pantalla abre Atlas.
+Deshabilitada: Imprimir pantalla sigue siendo de Windows.
+No configurada: Cada persona decide. Viene activado.
+
+Registro: Software\Policies\AtlasScreenShot, ReplacePrintScreen = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_InterceptWinShiftS">Capturar también con Win + Mayús + S</string>
+      <string id="Pol_InterceptWinShiftS_Explain">Win + Mayús + S pasa a abrir Atlas en lugar de la Herramienta Recortes. Muchos portátiles envían esa combinación cuando la persona pulsa Fn + Impr.
+
+Habilitada: Win + Mayús + S abre Atlas.
+Deshabilitada: Win + Mayús + S sigue siendo de Windows.
+No configurada: Cada persona decide. Viene desactivado.
+
+Registro: Software\Policies\AtlasScreenShot, InterceptWinShiftS = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_AllowPrintScreenFallbacks">Compatibilidad de Imprimir pantalla con portátiles</string>
+      <string id="Pol_AllowPrintScreenFallbacks_Explain">Reconoce Fn + Impr, Mayús + Impr y los teclados que solo avisan a Windows cuando se suelta la tecla.
+
+Habilitada: Esas teclas también abren Atlas.
+Deshabilitada: Solo la combinación exacta abre Atlas.
+No configurada: Cada persona decide. Viene activado.
+
+Registro: Software\Policies\AtlasScreenShot, AllowPrintScreenFallbacks = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_LockHotkeys">Bloquear todos los atajos</string>
+      <string id="Pol_LockHotkeys_Explain">Nadie cambia los atajos ni las opciones de la tecla Imprimir pantalla en la aplicación.
+
+Habilitada: Los atajos quedan bloqueados: se aplican los definidos por directiva y, en los demás, los que ya estaban en uso.
+Deshabilitada: Cada persona elige los atajos que ninguna directiva define.
+No configurada: Lo mismo que Deshabilitada.
+
+Registro: Software\Policies\AtlasScreenShot, LockHotkeys = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_PrimaryPrintHotkey">Atajo principal</string>
+      <string id="Pol_PrimaryPrintHotkey_Explain">Combinación que abre la captura en el modo predeterminado. Elija en la lista o escriba otra en el campo de texto, que vale más que la lista. Fn + Imprimir pantalla activa también la compatibilidad con portátiles y Win + Mayús + S.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con Imprimir pantalla.
+
+Registro: Software\Policies\AtlasScreenShot, PrimaryPrintHotkeyPreset = PrintScreen, Fn+PrintScreen, Ctrl+Shift+S, Ctrl+Shift+P, F12, F10, Alt+PrintScreen, Ctrl+PrintScreen, Shift+PrintScreen, Custom (REG_SZ); PrimaryPrintHotkey (REG_SZ)</string>
+      <string id="HkPreset_PrintScreen">Imprimir pantalla (recomendado)</string>
+      <string id="HkPreset_FnPrintScreen">Fn + Imprimir pantalla (portátiles)</string>
+      <string id="HkPreset_CtrlShiftS">Ctrl + Mayús + S</string>
+      <string id="HkPreset_CtrlShiftP">Ctrl + Mayús + P</string>
+      <string id="HkPreset_F12">F12</string>
+      <string id="HkPreset_F10">F10</string>
+      <string id="HkPreset_AltPrint">Alt + Imprimir pantalla</string>
+      <string id="HkPreset_CtrlPrint">Ctrl + Imprimir pantalla</string>
+      <string id="HkPreset_ShiftPrint">Mayús + Imprimir pantalla</string>
+      <string id="HkPreset_Custom">Otra, escrita en el campo de abajo</string>
+      <string id="Pol_SecondaryHotkeys">Atajos de cada acción</string>
+      <string id="Pol_SecondaryHotkeys_Explain">Un campo para cada acción. Escriba las teclas en inglés, con el signo más: Ctrl+Shift+S, Alt+PrintScreen, F9. Un campo en blanco no define nada, y la persona sigue eligiendo ese atajo. None deja la acción sin atajo.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Vienen con los valores que ya aparecen en los campos.
+
+Registro: Software\Policies\AtlasScreenShot, RegionHotkey (REG_SZ); CircularHotkey (REG_SZ); FreeformHotkey (REG_SZ); RepeatLastRegionHotkey (REG_SZ); WindowHotkey (REG_SZ); MonitorHotkey (REG_SZ); FullScreenHotkey (REG_SZ); DelayedCaptureHotkey (REG_SZ); QuickOcrHotkey (REG_SZ); ColorPickerHotkey (REG_SZ); OpenAppHotkey (REG_SZ)</string>
       <string id="Pol_DefaultCaptureMode">Modo de captura predeterminado</string>
-      <string id="Pol_DefaultCaptureMode_Explain">Define el modo de captura que se inicia al usar el atajo principal.</string>
-      <string id="Mode_Region">Área Rectangular</string>
-      <string id="Mode_Circular">Área Circular</string>
+      <string id="Pol_DefaultCaptureMode_Explain">Modo que usan el atajo principal y el clic en el icono de la bandeja.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con Área.
+
+Registro: Software\Policies\AtlasScreenShot, DefaultCaptureMode = Region, Circular, Window, Monitor, FullScreen, Freeform (REG_SZ)</string>
+      <string id="Mode_Region">Área</string>
+      <string id="Mode_Circular">Círculo</string>
       <string id="Mode_Window">Ventana</string>
-      <string id="Mode_Monitor">Una Pantalla (Monitor Actual)</string>
-      <string id="Mode_FullScreen">Todas las Pantallas</string>
-      <string id="Mode_Freeform">Forma Libre</string>
+      <string id="Mode_Monitor">Una pantalla</string>
+      <string id="Mode_FullScreen">Todas las pantallas</string>
+      <string id="Mode_Freeform">Forma libre</string>
+      <string id="Pol_DefaultDelaySeconds">Retardo antes de la captura</string>
+      <string id="Pol_DefaultDelaySeconds_Explain">Segundos de espera antes de cada captura, de 0 a 30. Da tiempo de abrir un menú que debe aparecer en la imagen.
 
-      <string id="Pol_DefaultDelaySeconds">Tiempo de retraso predeterminado (segundos)</string>
-      <string id="Pol_DefaultDelaySeconds_Explain">Establece la cuenta regresiva (0 a 30 segundos) antes de congelar la pantalla.</string>
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con 0.
 
-      <string id="Pol_AppThemeMode">Tema de la aplicación</string>
-      <string id="Pol_AppThemeMode_Explain">Define si Atlas ScreenShot sigue el tema de Windows o fija el modo Oscuro o Claro.</string>
-      <string id="Theme_System">Seguir a Windows</string>
-      <string id="Theme_Dark">Oscuro</string>
-      <string id="Theme_Light">Claro</string>
+Registro: Software\Policies\AtlasScreenShot, DefaultDelaySeconds = 0-30 (REG_DWORD)</string>
+      <string id="Pol_PostCaptureWorkflow">Qué ocurre después de seleccionar</string>
+      <string id="Pol_PostCaptureWorkflow_Explain">Lo que hace Atlas cuando la persona suelta el ratón.
 
-      <string id="Pol_ThemeAccentColor">Color de acento del tema</string>
-      <string id="Pol_ThemeAccentColor_Explain">Selecciona una paleta predefinida o especifica un código HEX corporativo (#RRGGBB).</string>
-      <string id="Accent_AtlasBlue">Azul Atlas (#3B82F6)</string>
-      <string id="Accent_JornadaCyan">Cian Jornada (#06B6D4)</string>
-      <string id="Accent_TitanGold">Dorado Titán (#D99B26)</string>
-      <string id="Accent_Emerald">Esmeralda (#10B981)</string>
-      <string id="Accent_Violet">Violeta (#8B5CF6)</string>
-      <string id="Accent_Crimson">Carmesí (#EF4444)</string>
-      <string id="Accent_Rose">Rosa Coral (#F43F5E)</string>
-      <string id="Accent_Indigo">Índigo (#6366F1)</string>
-      <string id="Accent_Coral">Naranja Coral (#F97316)</string>
-      <string id="Accent_Slate">Pizarra Ejecutiva (#64748B)</string>
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con las herramientas de anotación.
 
-      <string id="Pol_AppLanguage">Idioma de la interfaz</string>
-      <string id="Pol_AppLanguage_Explain">Define el idioma de Atlas ScreenShot (Automático, Português Brasil, Español o Inglés).</string>
-      <string id="Lang_Auto">Automático (idioma de Windows)</string>
+Registro: Software\Policies\AtlasScreenShot, PostCaptureWorkflow = Annotate, QuickCopy, QuickSaveAndCopy, OpenStudio (REG_SZ)</string>
+      <string id="Wf_Annotate">Mostrar las herramientas de anotación</string>
+      <string id="Wf_QuickCopy">Copiar y terminar</string>
+      <string id="Wf_QuickSaveAndCopy">Guardar, copiar y terminar</string>
+      <string id="Wf_OpenStudio">Abrir en el editor</string>
+      <string id="Pol_IncludeCursor">Incluir el puntero del ratón</string>
+      <string id="Pol_IncludeCursor_Explain">Dibuja el puntero del ratón en la imagen. Útil para tutoriales.
+
+Habilitada: El puntero aparece en las capturas.
+Deshabilitada: El puntero nunca aparece.
+No configurada: Cada persona decide. Viene desactivado.
+
+Registro: Software\Policies\AtlasScreenShot, IncludeCursor = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_ShowNotifications">Miniatura después de la captura</string>
+      <string id="Pol_ShowNotifications_Explain">Tarjeta en la esquina de la pantalla para editar, arrastrar, fijar o abrir la carpeta. Los avisos de error aparecen siempre.
+
+Habilitada: La tarjeta aparece después de cada captura.
+Deshabilitada: La captura termina sin aviso.
+No configurada: Cada persona decide. Viene activado.
+
+Registro: Software\Policies\AtlasScreenShot, ShowNotifications = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_AppLanguage">Idioma de la aplicación</string>
+      <string id="Pol_AppLanguage_Explain">Idioma de las ventanas, los menús y los mensajes de Atlas.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene igual que el idioma de Windows.
+
+Registro: Software\Policies\AtlasScreenShot, AppLanguage = Auto, pt-BR, es-ES, en-US (REG_SZ)</string>
+      <string id="Lang_Auto">Igual que Windows</string>
       <string id="Lang_PtBr">Portugués (Brasil)</string>
       <string id="Lang_EsEs">Español</string>
       <string id="Lang_EnUs">Inglés</string>
+      <string id="Pol_AppThemeMode">Tema claro u oscuro</string>
+      <string id="Pol_AppThemeMode_Explain">Tema de las ventanas de Atlas.
 
-      <string id="Pol_StartWithWindows">Iniciar con Windows</string>
-      <string id="Pol_StartWithWindows_Explain">Habilita para iniciar Atlas ScreenShot automáticamente en la bandeja del sistema al iniciar sesión.</string>
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene igual que Windows.
 
-      <string id="Pol_AutoCopyToClipboard">Copiar automáticamente al portapapeles</string>
-      <string id="Pol_AutoCopyToClipboard_Explain">Controla si cada captura se copia automáticamente al portapapeles.</string>
+Registro: Software\Policies\AtlasScreenShot, AppThemeMode = System, Dark, Light (REG_SZ)</string>
+      <string id="Theme_System">Igual que Windows</string>
+      <string id="Theme_Dark">Oscuro</string>
+      <string id="Theme_Light">Claro</string>
+      <string id="Pol_ThemeAccentColor">Color de énfasis</string>
+      <string id="Pol_ThemeAccentColor_Explain">Color de los botones y las selecciones. Elija en la lista o escriba el color de la empresa en #RRGGBB, que vale más que la lista.
 
-      <string id="Pol_AutoSaveCaptures">Guardar capturas automáticamente</string>
-      <string id="Pol_AutoSaveCaptures_Explain">Habilita para guardar automáticamente todas las capturas en la carpeta predeterminada.</string>
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con el azul de Atlas.
 
-      <string id="Pol_DefaultSaveFolder">Carpeta de guardado predeterminada</string>
-      <string id="Pol_DefaultSaveFolder_Explain">Define la ruta de guardado. Admite variables como %USERPROFILE%\Pictures\Atlas ScreenShot o %OneDriveCommercial%\Pictures\Screenshots.</string>
+Registro: Software\Policies\AtlasScreenShot, ThemeAccentPreset = #3B82F6, #06B6D4, #D99B26, #10B981, #8B5CF6, #EF4444, #F43F5E, #6366F1, #F97316, #64748B (REG_SZ); ThemeAccentColor (REG_SZ)</string>
+      <string id="Accent_AtlasBlue">Azul (#3B82F6)</string>
+      <string id="Accent_JornadaCyan">Cian (#06B6D4)</string>
+      <string id="Accent_TitanGold">Dorado (#D99B26)</string>
+      <string id="Accent_Emerald">Esmeralda (#10B981)</string>
+      <string id="Accent_Violet">Violeta (#8B5CF6)</string>
+      <string id="Accent_Crimson">Rojo (#EF4444)</string>
+      <string id="Accent_Rose">Rosa (#F43F5E)</string>
+      <string id="Accent_Indigo">Índigo (#6366F1)</string>
+      <string id="Accent_Coral">Naranja (#F97316)</string>
+      <string id="Accent_Slate">Gris (#64748B)</string>
+      <string id="Pol_ShowMagnifierLoupe">Lupa durante la selección</string>
+      <string id="Pol_ShowMagnifierLoupe_Explain">Amplía los píxeles y muestra el color bajo el puntero.
 
-      <string id="Pol_DefaultImageFormat">Formato de imagen predeterminado</string>
-      <string id="Pol_DefaultImageFormat_Explain">Define el formato de archivo al guardar capturas (PNG, JPEG o BMP).</string>
-      <string id="Fmt_PNG">PNG (sin pérdidas, admite transparencia)</string>
-      <string id="Fmt_WEBP">WebP (sin pérdida, menor que PNG)</string>
-      <string id="Fmt_JPEG">JPEG (compacto)</string>
-      <string id="Fmt_BMP">BMP (mapa de bits)</string>
+Habilitada: La lupa aparece.
+Deshabilitada: La lupa no aparece.
+No configurada: Cada persona decide. Viene activado.
 
-      <string id="Pol_DefaultStepStartNumber">Número inicial predeterminado de secuencia (1, 2, 3...)</string>
-      <string id="Pol_DefaultStepStartNumber_Explain">Define en qué número (1 a 999) comienzan los marcadores secuenciales por defecto.</string>
+Registro: Software\Policies\AtlasScreenShot, ShowMagnifierLoupe = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_ShowCrosshairGuides">Líneas guía durante la selección</string>
+      <string id="Pol_ShowCrosshairGuides_Explain">Cruz que atraviesa la pantalla y ayuda a alinear el área.
 
-      <string id="Pol_DisableOcr">Deshabilitar extracción de texto (OCR)</string>
-      <string id="Pol_DisableOcr_Explain">Habilita esta directiva para ocultar y desactivar el botón de OCR.</string>
+Habilitada: Las líneas aparecen.
+Deshabilitada: Las líneas no aparecen.
+No configurada: Cada persona decide. Viene activado.
 
-      <string id="Pol_DisablePinToScreen">Deshabilitar fijación en pantalla (Pin)</string>
-      <string id="Pol_DisablePinToScreen_Explain">Habilita esta directiva para impedir fijar capturas como ventanas flotantes.</string>
+Registro: Software\Policies\AtlasScreenShot, ShowCrosshairGuides = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_PlayCaptureSound">Sonido al capturar</string>
+      <string id="Pol_PlayCaptureSound_Explain">Un clic discreto cuando termina la captura.
 
-      <string id="Pol_EnforceWatermark">Imponer marca de agua corporativa</string>
-      <string id="Pol_EnforceWatermark_Explain">Habilita esta opción para estampar automáticamente usuario, equipo y fecha en cada captura.</string>
+Habilitada: El sonido se oye.
+Deshabilitada: Sin sonido.
+No configurada: Cada persona decide. Viene desactivado.
 
-      <string id="Pol_WatermarkTemplate">Plantilla de texto de marca de agua</string>
-      <string id="Pol_WatermarkTemplate_Explain">Define el formato de la marca de agua. Tokens admitidos: {user}, {machine}, {date}, {time}.</string>
+Registro: Software\Policies\AtlasScreenShot, PlayCaptureSound = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_DefaultStudioBackdrop">Fondo del marco en el editor</string>
+      <string id="Pol_DefaultStudioBackdrop_Explain">Fondo de color puesto alrededor de las capturas abiertas en el editor. Con un fondo definido, el marco ya viene activado.
 
-      <string id="Pol_MaxHistoryItems">Límite de capturas en historial reciente</string>
-      <string id="Pol_MaxHistoryItems_Explain">Establece cuántas capturas recientes se mantienen en sesión (0 desactiva el historial).</string>
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene sin fondo.
 
-      <string id="Pol_EnableAutoUpdate">Habilitar actualización automática desde GitHub</string>
-      <string id="Pol_EnableAutoUpdate_Explain">Habilita para comprobar y aplicar actualizaciones desde GitHub con verificación SHA-256. Deshabilita si prefieres gestionar versiones solo con Intune.</string>
+Registro: Software\Policies\AtlasScreenShot, DefaultStudioBackdrop = None, Obsidian, Aurora, Oceanic, Emerald, Sunset, Slate (REG_SZ)</string>
+      <string id="StudioBg_None">Ninguno</string>
+      <string id="StudioBg_Obsidian">Obsidian (oscuro)</string>
+      <string id="StudioBg_Aurora">Aurora (índigo y cian)</string>
+      <string id="StudioBg_Oceanic">Oceanic (azul)</string>
+      <string id="StudioBg_Emerald">Emerald (verde)</string>
+      <string id="StudioBg_Sunset">Sunset (ámbar y rojo)</string>
+      <string id="StudioBg_Slate">Slate (gris claro)</string>
+      <string id="Pol_StartWithWindows">Abrir con Windows</string>
+      <string id="Pol_StartWithWindows_Explain">Los atajos solo funcionan con Atlas abierto. Con esta opción se abre solo, en la bandeja, cuando la persona inicia sesión.
 
-      <string id="Pol_AutoUpdateMode">Modo de actualización automática</string>
-      <string id="Pol_AutoUpdateMode_Explain">Define si las actualizaciones se instalan silenciosamente en segundo plano, solo notifican o quedan deshabilitadas.</string>
-      <string id="UpdMode_AutoInstall">Instalar silenciosamente en segundo plano</string>
-      <string id="UpdMode_NotifyOnly">Solo notificar al usuario</string>
-      <string id="UpdMode_ManualOnly">Solo comprobación manual</string>
-      <string id="UpdMode_Disabled">Deshabilitado (solo Intune)</string>
+Habilitada: Atlas siempre se abre con Windows.
+Deshabilitada: Atlas no se abre solo, salvo que la protección lo exija.
+No configurada: Cada persona decide. Viene activado.
 
-      <string id="Pol_UpdateCheckIntervalHours">Intervalo de comprobación (horas)</string>
-      <string id="Pol_UpdateCheckIntervalHours_Explain">Define cada cuántas horas (1 a 720) se consulta GitHub Releases.</string>
+Registro: Software\Policies\AtlasScreenShot, StartWithWindows = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_StartMinimizedInTray">Abrir solo en la bandeja</string>
+      <string id="Pol_StartMinimizedInTray_Explain">Decide si la ventana de Atlas aparece cuando se abre junto con Windows.
 
+Habilitada: Solo aparece el icono de la bandeja.
+Deshabilitada: La ventana también se abre.
+No configurada: Cada persona decide. Viene activado.
 
-      <string id="Pol_CustomUpdateUrl">Repositorio o URL corporativa de actualización</string>
-      <string id="Pol_CustomUpdateUrl_Explain">Opcional: especifica un repositorio GitHub personalizado (owner/repo) o una URL HTTPS interna.</string>
+Registro: Software\Policies\AtlasScreenShot, StartMinimizedInTray = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_CloseToTray">Seguir activo al cerrar la ventana</string>
+      <string id="Pol_CloseToTray_Explain">Cerrar la ventana deja Atlas en la bandeja, con los atajos funcionando. Las directivas de protección ya lo exigen.
 
-      <string id="Pol_PreventUserExit">Impedir que el usuario cierre o salga de la aplicación</string>
-      <string id="Pol_PreventUserExit_Explain">Habilita para impedir el cierre de Atlas ScreenShot: oculta Salir en la bandeja, bloquea Alt+F4 / --quit / --uninstall sin privilegios administrativos, fuerza inicio con Windows y activa automáticamente Watchdog Guardian, endurecimiento DACL del proceso y visibilidad permanente del icono fuera de los iconos ocultos (salvo anulación explícita). Las actualizaciones MSI/Intune siguen funcionando normalmente.</string>
+Habilitada: Atlas sigue en la bandeja.
+Deshabilitada: Cerrar la ventana cierra Atlas.
+No configurada: Cada persona decide. Viene activado.
 
-      <string id="Pol_EnableWatchdogGuardian">Auto-recuperación ante cierre forzado (Watchdog Guardian)</string>
-      <string id="Pol_EnableWatchdogGuardian_Explain">Habilita un proceso guardián ligero que vuelve a abrir Atlas ScreenShot en menos de 1 segundo si el usuario finaliza el proceso en el Administrador de tareas o mediante taskkill. Se detiene limpiamente al apagar Windows o durante mantenimiento MSI/Intune.</string>
+Registro: Software\Policies\AtlasScreenShot, CloseToTray = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_AutoCopyToClipboard">Copiar automáticamente</string>
+      <string id="Pol_AutoCopyToClipboard_Explain">Cada captura terminada va al portapapeles.
 
-      <string id="Pol_ProtectProcessDacl">Restringir permiso de terminación del proceso (Hardening DACL)</string>
-      <string id="Pol_ProtectProcessDacl_Explain">Habilita para retirar el permiso PROCESS_TERMINATE de usuarios estándar en la DACL del proceso, manteniendo control total para NT AUTHORITY\SYSTEM y Administradores.</string>
+Habilitada: La captura queda lista para pegar.
+Deshabilitada: La persona copia cuando quiera.
+No configurada: Cada persona decide. Viene activado.
 
-      <string id="Pol_AllowPrintScreenFallbacks">Compatibilidad extendida de PrintScreen para portátiles (Fn+Print / Shift+Print)</string>
-      <string id="Pol_AllowPrintScreenFallbacks_Explain">Habilita (predeterminado) para garantizar la captura en portátiles donde PrintScreen requiere Fn+Print, Shift+Print o solo emite eventos KeyUp/VK_PRINT.</string>
+Registro: Software\Policies\AtlasScreenShot, AutoCopyToClipboard = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_AutoSaveCaptures">Guardar automáticamente</string>
+      <string id="Pol_AutoSaveCaptures_Explain">Guarda una copia de cada captura en la carpeta definida en “Carpeta de las capturas”.
 
-      <string id="Pol_PostCaptureWorkflow">Flujo predeterminado tras seleccionar el área</string>
-      <string id="Pol_PostCaptureWorkflow_Explain">Controla qué ocurre al soltar el ratón: abrir barra de anotaciones, copiar de inmediato, guardar y copiar automáticamente o abrir en el editor.</string>
-      <string id="Wf_Annotate">Abrir barra flotante de anotaciones (predeterminado)</string>
-      <string id="Wf_QuickCopy">Copiar inmediatamente al portapapeles</string>
-      <string id="Wf_QuickSaveAndCopy">Guardar en disco y copiar inmediatamente</string>
-      <string id="Wf_OpenStudio">Abrir directamente en el editor</string>
+Habilitada: Cada captura se convierte en un archivo.
+Deshabilitada: Solo se guarda lo que la persona guarde.
+No configurada: Cada persona decide. Viene desactivado.
 
-      <string id="Pol_DefaultFileNamePattern">Patrón corporativo de nombre de archivo</string>
-      <string id="Pol_DefaultFileNamePattern_Explain">Define el formato de nombre de archivo al guardar capturas. Tokens admitidos: {company}, {user}, {machine}, {date}, {time}, {seq}.</string>
+Registro: Software\Policies\AtlasScreenShot, AutoSaveCaptures = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_DefaultSaveFolder">Carpeta de las capturas</string>
+      <string id="Pol_DefaultSaveFolder_Explain">Dónde se guardan los archivos. Acepta variables de Windows, por ejemplo %OneDriveCommercial%\Capturas.
 
-      <string id="Pol_DefaultStudioBackdrop">Fondo degradado predeterminado del editor</string>
-      <string id="Pol_DefaultStudioBackdrop_Explain">Define el fondo de presentación inicial en el editor para estandarizar capturas corporativas.</string>
-      <string id="StudioBg_None">Ninguno (imagen limpia)</string>
-      <string id="StudioBg_Obsidian">Obsidian (oscuro ejecutivo)</string>
-      <string id="StudioBg_Aurora">Aurora (índigo-cian)</string>
-      <string id="StudioBg_Oceanic">Oceanic (azul oceánico)</string>
-      <string id="StudioBg_Emerald">Emerald (verde esmeralda)</string>
-      <string id="StudioBg_Sunset">Sunset (ámbar-carmesí)</string>
-      <string id="StudioBg_Slate">Slate (gris claro limpio)</string>
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con %USERPROFILE%\Pictures\Atlas ScreenShot.
 
-      <string id="Pol_CompanyBranding">Marca corporativa de la empresa (Nombre, Subtítulo y Logotipo)</string>
-      <string id="Pol_CompanyBranding_Explain">Muestra el nombre y el logotipo de tu empresa en la barra superior y la bandeja del sistema, y habilita el token {company} en marcas de agua y nombres de archivo.</string>
+Registro: Software\Policies\AtlasScreenShot, DefaultSaveFolder (REG_SZ)</string>
+      <string id="Pol_DefaultFileNamePattern">Nombre de los archivos</string>
+      <string id="Pol_DefaultFileNamePattern_Explain">Modelo del nombre, sin la extensión. Atlas reemplaza {company}, {user}, {machine}, {date}, {time} y {seq} por los valores del momento.
 
-      <string id="Pol_CompanySupportLink">Enlace de Soporte TI / Mesa de Ayuda</string>
-      <string id="Pol_CompanySupportLink_Explain">Muestra un botón de acceso rápido al portal de soporte TI en la cabecera y la bandeja (admite https://, http:// o mailto:).</string>
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con el nombre de Atlas, la fecha y la hora.
 
-      <string id="Pol_HideUpdateSettings">Ocultar controles de actualización de GitHub (Gestionado por Intune)</string>
-      <string id="Pol_HideUpdateSettings_Explain">Habilita para ocultar la tarjeta de actualización de GitHub y mostrar el aviso de gestión corporativa.</string>
+Registro: Software\Policies\AtlasScreenShot, DefaultFileNamePattern (REG_SZ)</string>
+      <string id="Pol_DefaultImageFormat">Formato de la imagen</string>
+      <string id="Pol_DefaultImageFormat_Explain">PNG se abre en cualquier lugar. WebP tampoco pierde calidad y ocupa menos. JPEG es el más pequeño, con pérdida.
 
-      <string id="Pol_HideAboutSection">Ocultar pestaña Acerca de (Modo corporativo minimalista)</string>
-      <string id="Pol_HideAboutSection_Explain">Habilita para ocultar la pestaña Acerca de en estaciones corporativas o kioscos.</string>
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con PNG.
 
-      <string id="Pol_AlwaysShowTrayIcon">Impedir que el icono desaparezca en los iconos ocultos (Siempre visible)</string>
-      <string id="Pol_AlwaysShowTrayIcon_Explain">Habilita para mantener el icono de Atlas ScreenShot permanentemente visible junto al reloj en la barra de tareas de Windows 10/11 (aplica IsPromoted=1 continuamente y restaura el icono si Windows Explorer se reinicia), evitando que desaparezca dentro de los iconos ocultos.</string>
+Registro: Software\Policies\AtlasScreenShot, DefaultImageFormat = PNG, WEBP, JPEG, BMP (REG_SZ)</string>
+      <string id="Fmt_PNG">PNG</string>
+      <string id="Fmt_WEBP">WebP</string>
+      <string id="Fmt_JPEG">JPEG</string>
+      <string id="Fmt_BMP">BMP</string>
+      <string id="Pol_JpegQuality">Calidad del JPEG</string>
+      <string id="Pol_JpegQuality_Explain">De 50 a 100. Solo se aplica a los archivos JPEG.
 
-      <string id="Pol_ForcePrintScreenKey">Forzar captura en PrintScreen y Fn+Print (incluso con atajo personalizado)</string>
-      <string id="Pol_ForcePrintScreenKey_Explain">Habilita para garantizar que pulsar PrintScreen (o Fn+Print en portátiles) siempre active Atlas ScreenShot, incluso cuando exista otro atajo principal personalizado (como Ctrl+Shift+S o F12).</string>
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con 94.
 
-      <string id="Pol_InterceptWinShiftS">Capturar Fn+Print en portátiles modernos (interceptar Win+Shift+S de firmware)</string>
-      <string id="Pol_InterceptWinShiftS_Explain">Muchos portátiles Windows 11 (Dell, Lenovo, HP, Asus, Samsung, Acer) envían Win+Shift+S desde el firmware al pulsar Fn+Print o la tecla de recorte. Habilita para interceptarlo y abrir Atlas ScreenShot en lugar de Recortes de Windows.</string>
+Registro: Software\Policies\AtlasScreenShot, JpegQuality = 50-100 (REG_DWORD)</string>
+      <string id="Pol_DisableSaveToDisk">Impedir guardar en disco</string>
+      <string id="Pol_DisableSaveToDisk_Explain">Para entornos con datos confidenciales. Las capturas solo van al portapapeles: sin guardar, sin abrir la carpeta y sin arrastrar a otros programas.
 
-      <string id="Pol_LockHotkeys">Bloquear la edición de todos los atajos de teclado por el usuario</string>
-      <string id="Pol_LockHotkeys_Explain">Habilita para impedir que el usuario modifique cualquier combinación en la pestaña Atajos, preservando el mapa corporativo.</string>
+Habilitada: Atlas no convierte ninguna captura en archivo.
+Deshabilitada: La persona puede guardar.
+No configurada: Lo mismo que Deshabilitada.
 
-      <string id="Pol_TrayClickAction">Acción al hacer clic en el icono de la bandeja</string>
-      <string id="Pol_TrayClickAction_Explain">Define qué ocurre al hacer un clic simple en el icono de Atlas ScreenShot: iniciar captura inmediata, abrir el panel principal, ejecutar OCR directo o repetir la última área capturada.</string>
-      <string id="TrayAct_StartCapture">Iniciar captura en el modo predeterminado</string>
-      <string id="TrayAct_OpenHub">Abrir panel principal de Atlas ScreenShot</string>
-      <string id="TrayAct_QuickOcr">Iniciar extracción de texto (OCR Directo)</string>
-      <string id="TrayAct_RepeatLastRegion">Repetir captura en la última área</string>
+Registro: Software\Policies\AtlasScreenShot, DisableSaveToDisk = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_EnforceWatermark">Marca de agua en cada captura</string>
+      <string id="Pol_EnforceWatermark_Explain">Estampa un texto en la esquina de la imagen. El texto está en “Texto de la marca de agua”.
 
-      <string id="Pol_ShowMagnifierLoupe">Mostrar lupa óptica de precisión (#HEX) durante la selección</string>
-      <string id="Pol_ShowMagnifierLoupe_Explain">Controla si la lupa circular con lectura #HEX y coordenadas se muestra al seleccionar un área con PrintScreen.</string>
+Habilitada: Cada captura lleva el texto.
+Deshabilitada: Ninguna captura lleva el texto.
+No configurada: Cada persona decide. Viene desactivado.
 
-      <string id="Pol_ShowCrosshairGuides">Mostrar líneas guía de alineación durante la selección</string>
-      <string id="Pol_ShowCrosshairGuides_Explain">Controla si las líneas guía horizontales y verticales aparecen al recortar con PrintScreen.</string>
+Registro: Software\Policies\AtlasScreenShot, EnforceWatermark = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_WatermarkTemplate">Texto de la marca de agua</string>
+      <string id="Pol_WatermarkTemplate_Explain">Atlas reemplaza {company}, {user}, {machine}, {date} y {time} por los valores del momento. Solo aparece con la marca de agua activada.
 
-      <string id="Pol_PlayCaptureSound">Reproducir sonido sutil al completar una captura</string>
-      <string id="Pol_PlayCaptureSound_Explain">Controla si se reproduce una confirmación sonora discreta al copiar o guardar una captura.</string>
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con usuario, equipo, fecha y hora.
 
-      <string id="Pol_ProtectionProfile">Perfil unificado de resiliencia y anti-cierre (1 clic)</string>
-      <string id="Pol_ProtectionProfile_Explain">Configura la persistencia en una sola directiva: Estándar (salida libre), Bandeja Gestionada (sin Salir + icono siempre visible) o Resiliencia Máxima (sin Salir + icono permanente fuera de iconos ocultos + proceso acompañante que vuelve a abrir la aplicación + DACL del proceso endurecida + tarea programada del sistema).</string>
-      <string id="ProtProf_Standard">0 — Estándar (salida permitida al usuario)</string>
-      <string id="ProtProf_ManagedTray">1 — Bandeja Gestionada (sin Salir + icono siempre visible)</string>
-      <string id="ProtProf_MaxResilience">2 — Resiliencia Máxima Anti-Cierre (acompañante + DACL + tarea programada)</string>
+Registro: Software\Policies\AtlasScreenShot, WatermarkTemplate (REG_SZ)</string>
+      <string id="Pol_DisableOcr">Desactivar la lectura de texto (OCR)</string>
+      <string id="Pol_DisableOcr_Explain">Quita los botones y el atajo que copian el texto de una imagen. La lectura se hace en el propio equipo y nunca envía nada.
 
-      <string id="Pol_DisableSaveToDisk">Gobernanza DLP: impedir guardado de capturas en disco local (solo portapapeles)</string>
-      <string id="Pol_DisableSaveToDisk_Explain">Habilita en entornos regulados donde las capturas pueden copiarse al portapapeles en memoria, bloqueando el guardado de archivos locales y arrastrar y soltar.</string>
+Habilitada: Nadie copia texto de la pantalla con Atlas.
+Deshabilitada: La lectura de texto funciona.
+No configurada: Lo mismo que Deshabilitada.
 
-      <string id="Pol_JpegQuality">Calidad del JPEG (50 a 100)</string>
-      <string id="Pol_JpegQuality_Explain">Establece el nivel de calidad (50 a 100, predeterminado 94) para las capturas en JPEG. Desde la versión 2.0, WebP es siempre sin pérdida y no usa este valor.</string>
+Registro: Software\Policies\AtlasScreenShot, DisableOcr = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_DisableQrScanner">Desactivar la lectura de códigos</string>
+      <string id="Pol_DisableQrScanner_Explain">Quita los botones que leen códigos QR y de barras. No depende de la directiva de la lectura de texto.
 
-      <string id="Pol_DefaultAnnotationStyle">Estilo corporativo predeterminado de anotación (color, grosor y marco)</string>
-      <string id="Pol_DefaultAnnotationStyle_Explain">Estandariza el color inicial de trazo (#RRGGBB, ej.: #F43F5E o #3B82F6), el grosor predeterminado (1 a 12 px) y si el marco de presentación se activa por defecto.</string>
+Habilitada: Nadie lee códigos con Atlas.
+Deshabilitada: La lectura de códigos funciona.
+No configurada: Lo mismo que Deshabilitada.
 
-      <string id="Pol_PrivacyRedactionDefaults">Intensidad predeterminada de censura y enfoque (Blur / Mosaico y Atenuación)</string>
-      <string id="Pol_PrivacyRedactionDefaults_Explain">Define la intensidad del Desenfoque Gaussiano SkiaSharp / Mosaico (4 a 28, recomendado 16+ para ocultación irreversible de secretos) y la opacidad de Atenuación/Foco (20% a 85%).</string>
+Registro: Software\Policies\AtlasScreenShot, DisableQrScanner = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_DisablePinToScreen">Desactivar fijar en la pantalla</string>
+      <string id="Pol_DisablePinToScreen_Explain">Quita la opción de dejar una captura flotando sobre las demás ventanas.
 
-      <string id="Pol_DisableQrScanner">Deshabilitar lector de códigos QR y códigos de barras</string>
-      <string id="Pol_DisableQrScanner_Explain">Habilita para ocultar y desactivar la decodificación de códigos QR / URLs en la barra flotante y en el editor (independiente del OCR de texto).</string>
+Habilitada: Nadie fija capturas.
+Deshabilitada: Fijar en la pantalla funciona.
+No configurada: Lo mismo que Deshabilitada.
+
+Registro: Software\Policies\AtlasScreenShot, DisablePinToScreen = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_MaxHistoryItems">Cantidad de capturas recientes</string>
+      <string id="Pol_MaxHistoryItems_Explain">Capturas guardadas en la página Recientes, de 0 a 100. Quedan solo en la memoria y desaparecen al cerrar Atlas. Con 0, no se guarda nada.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Se guardan 24.
+
+Registro: Software\Policies\AtlasScreenShot, MaxHistoryItems = 0-100 (REG_DWORD)</string>
+      <string id="Pol_DefaultStepStartNumber">Primer número de los pasos</string>
+      <string id="Pol_DefaultStepStartNumber_Explain">Número en que empieza la herramienta de pasos numerados, de 1 a 999.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con 1.
+
+Registro: Software\Policies\AtlasScreenShot, DefaultStepStartNumber = 1-999 (REG_DWORD)</string>
+      <string id="Pol_DefaultAnnotationStyle">Estilo de las anotaciones</string>
+      <string id="Pol_DefaultAnnotationStyle_Explain">Color y grosor con que empiezan las flechas, las formas y los números, y si cada captura en el editor ya viene con el marco.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene en rojo, con grosor 3 y sin marco.
+
+Registro: Software\Policies\AtlasScreenShot, DefaultStrokeColor (REG_SZ); DefaultStrokeThickness = 1-12 (REG_DWORD); BeautyFrameByDefault = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_PrivacyRedactionDefaults">Intensidad de desenfocar, pixelar y destacar</string>
+      <string id="Pol_PrivacyRedactionDefaults_Explain">Fuerza con que empiezan los efectos. Desenfocar y pixelar se pueden revertir: para datos confidenciales, indique a las personas que usen la franja (tecla K), que elimina los píxeles.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con 14 y 55%.
+
+Registro: Software\Policies\AtlasScreenShot, BlurStrength = 4-28 (REG_DWORD); DimOpacityPercent = 20-85 (REG_DWORD)</string>
+      <string id="Pol_EnableAutoUpdate">Permitir actualizaciones por Atlas</string>
+      <string id="Pol_EnableAutoUpdate_Explain">Interruptor general. Deshabilítela cuando cada versión se envíe por Intune o por otra herramienta.
+
+Habilitada: Atlas busca versiones nuevas, como se defina en “Cuando haya una versión nueva”.
+Deshabilitada: Atlas nunca busca ni instala versiones.
+No configurada: Lo mismo que Habilitada.
+
+Registro: Software\Policies\AtlasScreenShot, EnableAutoUpdate = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_AutoUpdateMode">Cuando haya una versión nueva</string>
+      <string id="Pol_AutoUpdateMode_Explain">Lo que hace Atlas al encontrar una versión nueva. En las instalaciones por MSI el cambio lo hace el sistema, sin ventanas y sin pedir administrador, cuando nadie está capturando.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Instala en silencio, y cada persona puede cambiarlo.
+
+Registro: Software\Policies\AtlasScreenShot, AutoUpdateMode = AutoInstall, NotifyOnly, ManualOnly, Disabled (REG_SZ)</string>
+      <string id="UpdMode_AutoInstall">Instalar en silencio</string>
+      <string id="UpdMode_NotifyOnly">Solo avisar a la persona</string>
+      <string id="UpdMode_ManualOnly">Solo cuando la persona verifique</string>
+      <string id="UpdMode_Disabled">Nunca buscar</string>
+      <string id="Pol_UpdateCheckIntervalHours">Horas entre las verificaciones</string>
+      <string id="Pol_UpdateCheckIntervalHours_Explain">De 1 a 720 horas (30 días).
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Una vez al día, y cada persona puede cambiarlo.
+
+Registro: Software\Policies\AtlasScreenShot, UpdateCheckIntervalHours = 1-720 (REG_DWORD)</string>
+      <string id="Pol_CustomUpdateUrl">Otra dirección de actualización</string>
+      <string id="Pol_CustomUpdateUrl_Explain">Para quien guarda las versiones en un servidor de la empresa: una dirección https:// o dueño/repositorio en GitHub. El servidor debe seguir el formato descrito en la documentación.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Atlas usa la página oficial en GitHub.
+
+Registro: Software\Policies\AtlasScreenShot, CustomUpdateUrl (REG_SZ)</string>
+      <string id="Pol_ProtectionProfile">Perfil de protección</string>
+      <string id="Pol_ProtectionProfile_Explain">Activa de una vez las protecciones de abajo. Use Máximo para que Atlas esté siempre abierto. Una directiva individual de esta carpeta vale más que el perfil.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Lo mismo que Ninguno.
+
+Registro: Software\Policies\AtlasScreenShot, ProtectionProfile = 0, 1, 2 (REG_DWORD)</string>
+      <string id="ProtProf_Standard">0 - Ninguno: la persona puede salir</string>
+      <string id="ProtProf_ManagedTray">1 - Bandeja: sin opción de salir, se abre con Windows, icono siempre visible</string>
+      <string id="ProtProf_MaxResilience">2 - Máximo: lo mismo, y Atlas vuelve solo y no se puede finalizar sin administrador</string>
+      <string id="Pol_PreventUserExit">Quitar la opción de salir</string>
+      <string id="Pol_PreventUserExit_Explain">Quita Salir del menú de la bandeja, rechaza --quit y --uninstall de quien no es administrador, abre Atlas con Windows y mantiene visible el icono. Por sí sola activa también las dos protecciones siguientes, salvo que el perfil sea 1.
+
+Habilitada: La persona no puede salir de Atlas.
+Deshabilitada: La persona puede salir, incluso con un perfil de protección.
+No configurada: Se aplica el perfil de protección. Sin perfil, la persona decide.
+
+Registro: Software\Policies\AtlasScreenShot, PreventUserExit = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_EnableWatchdogGuardian">Reabrir si se cierra</string>
+      <string id="Pol_EnableWatchdogGuardian_Explain">Un segundo proceso del propio Atlas espera y lo abre de nuevo en cerca de un segundo. Si se cierran los dos, una tarea programada de Windows abre Atlas en un minuto como máximo.
+
+Habilitada: Atlas vuelve solo.
+Deshabilitada: Atlas queda cerrado hasta que alguien lo abra.
+No configurada: Se aplica el perfil de protección. Sin perfil, la persona decide.
+
+Registro: Software\Policies\AtlasScreenShot, EnableWatchdogGuardian = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_ProtectProcessDacl">Impedir finalizar la tarea</string>
+      <string id="Pol_ProtectProcessDacl_Explain">Quien no es administrador recibe “Acceso denegado” al finalizar Atlas en el Administrador de tareas. El sistema y los administradores siguen pudiendo.
+
+Habilitada: Solo un administrador finaliza la tarea.
+Deshabilitada: Cualquier persona finaliza la tarea.
+No configurada: Se aplica el perfil de protección. Sin perfil, la persona decide.
+
+Registro: Software\Policies\AtlasScreenShot, ProtectProcessDacl = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_AlwaysShowTrayIcon">Icono siempre visible en la bandeja</string>
+      <string id="Pol_AlwaysShowTrayIcon_Explain">Mantiene el icono al lado del reloj, fuera del menú de iconos ocultos de Windows 11.
+
+Habilitada: El icono vuelve a la barra si alguien lo oculta.
+Deshabilitada: Windows y la persona deciden.
+No configurada: Cada persona decide. Viene activado.
+
+Registro: Software\Policies\AtlasScreenShot, AlwaysShowTrayIcon = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_CompanyBranding">Nombre y logotipo de la empresa</string>
+      <string id="Pol_CompanyBranding_Explain">Aparecen en la parte superior de la ventana y en la bandeja. El nombre también se usa para {company} en los archivos y en la marca de agua. El logotipo es un PNG, JPEG o ICO de hasta 5 MB en un disco local: las direcciones de red se ignoran. Guárdelo en una carpeta que solo cambien los administradores.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Aparece el nombre de Atlas.
+
+Registro: Software\Policies\AtlasScreenShot, CompanyName (REG_SZ); CustomAppSubtitle (REG_SZ); CustomLogoPath (REG_SZ)</string>
+      <string id="Pol_CompanySupportLink">Botón de soporte</string>
+      <string id="Pol_CompanySupportLink_Explain">Botón en el menú de la ventana y en la bandeja que abre el portal de incidencias o un correo. Acepta https:, http: y mailto:.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: No hay botón de soporte.
+
+Registro: Software\Policies\AtlasScreenShot, CustomSupportLabel (REG_SZ); CustomSupportUrl (REG_SZ)</string>
+      <string id="Pol_TrayClickAction">Clic en el icono de la bandeja</string>
+      <string id="Pol_TrayClickAction_Explain">Lo que hace un clic en el icono. El botón derecho siempre abre el menú.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene haciendo una captura.
+
+Registro: Software\Policies\AtlasScreenShot, TrayClickAction = StartCapture, OpenHub, QuickOcr, RepeatLastRegion (REG_SZ)</string>
+      <string id="TrayAct_StartCapture">Hacer una captura</string>
+      <string id="TrayAct_OpenHub">Abrir la ventana de Atlas</string>
+      <string id="TrayAct_QuickOcr">Copiar texto de la pantalla</string>
+      <string id="TrayAct_RepeatLastRegion">Repetir la última área</string>
+      <string id="Pol_HideUpdateSettings">Ocultar la página Actualizaciones</string>
+      <string id="Pol_HideUpdateSettings_Explain">Quita la página y los avisos de actualización de la ventana. No desactiva las actualizaciones: eso lo hacen las directivas de Actualizaciones.
+
+Habilitada: La página no aparece.
+Deshabilitada: La página aparece.
+No configurada: Lo mismo que Deshabilitada.
+
+Registro: Software\Policies\AtlasScreenShot, HideUpdateSettings = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_HideAboutSection">Ocultar la página Acerca de</string>
+      <string id="Pol_HideAboutSection_Explain">Quita la página Acerca de del menú de la ventana.
+
+Habilitada: La página no aparece.
+Deshabilitada: La página aparece.
+No configurada: Lo mismo que Deshabilitada.
+
+Registro: Software\Policies\AtlasScreenShot, HideAboutSection = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_ForcePrintScreenKey_Recommended">Imprimir pantalla siempre abre Atlas (la persona puede cambiarlo)</string>
+      <string id="Pol_ForcePrintScreenKey_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+La tecla Imprimir pantalla abre Atlas aunque el atajo principal sea otro.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene desactivado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, ForcePrintScreenKey = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_ReplacePrintScreen_Recommended">Capturar con la tecla Imprimir pantalla (la persona puede cambiarlo)</string>
+      <string id="Pol_ReplacePrintScreen_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Decide quién responde a la tecla Imprimir pantalla: Atlas o la Herramienta Recortes de Windows.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene activado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, ReplacePrintScreen = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_InterceptWinShiftS_Recommended">Capturar también con Win + Mayús + S (la persona puede cambiarlo)</string>
+      <string id="Pol_InterceptWinShiftS_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Win + Mayús + S pasa a abrir Atlas en lugar de la Herramienta Recortes. Muchos portátiles envían esa combinación cuando la persona pulsa Fn + Impr.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene desactivado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, InterceptWinShiftS = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_AllowPrintScreenFallbacks_Recommended">Compatibilidad de Imprimir pantalla con portátiles (la persona puede cambiarlo)</string>
+      <string id="Pol_AllowPrintScreenFallbacks_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Reconoce Fn + Impr, Mayús + Impr y los teclados que solo avisan a Windows cuando se suelta la tecla.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene activado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, AllowPrintScreenFallbacks = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_PrimaryPrintHotkey_Recommended">Atajo principal (la persona puede cambiarlo)</string>
+      <string id="Pol_PrimaryPrintHotkey_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Combinación que abre la captura en el modo predeterminado. Elija en la lista o escriba otra en el campo de texto, que vale más que la lista. Fn + Imprimir pantalla activa también la compatibilidad con portátiles y Win + Mayús + S.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con Imprimir pantalla.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, PrimaryPrintHotkeyPreset = PrintScreen, Fn+PrintScreen, Ctrl+Shift+S, Ctrl+Shift+P, F12, F10, Alt+PrintScreen, Ctrl+PrintScreen, Shift+PrintScreen, Custom (REG_SZ); PrimaryPrintHotkey (REG_SZ)</string>
+      <string id="Pol_SecondaryHotkeys_Recommended">Atajos de cada acción (la persona puede cambiarlo)</string>
+      <string id="Pol_SecondaryHotkeys_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Un campo para cada acción. Escriba las teclas en inglés, con el signo más: Ctrl+Shift+S, Alt+PrintScreen, F9. Un campo en blanco no define nada, y la persona sigue eligiendo ese atajo. None deja la acción sin atajo.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Vienen con los valores que ya aparecen en los campos.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, RegionHotkey (REG_SZ); CircularHotkey (REG_SZ); FreeformHotkey (REG_SZ); RepeatLastRegionHotkey (REG_SZ); WindowHotkey (REG_SZ); MonitorHotkey (REG_SZ); FullScreenHotkey (REG_SZ); DelayedCaptureHotkey (REG_SZ); QuickOcrHotkey (REG_SZ); ColorPickerHotkey (REG_SZ); OpenAppHotkey (REG_SZ)</string>
+      <string id="Pol_DefaultCaptureMode_Recommended">Modo de captura predeterminado (la persona puede cambiarlo)</string>
+      <string id="Pol_DefaultCaptureMode_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Modo que usan el atajo principal y el clic en el icono de la bandeja.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con Área.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, DefaultCaptureMode = Region, Circular, Window, Monitor, FullScreen, Freeform (REG_SZ)</string>
+      <string id="Pol_DefaultDelaySeconds_Recommended">Retardo antes de la captura (la persona puede cambiarlo)</string>
+      <string id="Pol_DefaultDelaySeconds_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Segundos de espera antes de cada captura, de 0 a 30. Da tiempo de abrir un menú que debe aparecer en la imagen.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con 0.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, DefaultDelaySeconds = 0-30 (REG_DWORD)</string>
+      <string id="Pol_PostCaptureWorkflow_Recommended">Qué ocurre después de seleccionar (la persona puede cambiarlo)</string>
+      <string id="Pol_PostCaptureWorkflow_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Lo que hace Atlas cuando la persona suelta el ratón.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con las herramientas de anotación.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, PostCaptureWorkflow = Annotate, QuickCopy, QuickSaveAndCopy, OpenStudio (REG_SZ)</string>
+      <string id="Pol_IncludeCursor_Recommended">Incluir el puntero del ratón (la persona puede cambiarlo)</string>
+      <string id="Pol_IncludeCursor_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Dibuja el puntero del ratón en la imagen. Útil para tutoriales.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene desactivado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, IncludeCursor = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_ShowNotifications_Recommended">Miniatura después de la captura (la persona puede cambiarlo)</string>
+      <string id="Pol_ShowNotifications_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Tarjeta en la esquina de la pantalla para editar, arrastrar, fijar o abrir la carpeta. Los avisos de error aparecen siempre.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene activado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, ShowNotifications = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_AppLanguage_Recommended">Idioma de la aplicación (la persona puede cambiarlo)</string>
+      <string id="Pol_AppLanguage_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Idioma de las ventanas, los menús y los mensajes de Atlas.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene igual que el idioma de Windows.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, AppLanguage = Auto, pt-BR, es-ES, en-US (REG_SZ)</string>
+      <string id="Pol_AppThemeMode_Recommended">Tema claro u oscuro (la persona puede cambiarlo)</string>
+      <string id="Pol_AppThemeMode_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Tema de las ventanas de Atlas.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene igual que Windows.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, AppThemeMode = System, Dark, Light (REG_SZ)</string>
+      <string id="Pol_ThemeAccentColor_Recommended">Color de énfasis (la persona puede cambiarlo)</string>
+      <string id="Pol_ThemeAccentColor_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Color de los botones y las selecciones. Elija en la lista o escriba el color de la empresa en #RRGGBB, que vale más que la lista.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con el azul de Atlas.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, ThemeAccentPreset = #3B82F6, #06B6D4, #D99B26, #10B981, #8B5CF6, #EF4444, #F43F5E, #6366F1, #F97316, #64748B (REG_SZ); ThemeAccentColor (REG_SZ)</string>
+      <string id="Pol_ShowMagnifierLoupe_Recommended">Lupa durante la selección (la persona puede cambiarlo)</string>
+      <string id="Pol_ShowMagnifierLoupe_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Amplía los píxeles y muestra el color bajo el puntero.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene activado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, ShowMagnifierLoupe = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_ShowCrosshairGuides_Recommended">Líneas guía durante la selección (la persona puede cambiarlo)</string>
+      <string id="Pol_ShowCrosshairGuides_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Cruz que atraviesa la pantalla y ayuda a alinear el área.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene activado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, ShowCrosshairGuides = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_PlayCaptureSound_Recommended">Sonido al capturar (la persona puede cambiarlo)</string>
+      <string id="Pol_PlayCaptureSound_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Un clic discreto cuando termina la captura.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene desactivado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, PlayCaptureSound = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_DefaultStudioBackdrop_Recommended">Fondo del marco en el editor (la persona puede cambiarlo)</string>
+      <string id="Pol_DefaultStudioBackdrop_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Fondo de color puesto alrededor de las capturas abiertas en el editor. Con un fondo definido, el marco ya viene activado.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene sin fondo.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, DefaultStudioBackdrop = None, Obsidian, Aurora, Oceanic, Emerald, Sunset, Slate (REG_SZ)</string>
+      <string id="Pol_StartWithWindows_Recommended">Abrir con Windows (la persona puede cambiarlo)</string>
+      <string id="Pol_StartWithWindows_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Los atajos solo funcionan con Atlas abierto. Con esta opción se abre solo, en la bandeja, cuando la persona inicia sesión.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene activado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, StartWithWindows = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_StartMinimizedInTray_Recommended">Abrir solo en la bandeja (la persona puede cambiarlo)</string>
+      <string id="Pol_StartMinimizedInTray_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Decide si la ventana de Atlas aparece cuando se abre junto con Windows.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene activado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, StartMinimizedInTray = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_CloseToTray_Recommended">Seguir activo al cerrar la ventana (la persona puede cambiarlo)</string>
+      <string id="Pol_CloseToTray_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Cerrar la ventana deja Atlas en la bandeja, con los atajos funcionando. Las directivas de protección ya lo exigen.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene activado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, CloseToTray = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_AutoCopyToClipboard_Recommended">Copiar automáticamente (la persona puede cambiarlo)</string>
+      <string id="Pol_AutoCopyToClipboard_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Cada captura terminada va al portapapeles.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene activado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, AutoCopyToClipboard = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_AutoSaveCaptures_Recommended">Guardar automáticamente (la persona puede cambiarlo)</string>
+      <string id="Pol_AutoSaveCaptures_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Guarda una copia de cada captura en la carpeta definida en “Carpeta de las capturas”.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene desactivado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, AutoSaveCaptures = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_DefaultSaveFolder_Recommended">Carpeta de las capturas (la persona puede cambiarlo)</string>
+      <string id="Pol_DefaultSaveFolder_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Dónde se guardan los archivos. Acepta variables de Windows, por ejemplo %OneDriveCommercial%\Capturas.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con %USERPROFILE%\Pictures\Atlas ScreenShot.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, DefaultSaveFolder (REG_SZ)</string>
+      <string id="Pol_DefaultFileNamePattern_Recommended">Nombre de los archivos (la persona puede cambiarlo)</string>
+      <string id="Pol_DefaultFileNamePattern_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Modelo del nombre, sin la extensión. Atlas reemplaza {company}, {user}, {machine}, {date}, {time} y {seq} por los valores del momento.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con el nombre de Atlas, la fecha y la hora.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, DefaultFileNamePattern (REG_SZ)</string>
+      <string id="Pol_DefaultImageFormat_Recommended">Formato de la imagen (la persona puede cambiarlo)</string>
+      <string id="Pol_DefaultImageFormat_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+PNG se abre en cualquier lugar. WebP tampoco pierde calidad y ocupa menos. JPEG es el más pequeño, con pérdida.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con PNG.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, DefaultImageFormat = PNG, WEBP, JPEG, BMP (REG_SZ)</string>
+      <string id="Pol_JpegQuality_Recommended">Calidad del JPEG (la persona puede cambiarlo)</string>
+      <string id="Pol_JpegQuality_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+De 50 a 100. Solo se aplica a los archivos JPEG.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con 94.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, JpegQuality = 50-100 (REG_DWORD)</string>
+      <string id="Pol_EnforceWatermark_Recommended">Marca de agua en cada captura (la persona puede cambiarlo)</string>
+      <string id="Pol_EnforceWatermark_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Estampa un texto en la esquina de la imagen. El texto está en “Texto de la marca de agua”.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene desactivado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, EnforceWatermark = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_WatermarkTemplate_Recommended">Texto de la marca de agua (la persona puede cambiarlo)</string>
+      <string id="Pol_WatermarkTemplate_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Atlas reemplaza {company}, {user}, {machine}, {date} y {time} por los valores del momento. Solo aparece con la marca de agua activada.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con usuario, equipo, fecha y hora.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, WatermarkTemplate (REG_SZ)</string>
+      <string id="Pol_DefaultStepStartNumber_Recommended">Primer número de los pasos (la persona puede cambiarlo)</string>
+      <string id="Pol_DefaultStepStartNumber_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Número en que empieza la herramienta de pasos numerados, de 1 a 999.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con 1.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, DefaultStepStartNumber = 1-999 (REG_DWORD)</string>
+      <string id="Pol_DefaultAnnotationStyle_Recommended">Estilo de las anotaciones (la persona puede cambiarlo)</string>
+      <string id="Pol_DefaultAnnotationStyle_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Color y grosor con que empiezan las flechas, las formas y los números, y si cada captura en el editor ya viene con el marco.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene en rojo, con grosor 3 y sin marco.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, DefaultStrokeColor (REG_SZ); DefaultStrokeThickness = 1-12 (REG_DWORD); BeautyFrameByDefault = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_PrivacyRedactionDefaults_Recommended">Intensidad de desenfocar, pixelar y destacar (la persona puede cambiarlo)</string>
+      <string id="Pol_PrivacyRedactionDefaults_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Fuerza con que empiezan los efectos. Desenfocar y pixelar se pueden revertir: para datos confidenciales, indique a las personas que usen la franja (tecla K), que elimina los píxeles.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene con 14 y 55%.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, BlurStrength = 4-28 (REG_DWORD); DimOpacityPercent = 20-85 (REG_DWORD)</string>
+      <string id="Pol_AutoUpdateMode_Recommended">Cuando haya una versión nueva (la persona puede cambiarlo)</string>
+      <string id="Pol_AutoUpdateMode_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Lo que hace Atlas al encontrar una versión nueva. En las instalaciones por MSI el cambio lo hace el sistema, sin ventanas y sin pedir administrador, cuando nadie está capturando.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Instala en silencio, y cada persona puede cambiarlo.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, AutoUpdateMode = AutoInstall, NotifyOnly, ManualOnly, Disabled (REG_SZ)</string>
+      <string id="Pol_UpdateCheckIntervalHours_Recommended">Horas entre las verificaciones (la persona puede cambiarlo)</string>
+      <string id="Pol_UpdateCheckIntervalHours_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+De 1 a 720 horas (30 días).
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Una vez al día, y cada persona puede cambiarlo.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, UpdateCheckIntervalHours = 1-720 (REG_DWORD)</string>
+      <string id="Pol_AlwaysShowTrayIcon_Recommended">Icono siempre visible en la bandeja (la persona puede cambiarlo)</string>
+      <string id="Pol_AlwaysShowTrayIcon_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Mantiene el icono al lado del reloj, fuera del menú de iconos ocultos de Windows 11.
+
+Habilitada: La opción viene activada.
+Deshabilitada: La opción viene desactivada.
+No configurada: Cada persona decide. Viene activado.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, AlwaysShowTrayIcon = 1 o 0 (REG_DWORD)</string>
+      <string id="Pol_TrayClickAction_Recommended">Clic en el icono de la bandeja (la persona puede cambiarlo)</string>
+      <string id="Pol_TrayClickAction_Recommended_Explain">Valor de quien nunca cambió esta opción. La persona puede cambiarlo, y su elección queda.
+Lo que hace un clic en el icono. El botón derecho siempre abre el menú.
+
+Habilitada: Se aplica lo que esté en los campos.
+Deshabilitada: Lo mismo que No configurada.
+No configurada: Cada persona decide. Viene haciendo una captura.
+
+Registro: Software\Policies\AtlasScreenShot\Recommended, TrayClickAction = StartCapture, OpenHub, QuickOcr, RepeatLastRegion (REG_SZ)</string>
     </stringTable>
-
     <presentationTable>
       <presentation id="Pres_PolicyEnforcementMode">
-        <dropdownList refId="El_PolicyEnforcementMode" defaultItem="0">Modo de aplicación:</dropdownList>
+        <dropdownList refId="El_PolicyEnforcementMode" noSort="true" defaultItem="0">Las directivas son:</dropdownList>
       </presentation>
       <presentation id="Pres_PrimaryPrintHotkey">
-        <dropdownList refId="El_PrimaryPrintHotkeyPreset" defaultItem="0">Atajo principal predefinido:</dropdownList>
+        <dropdownList refId="El_PrimaryPrintHotkeyPreset" noSort="true" defaultItem="0">Combinación:</dropdownList>
         <textBox refId="El_PrimaryPrintHotkey">
-          <label>O atajo personalizado (opcional, ej.: PrintScreen, Ctrl+Shift+S, F12):</label>
+          <label>Otra combinación (opcional, por ejemplo Ctrl+Alt+K):</label>
         </textBox>
       </presentation>
       <presentation id="Pres_SecondaryHotkeys">
-        <textBox refId="El_RegionHotkey"><label>Área rectangular:</label><defaultValue>Ctrl+Shift+S</defaultValue></textBox>
-        <textBox refId="El_CircularHotkey"><label>Área circular:</label><defaultValue>Ctrl+Shift+C</defaultValue></textBox>
-        <textBox refId="El_FreeformHotkey"><label>Forma libre (lazo):</label><defaultValue>Ctrl+Shift+L</defaultValue></textBox>
-        <textBox refId="El_RepeatLastRegionHotkey"><label>Repetir última área:</label><defaultValue>Ctrl+Shift+R</defaultValue></textBox>
-        <textBox refId="El_WindowHotkey"><label>Ventana:</label><defaultValue>Alt+PrintScreen</defaultValue></textBox>
-        <textBox refId="El_MonitorHotkey"><label>Monitor actual:</label><defaultValue>Ctrl+Alt+PrintScreen</defaultValue></textBox>
-        <textBox refId="El_FullScreenHotkey"><label>Todas las pantallas:</label><defaultValue>Ctrl+PrintScreen</defaultValue></textBox>
-        <textBox refId="El_DelayedCaptureHotkey"><label>Captura con retraso:</label><defaultValue>Ctrl+Shift+D</defaultValue></textBox>
-        <textBox refId="El_QuickOcrHotkey"><label>Extraer texto de pantalla (OCR directo):</label><defaultValue>Ctrl+Shift+O</defaultValue></textBox>
-        <textBox refId="El_ColorPickerHotkey"><label>Cuentagotas de color (#HEX):</label><defaultValue>Ctrl+Shift+P</defaultValue></textBox>
-        <textBox refId="El_OpenAppHotkey"><label>Abrir panel de la aplicación:</label><defaultValue>Ctrl+Shift+A</defaultValue></textBox>
-      </presentation>
-      <presentation id="Pres_DefaultCaptureMode">
-        <dropdownList refId="El_DefaultCaptureMode" defaultItem="0">Modo predeterminado:</dropdownList>
-      </presentation>
-      <presentation id="Pres_DefaultDelaySeconds">
-        <decimalTextBox refId="El_DefaultDelaySeconds" defaultValue="0" spinStep="1">Retraso en segundos (0–30):</decimalTextBox>
-      </presentation>
-      <presentation id="Pres_AppThemeMode">
-        <dropdownList refId="El_AppThemeMode" defaultItem="0">Tema:</dropdownList>
-      </presentation>
-      <presentation id="Pres_ThemeAccentColor">
-        <dropdownList refId="El_ThemeAccentPreset" defaultItem="0">Color predefinido:</dropdownList>
-        <textBox refId="El_ThemeAccentColor">
-          <label>O código HEX personalizado (opcional, ej.: #2563EB):</label>
+        <textBox refId="El_RegionHotkey">
+          <label>Capturar un área:</label>
+          <defaultValue>Ctrl+Shift+S</defaultValue>
+        </textBox>
+        <textBox refId="El_CircularHotkey">
+          <label>Capturar en círculo:</label>
+          <defaultValue>Ctrl+Shift+C</defaultValue>
+        </textBox>
+        <textBox refId="El_FreeformHotkey">
+          <label>Capturar en forma libre:</label>
+          <defaultValue>Ctrl+Shift+L</defaultValue>
+        </textBox>
+        <textBox refId="El_RepeatLastRegionHotkey">
+          <label>Repetir la última área:</label>
+          <defaultValue>Ctrl+Shift+R</defaultValue>
+        </textBox>
+        <textBox refId="El_WindowHotkey">
+          <label>Capturar una ventana:</label>
+          <defaultValue>Alt+PrintScreen</defaultValue>
+        </textBox>
+        <textBox refId="El_MonitorHotkey">
+          <label>Capturar una pantalla:</label>
+          <defaultValue>Ctrl+Alt+PrintScreen</defaultValue>
+        </textBox>
+        <textBox refId="El_FullScreenHotkey">
+          <label>Capturar todas las pantallas:</label>
+          <defaultValue>Ctrl+PrintScreen</defaultValue>
+        </textBox>
+        <textBox refId="El_DelayedCaptureHotkey">
+          <label>Capturar con retardo:</label>
+          <defaultValue>Ctrl+Shift+D</defaultValue>
+        </textBox>
+        <textBox refId="El_QuickOcrHotkey">
+          <label>Copiar texto de la pantalla:</label>
+          <defaultValue>Ctrl+Shift+O</defaultValue>
+        </textBox>
+        <textBox refId="El_ColorPickerHotkey">
+          <label>Cuentagotas de color:</label>
+          <defaultValue>Ctrl+Shift+P</defaultValue>
+        </textBox>
+        <textBox refId="El_OpenAppHotkey">
+          <label>Abrir la ventana de Atlas:</label>
+          <defaultValue>Ctrl+Shift+A</defaultValue>
         </textBox>
       </presentation>
+      <presentation id="Pres_DefaultCaptureMode">
+        <dropdownList refId="El_DefaultCaptureMode" noSort="true" defaultItem="0">Modo:</dropdownList>
+      </presentation>
+      <presentation id="Pres_DefaultDelaySeconds">
+        <decimalTextBox refId="El_DefaultDelaySeconds" defaultValue="0" spinStep="1">Segundos (0 a 30):</decimalTextBox>
+      </presentation>
+      <presentation id="Pres_PostCaptureWorkflow">
+        <dropdownList refId="El_PostCaptureWorkflow" noSort="true" defaultItem="0">Acción:</dropdownList>
+      </presentation>
       <presentation id="Pres_AppLanguage">
-        <dropdownList refId="El_AppLanguage" defaultItem="0">Idioma:</dropdownList>
+        <dropdownList refId="El_AppLanguage" noSort="true" defaultItem="0">Idioma:</dropdownList>
+      </presentation>
+      <presentation id="Pres_AppThemeMode">
+        <dropdownList refId="El_AppThemeMode" noSort="true" defaultItem="0">Tema:</dropdownList>
+      </presentation>
+      <presentation id="Pres_ThemeAccentColor">
+        <dropdownList refId="El_ThemeAccentPreset" noSort="true" defaultItem="0">Color:</dropdownList>
+        <textBox refId="El_ThemeAccentColor">
+          <label>Otro color (opcional, por ejemplo #2563EB):</label>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_DefaultStudioBackdrop">
+        <dropdownList refId="El_DefaultStudioBackdrop" noSort="true" defaultItem="0">Fondo:</dropdownList>
       </presentation>
       <presentation id="Pres_DefaultSaveFolder">
         <textBox refId="El_DefaultSaveFolder">
-          <label>Ruta de carpeta:</label>
+          <label>Carpeta:</label>
           <defaultValue>%USERPROFILE%\Pictures\Atlas ScreenShot</defaultValue>
         </textBox>
       </presentation>
-      <presentation id="Pres_DefaultImageFormat">
-        <dropdownList refId="El_DefaultImageFormat" defaultItem="0">Formato:</dropdownList>
+      <presentation id="Pres_DefaultFileNamePattern">
+        <textBox refId="El_DefaultFileNamePattern">
+          <label>Modelo del nombre:</label>
+          <defaultValue>{company}_{date}_{time}_{seq}</defaultValue>
+        </textBox>
       </presentation>
-      <presentation id="Pres_DefaultStepStartNumber">
-        <decimalTextBox refId="El_DefaultStepStartNumber" defaultValue="1" spinStep="1">Número inicial (1–999):</decimalTextBox>
+      <presentation id="Pres_DefaultImageFormat">
+        <dropdownList refId="El_DefaultImageFormat" noSort="true" defaultItem="0">Formato:</dropdownList>
+      </presentation>
+      <presentation id="Pres_JpegQuality">
+        <decimalTextBox refId="El_JpegQuality" defaultValue="94" spinStep="1">Calidad (50 a 100):</decimalTextBox>
       </presentation>
       <presentation id="Pres_WatermarkTemplate">
         <textBox refId="El_WatermarkTemplate">
-          <label>Plantilla de marca de agua:</label>
+          <label>Texto:</label>
           <defaultValue>{user} · {machine} · {date} {time}</defaultValue>
         </textBox>
       </presentation>
       <presentation id="Pres_MaxHistoryItems">
-        <decimalTextBox refId="El_MaxHistoryItems" defaultValue="24" spinStep="1">Máximo en historial (0–100):</decimalTextBox>
+        <decimalTextBox refId="El_MaxHistoryItems" defaultValue="24" spinStep="1">Capturas (0 a 100):</decimalTextBox>
+      </presentation>
+      <presentation id="Pres_DefaultStepStartNumber">
+        <decimalTextBox refId="El_DefaultStepStartNumber" defaultValue="1" spinStep="1">Primer número (1 a 999):</decimalTextBox>
+      </presentation>
+      <presentation id="Pres_DefaultAnnotationStyle">
+        <textBox refId="El_DefaultStrokeColor">
+          <label>Color (#RRGGBB):</label>
+          <defaultValue>#EF4444</defaultValue>
+        </textBox>
+        <decimalTextBox refId="El_DefaultStrokeThickness" defaultValue="3" spinStep="1">Grosor (1 a 12):</decimalTextBox>
+        <checkBox refId="El_BeautyFrameByDefault" defaultChecked="false">Usar el marco en cada captura en el editor</checkBox>
+      </presentation>
+      <presentation id="Pres_PrivacyRedactionDefaults">
+        <decimalTextBox refId="El_BlurStrength" defaultValue="14" spinStep="1">Desenfocar y pixelar (4 a 28):</decimalTextBox>
+        <decimalTextBox refId="El_DimOpacityPercent" defaultValue="55" spinStep="1">Oscurecimiento alrededor del foco (20 a 85%):</decimalTextBox>
       </presentation>
       <presentation id="Pres_AutoUpdateMode">
-        <dropdownList refId="El_AutoUpdateMode" defaultItem="0">Modo de actualización:</dropdownList>
+        <dropdownList refId="El_AutoUpdateMode" noSort="true" defaultItem="0">Acción:</dropdownList>
       </presentation>
       <presentation id="Pres_UpdateCheckIntervalHours">
-        <decimalTextBox refId="El_UpdateCheckIntervalHours" defaultValue="24" spinStep="1">Intervalo en horas (1–720):</decimalTextBox>
+        <decimalTextBox refId="El_UpdateCheckIntervalHours" defaultValue="24" spinStep="1">Horas (1 a 720):</decimalTextBox>
       </presentation>
       <presentation id="Pres_CustomUpdateUrl">
         <textBox refId="El_CustomUpdateUrl">
-          <label>Repositorio o URL HTTPS personalizada (opcional):</label>
+          <label>Dirección:</label>
           <defaultValue>sesantanajr/Atlas-ScreenShot</defaultValue>
         </textBox>
       </presentation>
-      <presentation id="Pres_PostCaptureWorkflow">
-        <dropdownList refId="El_PostCaptureWorkflow" defaultItem="0">Acción tras selección:</dropdownList>
+      <presentation id="Pres_ProtectionProfile">
+        <dropdownList refId="El_ProtectionProfile" noSort="true" defaultItem="2">Perfil:</dropdownList>
       </presentation>
-      <presentation id="Pres_DefaultFileNamePattern">
+      <presentation id="Pres_CompanyBranding">
+        <textBox refId="El_CompanyName">
+          <label>Nombre de la empresa:</label>
+        </textBox>
+        <textBox refId="El_CustomAppSubtitle">
+          <label>Línea debajo del nombre (opcional):</label>
+        </textBox>
+        <textBox refId="El_CustomLogoPath">
+          <label>Archivo del logotipo (opcional, por ejemplo %ProgramData%\Contoso\logo.png):</label>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_CompanySupportLink">
+        <textBox refId="El_CustomSupportLabel">
+          <label>Texto del botón:</label>
+          <defaultValue>Soporte de TI</defaultValue>
+        </textBox>
+        <textBox refId="El_CustomSupportUrl">
+          <label>Dirección (por ejemplo https://soporte.contoso.com):</label>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_TrayClickAction">
+        <dropdownList refId="El_TrayClickAction" noSort="true" defaultItem="0">Acción:</dropdownList>
+      </presentation>
+      <presentation id="Pres_PrimaryPrintHotkey_Recommended">
+        <dropdownList refId="El_PrimaryPrintHotkeyPreset" noSort="true" defaultItem="0">Combinación:</dropdownList>
+        <textBox refId="El_PrimaryPrintHotkey">
+          <label>Otra combinación (opcional, por ejemplo Ctrl+Alt+K):</label>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_SecondaryHotkeys_Recommended">
+        <textBox refId="El_RegionHotkey">
+          <label>Capturar un área:</label>
+          <defaultValue>Ctrl+Shift+S</defaultValue>
+        </textBox>
+        <textBox refId="El_CircularHotkey">
+          <label>Capturar en círculo:</label>
+          <defaultValue>Ctrl+Shift+C</defaultValue>
+        </textBox>
+        <textBox refId="El_FreeformHotkey">
+          <label>Capturar en forma libre:</label>
+          <defaultValue>Ctrl+Shift+L</defaultValue>
+        </textBox>
+        <textBox refId="El_RepeatLastRegionHotkey">
+          <label>Repetir la última área:</label>
+          <defaultValue>Ctrl+Shift+R</defaultValue>
+        </textBox>
+        <textBox refId="El_WindowHotkey">
+          <label>Capturar una ventana:</label>
+          <defaultValue>Alt+PrintScreen</defaultValue>
+        </textBox>
+        <textBox refId="El_MonitorHotkey">
+          <label>Capturar una pantalla:</label>
+          <defaultValue>Ctrl+Alt+PrintScreen</defaultValue>
+        </textBox>
+        <textBox refId="El_FullScreenHotkey">
+          <label>Capturar todas las pantallas:</label>
+          <defaultValue>Ctrl+PrintScreen</defaultValue>
+        </textBox>
+        <textBox refId="El_DelayedCaptureHotkey">
+          <label>Capturar con retardo:</label>
+          <defaultValue>Ctrl+Shift+D</defaultValue>
+        </textBox>
+        <textBox refId="El_QuickOcrHotkey">
+          <label>Copiar texto de la pantalla:</label>
+          <defaultValue>Ctrl+Shift+O</defaultValue>
+        </textBox>
+        <textBox refId="El_ColorPickerHotkey">
+          <label>Cuentagotas de color:</label>
+          <defaultValue>Ctrl+Shift+P</defaultValue>
+        </textBox>
+        <textBox refId="El_OpenAppHotkey">
+          <label>Abrir la ventana de Atlas:</label>
+          <defaultValue>Ctrl+Shift+A</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_DefaultCaptureMode_Recommended">
+        <dropdownList refId="El_DefaultCaptureMode" noSort="true" defaultItem="0">Modo:</dropdownList>
+      </presentation>
+      <presentation id="Pres_DefaultDelaySeconds_Recommended">
+        <decimalTextBox refId="El_DefaultDelaySeconds" defaultValue="0" spinStep="1">Segundos (0 a 30):</decimalTextBox>
+      </presentation>
+      <presentation id="Pres_PostCaptureWorkflow_Recommended">
+        <dropdownList refId="El_PostCaptureWorkflow" noSort="true" defaultItem="0">Acción:</dropdownList>
+      </presentation>
+      <presentation id="Pres_AppLanguage_Recommended">
+        <dropdownList refId="El_AppLanguage" noSort="true" defaultItem="0">Idioma:</dropdownList>
+      </presentation>
+      <presentation id="Pres_AppThemeMode_Recommended">
+        <dropdownList refId="El_AppThemeMode" noSort="true" defaultItem="0">Tema:</dropdownList>
+      </presentation>
+      <presentation id="Pres_ThemeAccentColor_Recommended">
+        <dropdownList refId="El_ThemeAccentPreset" noSort="true" defaultItem="0">Color:</dropdownList>
+        <textBox refId="El_ThemeAccentColor">
+          <label>Otro color (opcional, por ejemplo #2563EB):</label>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_DefaultStudioBackdrop_Recommended">
+        <dropdownList refId="El_DefaultStudioBackdrop" noSort="true" defaultItem="0">Fondo:</dropdownList>
+      </presentation>
+      <presentation id="Pres_DefaultSaveFolder_Recommended">
+        <textBox refId="El_DefaultSaveFolder">
+          <label>Carpeta:</label>
+          <defaultValue>%USERPROFILE%\Pictures\Atlas ScreenShot</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_DefaultFileNamePattern_Recommended">
         <textBox refId="El_DefaultFileNamePattern">
-          <label>Patrón de nombre ({company}, {user}, {date}, {time}, {seq}):</label>
+          <label>Modelo del nombre:</label>
           <defaultValue>{company}_{date}_{time}_{seq}</defaultValue>
         </textBox>
       </presentation>
-      <presentation id="Pres_DefaultStudioBackdrop">
-        <dropdownList refId="El_DefaultStudioBackdrop" defaultItem="0">Fondo predeterminado:</dropdownList>
+      <presentation id="Pres_DefaultImageFormat_Recommended">
+        <dropdownList refId="El_DefaultImageFormat" noSort="true" defaultItem="0">Formato:</dropdownList>
       </presentation>
-      <presentation id="Pres_CompanyBranding">
-        <textBox refId="El_CompanyName"><label>Nombre de la empresa (ej.: Contoso S.A.):</label></textBox>
-        <textBox refId="El_CustomAppSubtitle"><label>Subtítulo personalizado (opcional, ej.: TI Corporativa):</label></textBox>
-        <textBox refId="El_CustomLogoPath"><label>Ruta del logotipo PNG/ICO (opcional, ej.: %ProgramData%\Empresa\logo.png):</label></textBox>
+      <presentation id="Pres_JpegQuality_Recommended">
+        <decimalTextBox refId="El_JpegQuality" defaultValue="94" spinStep="1">Calidad (50 a 100):</decimalTextBox>
       </presentation>
-      <presentation id="Pres_CompanySupportLink">
-        <textBox refId="El_CustomSupportLabel"><label>Texto del botón (ej.: Soporte TI):</label><defaultValue>Soporte TI</defaultValue></textBox>
-        <textBox refId="El_CustomSupportUrl"><label>URL del portal de soporte o mailto: (ej.: https://soporte.empresa.com):</label></textBox>
+      <presentation id="Pres_WatermarkTemplate_Recommended">
+        <textBox refId="El_WatermarkTemplate">
+          <label>Texto:</label>
+          <defaultValue>{user} · {machine} · {date} {time}</defaultValue>
+        </textBox>
       </presentation>
-      <presentation id="Pres_TrayClickAction">
-        <dropdownList refId="El_TrayClickAction" defaultItem="0">Acción del clic simple en la bandeja:</dropdownList>
+      <presentation id="Pres_DefaultStepStartNumber_Recommended">
+        <decimalTextBox refId="El_DefaultStepStartNumber" defaultValue="1" spinStep="1">Primer número (1 a 999):</decimalTextBox>
       </presentation>
-      <presentation id="Pres_ProtectionProfile">
-        <dropdownList refId="El_ProtectionProfile" defaultItem="2">Perfil de resiliencia corporativa:</dropdownList>
+      <presentation id="Pres_DefaultAnnotationStyle_Recommended">
+        <textBox refId="El_DefaultStrokeColor">
+          <label>Color (#RRGGBB):</label>
+          <defaultValue>#EF4444</defaultValue>
+        </textBox>
+        <decimalTextBox refId="El_DefaultStrokeThickness" defaultValue="3" spinStep="1">Grosor (1 a 12):</decimalTextBox>
+        <checkBox refId="El_BeautyFrameByDefault" defaultChecked="false">Usar el marco en cada captura en el editor</checkBox>
       </presentation>
-      <presentation id="Pres_JpegQuality">
-        <decimalTextBox refId="El_JpegQuality" defaultValue="94" spinStep="2">Calidad del JPEG (50–100):</decimalTextBox>
+      <presentation id="Pres_PrivacyRedactionDefaults_Recommended">
+        <decimalTextBox refId="El_BlurStrength" defaultValue="14" spinStep="1">Desenfocar y pixelar (4 a 28):</decimalTextBox>
+        <decimalTextBox refId="El_DimOpacityPercent" defaultValue="55" spinStep="1">Oscurecimiento alrededor del foco (20 a 85%):</decimalTextBox>
       </presentation>
-      <presentation id="Pres_DefaultAnnotationStyle">
-        <textBox refId="El_DefaultStrokeColor"><label>Color predeterminado de trazo (#RRGGBB):</label><defaultValue>#F43F5E</defaultValue></textBox>
-        <decimalTextBox refId="El_DefaultStrokeThickness" defaultValue="3" spinStep="1">Grosor predeterminado (1–12 px):</decimalTextBox>
-        <checkBox refId="El_BeautyFrameByDefault" defaultChecked="false">Activar el marco de forma predeterminada</checkBox>
+      <presentation id="Pres_AutoUpdateMode_Recommended">
+        <dropdownList refId="El_AutoUpdateMode" noSort="true" defaultItem="0">Acción:</dropdownList>
       </presentation>
-      <presentation id="Pres_PrivacyRedactionDefaults">
-        <decimalTextBox refId="El_BlurStrength" defaultValue="16" spinStep="2">Intensidad de Blur / Mosaico (4–28):</decimalTextBox>
-        <decimalTextBox refId="El_DimOpacityPercent" defaultValue="55" spinStep="5">Opacidad de Atenuación / Foco (20–85%):</decimalTextBox>
+      <presentation id="Pres_UpdateCheckIntervalHours_Recommended">
+        <decimalTextBox refId="El_UpdateCheckIntervalHours" defaultValue="24" spinStep="1">Horas (1 a 720):</decimalTextBox>
+      </presentation>
+      <presentation id="Pres_TrayClickAction_Recommended">
+        <dropdownList refId="El_TrayClickAction" noSort="true" defaultItem="0">Acción:</dropdownList>
       </presentation>
     </presentationTable>
   </resources>

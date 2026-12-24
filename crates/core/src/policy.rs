@@ -13,6 +13,81 @@ pub const POLICY_KEY: &str = "Software\\Policies\\AtlasScreenShot";
 /// The same names, as values that the person can change.
 pub const SUGGESTIONS_KEY: &str = "Software\\Policies\\AtlasScreenShot\\Recommended";
 
+/// Every policy, as in the templates. Another name in those keys was written wrong and has no effect.
+pub const NAMES: [&str; 71] = [
+    "AllowPrintScreenFallbacks",
+    "AlwaysShowTrayIcon",
+    "AppLanguage",
+    "AppThemeMode",
+    "AutoCopyToClipboard",
+    "AutoSaveCaptures",
+    "AutoUpdateMode",
+    "BeautyFrameByDefault",
+    "BlurStrength",
+    "CircularHotkey",
+    "CloseToTray",
+    "ColorPickerHotkey",
+    "CompanyName",
+    "CustomAppSubtitle",
+    "CustomLogoPath",
+    "CustomSupportLabel",
+    "CustomSupportUrl",
+    "CustomUpdateUrl",
+    "DefaultCaptureMode",
+    "DefaultDelaySeconds",
+    "DefaultFileNamePattern",
+    "DefaultImageFormat",
+    "DefaultSaveFolder",
+    "DefaultStepStartNumber",
+    "DefaultStrokeColor",
+    "DefaultStrokeThickness",
+    "DefaultStudioBackdrop",
+    "DelayedCaptureHotkey",
+    "DimOpacityPercent",
+    "DisableOcr",
+    "DisablePinToScreen",
+    "DisableQrScanner",
+    "DisableSaveToDisk",
+    "EnableAutoUpdate",
+    "EnableWatchdogGuardian",
+    "EnforceWatermark",
+    "ForcePrintScreenKey",
+    "FreeformHotkey",
+    "FullScreenHotkey",
+    "HideAboutSection",
+    "HideUpdateSettings",
+    "IncludeCursor",
+    "InterceptWinShiftS",
+    "JpegQuality",
+    "LockHotkeys",
+    "MaxHistoryItems",
+    "MonitorHotkey",
+    "OpenAppHotkey",
+    "PlayCaptureSound",
+    "PolicyEnforcementMode",
+    "PostCaptureWorkflow",
+    "PreventUserExit",
+    "PrimaryPrintHotkey",
+    "PrimaryPrintHotkeyPreset",
+    "ProtectionProfile",
+    "ProtectProcessDacl",
+    "QuickOcrHotkey",
+    "RegionHotkey",
+    "RepeatLastRegionHotkey",
+    "ReplacePrintScreen",
+    "ShowCrosshairGuides",
+    "ShowMagnifierLoupe",
+    "ShowNotifications",
+    "StartMinimizedInTray",
+    "StartWithWindows",
+    "ThemeAccentColor",
+    "ThemeAccentPreset",
+    "TrayClickAction",
+    "UpdateCheckIntervalHours",
+    "WatermarkTemplate",
+    "WindowHotkey",
+];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Enforcement {
     /// Policies override the choices of the person and lock the controls.
@@ -40,6 +115,7 @@ pub struct Policies {
     suggested: Values,
     /// The part of it that is of the computer.
     suggested_machine: Values,
+    unknown: Vec<String>,
     pub mode: Enforcement,
 }
 
@@ -54,8 +130,23 @@ fn on_top(machine: &Values, user: Values) -> Values {
     for (n, v) in machine.iter() {
         merged.insert(n, v.clone());
     }
-    merged.remove("UpdateChannel"); // obsolete since 1.2.6
     merged
+}
+
+/// The values that define something. Intune also writes the fields that were left empty.
+fn understood(all: Values, unknown: &mut Vec<String>) -> Values {
+    const OBSOLETE: &str = "UpdateChannel"; // since 1.2.6
+    let mut known = Values::default();
+    for (n, v) in all.iter() {
+        if !NAMES.iter().any(|k| k.eq_ignore_ascii_case(n)) {
+            if !n.eq_ignore_ascii_case(OBSOLETE) {
+                unknown.push(n.to_owned());
+            }
+        } else if v.as_text().is_some() {
+            known.insert(n, v.clone());
+        }
+    }
+    known
 }
 
 /// Protection and locks that anybody could undo would protect nothing.
@@ -93,10 +184,21 @@ fn is_hotkey(name: &str) -> bool {
 
 impl Policies {
     pub fn read() -> Policies {
-        let both = |key: &str| (reg::values(Root::Machine, key), reg::values(Root::User, key));
-        let (machine, user) = both(POLICY_KEY);
-        let (suggested_machine, suggested_user) = both(SUGGESTIONS_KEY);
-        Policies::with_suggestions(machine, user, suggested_machine, suggested_user)
+        Policies::read_from((Root::Machine, POLICY_KEY), (Root::User, POLICY_KEY))
+    }
+
+    /// The ones of the computer and the ones of the person, from other keys: the tests have theirs.
+    pub fn read_from(machine: (Root, &str), user: (Root, &str)) -> Policies {
+        let suggested = |(root, key): (Root, &str)| {
+            let under = &SUGGESTIONS_KEY[POLICY_KEY.len()..];
+            reg::values(root, &format!("{key}{under}"))
+        };
+        Policies::with_suggestions(
+            reg::values(machine.0, machine.1),
+            reg::values(user.0, user.1),
+            suggested(machine),
+            suggested(user),
+        )
     }
 
     /// Only what the administrator of the computer requires. Used by the updater that runs as SYSTEM.
@@ -114,6 +216,9 @@ impl Policies {
         suggested_machine: Values,
         suggested_user: Values,
     ) -> Policies {
+        let mut unknown = vec![];
+        let [machine, user, suggested_machine, suggested_user] =
+            [machine, user, suggested_machine, suggested_user].map(|all| understood(all, &mut unknown));
         let mut merged = on_top(&machine, user);
         let mode = match merged.text("PolicyEnforcementMode").unwrap_or_default().to_lowercase().as_str() {
             "1" | "seeddefaults" => Enforcement::Seed,
@@ -128,7 +233,12 @@ impl Policies {
             all.retain(|n| !always_enforced(n));
             suggested = on_top(&all, suggested);
         }
-        Policies { machine, merged, suggested, suggested_machine, mode }
+        Policies { machine, merged, suggested, suggested_machine, unknown, mode }
+    }
+
+    /// Names that are not a policy, for whoever looks for the reason why one has no effect.
+    pub fn unknown(&self) -> &[String] {
+        &self.unknown
     }
 
     pub fn any(&self) -> bool {
@@ -557,6 +667,38 @@ mod tests {
         let p = suggested(&[("PreventUserExit", "1"), ("ProtectionProfile", "2"), ("LockHotkeys", "1")], &[]);
         assert!(!p.any() && p.entries().is_empty());
         assert_eq!(p.resolve_for(&Settings::default(), &untouched()), policies(&[], &[]).resolve(&Settings::default()));
+    }
+
+    /// Intune also writes the fields that were left empty.
+    #[test]
+    fn an_empty_field_defines_nothing() {
+        let company = vals(&[("RegionHotkey", ""), ("WindowHotkey", "None"), ("CompanyName", "  ")]);
+        let p = Policies::with_suggestions(
+            company,
+            vals(&[("RegionHotkey", "F9")]),
+            vals(&[("DefaultSaveFolder", "")]),
+            vals(&[("DefaultSaveFolder", "C:\\Shots")]),
+        );
+        let s = p.resolve_for(&Settings::default(), &untouched());
+        assert_eq!((s.region_hotkey.as_str(), s.save_folder.as_str()), ("F9", "C:\\Shots"), "the ones of the user");
+        assert!(!p.locks("CompanyName") && p.entries().iter().all(|e| e.name != "CompanyName"));
+        assert_eq!((s.window_hotkey.as_str(), p.locks("WindowHotkey")), ("", true), "no shortcut at all");
+    }
+
+    /// A name written wrong in a script has no effect, and somebody has to be told.
+    #[test]
+    fn a_name_that_is_not_a_policy_is_only_told() {
+        let p = Policies::with_suggestions(
+            vals(&[("AppLanguag", "es-ES"), ("apptheMEmode", "Dark"), ("UpdateChannel", "Beta")]),
+            Values::default(),
+            Values::default(),
+            vals(&[("Jpeg Quality", "70")]),
+        );
+        assert_eq!(p.unknown(), ["AppLanguag", "Jpeg Quality"]);
+        let names: Vec<_> = p.entries().into_iter().map(|e| e.name).collect();
+        assert_eq!(names, ["apptheMEmode"]);
+        assert!(!p.suggests() && policies(&[("LockHotkey", "1")], &[]).unknown() == ["LockHotkey"]);
+        assert!(!policies(&[("LockHotkey", "1")], &[]).any(), "nothing is managed by it");
     }
 
     /// The mode "initial values" reaches whoever already used the program and never touched the option.

@@ -1,0 +1,101 @@
+Cat_AnnotationsGovernance in Cat_AtlasScreenShot
+Cat_AppearanceLanguage in Cat_AtlasScreenShot
+Cat_AtlasScreenShot in nothing
+Cat_CaptureHotkeys in Cat_AtlasScreenShot
+Cat_EnterpriseBranding in Cat_AtlasScreenShot
+Cat_SecurityPersistence in Cat_AtlasScreenShot
+Cat_StartupStorage in Cat_AtlasScreenShot
+Cat_UpdatesMaintenance in Cat_AtlasScreenShot
+El_AppLanguage of Pol_AppLanguage: enum AppLanguage - - - <string>Auto</string> <string>pt-BR</string> <string>es-ES</string> <string>en-US</string>
+El_AppThemeMode of Pol_AppThemeMode: enum AppThemeMode - - - <string>System</string> <string>Dark</string> <string>Light</string>
+El_AutoUpdateMode of Pol_AutoUpdateMode: enum AutoUpdateMode - - - <string>AutoInstall</string> <string>NotifyOnly</string> <string>ManualOnly</string> <string>Disabled</string>
+El_BeautyFrameByDefault of Pol_DefaultAnnotationStyle: boolean BeautyFrameByDefault - - - <decimal value="1" /> <decimal value="0" />
+El_BlurStrength of Pol_PrivacyRedactionDefaults: decimal BlurStrength 4 28 -
+El_CircularHotkey of Pol_SecondaryHotkeys: text CircularHotkey - - 64
+El_ColorPickerHotkey of Pol_SecondaryHotkeys: text ColorPickerHotkey - - 64
+El_CompanyName of Pol_CompanyBranding: text CompanyName - - 64
+El_CustomAppSubtitle of Pol_CompanyBranding: text CustomAppSubtitle - - 96
+El_CustomLogoPath of Pol_CompanyBranding: text CustomLogoPath - - 260
+El_CustomSupportLabel of Pol_CompanySupportLink: text CustomSupportLabel - - 48
+El_CustomSupportUrl of Pol_CompanySupportLink: text CustomSupportUrl - - 260
+El_CustomUpdateUrl of Pol_CustomUpdateUrl: text CustomUpdateUrl - - 260
+El_DefaultCaptureMode of Pol_DefaultCaptureMode: enum DefaultCaptureMode - - - <string>Region</string> <string>Circular</string> <string>Window</string> <string>Monitor</string> <string>FullScreen</string> <string>Freeform</string>
+El_DefaultDelaySeconds of Pol_DefaultDelaySeconds: decimal DefaultDelaySeconds 0 30 -
+El_DefaultFileNamePattern of Pol_DefaultFileNamePattern: text DefaultFileNamePattern - - 120
+El_DefaultImageFormat of Pol_DefaultImageFormat: enum DefaultImageFormat - - - <string>PNG</string> <string>WEBP</string> <string>JPEG</string> <string>BMP</string>
+El_DefaultSaveFolder of Pol_DefaultSaveFolder: text DefaultSaveFolder - - 260
+El_DefaultStepStartNumber of Pol_DefaultStepStartNumber: decimal DefaultStepStartNumber 1 999 -
+El_DefaultStrokeColor of Pol_DefaultAnnotationStyle: text DefaultStrokeColor - - 16
+El_DefaultStrokeThickness of Pol_DefaultAnnotationStyle: decimal DefaultStrokeThickness 1 12 -
+El_DefaultStudioBackdrop of Pol_DefaultStudioBackdrop: enum DefaultStudioBackdrop - - - <string>None</string> <string>Obsidian</string> <string>Aurora</string> <string>Oceanic</string> <string>Emerald</string> <string>Sunset</string> <string>Slate</string>
+El_DelayedCaptureHotkey of Pol_SecondaryHotkeys: text DelayedCaptureHotkey - - 64
+El_DimOpacityPercent of Pol_PrivacyRedactionDefaults: decimal DimOpacityPercent 20 85 -
+El_FreeformHotkey of Pol_SecondaryHotkeys: text FreeformHotkey - - 64
+El_FullScreenHotkey of Pol_SecondaryHotkeys: text FullScreenHotkey - - 64
+El_JpegQuality of Pol_JpegQuality: decimal JpegQuality 50 100 -
+El_MaxHistoryItems of Pol_MaxHistoryItems: decimal MaxHistoryItems 0 100 -
+El_MonitorHotkey of Pol_SecondaryHotkeys: text MonitorHotkey - - 64
+El_OpenAppHotkey of Pol_SecondaryHotkeys: text OpenAppHotkey - - 64
+El_PolicyEnforcementMode of Pol_PolicyEnforcementMode: enum PolicyEnforcementMode - - - <decimal value="0" /> <decimal value="1" /> <decimal value="2" />
+El_PostCaptureWorkflow of Pol_PostCaptureWorkflow: enum PostCaptureWorkflow - - - <string>Annotate</string> <string>QuickCopy</string> <string>QuickSaveAndCopy</string> <string>OpenStudio</string>
+El_PrimaryPrintHotkey of Pol_PrimaryPrintHotkey: text PrimaryPrintHotkey - - 64
+El_PrimaryPrintHotkeyPreset of Pol_PrimaryPrintHotkey: enum PrimaryPrintHotkeyPreset - - - <string>PrintScreen</string> <string>Fn+PrintScreen</string> <string>Ctrl+Shift+S</string> <string>Ctrl+Shift+P</string> <string>F12</string> <string>F10</string> <string>Alt+PrintScreen</string> <string>Ctrl+PrintScreen</string> <string>Shift+PrintScreen</string> <string>Custom</string>
+El_ProtectionProfile of Pol_ProtectionProfile: enum ProtectionProfile - - - <decimal value="0" /> <decimal value="1" /> <decimal value="2" />
+El_QuickOcrHotkey of Pol_SecondaryHotkeys: text QuickOcrHotkey - - 64
+El_RegionHotkey of Pol_SecondaryHotkeys: text RegionHotkey - - 64
+El_RepeatLastRegionHotkey of Pol_SecondaryHotkeys: text RepeatLastRegionHotkey - - 64
+El_ThemeAccentColor of Pol_ThemeAccentColor: text ThemeAccentColor - - 16
+El_ThemeAccentPreset of Pol_ThemeAccentColor: enum ThemeAccentPreset - - - <string>#3B82F6</string> <string>#06B6D4</string> <string>#D99B26</string> <string>#10B981</string> <string>#8B5CF6</string> <string>#EF4444</string> <string>#F43F5E</string> <string>#6366F1</string> <string>#F97316</string> <string>#64748B</string>
+El_TrayClickAction of Pol_TrayClickAction: enum TrayClickAction - - - <string>StartCapture</string> <string>OpenHub</string> <string>QuickOcr</string> <string>RepeatLastRegion</string>
+El_UpdateCheckIntervalHours of Pol_UpdateCheckIntervalHours: decimal UpdateCheckIntervalHours 1 720 -
+El_WatermarkTemplate of Pol_WatermarkTemplate: text WatermarkTemplate - - 160
+El_WindowHotkey of Pol_SecondaryHotkeys: text WindowHotkey - - 64
+Pol_AllowPrintScreenFallbacks in Cat_CaptureHotkeys: Both Software\Policies\AtlasScreenShot AllowPrintScreenFallbacks <decimal value="1" /><decimal value="0" />
+Pol_AlwaysShowTrayIcon in Cat_SecurityPersistence: Both Software\Policies\AtlasScreenShot AlwaysShowTrayIcon <decimal value="1" /><decimal value="0" />
+Pol_AppLanguage in Cat_AppearanceLanguage: Both Software\Policies\AtlasScreenShot -
+Pol_AppThemeMode in Cat_AppearanceLanguage: Both Software\Policies\AtlasScreenShot -
+Pol_AutoCopyToClipboard in Cat_StartupStorage: Both Software\Policies\AtlasScreenShot AutoCopyToClipboard <decimal value="1" /><decimal value="0" />
+Pol_AutoSaveCaptures in Cat_StartupStorage: Both Software\Policies\AtlasScreenShot AutoSaveCaptures <decimal value="1" /><decimal value="0" />
+Pol_AutoUpdateMode in Cat_UpdatesMaintenance: Both Software\Policies\AtlasScreenShot -
+Pol_CompanyBranding in Cat_EnterpriseBranding: Both Software\Policies\AtlasScreenShot -
+Pol_CompanySupportLink in Cat_EnterpriseBranding: Both Software\Policies\AtlasScreenShot -
+Pol_CustomUpdateUrl in Cat_UpdatesMaintenance: Both Software\Policies\AtlasScreenShot -
+Pol_DefaultAnnotationStyle in Cat_AnnotationsGovernance: Both Software\Policies\AtlasScreenShot -
+Pol_DefaultCaptureMode in Cat_CaptureHotkeys: Both Software\Policies\AtlasScreenShot -
+Pol_DefaultDelaySeconds in Cat_CaptureHotkeys: Both Software\Policies\AtlasScreenShot -
+Pol_DefaultFileNamePattern in Cat_StartupStorage: Both Software\Policies\AtlasScreenShot -
+Pol_DefaultImageFormat in Cat_StartupStorage: Both Software\Policies\AtlasScreenShot -
+Pol_DefaultSaveFolder in Cat_StartupStorage: Both Software\Policies\AtlasScreenShot -
+Pol_DefaultStepStartNumber in Cat_AnnotationsGovernance: Both Software\Policies\AtlasScreenShot -
+Pol_DefaultStudioBackdrop in Cat_AppearanceLanguage: Both Software\Policies\AtlasScreenShot -
+Pol_DisableOcr in Cat_AnnotationsGovernance: Both Software\Policies\AtlasScreenShot DisableOcr <decimal value="1" /><decimal value="0" />
+Pol_DisablePinToScreen in Cat_AnnotationsGovernance: Both Software\Policies\AtlasScreenShot DisablePinToScreen <decimal value="1" /><decimal value="0" />
+Pol_DisableQrScanner in Cat_AnnotationsGovernance: Both Software\Policies\AtlasScreenShot DisableQrScanner <decimal value="1" /><decimal value="0" />
+Pol_DisableSaveToDisk in Cat_AnnotationsGovernance: Both Software\Policies\AtlasScreenShot DisableSaveToDisk <decimal value="1" /><decimal value="0" />
+Pol_EnableAutoUpdate in Cat_UpdatesMaintenance: Both Software\Policies\AtlasScreenShot EnableAutoUpdate <decimal value="1" /><decimal value="0" />
+Pol_EnableWatchdogGuardian in Cat_SecurityPersistence: Both Software\Policies\AtlasScreenShot EnableWatchdogGuardian <decimal value="1" /><decimal value="0" />
+Pol_EnforceWatermark in Cat_AnnotationsGovernance: Both Software\Policies\AtlasScreenShot EnforceWatermark <decimal value="1" /><decimal value="0" />
+Pol_ForcePrintScreenKey in Cat_CaptureHotkeys: Both Software\Policies\AtlasScreenShot ForcePrintScreenKey <decimal value="1" /><decimal value="0" />
+Pol_HideAboutSection in Cat_EnterpriseBranding: Both Software\Policies\AtlasScreenShot HideAboutSection <decimal value="1" /><decimal value="0" />
+Pol_HideUpdateSettings in Cat_EnterpriseBranding: Both Software\Policies\AtlasScreenShot HideUpdateSettings <decimal value="1" /><decimal value="0" />
+Pol_InterceptWinShiftS in Cat_CaptureHotkeys: Both Software\Policies\AtlasScreenShot InterceptWinShiftS <decimal value="1" /><decimal value="0" />
+Pol_JpegQuality in Cat_StartupStorage: Both Software\Policies\AtlasScreenShot -
+Pol_LockHotkeys in Cat_CaptureHotkeys: Both Software\Policies\AtlasScreenShot LockHotkeys <decimal value="1" /><decimal value="0" />
+Pol_MaxHistoryItems in Cat_AnnotationsGovernance: Both Software\Policies\AtlasScreenShot -
+Pol_PlayCaptureSound in Cat_AppearanceLanguage: Both Software\Policies\AtlasScreenShot PlayCaptureSound <decimal value="1" /><decimal value="0" />
+Pol_PolicyEnforcementMode in Cat_AtlasScreenShot: Both Software\Policies\AtlasScreenShot -
+Pol_PostCaptureWorkflow in Cat_CaptureHotkeys: Both Software\Policies\AtlasScreenShot -
+Pol_PreventUserExit in Cat_SecurityPersistence: Both Software\Policies\AtlasScreenShot PreventUserExit <decimal value="1" /><decimal value="0" />
+Pol_PrimaryPrintHotkey in Cat_CaptureHotkeys: Both Software\Policies\AtlasScreenShot -
+Pol_PrivacyRedactionDefaults in Cat_AnnotationsGovernance: Both Software\Policies\AtlasScreenShot -
+Pol_ProtectProcessDacl in Cat_SecurityPersistence: Both Software\Policies\AtlasScreenShot ProtectProcessDacl <decimal value="1" /><decimal value="0" />
+Pol_ProtectionProfile in Cat_SecurityPersistence: Both Software\Policies\AtlasScreenShot -
+Pol_ReplacePrintScreen in Cat_CaptureHotkeys: Both Software\Policies\AtlasScreenShot ReplacePrintScreen <decimal value="1" /><decimal value="0" />
+Pol_SecondaryHotkeys in Cat_CaptureHotkeys: Both Software\Policies\AtlasScreenShot -
+Pol_ShowCrosshairGuides in Cat_AppearanceLanguage: Both Software\Policies\AtlasScreenShot ShowCrosshairGuides <decimal value="1" /><decimal value="0" />
+Pol_ShowMagnifierLoupe in Cat_AppearanceLanguage: Both Software\Policies\AtlasScreenShot ShowMagnifierLoupe <decimal value="1" /><decimal value="0" />
+Pol_StartWithWindows in Cat_StartupStorage: Both Software\Policies\AtlasScreenShot StartWithWindows <decimal value="1" /><decimal value="0" />
+Pol_ThemeAccentColor in Cat_AppearanceLanguage: Both Software\Policies\AtlasScreenShot -
+Pol_TrayClickAction in Cat_EnterpriseBranding: Both Software\Policies\AtlasScreenShot -
+Pol_UpdateCheckIntervalHours in Cat_UpdatesMaintenance: Both Software\Policies\AtlasScreenShot -
+Pol_WatermarkTemplate in Cat_AnnotationsGovernance: Both Software\Policies\AtlasScreenShot -

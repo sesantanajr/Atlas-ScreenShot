@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { slug } from "./markdown.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const wiki = join(root, "docs", "wiki");
@@ -24,11 +25,10 @@ function anchors(file) {
     const text = readFileSync(file, "utf8").replace(/^(```|~~~)[\s\S]*?^\1/gm, "");
     const all = new Set([...text.matchAll(/(?:id|name)="([^"]+)"/g)].map((m) => m[1]));
     for (const [, title] of text.matchAll(/^#{1,6}\s+(.+?)\s*#*$/gm)) {
-      const plain = title.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/<[^>]+>/g, "").replace(/[`*]/g, "");
-      const slug = plain.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, "").replace(/\s/g, "-");
-      const n = seen.get(slug) ?? 0;
-      seen.set(slug, n + 1);
-      all.add(n ? `${slug}-${n}` : slug);
+      const name = slug(title);
+      const n = seen.get(name) ?? 0;
+      seen.set(name, n + 1);
+      all.add(n ? `${name}-${n}` : name);
     }
     cache.set(file, all);
   }

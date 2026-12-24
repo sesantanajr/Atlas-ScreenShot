@@ -43,6 +43,8 @@ jobs:
         run: node tools/ci.mjs cargo test --workspace --locked --no-fail-fast
       - name: Licences of what is inside the program
         run: node tools/ci.mjs cargo xtask notices --check
+      - name: Policy templates and their reference
+        run: node tools/ci.mjs node tools/policies/generate.mjs --check
       - name: Links of the documentation
         run: node tools/ci.mjs node tools/check_docs.mjs
       - name: Pictures of the interface

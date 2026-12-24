@@ -1,15 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Atlas ScreenShot 2: administrative template for Active Directory and Microsoft Intune (49 policies, the same as 1.2.7) -->
+<!-- Atlas ScreenShot: written by tools/policies/generate.mjs. Change tools/policies/policies.mjs instead of this file. -->
 <policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                   revision="2.0"
+                   revision="2.1"
                    schemaVersion="1.0"
                    xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <policyNamespaces>
     <target prefix="atlasscreenshot" namespace="Jornada365.Policies.AtlasScreenShot" />
-    <using prefix="windows" namespace="Microsoft.Policies.Windows" />
   </policyNamespaces>
-  <resources minRequiredRevision="1.0" />
+  <resources minRequiredRevision="2.1" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_Atlas_1_2" displayName="$(string.SUPPORTED_Atlas_1_2)" />
+      <definition name="SUPPORTED_Atlas_2_0_2" displayName="$(string.SUPPORTED_Atlas_2_0_2)" />
+    </definitions>
+  </supportedOn>
   <categories>
     <category name="Cat_AtlasScreenShot" displayName="$(string.Cat_AtlasScreenShot)" explainText="$(string.Cat_AtlasScreenShot_Explain)" />
     <category name="Cat_CaptureHotkeys" displayName="$(string.Cat_CaptureHotkeys)" explainText="$(string.Cat_CaptureHotkeys_Explain)">
@@ -33,101 +38,129 @@
     <category name="Cat_EnterpriseBranding" displayName="$(string.Cat_EnterpriseBranding)" explainText="$(string.Cat_EnterpriseBranding_Explain)">
       <parentCategory ref="Cat_AtlasScreenShot" />
     </category>
+    <category name="Cat_AtlasScreenShot_Recommended" displayName="$(string.Cat_AtlasScreenShot_Recommended)" explainText="$(string.Cat_AtlasScreenShot_Recommended_Explain)">
+      <parentCategory ref="Cat_AtlasScreenShot" />
+    </category>
+    <category name="Cat_CaptureHotkeys_Recommended" displayName="$(string.Cat_CaptureHotkeys)" explainText="$(string.Cat_CaptureHotkeys_Explain)">
+      <parentCategory ref="Cat_AtlasScreenShot_Recommended" />
+    </category>
+    <category name="Cat_AppearanceLanguage_Recommended" displayName="$(string.Cat_AppearanceLanguage)" explainText="$(string.Cat_AppearanceLanguage_Explain)">
+      <parentCategory ref="Cat_AtlasScreenShot_Recommended" />
+    </category>
+    <category name="Cat_StartupStorage_Recommended" displayName="$(string.Cat_StartupStorage)" explainText="$(string.Cat_StartupStorage_Explain)">
+      <parentCategory ref="Cat_AtlasScreenShot_Recommended" />
+    </category>
+    <category name="Cat_AnnotationsGovernance_Recommended" displayName="$(string.Cat_AnnotationsGovernance)" explainText="$(string.Cat_AnnotationsGovernance_Explain)">
+      <parentCategory ref="Cat_AtlasScreenShot_Recommended" />
+    </category>
+    <category name="Cat_UpdatesMaintenance_Recommended" displayName="$(string.Cat_UpdatesMaintenance)" explainText="$(string.Cat_UpdatesMaintenance_Explain)">
+      <parentCategory ref="Cat_AtlasScreenShot_Recommended" />
+    </category>
+    <category name="Cat_SecurityPersistence_Recommended" displayName="$(string.Cat_SecurityPersistence)" explainText="$(string.Cat_SecurityPersistence_Explain)">
+      <parentCategory ref="Cat_AtlasScreenShot_Recommended" />
+    </category>
+    <category name="Cat_EnterpriseBranding_Recommended" displayName="$(string.Cat_EnterpriseBranding)" explainText="$(string.Cat_EnterpriseBranding_Explain)">
+      <parentCategory ref="Cat_AtlasScreenShot_Recommended" />
+    </category>
   </categories>
-
   <policies>
-    <!-- 1. Enforcement Mode -->
-    <policy name="Pol_PolicyEnforcementMode"
-            class="Both"
+    <policy name="Pol_PolicyEnforcementMode" class="Both"
             displayName="$(string.Pol_PolicyEnforcementMode)"
             explainText="$(string.Pol_PolicyEnforcementMode_Explain)"
             presentation="$(presentation.Pres_PolicyEnforcementMode)"
             key="Software\Policies\AtlasScreenShot">
       <parentCategory ref="Cat_AtlasScreenShot" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <elements>
-        <enum id="El_PolicyEnforcementMode" valueName="PolicyEnforcementMode">
-          <item displayName="$(string.Opt_Enforced)">
-            <value><decimal value="0" /></value>
-          </item>
-          <item displayName="$(string.Opt_SeedDefaults)">
-            <value><decimal value="1" /></value>
-          </item>
-          <item displayName="$(string.Opt_EnforcedLockedUi)">
-            <value><decimal value="2" /></value>
-          </item>
+        <enum id="El_PolicyEnforcementMode" valueName="PolicyEnforcementMode" required="true">
+          <item displayName="$(string.Opt_Enforced)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.Opt_SeedDefaults)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.Opt_EnforcedLockedUi)"><value><decimal value="2" /></value></item>
         </enum>
       </elements>
     </policy>
 
-    <!-- 2. Replace Windows PrintScreen -->
-    <policy name="Pol_ReplacePrintScreen"
-            class="Both"
-            displayName="$(string.Pol_ReplacePrintScreen)"
-            explainText="$(string.Pol_ReplacePrintScreen_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="ReplacePrintScreen">
+    <policy name="Pol_ForcePrintScreenKey" class="Both"
+            displayName="$(string.Pol_ForcePrintScreenKey)"
+            explainText="$(string.Pol_ForcePrintScreenKey_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="ForcePrintScreenKey">
       <parentCategory ref="Cat_CaptureHotkeys" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
 
-    <!-- 3. Primary Print Hotkey (Verified Preset Dropdown + Optional Custom Override) -->
-    <policy name="Pol_PrimaryPrintHotkey"
-            class="Both"
+    <policy name="Pol_ReplacePrintScreen" class="Both"
+            displayName="$(string.Pol_ReplacePrintScreen)"
+            explainText="$(string.Pol_ReplacePrintScreen_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="ReplacePrintScreen">
+      <parentCategory ref="Cat_CaptureHotkeys" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_InterceptWinShiftS" class="Both"
+            displayName="$(string.Pol_InterceptWinShiftS)"
+            explainText="$(string.Pol_InterceptWinShiftS_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="InterceptWinShiftS">
+      <parentCategory ref="Cat_CaptureHotkeys" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_AllowPrintScreenFallbacks" class="Both"
+            displayName="$(string.Pol_AllowPrintScreenFallbacks)"
+            explainText="$(string.Pol_AllowPrintScreenFallbacks_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="AllowPrintScreenFallbacks">
+      <parentCategory ref="Cat_CaptureHotkeys" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_LockHotkeys" class="Both"
+            displayName="$(string.Pol_LockHotkeys)"
+            explainText="$(string.Pol_LockHotkeys_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="LockHotkeys">
+      <parentCategory ref="Cat_CaptureHotkeys" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_PrimaryPrintHotkey" class="Both"
             displayName="$(string.Pol_PrimaryPrintHotkey)"
             explainText="$(string.Pol_PrimaryPrintHotkey_Explain)"
             presentation="$(presentation.Pres_PrimaryPrintHotkey)"
             key="Software\Policies\AtlasScreenShot">
       <parentCategory ref="Cat_CaptureHotkeys" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <elements>
-        <enum id="El_PrimaryPrintHotkeyPreset" valueName="PrimaryPrintHotkeyPreset">
-          <item displayName="$(string.HkPreset_PrintScreen)">
-            <value><string>PrintScreen</string></value>
-          </item>
-          <item displayName="$(string.HkPreset_FnPrintScreen)">
-            <value><string>Fn+PrintScreen</string></value>
-          </item>
-          <item displayName="$(string.HkPreset_CtrlShiftS)">
-            <value><string>Ctrl+Shift+S</string></value>
-          </item>
-          <item displayName="$(string.HkPreset_CtrlShiftP)">
-            <value><string>Ctrl+Shift+P</string></value>
-          </item>
-          <item displayName="$(string.HkPreset_F12)">
-            <value><string>F12</string></value>
-          </item>
-          <item displayName="$(string.HkPreset_F10)">
-            <value><string>F10</string></value>
-          </item>
-          <item displayName="$(string.HkPreset_AltPrint)">
-            <value><string>Alt+PrintScreen</string></value>
-          </item>
-          <item displayName="$(string.HkPreset_CtrlPrint)">
-            <value><string>Ctrl+PrintScreen</string></value>
-          </item>
-          <item displayName="$(string.HkPreset_ShiftPrint)">
-            <value><string>Shift+PrintScreen</string></value>
-          </item>
-          <item displayName="$(string.HkPreset_Custom)">
-            <value><string>Custom</string></value>
-          </item>
+        <enum id="El_PrimaryPrintHotkeyPreset" valueName="PrimaryPrintHotkeyPreset" required="true">
+          <item displayName="$(string.HkPreset_PrintScreen)"><value><string>PrintScreen</string></value></item>
+          <item displayName="$(string.HkPreset_FnPrintScreen)"><value><string>Fn+PrintScreen</string></value></item>
+          <item displayName="$(string.HkPreset_CtrlShiftS)"><value><string>Ctrl+Shift+S</string></value></item>
+          <item displayName="$(string.HkPreset_CtrlShiftP)"><value><string>Ctrl+Shift+P</string></value></item>
+          <item displayName="$(string.HkPreset_F12)"><value><string>F12</string></value></item>
+          <item displayName="$(string.HkPreset_F10)"><value><string>F10</string></value></item>
+          <item displayName="$(string.HkPreset_AltPrint)"><value><string>Alt+PrintScreen</string></value></item>
+          <item displayName="$(string.HkPreset_CtrlPrint)"><value><string>Ctrl+PrintScreen</string></value></item>
+          <item displayName="$(string.HkPreset_ShiftPrint)"><value><string>Shift+PrintScreen</string></value></item>
+          <item displayName="$(string.HkPreset_Custom)"><value><string>Custom</string></value></item>
         </enum>
-        <text id="El_PrimaryPrintHotkey" valueName="PrimaryPrintHotkey" required="false" maxLength="64" />
+        <text id="El_PrimaryPrintHotkey" valueName="PrimaryPrintHotkey" maxLength="64" />
       </elements>
     </policy>
 
-    <!-- 4. Secondary Capture Mode Hotkeys -->
-    <policy name="Pol_SecondaryHotkeys"
-            class="Both"
+    <policy name="Pol_SecondaryHotkeys" class="Both"
             displayName="$(string.Pol_SecondaryHotkeys)"
             explainText="$(string.Pol_SecondaryHotkeys_Explain)"
             presentation="$(presentation.Pres_SecondaryHotkeys)"
             key="Software\Policies\AtlasScreenShot">
       <parentCategory ref="Cat_CaptureHotkeys" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <elements>
         <text id="El_RegionHotkey" valueName="RegionHotkey" maxLength="64" />
         <text id="El_CircularHotkey" valueName="CircularHotkey" maxLength="64" />
@@ -143,483 +176,170 @@
       </elements>
     </policy>
 
-    <!-- 5. Default Capture Mode -->
-    <policy name="Pol_DefaultCaptureMode"
-            class="Both"
+    <policy name="Pol_DefaultCaptureMode" class="Both"
             displayName="$(string.Pol_DefaultCaptureMode)"
             explainText="$(string.Pol_DefaultCaptureMode_Explain)"
             presentation="$(presentation.Pres_DefaultCaptureMode)"
             key="Software\Policies\AtlasScreenShot">
       <parentCategory ref="Cat_CaptureHotkeys" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <elements>
-        <enum id="El_DefaultCaptureMode" valueName="DefaultCaptureMode">
-          <item displayName="$(string.Mode_Region)">
-            <value><string>Region</string></value>
-          </item>
-          <item displayName="$(string.Mode_Circular)">
-            <value><string>Circular</string></value>
-          </item>
-          <item displayName="$(string.Mode_Window)">
-            <value><string>Window</string></value>
-          </item>
-          <item displayName="$(string.Mode_Monitor)">
-            <value><string>Monitor</string></value>
-          </item>
-          <item displayName="$(string.Mode_FullScreen)">
-            <value><string>FullScreen</string></value>
-          </item>
-          <item displayName="$(string.Mode_Freeform)">
-            <value><string>Freeform</string></value>
-          </item>
+        <enum id="El_DefaultCaptureMode" valueName="DefaultCaptureMode" required="true">
+          <item displayName="$(string.Mode_Region)"><value><string>Region</string></value></item>
+          <item displayName="$(string.Mode_Circular)"><value><string>Circular</string></value></item>
+          <item displayName="$(string.Mode_Window)"><value><string>Window</string></value></item>
+          <item displayName="$(string.Mode_Monitor)"><value><string>Monitor</string></value></item>
+          <item displayName="$(string.Mode_FullScreen)"><value><string>FullScreen</string></value></item>
+          <item displayName="$(string.Mode_Freeform)"><value><string>Freeform</string></value></item>
         </enum>
       </elements>
     </policy>
 
-    <!-- 6. Default Delay Seconds -->
-    <policy name="Pol_DefaultDelaySeconds"
-            class="Both"
+    <policy name="Pol_DefaultDelaySeconds" class="Both"
             displayName="$(string.Pol_DefaultDelaySeconds)"
             explainText="$(string.Pol_DefaultDelaySeconds_Explain)"
             presentation="$(presentation.Pres_DefaultDelaySeconds)"
             key="Software\Policies\AtlasScreenShot">
       <parentCategory ref="Cat_CaptureHotkeys" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <elements>
         <decimal id="El_DefaultDelaySeconds" valueName="DefaultDelaySeconds" minValue="0" maxValue="30" />
       </elements>
     </policy>
 
-    <!-- 7. App Theme Mode -->
-    <policy name="Pol_AppThemeMode"
-            class="Both"
-            displayName="$(string.Pol_AppThemeMode)"
-            explainText="$(string.Pol_AppThemeMode_Explain)"
-            presentation="$(presentation.Pres_AppThemeMode)"
-            key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_AppearanceLanguage" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <elements>
-        <enum id="El_AppThemeMode" valueName="AppThemeMode">
-          <item displayName="$(string.Theme_System)">
-            <value><string>System</string></value>
-          </item>
-          <item displayName="$(string.Theme_Dark)">
-            <value><string>Dark</string></value>
-          </item>
-          <item displayName="$(string.Theme_Light)">
-            <value><string>Light</string></value>
-          </item>
-        </enum>
-      </elements>
-    </policy>
-
-    <!-- 8. Theme Accent Color (Preset + Custom HEX) -->
-    <policy name="Pol_ThemeAccentColor"
-            class="Both"
-            displayName="$(string.Pol_ThemeAccentColor)"
-            explainText="$(string.Pol_ThemeAccentColor_Explain)"
-            presentation="$(presentation.Pres_ThemeAccentColor)"
-            key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_AppearanceLanguage" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <elements>
-        <enum id="El_ThemeAccentPreset" valueName="ThemeAccentPreset">
-          <item displayName="$(string.Accent_AtlasBlue)">
-            <value><string>#3B82F6</string></value>
-          </item>
-          <item displayName="$(string.Accent_JornadaCyan)">
-            <value><string>#06B6D4</string></value>
-          </item>
-          <item displayName="$(string.Accent_TitanGold)">
-            <value><string>#D99B26</string></value>
-          </item>
-          <item displayName="$(string.Accent_Emerald)">
-            <value><string>#10B981</string></value>
-          </item>
-          <item displayName="$(string.Accent_Violet)">
-            <value><string>#8B5CF6</string></value>
-          </item>
-          <item displayName="$(string.Accent_Crimson)">
-            <value><string>#EF4444</string></value>
-          </item>
-          <item displayName="$(string.Accent_Rose)">
-            <value><string>#F43F5E</string></value>
-          </item>
-          <item displayName="$(string.Accent_Indigo)">
-            <value><string>#6366F1</string></value>
-          </item>
-          <item displayName="$(string.Accent_Coral)">
-            <value><string>#F97316</string></value>
-          </item>
-          <item displayName="$(string.Accent_Slate)">
-            <value><string>#64748B</string></value>
-          </item>
-        </enum>
-        <text id="El_ThemeAccentColor" valueName="ThemeAccentColor" maxLength="16" />
-      </elements>
-    </policy>
-
-    <!-- 9. App Language -->
-    <policy name="Pol_AppLanguage"
-            class="Both"
-            displayName="$(string.Pol_AppLanguage)"
-            explainText="$(string.Pol_AppLanguage_Explain)"
-            presentation="$(presentation.Pres_AppLanguage)"
-            key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_AppearanceLanguage" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <elements>
-        <enum id="El_AppLanguage" valueName="AppLanguage">
-          <item displayName="$(string.Lang_Auto)">
-            <value><string>Auto</string></value>
-          </item>
-          <item displayName="$(string.Lang_PtBr)">
-            <value><string>pt-BR</string></value>
-          </item>
-          <item displayName="$(string.Lang_EsEs)">
-            <value><string>es-ES</string></value>
-          </item>
-          <item displayName="$(string.Lang_EnUs)">
-            <value><string>en-US</string></value>
-          </item>
-        </enum>
-      </elements>
-    </policy>
-
-    <!-- 10. Start with Windows -->
-    <policy name="Pol_StartWithWindows"
-            class="Both"
-            displayName="$(string.Pol_StartWithWindows)"
-            explainText="$(string.Pol_StartWithWindows_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="StartWithWindows">
-      <parentCategory ref="Cat_StartupStorage" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 11. Auto Copy to Clipboard -->
-    <policy name="Pol_AutoCopyToClipboard"
-            class="Both"
-            displayName="$(string.Pol_AutoCopyToClipboard)"
-            explainText="$(string.Pol_AutoCopyToClipboard_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="AutoCopyToClipboard">
-      <parentCategory ref="Cat_StartupStorage" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 12. Auto Save Captures -->
-    <policy name="Pol_AutoSaveCaptures"
-            class="Both"
-            displayName="$(string.Pol_AutoSaveCaptures)"
-            explainText="$(string.Pol_AutoSaveCaptures_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="AutoSaveCaptures">
-      <parentCategory ref="Cat_StartupStorage" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 13. Default Save Folder -->
-    <policy name="Pol_DefaultSaveFolder"
-            class="Both"
-            displayName="$(string.Pol_DefaultSaveFolder)"
-            explainText="$(string.Pol_DefaultSaveFolder_Explain)"
-            presentation="$(presentation.Pres_DefaultSaveFolder)"
-            key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_StartupStorage" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <elements>
-        <text id="El_DefaultSaveFolder" valueName="DefaultSaveFolder" required="true" maxLength="260" />
-      </elements>
-    </policy>
-
-    <!-- 14. Default Image Format -->
-    <policy name="Pol_DefaultImageFormat"
-            class="Both"
-            displayName="$(string.Pol_DefaultImageFormat)"
-            explainText="$(string.Pol_DefaultImageFormat_Explain)"
-            presentation="$(presentation.Pres_DefaultImageFormat)"
-            key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_StartupStorage" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <elements>
-        <enum id="El_DefaultImageFormat" valueName="DefaultImageFormat">
-          <item displayName="$(string.Fmt_PNG)">
-            <value><string>PNG</string></value>
-          </item>
-          <item displayName="$(string.Fmt_WEBP)">
-            <value><string>WEBP</string></value>
-          </item>
-          <item displayName="$(string.Fmt_JPEG)">
-            <value><string>JPEG</string></value>
-          </item>
-          <item displayName="$(string.Fmt_BMP)">
-            <value><string>BMP</string></value>
-          </item>
-        </enum>
-      </elements>
-    </policy>
-
-    <!-- 15. Default Step Starting Number -->
-    <policy name="Pol_DefaultStepStartNumber"
-            class="Both"
-            displayName="$(string.Pol_DefaultStepStartNumber)"
-            explainText="$(string.Pol_DefaultStepStartNumber_Explain)"
-            presentation="$(presentation.Pres_DefaultStepStartNumber)"
-            key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_AnnotationsGovernance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <elements>
-        <decimal id="El_DefaultStepStartNumber" valueName="DefaultStepStartNumber" minValue="1" maxValue="999" />
-      </elements>
-    </policy>
-
-    <!-- 16. Disable OCR -->
-    <policy name="Pol_DisableOcr"
-            class="Both"
-            displayName="$(string.Pol_DisableOcr)"
-            explainText="$(string.Pol_DisableOcr_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="DisableOcr">
-      <parentCategory ref="Cat_AnnotationsGovernance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 17. Disable Pin to Screen -->
-    <policy name="Pol_DisablePinToScreen"
-            class="Both"
-            displayName="$(string.Pol_DisablePinToScreen)"
-            explainText="$(string.Pol_DisablePinToScreen_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="DisablePinToScreen">
-      <parentCategory ref="Cat_AnnotationsGovernance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 18. Enforce Corporate Watermark -->
-    <policy name="Pol_EnforceWatermark"
-            class="Both"
-            displayName="$(string.Pol_EnforceWatermark)"
-            explainText="$(string.Pol_EnforceWatermark_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="EnforceWatermark">
-      <parentCategory ref="Cat_AnnotationsGovernance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 19. Watermark Template -->
-    <policy name="Pol_WatermarkTemplate"
-            class="Both"
-            displayName="$(string.Pol_WatermarkTemplate)"
-            explainText="$(string.Pol_WatermarkTemplate_Explain)"
-            presentation="$(presentation.Pres_WatermarkTemplate)"
-            key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_AnnotationsGovernance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <elements>
-        <text id="El_WatermarkTemplate" valueName="WatermarkTemplate" required="true" maxLength="160" />
-      </elements>
-    </policy>
-
-    <!-- 20. Max Recent History Items -->
-    <policy name="Pol_MaxHistoryItems"
-            class="Both"
-            displayName="$(string.Pol_MaxHistoryItems)"
-            explainText="$(string.Pol_MaxHistoryItems_Explain)"
-            presentation="$(presentation.Pres_MaxHistoryItems)"
-            key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_AnnotationsGovernance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <elements>
-        <decimal id="El_MaxHistoryItems" valueName="MaxHistoryItems" minValue="0" maxValue="100" />
-      </elements>
-    </policy>
-
-    <!-- 21. Enable GitHub Automatic Updates -->
-    <policy name="Pol_EnableAutoUpdate"
-            class="Both"
-            displayName="$(string.Pol_EnableAutoUpdate)"
-            explainText="$(string.Pol_EnableAutoUpdate_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="EnableAutoUpdate">
-      <parentCategory ref="Cat_UpdatesMaintenance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 22. GitHub Auto-Update Mode -->
-    <policy name="Pol_AutoUpdateMode"
-            class="Both"
-            displayName="$(string.Pol_AutoUpdateMode)"
-            explainText="$(string.Pol_AutoUpdateMode_Explain)"
-            presentation="$(presentation.Pres_AutoUpdateMode)"
-            key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_UpdatesMaintenance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <elements>
-        <enum id="El_AutoUpdateMode" valueName="AutoUpdateMode">
-          <item displayName="$(string.UpdMode_AutoInstall)">
-            <value><string>AutoInstall</string></value>
-          </item>
-          <item displayName="$(string.UpdMode_NotifyOnly)">
-            <value><string>NotifyOnly</string></value>
-          </item>
-          <item displayName="$(string.UpdMode_ManualOnly)">
-            <value><string>ManualOnly</string></value>
-          </item>
-          <item displayName="$(string.UpdMode_Disabled)">
-            <value><string>Disabled</string></value>
-          </item>
-        </enum>
-      </elements>
-    </policy>
-
-    <!-- 23. Update Check Interval Hours -->
-    <policy name="Pol_UpdateCheckIntervalHours"
-            class="Both"
-            displayName="$(string.Pol_UpdateCheckIntervalHours)"
-            explainText="$(string.Pol_UpdateCheckIntervalHours_Explain)"
-            presentation="$(presentation.Pres_UpdateCheckIntervalHours)"
-            key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_UpdatesMaintenance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <elements>
-        <decimal id="El_UpdateCheckIntervalHours" valueName="UpdateCheckIntervalHours" minValue="1" maxValue="720" />
-      </elements>
-    </policy>
-
-    <!-- 24. Custom GitHub / Enterprise Mirror Update URL -->
-    <policy name="Pol_CustomUpdateUrl"
-            class="Both"
-            displayName="$(string.Pol_CustomUpdateUrl)"
-            explainText="$(string.Pol_CustomUpdateUrl_Explain)"
-            presentation="$(presentation.Pres_CustomUpdateUrl)"
-            key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_UpdatesMaintenance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <elements>
-        <text id="El_CustomUpdateUrl" valueName="CustomUpdateUrl" maxLength="260" />
-      </elements>
-    </policy>
-
-    <!-- 25. Prevent Users from Closing or Exiting the Application -->
-    <policy name="Pol_PreventUserExit"
-            class="Both"
-            displayName="$(string.Pol_PreventUserExit)"
-            explainText="$(string.Pol_PreventUserExit_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="PreventUserExit">
-      <parentCategory ref="Cat_SecurityPersistence" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 26. Enable Self-Healing Watchdog Guardian against Forced Termination -->
-    <policy name="Pol_EnableWatchdogGuardian"
-            class="Both"
-            displayName="$(string.Pol_EnableWatchdogGuardian)"
-            explainText="$(string.Pol_EnableWatchdogGuardian_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="EnableWatchdogGuardian">
-      <parentCategory ref="Cat_SecurityPersistence" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 27. Harden Process Security DACL (Omit PROCESS_TERMINATE for Non-Admins) -->
-    <policy name="Pol_ProtectProcessDacl"
-            class="Both"
-            displayName="$(string.Pol_ProtectProcessDacl)"
-            explainText="$(string.Pol_ProtectProcessDacl_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="ProtectProcessDacl">
-      <parentCategory ref="Cat_SecurityPersistence" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 28. Allow Notebook & Compact Keyboard PrintScreen Fallback Combos -->
-    <policy name="Pol_AllowPrintScreenFallbacks"
-            class="Both"
-            displayName="$(string.Pol_AllowPrintScreenFallbacks)"
-            explainText="$(string.Pol_AllowPrintScreenFallbacks_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="AllowPrintScreenFallbacks">
-      <parentCategory ref="Cat_CaptureHotkeys" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 29. Default Post-Capture Workflow -->
-    <policy name="Pol_PostCaptureWorkflow"
-            class="Both"
+    <policy name="Pol_PostCaptureWorkflow" class="Both"
             displayName="$(string.Pol_PostCaptureWorkflow)"
             explainText="$(string.Pol_PostCaptureWorkflow_Explain)"
             presentation="$(presentation.Pres_PostCaptureWorkflow)"
             key="Software\Policies\AtlasScreenShot">
       <parentCategory ref="Cat_CaptureHotkeys" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <elements>
-        <enum id="El_PostCaptureWorkflow" valueName="PostCaptureWorkflow">
-          <item displayName="$(string.Wf_Annotate)">
-            <value><string>Annotate</string></value>
-          </item>
-          <item displayName="$(string.Wf_QuickCopy)">
-            <value><string>QuickCopy</string></value>
-          </item>
-          <item displayName="$(string.Wf_QuickSaveAndCopy)">
-            <value><string>QuickSaveAndCopy</string></value>
-          </item>
-          <item displayName="$(string.Wf_OpenStudio)">
-            <value><string>OpenStudio</string></value>
-          </item>
+        <enum id="El_PostCaptureWorkflow" valueName="PostCaptureWorkflow" required="true">
+          <item displayName="$(string.Wf_Annotate)"><value><string>Annotate</string></value></item>
+          <item displayName="$(string.Wf_QuickCopy)"><value><string>QuickCopy</string></value></item>
+          <item displayName="$(string.Wf_QuickSaveAndCopy)"><value><string>QuickSaveAndCopy</string></value></item>
+          <item displayName="$(string.Wf_OpenStudio)"><value><string>OpenStudio</string></value></item>
         </enum>
       </elements>
     </policy>
 
-    <!-- 30. Default File Name Pattern -->
-    <policy name="Pol_DefaultFileNamePattern"
-            class="Both"
-            displayName="$(string.Pol_DefaultFileNamePattern)"
-            explainText="$(string.Pol_DefaultFileNamePattern_Explain)"
-            presentation="$(presentation.Pres_DefaultFileNamePattern)"
+    <policy name="Pol_IncludeCursor" class="Both"
+            displayName="$(string.Pol_IncludeCursor)"
+            explainText="$(string.Pol_IncludeCursor_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="IncludeCursor">
+      <parentCategory ref="Cat_CaptureHotkeys" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_ShowNotifications" class="Both"
+            displayName="$(string.Pol_ShowNotifications)"
+            explainText="$(string.Pol_ShowNotifications_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="ShowNotifications">
+      <parentCategory ref="Cat_CaptureHotkeys" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_AppLanguage" class="Both"
+            displayName="$(string.Pol_AppLanguage)"
+            explainText="$(string.Pol_AppLanguage_Explain)"
+            presentation="$(presentation.Pres_AppLanguage)"
             key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_StartupStorage" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <parentCategory ref="Cat_AppearanceLanguage" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <elements>
-        <text id="El_DefaultFileNamePattern" valueName="DefaultFileNamePattern" required="true" maxLength="120" />
+        <enum id="El_AppLanguage" valueName="AppLanguage" required="true">
+          <item displayName="$(string.Lang_Auto)"><value><string>Auto</string></value></item>
+          <item displayName="$(string.Lang_PtBr)"><value><string>pt-BR</string></value></item>
+          <item displayName="$(string.Lang_EsEs)"><value><string>es-ES</string></value></item>
+          <item displayName="$(string.Lang_EnUs)"><value><string>en-US</string></value></item>
+        </enum>
       </elements>
     </policy>
 
-    <!-- 31. Default Studio Editor Gradient Backdrop -->
-    <policy name="Pol_DefaultStudioBackdrop"
-            class="Both"
+    <policy name="Pol_AppThemeMode" class="Both"
+            displayName="$(string.Pol_AppThemeMode)"
+            explainText="$(string.Pol_AppThemeMode_Explain)"
+            presentation="$(presentation.Pres_AppThemeMode)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_AppearanceLanguage" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <elements>
+        <enum id="El_AppThemeMode" valueName="AppThemeMode" required="true">
+          <item displayName="$(string.Theme_System)"><value><string>System</string></value></item>
+          <item displayName="$(string.Theme_Dark)"><value><string>Dark</string></value></item>
+          <item displayName="$(string.Theme_Light)"><value><string>Light</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="Pol_ThemeAccentColor" class="Both"
+            displayName="$(string.Pol_ThemeAccentColor)"
+            explainText="$(string.Pol_ThemeAccentColor_Explain)"
+            presentation="$(presentation.Pres_ThemeAccentColor)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_AppearanceLanguage" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <elements>
+        <enum id="El_ThemeAccentPreset" valueName="ThemeAccentPreset" required="true">
+          <item displayName="$(string.Accent_AtlasBlue)"><value><string>#3B82F6</string></value></item>
+          <item displayName="$(string.Accent_JornadaCyan)"><value><string>#06B6D4</string></value></item>
+          <item displayName="$(string.Accent_TitanGold)"><value><string>#D99B26</string></value></item>
+          <item displayName="$(string.Accent_Emerald)"><value><string>#10B981</string></value></item>
+          <item displayName="$(string.Accent_Violet)"><value><string>#8B5CF6</string></value></item>
+          <item displayName="$(string.Accent_Crimson)"><value><string>#EF4444</string></value></item>
+          <item displayName="$(string.Accent_Rose)"><value><string>#F43F5E</string></value></item>
+          <item displayName="$(string.Accent_Indigo)"><value><string>#6366F1</string></value></item>
+          <item displayName="$(string.Accent_Coral)"><value><string>#F97316</string></value></item>
+          <item displayName="$(string.Accent_Slate)"><value><string>#64748B</string></value></item>
+        </enum>
+        <text id="El_ThemeAccentColor" valueName="ThemeAccentColor" maxLength="16" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_ShowMagnifierLoupe" class="Both"
+            displayName="$(string.Pol_ShowMagnifierLoupe)"
+            explainText="$(string.Pol_ShowMagnifierLoupe_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="ShowMagnifierLoupe">
+      <parentCategory ref="Cat_AppearanceLanguage" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_ShowCrosshairGuides" class="Both"
+            displayName="$(string.Pol_ShowCrosshairGuides)"
+            explainText="$(string.Pol_ShowCrosshairGuides_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="ShowCrosshairGuides">
+      <parentCategory ref="Cat_AppearanceLanguage" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_PlayCaptureSound" class="Both"
+            displayName="$(string.Pol_PlayCaptureSound)"
+            explainText="$(string.Pol_PlayCaptureSound_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="PlayCaptureSound">
+      <parentCategory ref="Cat_AppearanceLanguage" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_DefaultStudioBackdrop" class="Both"
             displayName="$(string.Pol_DefaultStudioBackdrop)"
             explainText="$(string.Pol_DefaultStudioBackdrop_Explain)"
             presentation="$(presentation.Pres_DefaultStudioBackdrop)"
             key="Software\Policies\AtlasScreenShot">
       <parentCategory ref="Cat_AppearanceLanguage" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <elements>
-        <enum id="El_DefaultStudioBackdrop" valueName="DefaultStudioBackdrop">
+        <enum id="El_DefaultStudioBackdrop" valueName="DefaultStudioBackdrop" required="true">
           <item displayName="$(string.StudioBg_None)"><value><string>None</string></value></item>
           <item displayName="$(string.StudioBg_Obsidian)"><value><string>Obsidian</string></value></item>
           <item displayName="$(string.StudioBg_Aurora)"><value><string>Aurora</string></value></item>
@@ -631,227 +351,202 @@
       </elements>
     </policy>
 
-    <!-- 32. Enterprise Company Branding (Name, Subtitle, Custom Logo) -->
-    <policy name="Pol_CompanyBranding"
-            class="Both"
-            displayName="$(string.Pol_CompanyBranding)"
-            explainText="$(string.Pol_CompanyBranding_Explain)"
-            presentation="$(presentation.Pres_CompanyBranding)"
+    <policy name="Pol_StartWithWindows" class="Both"
+            displayName="$(string.Pol_StartWithWindows)"
+            explainText="$(string.Pol_StartWithWindows_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="StartWithWindows">
+      <parentCategory ref="Cat_StartupStorage" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_StartMinimizedInTray" class="Both"
+            displayName="$(string.Pol_StartMinimizedInTray)"
+            explainText="$(string.Pol_StartMinimizedInTray_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="StartMinimizedInTray">
+      <parentCategory ref="Cat_StartupStorage" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_CloseToTray" class="Both"
+            displayName="$(string.Pol_CloseToTray)"
+            explainText="$(string.Pol_CloseToTray_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="CloseToTray">
+      <parentCategory ref="Cat_StartupStorage" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_AutoCopyToClipboard" class="Both"
+            displayName="$(string.Pol_AutoCopyToClipboard)"
+            explainText="$(string.Pol_AutoCopyToClipboard_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="AutoCopyToClipboard">
+      <parentCategory ref="Cat_StartupStorage" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_AutoSaveCaptures" class="Both"
+            displayName="$(string.Pol_AutoSaveCaptures)"
+            explainText="$(string.Pol_AutoSaveCaptures_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="AutoSaveCaptures">
+      <parentCategory ref="Cat_StartupStorage" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_DefaultSaveFolder" class="Both"
+            displayName="$(string.Pol_DefaultSaveFolder)"
+            explainText="$(string.Pol_DefaultSaveFolder_Explain)"
+            presentation="$(presentation.Pres_DefaultSaveFolder)"
             key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_EnterpriseBranding" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <parentCategory ref="Cat_StartupStorage" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <elements>
-        <text id="El_CompanyName" valueName="CompanyName" maxLength="64" />
-        <text id="El_CustomAppSubtitle" valueName="CustomAppSubtitle" maxLength="96" />
-        <text id="El_CustomLogoPath" valueName="CustomLogoPath" maxLength="260" />
+        <text id="El_DefaultSaveFolder" valueName="DefaultSaveFolder" maxLength="260" />
       </elements>
     </policy>
 
-    <!-- 33. Corporate IT Helpdesk / Support Link -->
-    <policy name="Pol_CompanySupportLink"
-            class="Both"
-            displayName="$(string.Pol_CompanySupportLink)"
-            explainText="$(string.Pol_CompanySupportLink_Explain)"
-            presentation="$(presentation.Pres_CompanySupportLink)"
+    <policy name="Pol_DefaultFileNamePattern" class="Both"
+            displayName="$(string.Pol_DefaultFileNamePattern)"
+            explainText="$(string.Pol_DefaultFileNamePattern_Explain)"
+            presentation="$(presentation.Pres_DefaultFileNamePattern)"
             key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_EnterpriseBranding" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <parentCategory ref="Cat_StartupStorage" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <elements>
-        <text id="El_CustomSupportLabel" valueName="CustomSupportLabel" maxLength="48" />
-        <text id="El_CustomSupportUrl" valueName="CustomSupportUrl" maxLength="260" />
+        <text id="El_DefaultFileNamePattern" valueName="DefaultFileNamePattern" maxLength="120" />
       </elements>
     </policy>
 
-    <!-- 34. Hide GitHub Update Controls in Managed Environments -->
-    <policy name="Pol_HideUpdateSettings"
-            class="Both"
-            displayName="$(string.Pol_HideUpdateSettings)"
-            explainText="$(string.Pol_HideUpdateSettings_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="HideUpdateSettings">
-      <parentCategory ref="Cat_EnterpriseBranding" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 35. Hide About Section in Kiosk / Minimal Managed Environments -->
-    <policy name="Pol_HideAboutSection"
-            class="Both"
-            displayName="$(string.Pol_HideAboutSection)"
-            explainText="$(string.Pol_HideAboutSection_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="HideAboutSection">
-      <parentCategory ref="Cat_EnterpriseBranding" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 36. Prevent Tray Icon from Disappearing into Hidden Icons (Always Show on Taskbar) -->
-    <policy name="Pol_AlwaysShowTrayIcon"
-            class="Both"
-            displayName="$(string.Pol_AlwaysShowTrayIcon)"
-            explainText="$(string.Pol_AlwaysShowTrayIcon_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="AlwaysShowTrayIcon">
-      <parentCategory ref="Cat_SecurityPersistence" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 37. Force PrintScreen & Fn+Print Interception (Even Alongside Custom Primary Hotkey) -->
-    <policy name="Pol_ForcePrintScreenKey"
-            class="Both"
-            displayName="$(string.Pol_ForcePrintScreenKey)"
-            explainText="$(string.Pol_ForcePrintScreenKey_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="ForcePrintScreenKey">
-      <parentCategory ref="Cat_CaptureHotkeys" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 38. Notebook Fn+Print Firmware Win+Shift+S Interception -->
-    <policy name="Pol_InterceptWinShiftS"
-            class="Both"
-            displayName="$(string.Pol_InterceptWinShiftS)"
-            explainText="$(string.Pol_InterceptWinShiftS_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="InterceptWinShiftS">
-      <parentCategory ref="Cat_CaptureHotkeys" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 39. Lock All Keyboard Shortcuts from User Modification -->
-    <policy name="Pol_LockHotkeys"
-            class="Both"
-            displayName="$(string.Pol_LockHotkeys)"
-            explainText="$(string.Pol_LockHotkeys_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="LockHotkeys">
-      <parentCategory ref="Cat_CaptureHotkeys" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 40. System Tray Single-Click Action -->
-    <policy name="Pol_TrayClickAction"
-            class="Both"
-            displayName="$(string.Pol_TrayClickAction)"
-            explainText="$(string.Pol_TrayClickAction_Explain)"
-            presentation="$(presentation.Pres_TrayClickAction)"
+    <policy name="Pol_DefaultImageFormat" class="Both"
+            displayName="$(string.Pol_DefaultImageFormat)"
+            explainText="$(string.Pol_DefaultImageFormat_Explain)"
+            presentation="$(presentation.Pres_DefaultImageFormat)"
             key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_EnterpriseBranding" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <parentCategory ref="Cat_StartupStorage" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <elements>
-        <enum id="El_TrayClickAction" valueName="TrayClickAction">
-          <item displayName="$(string.TrayAct_StartCapture)"><value><string>StartCapture</string></value></item>
-          <item displayName="$(string.TrayAct_OpenHub)"><value><string>OpenHub</string></value></item>
-          <item displayName="$(string.TrayAct_QuickOcr)"><value><string>QuickOcr</string></value></item>
-          <item displayName="$(string.TrayAct_RepeatLastRegion)"><value><string>RepeatLastRegion</string></value></item>
+        <enum id="El_DefaultImageFormat" valueName="DefaultImageFormat" required="true">
+          <item displayName="$(string.Fmt_PNG)"><value><string>PNG</string></value></item>
+          <item displayName="$(string.Fmt_WEBP)"><value><string>WEBP</string></value></item>
+          <item displayName="$(string.Fmt_JPEG)"><value><string>JPEG</string></value></item>
+          <item displayName="$(string.Fmt_BMP)"><value><string>BMP</string></value></item>
         </enum>
       </elements>
     </policy>
 
-    <!-- 41. Show Precision Optical Magnifier Loupe During Capture -->
-    <policy name="Pol_ShowMagnifierLoupe"
-            class="Both"
-            displayName="$(string.Pol_ShowMagnifierLoupe)"
-            explainText="$(string.Pol_ShowMagnifierLoupe_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="ShowMagnifierLoupe">
-      <parentCategory ref="Cat_AppearanceLanguage" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 42. Show Alignment Crosshair Hairlines During Capture -->
-    <policy name="Pol_ShowCrosshairGuides"
-            class="Both"
-            displayName="$(string.Pol_ShowCrosshairGuides)"
-            explainText="$(string.Pol_ShowCrosshairGuides_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="ShowCrosshairGuides">
-      <parentCategory ref="Cat_AppearanceLanguage" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 43. Play Subtle Capture Confirmation Sound -->
-    <policy name="Pol_PlayCaptureSound"
-            class="Both"
-            displayName="$(string.Pol_PlayCaptureSound)"
-            explainText="$(string.Pol_PlayCaptureSound_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="PlayCaptureSound">
-      <parentCategory ref="Cat_AppearanceLanguage" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 44. Unified Resilience & Anti-Termination Profile (1-Dropdown Fleet Lockdown) -->
-    <policy name="Pol_ProtectionProfile"
-            class="Both"
-            displayName="$(string.Pol_ProtectionProfile)"
-            explainText="$(string.Pol_ProtectionProfile_Explain)"
-            presentation="$(presentation.Pres_ProtectionProfile)"
-            key="Software\Policies\AtlasScreenShot">
-      <parentCategory ref="Cat_SecurityPersistence" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <elements>
-        <enum id="El_ProtectionProfile" valueName="ProtectionProfile">
-          <item displayName="$(string.ProtProf_Standard)"><value><decimal value="0" /></value></item>
-          <item displayName="$(string.ProtProf_ManagedTray)"><value><decimal value="1" /></value></item>
-          <item displayName="$(string.ProtProf_MaxResilience)"><value><decimal value="2" /></value></item>
-        </enum>
-      </elements>
-    </policy>
-
-    <!-- 45. DLP Compliance: Disable Saving Captures to Local Disk (Clipboard-Only Mode) -->
-    <policy name="Pol_DisableSaveToDisk"
-            class="Both"
-            displayName="$(string.Pol_DisableSaveToDisk)"
-            explainText="$(string.Pol_DisableSaveToDisk_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="DisableSaveToDisk">
-      <parentCategory ref="Cat_AnnotationsGovernance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
-    <!-- 46. WebP / JPEG Compression Quality (50-100) -->
-    <policy name="Pol_JpegQuality"
-            class="Both"
+    <policy name="Pol_JpegQuality" class="Both"
             displayName="$(string.Pol_JpegQuality)"
             explainText="$(string.Pol_JpegQuality_Explain)"
             presentation="$(presentation.Pres_JpegQuality)"
             key="Software\Policies\AtlasScreenShot">
       <parentCategory ref="Cat_StartupStorage" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <elements>
         <decimal id="El_JpegQuality" valueName="JpegQuality" minValue="50" maxValue="100" />
       </elements>
     </policy>
 
-    <!-- 47. Corporate Annotation Style Defaults (Color, Thickness & Studio Presentation Frame) -->
-    <policy name="Pol_DefaultAnnotationStyle"
-            class="Both"
+    <policy name="Pol_DisableSaveToDisk" class="Both"
+            displayName="$(string.Pol_DisableSaveToDisk)"
+            explainText="$(string.Pol_DisableSaveToDisk_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="DisableSaveToDisk">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_EnforceWatermark" class="Both"
+            displayName="$(string.Pol_EnforceWatermark)"
+            explainText="$(string.Pol_EnforceWatermark_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="EnforceWatermark">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_WatermarkTemplate" class="Both"
+            displayName="$(string.Pol_WatermarkTemplate)"
+            explainText="$(string.Pol_WatermarkTemplate_Explain)"
+            presentation="$(presentation.Pres_WatermarkTemplate)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <elements>
+        <text id="El_WatermarkTemplate" valueName="WatermarkTemplate" maxLength="160" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_DisableOcr" class="Both"
+            displayName="$(string.Pol_DisableOcr)"
+            explainText="$(string.Pol_DisableOcr_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="DisableOcr">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_DisableQrScanner" class="Both"
+            displayName="$(string.Pol_DisableQrScanner)"
+            explainText="$(string.Pol_DisableQrScanner_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="DisableQrScanner">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_DisablePinToScreen" class="Both"
+            displayName="$(string.Pol_DisablePinToScreen)"
+            explainText="$(string.Pol_DisablePinToScreen_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="DisablePinToScreen">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_MaxHistoryItems" class="Both"
+            displayName="$(string.Pol_MaxHistoryItems)"
+            explainText="$(string.Pol_MaxHistoryItems_Explain)"
+            presentation="$(presentation.Pres_MaxHistoryItems)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <elements>
+        <decimal id="El_MaxHistoryItems" valueName="MaxHistoryItems" minValue="0" maxValue="100" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_DefaultStepStartNumber" class="Both"
+            displayName="$(string.Pol_DefaultStepStartNumber)"
+            explainText="$(string.Pol_DefaultStepStartNumber_Explain)"
+            presentation="$(presentation.Pres_DefaultStepStartNumber)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_AnnotationsGovernance" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <elements>
+        <decimal id="El_DefaultStepStartNumber" valueName="DefaultStepStartNumber" minValue="1" maxValue="999" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_DefaultAnnotationStyle" class="Both"
             displayName="$(string.Pol_DefaultAnnotationStyle)"
             explainText="$(string.Pol_DefaultAnnotationStyle_Explain)"
             presentation="$(presentation.Pres_DefaultAnnotationStyle)"
             key="Software\Policies\AtlasScreenShot">
       <parentCategory ref="Cat_AnnotationsGovernance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <elements>
         <text id="El_DefaultStrokeColor" valueName="DefaultStrokeColor" maxLength="16" />
         <decimal id="El_DefaultStrokeThickness" valueName="DefaultStrokeThickness" minValue="1" maxValue="12" />
@@ -862,32 +557,672 @@
       </elements>
     </policy>
 
-    <!-- 48. Privacy Redaction & Spotlight Strength (Gaussian Blur / Mosaic & Dim Opacity) -->
-    <policy name="Pol_PrivacyRedactionDefaults"
-            class="Both"
+    <policy name="Pol_PrivacyRedactionDefaults" class="Both"
             displayName="$(string.Pol_PrivacyRedactionDefaults)"
             explainText="$(string.Pol_PrivacyRedactionDefaults_Explain)"
             presentation="$(presentation.Pres_PrivacyRedactionDefaults)"
             key="Software\Policies\AtlasScreenShot">
       <parentCategory ref="Cat_AnnotationsGovernance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <elements>
         <decimal id="El_BlurStrength" valueName="BlurStrength" minValue="4" maxValue="28" />
         <decimal id="El_DimOpacityPercent" valueName="DimOpacityPercent" minValue="20" maxValue="85" />
       </elements>
     </policy>
 
-    <!-- 49. Disable QR & Barcode URL Decoder -->
-    <policy name="Pol_DisableQrScanner"
-            class="Both"
-            displayName="$(string.Pol_DisableQrScanner)"
-            explainText="$(string.Pol_DisableQrScanner_Explain)"
-            key="Software\Policies\AtlasScreenShot"
-            valueName="DisableQrScanner">
-      <parentCategory ref="Cat_AnnotationsGovernance" />
-      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+    <policy name="Pol_EnableAutoUpdate" class="Both"
+            displayName="$(string.Pol_EnableAutoUpdate)"
+            explainText="$(string.Pol_EnableAutoUpdate_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="EnableAutoUpdate">
+      <parentCategory ref="Cat_UpdatesMaintenance" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_AutoUpdateMode" class="Both"
+            displayName="$(string.Pol_AutoUpdateMode)"
+            explainText="$(string.Pol_AutoUpdateMode_Explain)"
+            presentation="$(presentation.Pres_AutoUpdateMode)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_UpdatesMaintenance" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <elements>
+        <enum id="El_AutoUpdateMode" valueName="AutoUpdateMode" required="true">
+          <item displayName="$(string.UpdMode_AutoInstall)"><value><string>AutoInstall</string></value></item>
+          <item displayName="$(string.UpdMode_NotifyOnly)"><value><string>NotifyOnly</string></value></item>
+          <item displayName="$(string.UpdMode_ManualOnly)"><value><string>ManualOnly</string></value></item>
+          <item displayName="$(string.UpdMode_Disabled)"><value><string>Disabled</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="Pol_UpdateCheckIntervalHours" class="Both"
+            displayName="$(string.Pol_UpdateCheckIntervalHours)"
+            explainText="$(string.Pol_UpdateCheckIntervalHours_Explain)"
+            presentation="$(presentation.Pres_UpdateCheckIntervalHours)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_UpdatesMaintenance" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <elements>
+        <decimal id="El_UpdateCheckIntervalHours" valueName="UpdateCheckIntervalHours" minValue="1" maxValue="720" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_CustomUpdateUrl" class="Both"
+            displayName="$(string.Pol_CustomUpdateUrl)"
+            explainText="$(string.Pol_CustomUpdateUrl_Explain)"
+            presentation="$(presentation.Pres_CustomUpdateUrl)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_UpdatesMaintenance" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <elements>
+        <text id="El_CustomUpdateUrl" valueName="CustomUpdateUrl" maxLength="260" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_ProtectionProfile" class="Both"
+            displayName="$(string.Pol_ProtectionProfile)"
+            explainText="$(string.Pol_ProtectionProfile_Explain)"
+            presentation="$(presentation.Pres_ProtectionProfile)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_SecurityPersistence" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <elements>
+        <enum id="El_ProtectionProfile" valueName="ProtectionProfile" required="true">
+          <item displayName="$(string.ProtProf_Standard)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.ProtProf_ManagedTray)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.ProtProf_MaxResilience)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="Pol_PreventUserExit" class="Both"
+            displayName="$(string.Pol_PreventUserExit)"
+            explainText="$(string.Pol_PreventUserExit_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="PreventUserExit">
+      <parentCategory ref="Cat_SecurityPersistence" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_EnableWatchdogGuardian" class="Both"
+            displayName="$(string.Pol_EnableWatchdogGuardian)"
+            explainText="$(string.Pol_EnableWatchdogGuardian_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="EnableWatchdogGuardian">
+      <parentCategory ref="Cat_SecurityPersistence" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_ProtectProcessDacl" class="Both"
+            displayName="$(string.Pol_ProtectProcessDacl)"
+            explainText="$(string.Pol_ProtectProcessDacl_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="ProtectProcessDacl">
+      <parentCategory ref="Cat_SecurityPersistence" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_AlwaysShowTrayIcon" class="Both"
+            displayName="$(string.Pol_AlwaysShowTrayIcon)"
+            explainText="$(string.Pol_AlwaysShowTrayIcon_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="AlwaysShowTrayIcon">
+      <parentCategory ref="Cat_SecurityPersistence" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_CompanyBranding" class="Both"
+            displayName="$(string.Pol_CompanyBranding)"
+            explainText="$(string.Pol_CompanyBranding_Explain)"
+            presentation="$(presentation.Pres_CompanyBranding)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_EnterpriseBranding" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <elements>
+        <text id="El_CompanyName" valueName="CompanyName" maxLength="64" />
+        <text id="El_CustomAppSubtitle" valueName="CustomAppSubtitle" maxLength="96" />
+        <text id="El_CustomLogoPath" valueName="CustomLogoPath" maxLength="260" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_CompanySupportLink" class="Both"
+            displayName="$(string.Pol_CompanySupportLink)"
+            explainText="$(string.Pol_CompanySupportLink_Explain)"
+            presentation="$(presentation.Pres_CompanySupportLink)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_EnterpriseBranding" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <elements>
+        <text id="El_CustomSupportLabel" valueName="CustomSupportLabel" maxLength="48" />
+        <text id="El_CustomSupportUrl" valueName="CustomSupportUrl" maxLength="260" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_TrayClickAction" class="Both"
+            displayName="$(string.Pol_TrayClickAction)"
+            explainText="$(string.Pol_TrayClickAction_Explain)"
+            presentation="$(presentation.Pres_TrayClickAction)"
+            key="Software\Policies\AtlasScreenShot">
+      <parentCategory ref="Cat_EnterpriseBranding" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <elements>
+        <enum id="El_TrayClickAction" valueName="TrayClickAction" required="true">
+          <item displayName="$(string.TrayAct_StartCapture)"><value><string>StartCapture</string></value></item>
+          <item displayName="$(string.TrayAct_OpenHub)"><value><string>OpenHub</string></value></item>
+          <item displayName="$(string.TrayAct_QuickOcr)"><value><string>QuickOcr</string></value></item>
+          <item displayName="$(string.TrayAct_RepeatLastRegion)"><value><string>RepeatLastRegion</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="Pol_HideUpdateSettings" class="Both"
+            displayName="$(string.Pol_HideUpdateSettings)"
+            explainText="$(string.Pol_HideUpdateSettings_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="HideUpdateSettings">
+      <parentCategory ref="Cat_EnterpriseBranding" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_HideAboutSection" class="Both"
+            displayName="$(string.Pol_HideAboutSection)"
+            explainText="$(string.Pol_HideAboutSection_Explain)"
+            key="Software\Policies\AtlasScreenShot" valueName="HideAboutSection">
+      <parentCategory ref="Cat_EnterpriseBranding" />
+      <supportedOn ref="SUPPORTED_Atlas_1_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_ForcePrintScreenKey_Recommended" class="Both"
+            displayName="$(string.Pol_ForcePrintScreenKey_Recommended)"
+            explainText="$(string.Pol_ForcePrintScreenKey_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="ForcePrintScreenKey">
+      <parentCategory ref="Cat_CaptureHotkeys_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_ReplacePrintScreen_Recommended" class="Both"
+            displayName="$(string.Pol_ReplacePrintScreen_Recommended)"
+            explainText="$(string.Pol_ReplacePrintScreen_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="ReplacePrintScreen">
+      <parentCategory ref="Cat_CaptureHotkeys_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_InterceptWinShiftS_Recommended" class="Both"
+            displayName="$(string.Pol_InterceptWinShiftS_Recommended)"
+            explainText="$(string.Pol_InterceptWinShiftS_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="InterceptWinShiftS">
+      <parentCategory ref="Cat_CaptureHotkeys_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_AllowPrintScreenFallbacks_Recommended" class="Both"
+            displayName="$(string.Pol_AllowPrintScreenFallbacks_Recommended)"
+            explainText="$(string.Pol_AllowPrintScreenFallbacks_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="AllowPrintScreenFallbacks">
+      <parentCategory ref="Cat_CaptureHotkeys_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_PrimaryPrintHotkey_Recommended" class="Both"
+            displayName="$(string.Pol_PrimaryPrintHotkey_Recommended)"
+            explainText="$(string.Pol_PrimaryPrintHotkey_Recommended_Explain)"
+            presentation="$(presentation.Pres_PrimaryPrintHotkey_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_CaptureHotkeys_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <enum id="El_PrimaryPrintHotkeyPreset" valueName="PrimaryPrintHotkeyPreset" required="true">
+          <item displayName="$(string.HkPreset_PrintScreen)"><value><string>PrintScreen</string></value></item>
+          <item displayName="$(string.HkPreset_FnPrintScreen)"><value><string>Fn+PrintScreen</string></value></item>
+          <item displayName="$(string.HkPreset_CtrlShiftS)"><value><string>Ctrl+Shift+S</string></value></item>
+          <item displayName="$(string.HkPreset_CtrlShiftP)"><value><string>Ctrl+Shift+P</string></value></item>
+          <item displayName="$(string.HkPreset_F12)"><value><string>F12</string></value></item>
+          <item displayName="$(string.HkPreset_F10)"><value><string>F10</string></value></item>
+          <item displayName="$(string.HkPreset_AltPrint)"><value><string>Alt+PrintScreen</string></value></item>
+          <item displayName="$(string.HkPreset_CtrlPrint)"><value><string>Ctrl+PrintScreen</string></value></item>
+          <item displayName="$(string.HkPreset_ShiftPrint)"><value><string>Shift+PrintScreen</string></value></item>
+          <item displayName="$(string.HkPreset_Custom)"><value><string>Custom</string></value></item>
+        </enum>
+        <text id="El_PrimaryPrintHotkey" valueName="PrimaryPrintHotkey" maxLength="64" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_SecondaryHotkeys_Recommended" class="Both"
+            displayName="$(string.Pol_SecondaryHotkeys_Recommended)"
+            explainText="$(string.Pol_SecondaryHotkeys_Recommended_Explain)"
+            presentation="$(presentation.Pres_SecondaryHotkeys_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_CaptureHotkeys_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <text id="El_RegionHotkey" valueName="RegionHotkey" maxLength="64" />
+        <text id="El_CircularHotkey" valueName="CircularHotkey" maxLength="64" />
+        <text id="El_FreeformHotkey" valueName="FreeformHotkey" maxLength="64" />
+        <text id="El_RepeatLastRegionHotkey" valueName="RepeatLastRegionHotkey" maxLength="64" />
+        <text id="El_WindowHotkey" valueName="WindowHotkey" maxLength="64" />
+        <text id="El_MonitorHotkey" valueName="MonitorHotkey" maxLength="64" />
+        <text id="El_FullScreenHotkey" valueName="FullScreenHotkey" maxLength="64" />
+        <text id="El_DelayedCaptureHotkey" valueName="DelayedCaptureHotkey" maxLength="64" />
+        <text id="El_QuickOcrHotkey" valueName="QuickOcrHotkey" maxLength="64" />
+        <text id="El_ColorPickerHotkey" valueName="ColorPickerHotkey" maxLength="64" />
+        <text id="El_OpenAppHotkey" valueName="OpenAppHotkey" maxLength="64" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_DefaultCaptureMode_Recommended" class="Both"
+            displayName="$(string.Pol_DefaultCaptureMode_Recommended)"
+            explainText="$(string.Pol_DefaultCaptureMode_Recommended_Explain)"
+            presentation="$(presentation.Pres_DefaultCaptureMode_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_CaptureHotkeys_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <enum id="El_DefaultCaptureMode" valueName="DefaultCaptureMode" required="true">
+          <item displayName="$(string.Mode_Region)"><value><string>Region</string></value></item>
+          <item displayName="$(string.Mode_Circular)"><value><string>Circular</string></value></item>
+          <item displayName="$(string.Mode_Window)"><value><string>Window</string></value></item>
+          <item displayName="$(string.Mode_Monitor)"><value><string>Monitor</string></value></item>
+          <item displayName="$(string.Mode_FullScreen)"><value><string>FullScreen</string></value></item>
+          <item displayName="$(string.Mode_Freeform)"><value><string>Freeform</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="Pol_DefaultDelaySeconds_Recommended" class="Both"
+            displayName="$(string.Pol_DefaultDelaySeconds_Recommended)"
+            explainText="$(string.Pol_DefaultDelaySeconds_Recommended_Explain)"
+            presentation="$(presentation.Pres_DefaultDelaySeconds_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_CaptureHotkeys_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <decimal id="El_DefaultDelaySeconds" valueName="DefaultDelaySeconds" minValue="0" maxValue="30" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_PostCaptureWorkflow_Recommended" class="Both"
+            displayName="$(string.Pol_PostCaptureWorkflow_Recommended)"
+            explainText="$(string.Pol_PostCaptureWorkflow_Recommended_Explain)"
+            presentation="$(presentation.Pres_PostCaptureWorkflow_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_CaptureHotkeys_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <enum id="El_PostCaptureWorkflow" valueName="PostCaptureWorkflow" required="true">
+          <item displayName="$(string.Wf_Annotate)"><value><string>Annotate</string></value></item>
+          <item displayName="$(string.Wf_QuickCopy)"><value><string>QuickCopy</string></value></item>
+          <item displayName="$(string.Wf_QuickSaveAndCopy)"><value><string>QuickSaveAndCopy</string></value></item>
+          <item displayName="$(string.Wf_OpenStudio)"><value><string>OpenStudio</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="Pol_IncludeCursor_Recommended" class="Both"
+            displayName="$(string.Pol_IncludeCursor_Recommended)"
+            explainText="$(string.Pol_IncludeCursor_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="IncludeCursor">
+      <parentCategory ref="Cat_CaptureHotkeys_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_ShowNotifications_Recommended" class="Both"
+            displayName="$(string.Pol_ShowNotifications_Recommended)"
+            explainText="$(string.Pol_ShowNotifications_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="ShowNotifications">
+      <parentCategory ref="Cat_CaptureHotkeys_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_AppLanguage_Recommended" class="Both"
+            displayName="$(string.Pol_AppLanguage_Recommended)"
+            explainText="$(string.Pol_AppLanguage_Recommended_Explain)"
+            presentation="$(presentation.Pres_AppLanguage_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_AppearanceLanguage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <enum id="El_AppLanguage" valueName="AppLanguage" required="true">
+          <item displayName="$(string.Lang_Auto)"><value><string>Auto</string></value></item>
+          <item displayName="$(string.Lang_PtBr)"><value><string>pt-BR</string></value></item>
+          <item displayName="$(string.Lang_EsEs)"><value><string>es-ES</string></value></item>
+          <item displayName="$(string.Lang_EnUs)"><value><string>en-US</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="Pol_AppThemeMode_Recommended" class="Both"
+            displayName="$(string.Pol_AppThemeMode_Recommended)"
+            explainText="$(string.Pol_AppThemeMode_Recommended_Explain)"
+            presentation="$(presentation.Pres_AppThemeMode_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_AppearanceLanguage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <enum id="El_AppThemeMode" valueName="AppThemeMode" required="true">
+          <item displayName="$(string.Theme_System)"><value><string>System</string></value></item>
+          <item displayName="$(string.Theme_Dark)"><value><string>Dark</string></value></item>
+          <item displayName="$(string.Theme_Light)"><value><string>Light</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="Pol_ThemeAccentColor_Recommended" class="Both"
+            displayName="$(string.Pol_ThemeAccentColor_Recommended)"
+            explainText="$(string.Pol_ThemeAccentColor_Recommended_Explain)"
+            presentation="$(presentation.Pres_ThemeAccentColor_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_AppearanceLanguage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <enum id="El_ThemeAccentPreset" valueName="ThemeAccentPreset" required="true">
+          <item displayName="$(string.Accent_AtlasBlue)"><value><string>#3B82F6</string></value></item>
+          <item displayName="$(string.Accent_JornadaCyan)"><value><string>#06B6D4</string></value></item>
+          <item displayName="$(string.Accent_TitanGold)"><value><string>#D99B26</string></value></item>
+          <item displayName="$(string.Accent_Emerald)"><value><string>#10B981</string></value></item>
+          <item displayName="$(string.Accent_Violet)"><value><string>#8B5CF6</string></value></item>
+          <item displayName="$(string.Accent_Crimson)"><value><string>#EF4444</string></value></item>
+          <item displayName="$(string.Accent_Rose)"><value><string>#F43F5E</string></value></item>
+          <item displayName="$(string.Accent_Indigo)"><value><string>#6366F1</string></value></item>
+          <item displayName="$(string.Accent_Coral)"><value><string>#F97316</string></value></item>
+          <item displayName="$(string.Accent_Slate)"><value><string>#64748B</string></value></item>
+        </enum>
+        <text id="El_ThemeAccentColor" valueName="ThemeAccentColor" maxLength="16" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_ShowMagnifierLoupe_Recommended" class="Both"
+            displayName="$(string.Pol_ShowMagnifierLoupe_Recommended)"
+            explainText="$(string.Pol_ShowMagnifierLoupe_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="ShowMagnifierLoupe">
+      <parentCategory ref="Cat_AppearanceLanguage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_ShowCrosshairGuides_Recommended" class="Both"
+            displayName="$(string.Pol_ShowCrosshairGuides_Recommended)"
+            explainText="$(string.Pol_ShowCrosshairGuides_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="ShowCrosshairGuides">
+      <parentCategory ref="Cat_AppearanceLanguage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_PlayCaptureSound_Recommended" class="Both"
+            displayName="$(string.Pol_PlayCaptureSound_Recommended)"
+            explainText="$(string.Pol_PlayCaptureSound_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="PlayCaptureSound">
+      <parentCategory ref="Cat_AppearanceLanguage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_DefaultStudioBackdrop_Recommended" class="Both"
+            displayName="$(string.Pol_DefaultStudioBackdrop_Recommended)"
+            explainText="$(string.Pol_DefaultStudioBackdrop_Recommended_Explain)"
+            presentation="$(presentation.Pres_DefaultStudioBackdrop_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_AppearanceLanguage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <enum id="El_DefaultStudioBackdrop" valueName="DefaultStudioBackdrop" required="true">
+          <item displayName="$(string.StudioBg_None)"><value><string>None</string></value></item>
+          <item displayName="$(string.StudioBg_Obsidian)"><value><string>Obsidian</string></value></item>
+          <item displayName="$(string.StudioBg_Aurora)"><value><string>Aurora</string></value></item>
+          <item displayName="$(string.StudioBg_Oceanic)"><value><string>Oceanic</string></value></item>
+          <item displayName="$(string.StudioBg_Emerald)"><value><string>Emerald</string></value></item>
+          <item displayName="$(string.StudioBg_Sunset)"><value><string>Sunset</string></value></item>
+          <item displayName="$(string.StudioBg_Slate)"><value><string>Slate</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="Pol_StartWithWindows_Recommended" class="Both"
+            displayName="$(string.Pol_StartWithWindows_Recommended)"
+            explainText="$(string.Pol_StartWithWindows_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="StartWithWindows">
+      <parentCategory ref="Cat_StartupStorage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_StartMinimizedInTray_Recommended" class="Both"
+            displayName="$(string.Pol_StartMinimizedInTray_Recommended)"
+            explainText="$(string.Pol_StartMinimizedInTray_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="StartMinimizedInTray">
+      <parentCategory ref="Cat_StartupStorage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_CloseToTray_Recommended" class="Both"
+            displayName="$(string.Pol_CloseToTray_Recommended)"
+            explainText="$(string.Pol_CloseToTray_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="CloseToTray">
+      <parentCategory ref="Cat_StartupStorage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_AutoCopyToClipboard_Recommended" class="Both"
+            displayName="$(string.Pol_AutoCopyToClipboard_Recommended)"
+            explainText="$(string.Pol_AutoCopyToClipboard_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="AutoCopyToClipboard">
+      <parentCategory ref="Cat_StartupStorage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_AutoSaveCaptures_Recommended" class="Both"
+            displayName="$(string.Pol_AutoSaveCaptures_Recommended)"
+            explainText="$(string.Pol_AutoSaveCaptures_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="AutoSaveCaptures">
+      <parentCategory ref="Cat_StartupStorage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_DefaultSaveFolder_Recommended" class="Both"
+            displayName="$(string.Pol_DefaultSaveFolder_Recommended)"
+            explainText="$(string.Pol_DefaultSaveFolder_Recommended_Explain)"
+            presentation="$(presentation.Pres_DefaultSaveFolder_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_StartupStorage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <text id="El_DefaultSaveFolder" valueName="DefaultSaveFolder" maxLength="260" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_DefaultFileNamePattern_Recommended" class="Both"
+            displayName="$(string.Pol_DefaultFileNamePattern_Recommended)"
+            explainText="$(string.Pol_DefaultFileNamePattern_Recommended_Explain)"
+            presentation="$(presentation.Pres_DefaultFileNamePattern_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_StartupStorage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <text id="El_DefaultFileNamePattern" valueName="DefaultFileNamePattern" maxLength="120" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_DefaultImageFormat_Recommended" class="Both"
+            displayName="$(string.Pol_DefaultImageFormat_Recommended)"
+            explainText="$(string.Pol_DefaultImageFormat_Recommended_Explain)"
+            presentation="$(presentation.Pres_DefaultImageFormat_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_StartupStorage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <enum id="El_DefaultImageFormat" valueName="DefaultImageFormat" required="true">
+          <item displayName="$(string.Fmt_PNG)"><value><string>PNG</string></value></item>
+          <item displayName="$(string.Fmt_WEBP)"><value><string>WEBP</string></value></item>
+          <item displayName="$(string.Fmt_JPEG)"><value><string>JPEG</string></value></item>
+          <item displayName="$(string.Fmt_BMP)"><value><string>BMP</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="Pol_JpegQuality_Recommended" class="Both"
+            displayName="$(string.Pol_JpegQuality_Recommended)"
+            explainText="$(string.Pol_JpegQuality_Recommended_Explain)"
+            presentation="$(presentation.Pres_JpegQuality_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_StartupStorage_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <decimal id="El_JpegQuality" valueName="JpegQuality" minValue="50" maxValue="100" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_EnforceWatermark_Recommended" class="Both"
+            displayName="$(string.Pol_EnforceWatermark_Recommended)"
+            explainText="$(string.Pol_EnforceWatermark_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="EnforceWatermark">
+      <parentCategory ref="Cat_AnnotationsGovernance_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_WatermarkTemplate_Recommended" class="Both"
+            displayName="$(string.Pol_WatermarkTemplate_Recommended)"
+            explainText="$(string.Pol_WatermarkTemplate_Recommended_Explain)"
+            presentation="$(presentation.Pres_WatermarkTemplate_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_AnnotationsGovernance_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <text id="El_WatermarkTemplate" valueName="WatermarkTemplate" maxLength="160" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_DefaultStepStartNumber_Recommended" class="Both"
+            displayName="$(string.Pol_DefaultStepStartNumber_Recommended)"
+            explainText="$(string.Pol_DefaultStepStartNumber_Recommended_Explain)"
+            presentation="$(presentation.Pres_DefaultStepStartNumber_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_AnnotationsGovernance_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <decimal id="El_DefaultStepStartNumber" valueName="DefaultStepStartNumber" minValue="1" maxValue="999" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_DefaultAnnotationStyle_Recommended" class="Both"
+            displayName="$(string.Pol_DefaultAnnotationStyle_Recommended)"
+            explainText="$(string.Pol_DefaultAnnotationStyle_Recommended_Explain)"
+            presentation="$(presentation.Pres_DefaultAnnotationStyle_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_AnnotationsGovernance_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <text id="El_DefaultStrokeColor" valueName="DefaultStrokeColor" maxLength="16" />
+        <decimal id="El_DefaultStrokeThickness" valueName="DefaultStrokeThickness" minValue="1" maxValue="12" />
+        <boolean id="El_BeautyFrameByDefault" valueName="BeautyFrameByDefault">
+          <trueValue><decimal value="1" /></trueValue>
+          <falseValue><decimal value="0" /></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+
+    <policy name="Pol_PrivacyRedactionDefaults_Recommended" class="Both"
+            displayName="$(string.Pol_PrivacyRedactionDefaults_Recommended)"
+            explainText="$(string.Pol_PrivacyRedactionDefaults_Recommended_Explain)"
+            presentation="$(presentation.Pres_PrivacyRedactionDefaults_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_AnnotationsGovernance_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <decimal id="El_BlurStrength" valueName="BlurStrength" minValue="4" maxValue="28" />
+        <decimal id="El_DimOpacityPercent" valueName="DimOpacityPercent" minValue="20" maxValue="85" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_AutoUpdateMode_Recommended" class="Both"
+            displayName="$(string.Pol_AutoUpdateMode_Recommended)"
+            explainText="$(string.Pol_AutoUpdateMode_Recommended_Explain)"
+            presentation="$(presentation.Pres_AutoUpdateMode_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_UpdatesMaintenance_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <enum id="El_AutoUpdateMode" valueName="AutoUpdateMode" required="true">
+          <item displayName="$(string.UpdMode_AutoInstall)"><value><string>AutoInstall</string></value></item>
+          <item displayName="$(string.UpdMode_NotifyOnly)"><value><string>NotifyOnly</string></value></item>
+          <item displayName="$(string.UpdMode_ManualOnly)"><value><string>ManualOnly</string></value></item>
+          <item displayName="$(string.UpdMode_Disabled)"><value><string>Disabled</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="Pol_UpdateCheckIntervalHours_Recommended" class="Both"
+            displayName="$(string.Pol_UpdateCheckIntervalHours_Recommended)"
+            explainText="$(string.Pol_UpdateCheckIntervalHours_Recommended_Explain)"
+            presentation="$(presentation.Pres_UpdateCheckIntervalHours_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_UpdatesMaintenance_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <decimal id="El_UpdateCheckIntervalHours" valueName="UpdateCheckIntervalHours" minValue="1" maxValue="720" />
+      </elements>
+    </policy>
+
+    <policy name="Pol_AlwaysShowTrayIcon_Recommended" class="Both"
+            displayName="$(string.Pol_AlwaysShowTrayIcon_Recommended)"
+            explainText="$(string.Pol_AlwaysShowTrayIcon_Recommended_Explain)"
+            key="Software\Policies\AtlasScreenShot\Recommended" valueName="AlwaysShowTrayIcon">
+      <parentCategory ref="Cat_SecurityPersistence_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Pol_TrayClickAction_Recommended" class="Both"
+            displayName="$(string.Pol_TrayClickAction_Recommended)"
+            explainText="$(string.Pol_TrayClickAction_Recommended_Explain)"
+            presentation="$(presentation.Pres_TrayClickAction_Recommended)"
+            key="Software\Policies\AtlasScreenShot\Recommended">
+      <parentCategory ref="Cat_EnterpriseBranding_Recommended" />
+      <supportedOn ref="SUPPORTED_Atlas_2_0_2" />
+      <elements>
+        <enum id="El_TrayClickAction" valueName="TrayClickAction" required="true">
+          <item displayName="$(string.TrayAct_StartCapture)"><value><string>StartCapture</string></value></item>
+          <item displayName="$(string.TrayAct_OpenHub)"><value><string>OpenHub</string></value></item>
+          <item displayName="$(string.TrayAct_QuickOcr)"><value><string>QuickOcr</string></value></item>
+          <item displayName="$(string.TrayAct_RepeatLastRegion)"><value><string>RepeatLastRegion</string></value></item>
+        </enum>
+      </elements>
     </policy>
   </policies>
 </policyDefinitions>
