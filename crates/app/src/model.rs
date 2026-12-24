@@ -92,6 +92,8 @@ pub const BY_CARD: u64 = u64::MAX;
 pub enum Ask {
     /// The overlay is gone. Nothing means that the person gave up.
     Captured(Option<Box<Taken>>),
+    /// The overlay is gone because Windows took the screen, with something drawn that nobody has finished.
+    Interrupted(Box<Taken>),
     /// Reads the text (or the codes) of a picture and answers to the window with that number, or with [`BY_CARD`].
     Read { codes: bool, doc: Document, window: u64 },
     /// A picture edited in window `window` is ready to be copied, saved or pinned.

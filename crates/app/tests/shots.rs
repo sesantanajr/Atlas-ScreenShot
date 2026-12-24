@@ -52,6 +52,23 @@ fn at(x: f32, y: f32) -> Point {
     pt(x, y)
 }
 
+/// The words of a message are in its title when there is only one sentence.
+#[test]
+fn a_long_message_stays_until_it_can_be_read() {
+    let g = software();
+    let life = |title: &str, body: &str, ok: bool| {
+        let v = Card::new(model(|_| ()), Content::note(ok, title, body));
+        let size = v.window_size();
+        let mut s = Stage::new(&g, v, size, 1.0);
+        s.event(Event::Shown);
+        *s.timers.values().next().unwrap()
+    };
+    let long = "O reconhecimento de texto do Windows não está instalado para o seu idioma.";
+    assert!(life(long, "", true) > life("Copiado", "", true) + 2000);
+    assert_eq!(life(long, "", true), life("", long, true));
+    assert!(life(long, "", false) > life(long, "", true), "a failure stays longer");
+}
+
 #[test]
 fn overlay_choosing() {
     let g = software();

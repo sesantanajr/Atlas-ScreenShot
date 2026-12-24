@@ -81,7 +81,9 @@ impl Card {
     fn life(&self) -> u32 {
         match &self.content {
             Content::Shot { .. } => 6000,
-            Content::Note { ok, body, .. } => reading_time(body) + if *ok { 0 } else { 3000 },
+            Content::Note { ok, title, body, .. } => {
+                reading_time(&format!("{title}{body}")) + if *ok { 0 } else { 3000 }
+            }
         }
     }
 

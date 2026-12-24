@@ -267,6 +267,46 @@ fn a_warning_is_read_out_loud() {
     assert_eq!(app.ends(SOON), Some(0));
 }
 
+/// Another monitor, or the setup of a new version, may arrive in the middle of a drawing.
+#[test]
+fn a_drawing_survives_what_closes_the_capture() {
+    let _only = alone();
+    let lab = Lab::new("interrompida");
+    std::fs::write(
+        lab.folder.join("settings.json"),
+        r#"{"PostCaptureWorkflow":"Annotate","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#,
+    )
+    .unwrap();
+    let app = lab.start(&exe(), "--background");
+    wait("the program to be ready", || instance::Primary::is_running().then_some(()));
+    let draw = || {
+        assert!(instance::send("CAPTURE:Region"));
+        let overlay = lab.wait_window("Overlay");
+        std::thread::sleep(Duration::from_millis(300));
+        drag(overlay, (100, 100), (900, 600));
+        key(overlay, b'R' as u16);
+        drag(overlay, (200, 200), (400, 300));
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    draw();
+    let post = |w, m| unsafe { PostMessageW(Some(w), m, Default::default(), Default::default()).unwrap() };
+    post(lab.host(), WM_DISPLAYCHANGE);
+    let editor = lab.wait_window("Editor");
+    lab.wait_no_window("Overlay");
+    std::thread::sleep(Duration::from_millis(400));
+    keep("real-interrompida", &picture(editor));
+    post(editor, WM_CLOSE);
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(lab.window("Editor").is_some(), "nobody saved it: it asks before closing");
+
+    // The version that opens next finds the one of the editor and the one that was still on the screen.
+    draw();
+    assert!(instance::ask_to_quit());
+    assert_eq!(app.ends(SOON), Some(0));
+    let kept = std::fs::read_to_string(lab.folder.join("Local/Session/index.json")).unwrap_or_default();
+    assert_eq!(kept.matches(".png").count(), 2, "{kept}");
+}
+
 /// Many captures in a row do not leave memory behind.
 #[test]
 fn captures_leave_no_memory_behind() {

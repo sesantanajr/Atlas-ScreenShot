@@ -43,8 +43,8 @@ pub enum Msg {
     Read(bool),
     /// The person does not want it any more.
     GiveUp,
-    /// It makes no sense any more: Windows was locked, or the monitors changed.
-    Cancel,
+    /// There is no screen to show any more: Windows was locked, or the monitors changed.
+    Interrupt,
     Found(Found),
     CloseFound,
     Note(String),
@@ -228,12 +228,25 @@ impl Overlay {
 
     /// The selection as an independent picture, still editable.
     pub fn document(&self) -> Option<Document> {
-        let r = self.sel?;
+        Some(self.document_of(self.sel?, &self.cut))
+    }
+
+    fn document_of(&self, r: Rect, cut: &Cut) -> Document {
         let mk = self.markup.borrow();
-        let mut d = cut_out(&self.desk, r, &self.cut);
+        let mut d = cut_out(&self.desk, r, cut);
         d.items = mk.items.iter().map(|i| Item { shape: i.shape.moved(-r.x, -r.y), ..i.clone() }).collect();
         d.unit = mk.look.unit;
-        Some(d)
+        d
+    }
+
+    /// What was drawn and nobody has finished. Between two areas there is only the whole screen to show it on.
+    pub fn unfinished(&self) -> Option<Taken> {
+        if self.finished || self.markup.borrow().items.is_empty() {
+            return None;
+        }
+        let ready = self.document().filter(|_| self.locked);
+        let doc = ready.unwrap_or_else(|| self.document_of(self.desk.area(), &Cut::Rect));
+        Some(Taken { doc, mode: self.mode, act: Act::Edit, path: None, framed: self.framed })
     }
 
     fn finish(&mut self, act: Act, host: &mut Host) {
@@ -261,12 +274,28 @@ impl Overlay {
         host.close();
     }
 
+    /// Windows took the screen away. There is nobody to ask, so what was drawn goes on in the editor.
+    fn interrupt(&mut self, host: &mut Host) {
+        self.markup.borrow_mut().finish_text();
+        let Some(t) = self.unfinished() else { return self.cancel(host) };
+        self.finished = true;
+        self.shared.remember(&mut self.markup.borrow_mut());
+        self.shared.ask(Ask::Interrupted(Box::new(t)));
+        host.close();
+    }
+
     fn select(&mut self, r: Rect, cut: Cut, mods: Mods, host: &mut Host) {
         self.sel = Some(r);
         self.cut = cut;
         self.lock();
         if self.purpose == Purpose::Text {
-            return self.finish(Act::Text, host);
+            if self.markup.borrow().items.is_empty() {
+                return self.finish(Act::Text, host);
+            }
+            // That would end the capture, and with it what was already drawn.
+            self.purpose = Purpose::Capture;
+            self.follow(host);
+            return self.read(false);
         }
         let flow = self.shared.get().now.post_capture_workflow;
         match flow {
@@ -1197,7 +1226,7 @@ impl View for Overlay {
             Msg::GiveUp => {
                 self.give_up(host);
             }
-            Msg::Cancel => self.cancel(host),
+            Msg::Interrupt => self.interrupt(host),
             Msg::Found(f) => {
                 self.reading = false;
                 if let Ok(s) = &f.text {

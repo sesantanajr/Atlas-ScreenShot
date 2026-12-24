@@ -39,11 +39,18 @@ impl Cut {
                 ((p.x - c.x) / (r.w / 2.0)).hypot((p.y - c.y) / (r.h / 2.0)) <= 1.0
             }
             Cut::Free(v) => {
-                // Who is inside crosses the outline an odd number of times on the way out.
-                let crossed = |a: &Point, b: &Point| {
-                    (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x)
+                // The rule of the painter: how many times the outline goes round the point. Twice is also inside.
+                let turn = |a: &Point, b: &Point| {
+                    let crossed = (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x);
+                    if !crossed {
+                        0
+                    } else if b.y > a.y {
+                        1
+                    } else {
+                        -1
+                    }
                 };
-                v.iter().zip(v.iter().skip(1).chain(v.first())).filter(|(a, b)| crossed(a, b)).count() % 2 == 1
+                v.iter().zip(v.iter().skip(1).chain(v.first())).map(|(a, b)| turn(a, b)).sum::<i32>() != 0
             }
         }
     }

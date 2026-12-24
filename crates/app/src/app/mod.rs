@@ -581,10 +581,10 @@ impl App {
         match msg {
             WM_SETTINGCHANGE | WM_THEMECHANGED | WM_SYSCOLORCHANGE => self.system_look(),
             // The picture of the desktop no longer matches the monitors.
-            WM_DISPLAYCHANGE => self.cancel_capture(),
+            WM_DISPLAYCHANGE => self.interrupt_capture(),
             WM_POWERBROADCAST if matches!(what, PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND) => self.awake(),
             WM_WTSSESSION_CHANGE => match what {
-                WTS_SESSION_LOCK => self.cancel_capture(),
+                WTS_SESSION_LOCK => self.interrupt_capture(),
                 WTS_SESSION_UNLOCK | WTS_CONSOLE_CONNECT | WTS_REMOTE_CONNECT => self.awake(),
                 _ => {}
             },

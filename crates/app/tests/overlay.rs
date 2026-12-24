@@ -166,6 +166,29 @@ fn across_monitors(name: &str, x: f32, unit: f32) {
     }
 }
 
+/// With something drawn, the mode that reads text takes another area and stays open. The bar goes to the monitor where
+/// most of it is, even if it began in the other one.
+#[test]
+fn an_area_of_another_monitor_to_read_text_also_brings_the_bar() {
+    let g = software();
+    let mut s = Stage::new(
+        &g,
+        Overlay::new(model(|_| ()), 7, desktop(&g, true), Purpose::Capture, Mode::Region),
+        size(2560.0, 864.0),
+        K,
+    );
+    s.event(Event::Shown);
+    s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);
+    s.key(Tool::Rect.info().2 as u16, Mods::NONE);
+    s.drag(px(350.0, 260.0), px(500.0, 360.0), Mods::NONE);
+    s.key(vk::ESCAPE, Mods::NONE);
+    s.key(b'R' as u16, Mods::CTRL);
+    s.key(b'O' as u16, Mods::NONE);
+    s.drag(px(1850.0, 300.0), px(2600.0, 600.0), Mods::NONE);
+    assert!(s.view.locked);
+    assert_eq!(s.scale(), 1.0);
+}
+
 /// What was drawn at 125% keeps its size when the area goes to a monitor at 100%, on the screen and in the file.
 #[test]
 fn an_area_taken_to_another_monitor_keeps_the_size_of_the_lines() {
@@ -563,11 +586,47 @@ fn what_was_drawn_is_not_lost_with_one_key() {
     assert!(!b.s.closed && b.s.find(warning).is_some());
     b.s.press("Cancelar  (Esc)");
     assert!(b.s.closed && b.taken().is_none());
+}
 
-    // When Windows is locked or the monitors change, there is nobody to ask and no screen to draw on.
-    let mut b = drawn();
-    b.s.send(atlas_app::overlay::Msg::Cancel);
-    assert!(b.s.closed && b.taken().is_none());
+/// When Windows is locked or the monitors change, there is nobody to ask and no screen to draw on.
+#[test]
+fn what_was_drawn_goes_on_in_the_editor_when_windows_takes_the_screen() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Region, |_| ());
+    b.s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);
+    b.s.send(Msg::Interrupt);
+    assert!(b.s.closed && b.taken().is_none(), "nothing was drawn");
+
+    for (hide, again) in [(false, false), (true, false), (true, true)] {
+        let mut b = drawn(&g);
+        // What is still being typed counts too.
+        b.s.key(Tool::Text.info().2 as u16, Mods::NONE);
+        b.s.click(px(400.0, 450.0));
+        b.s.type_text("Atlas");
+        if hide {
+            b.s.key(vk::RETURN, Mods::NONE);
+            b.s.key(vk::ESCAPE, Mods::NONE);
+            b.s.key(b'R' as u16, Mods::CTRL);
+            assert!(!b.s.view.locked);
+        }
+        if again {
+            // The next area is still being dragged.
+            b.s.pointer(PointerKind::Move, px(1200.0, 700.0), Mods::NONE);
+            b.s.pointer(PointerKind::Down(Button::Left), px(1200.0, 700.0), Mods::NONE);
+            b.s.pointer(PointerKind::Move, px(1230.0, 720.0), Mods::NONE);
+        }
+        b.s.send(Msg::Interrupt);
+        assert!(b.s.closed);
+        let asks = std::mem::take(&mut b.shared.edit().asks);
+        let [Ask::Interrupted(t)] = asks.as_slice() else { panic!("{asks:?}") };
+        assert_eq!(t.doc.items.len(), 2, "hidden: {hide}");
+        // Between two areas there is only the whole screen.
+        let (corner, all) =
+            if hide { (pt(0.0, 0.0), size(1920.0, 1080.0)) } else { (pt(300.0, 200.0), size(500.0, 400.0)) };
+        assert_eq!(t.doc.image.size(), all);
+        let Shape::Rect(r) = t.doc.items[0].shape else { panic!("{:?}", t.doc.items) };
+        assert_eq!((r.x + corner.x, r.y + corner.y), (350.0, 260.0), "it is where it was drawn");
+    }
 }
 
 #[test]
@@ -676,6 +735,27 @@ fn numbers_and_texts_begin_inside_the_area() {
     }
 }
 
+/// Whoever goes round something twice by hand has all of it in the capture, and may write in the middle.
+#[test]
+fn an_outline_that_crosses_itself_has_no_hole_in_the_middle() {
+    let g = software();
+    let mut b = bench(&g, Purpose::Capture, Mode::Freeform, |_| ());
+    let corners = [(300.0, 200.0), (700.0, 200.0), (700.0, 600.0), (300.0, 600.0)];
+    let twice = corners.iter().chain(&[(340.0, 240.0), (660.0, 240.0), (660.0, 560.0), (340.0, 560.0)]);
+    b.s.pointer(PointerKind::Down(Button::Left), px(300.0, 200.0), Mods::NONE);
+    for (x, y) in twice {
+        b.s.pointer(PointerKind::Move, px(*x, *y), Mods::NONE);
+    }
+    b.s.pointer(PointerKind::Up(Button::Left), px(340.0, 560.0), Mods::NONE);
+    assert!(b.s.view.locked);
+    let doc = b.s.view.document().unwrap();
+    let file = flatten_with(&g, &doc, &b.shared.get().now, &Finish::nothing()).unwrap();
+    assert_eq!(file.get(200, 200).unwrap()[3], 255, "the middle is in the file");
+    b.s.key(Tool::Step.info().2 as u16, Mods::NONE);
+    b.s.click(px(500.0, 400.0));
+    assert_eq!(b.s.view.markup.borrow().items.len(), 1, "and it can be marked");
+}
+
 #[test]
 fn moving_the_selection_keeps_the_drawing_and_its_history() {
     let g = software();
@@ -779,6 +859,18 @@ fn reading_text_and_codes() {
     let mut b = bench(&g, Purpose::Text, Mode::Region, |_| ());
     b.s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);
     assert_eq!(b.taken().unwrap().act, Act::Text);
+
+    // It ends the capture. With a drawing that waits for its next area, it would be lost.
+    let mut b = drawn(&g);
+    b.s.key(b'R' as u16, Mods::CTRL);
+    b.s.key(b'O' as u16, Mods::NONE);
+    b.s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);
+    assert!(!b.s.closed && b.s.view.locked);
+    assert_eq!(b.s.view.markup.borrow().items.len(), 1);
+    assert!(
+        matches!(b.shared.edit().asks.drain(..).as_slice(), [Ask::Read { codes: false, window: 7, .. }]),
+        "the text is read here"
+    );
 
     let mut b = bench(&g, Purpose::Capture, Mode::Region, |m| m.user.disable_qr_scanner = true);
     b.s.drag(px(300.0, 200.0), px(799.0, 599.0), Mods::NONE);

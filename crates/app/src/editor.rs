@@ -143,6 +143,12 @@ impl Editor {
         e
     }
 
+    /// What is in it was not copied, saved nor kept anywhere yet: closing it asks first.
+    pub fn unsaved(mut self) -> Editor {
+        self.kept = (0, Vec::new(), self.frame, self.signed);
+        self
+    }
+
     fn stamp(&self) -> Stamp {
         (self.doc.image.id(), self.markup.borrow().items.clone(), self.frame, self.signed)
     }

@@ -88,11 +88,20 @@ impl Lab {
 
     /// Visible windows of the program on this desktop: class and handle.
     pub fn windows(&self) -> Vec<(String, HWND)> {
+        self.every_window().into_iter().filter(|w| unsafe { IsWindowVisible(w.1) }.as_bool()).collect()
+    }
+
+    /// The one that nobody sees, where the news of Windows arrive.
+    pub fn host(&self) -> HWND {
+        self.every_window().into_iter().find(|w| w.0 == "AtlasScreenShot.Host").unwrap().1
+    }
+
+    fn every_window(&self) -> Vec<(String, HWND)> {
         unsafe extern "system" fn each(h: HWND, out: LPARAM) -> BOOL {
             let mut b = [0u16; 128];
             let n = unsafe { GetClassNameW(h, &mut b) } as usize;
             let class = String::from_utf16_lossy(&b[..n]);
-            if class.starts_with("AtlasScreenShot.") && unsafe { IsWindowVisible(h) }.as_bool() {
+            if class.starts_with("AtlasScreenShot.") {
                 unsafe { &mut *(out.0 as *mut Vec<(String, HWND)>) }.push((class, h));
             }
             true.into()
@@ -264,6 +273,12 @@ pub fn picture(h: HWND) -> atlas_ui::Pixels {
     }
 }
 
+/// Another program has the file and lets the others do this much with it: 0, nothing; 1, only read.
+pub fn hold(path: &Path, others: u32) -> std::fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new().read(true).share_mode(others).open(path).unwrap()
+}
+
 /// Saves a picture for a person to look at, when `ATLAS_SHOTS` says where.
 pub fn keep(name: &str, px: &atlas_ui::Pixels) {
     if let Some(d) = std::env::var_os("ATLAS_SHOTS") {
@@ -281,8 +296,10 @@ pub fn words(lab: &Lab, window: HWND) -> String {
         let uia: IUIAutomation = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).unwrap();
         let cache = uia.CreateCacheRequest().unwrap();
         cache.AddProperty(UIA_NamePropertyId).unwrap();
-        let root = uia.ElementFromHandle(HWND(h as _)).unwrap();
-        let all = root.FindAllBuildCache(TreeScope_Descendants, &uia.CreateTrueCondition().unwrap(), &cache).unwrap();
+        let every = uia.CreateTrueCondition().unwrap();
+        // While a window draws itself for the first time, it may not answer in the two seconds that Windows waits for it.
+        let root = wait("the window to answer", || uia.ElementFromHandle(HWND(h as _)).ok());
+        let all = wait("what it has", || root.FindAllBuildCache(TreeScope_Descendants, &every, &cache).ok());
         // A message that goes away in the middle of the reading is not there any more.
         let name = |i| Some(String::from_utf16_lossy(&all.GetElement(i).ok()?.CachedName().ok()?));
         (0..all.Length().unwrap()).filter_map(name).collect::<Vec<_>>().join("\n")
@@ -312,7 +329,7 @@ pub fn heard(lab: &Lab, window: HWND, act: impl FnOnce() + Send) -> Option<Strin
         let uia: IUIAutomation = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).unwrap();
         let cache = uia.CreateCacheRequest().unwrap();
         cache.AddProperty(UIA_NamePropertyId).unwrap();
-        let root = uia.ElementFromHandle(HWND(h as _)).unwrap();
+        let root = wait("the window to answer", || uia.ElementFromHandle(HWND(h as _)).ok());
         let ear: IUIAutomationEventHandler = Ear(tell).into();
         uia.AddAutomationEventHandler(UIA_LiveRegionChangedEventId, &root, TreeScope_Subtree, &cache, &ear).unwrap();
         act();
@@ -331,7 +348,7 @@ pub fn press(lab: &Lab, window: HWND, name: &str) {
         let uia: IUIAutomation2 = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).unwrap();
         // A hidden window cannot come to the front, and each action would wait two seconds for it.
         uia.SetAutoSetFocus(false).unwrap();
-        let root = uia.ElementFromHandle(HWND(h as _)).unwrap();
+        let root = wait("the window to answer", || uia.ElementFromHandle(HWND(h as _)).ok());
         let named = uia.CreatePropertyCondition(UIA_NamePropertyId, &name.into()).unwrap();
         let button = wait(name, || root.FindFirst(TreeScope_Descendants, &named).ok());
         let invoke: IUIAutomationInvokePattern = button.GetCurrentPatternAs(UIA_InvokePatternId).unwrap();

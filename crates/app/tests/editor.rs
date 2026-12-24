@@ -195,6 +195,14 @@ fn asks_before_losing_changes() {
     assert_eq!((px.w, px.h), (826, 430));
     drop(m);
 
+    // What came from a capture that was interrupted is nowhere else, even if nobody touches it here.
+    let doc = b.s.view.doc.clone();
+    let late = Editor::new(model(|_| ()), 8, doc, false).unsaved();
+    let mut s = Stage::new(&g, late, size(1240.0, 800.0), 1.0);
+    s.settle();
+    s.event(Event::Close);
+    assert!(!s.closed && s.find("Copiar e fechar").is_some());
+
     // Once copied there is nothing to lose.
     let mut b = bench(&g, Cut::Rect, |_| ());
     b.draw((200.0, 150.0), (400.0, 250.0));

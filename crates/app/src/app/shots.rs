@@ -151,10 +151,11 @@ impl App {
         }
     }
 
-    pub(super) fn cancel_capture(&self) {
+    /// The screen that the overlay shows is no longer there.
+    pub(super) fn interrupt_capture(&self) {
         let open = self.overlay.borrow().clone().filter(Window::is_open);
         if let Some(w) = open {
-            w.send(overlay::Msg::Cancel);
+            w.send(overlay::Msg::Interrupt);
         }
     }
 
@@ -180,6 +181,10 @@ impl App {
     pub(super) fn answer(self: &Rc<Self>, a: Ask) {
         match a {
             Ask::Captured(taken) => self.captured(taken),
+            Ask::Interrupted(t) => {
+                self.finish_capture(false);
+                self.open_studio(Editor::new(self.shared.clone(), self.next_id(), t.doc, t.framed).unsaved(), t.mode);
+            }
             Ask::Read { codes, doc, window } => {
                 let source = if doc.is_plain() { Some(doc.image.clone()) } else { self.flat(&doc, &Finish::nothing()) };
                 match source {
@@ -466,7 +471,11 @@ impl App {
     // ---- Editor and pinned pictures ------------------------------------------------------------------------------
 
     pub(super) fn open_editor(self: &Rc<Self>, doc: Document, mode: Mode, framed: bool) {
-        let (id, unit) = (self.next_id(), doc.unit);
+        self.open_studio(Editor::new(self.shared.clone(), self.next_id(), doc, framed), mode);
+    }
+
+    fn open_studio(self: &Rc<Self>, view: Editor, mode: Mode) {
+        let (id, unit) = (view.id, view.doc.unit);
         let opt = Options {
             title: format!("{} — Atlas ScreenShot", t(T::EditorTitle)),
             class: w!("AtlasScreenShot.Editor"),
@@ -474,7 +483,7 @@ impl App {
             min_size: size(1010.0, 600.0),
             ..Options::default()
         };
-        match Window::open(opt, Editor::new(self.shared.clone(), id, doc, framed)) {
+        match Window::open(opt, view) {
             Ok(window) => {
                 window.on_closed(self.sweeper());
                 self.studios.borrow_mut().push(Studio { id, window, mode, unit });
@@ -524,7 +533,7 @@ impl App {
 
     // ---- Captures across an update -------------------------------------------------------------------------------
 
-    /// Leaves the recent captures, and the edits nobody saved, for the version that opens next.
+    /// Leaves the recent captures, and what was drawn and nobody saved, for the version that opens next.
     pub(super) fn keep_session(&self) {
         let mut list = Vec::new();
         let forbidden = {
@@ -541,12 +550,18 @@ impl App {
         if forbidden {
             return;
         }
-        let studios: Vec<_> = self.studios.borrow().iter().map(|s| (s.window.clone(), s.mode, s.unit)).collect();
-        for (w, mode, unit) in studios {
-            let unsaved = w.peek(|e| e.is_dirty().then(|| e.finished().ok()).flatten()).flatten();
-            if let Some(png) = unsaved.and_then(|px| gfx::encode_png(&px).ok()) {
+        let mut keep = |px: Option<Pixels>, mode, unit| {
+            if let Some(png) = px.and_then(|px| gfx::encode_png(&px).ok()) {
                 list.push(Kept { png: std::sync::Arc::new(png), mode, at: time::local_now(), unit, path: None });
             }
+        };
+        for s in self.studios.borrow().iter() {
+            let unsaved = s.window.peek(|e| e.is_dirty().then(|| e.finished().ok()).flatten()).flatten();
+            keep(unsaved, s.mode, s.unit);
+        }
+        let open = self.overlay.borrow().clone();
+        if let Some(t) = open.and_then(|w| w.peek(overlay::Overlay::unfinished).flatten()) {
+            keep(self.flat(&t.doc, &Finish::nothing()).map(|i| i.px().clone()), t.mode, t.doc.unit);
         }
         session::put(&list);
     }
