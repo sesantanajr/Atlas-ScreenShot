@@ -158,10 +158,10 @@ impl Editor {
         self
     }
 
-    /// What is in it is being copied or saved.
+    /// What is in it is being copied or saved, and until then it is nowhere else.
     pub fn on_its_way(mut self) -> Editor {
         self.expect();
-        self
+        self.unsaved()
     }
 
     fn forget(&mut self) {

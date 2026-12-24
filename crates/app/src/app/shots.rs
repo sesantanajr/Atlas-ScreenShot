@@ -249,12 +249,11 @@ impl App {
                 // Where nothing can be saved, the recent captures go when the program closes.
                 let stays = ready.is_some() && self.pictures_come_back();
                 let copies = s.auto_copy_to_clipboard || (s.auto_save_captures && !s.disable_save_to_disk);
-                let goes = ready.is_some() && copies;
-                if !stays && (goes || drawn) {
-                    view = view.unsaved();
-                }
+                let goes = ready.is_some() && copies && !stays;
                 if goes {
                     view = view.on_its_way();
+                } else if drawn && !stays {
+                    view = view.unsaved();
                 }
                 if let Some((_, r)) = ready {
                     let act = if s.auto_copy_to_clipboard { Act::Copy } else { Act::Edit };

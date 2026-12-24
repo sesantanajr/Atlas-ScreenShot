@@ -414,6 +414,7 @@ fn a_drawing_that_is_nowhere_else_is_not_lost_with_the_editor() {
     let _only = alone();
     for (recent, saves, folder, asks) in [
         ("24", false, "capturas", false),
+        ("24", true, "ocupado\\capturas", false),
         ("0", true, "capturas", false),
         ("0", true, "ocupado\\capturas", true),
         ("0", false, "capturas", true),
