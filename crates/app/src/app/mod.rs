@@ -322,9 +322,13 @@ pub fn run(start: Start) -> i32 {
 
     let mut msg = MSG::default();
     unsafe {
-        while !window::is_ending() && GetMessageW(&mut msg, None, 0, 0).0 > 0 {
+        while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
+            // The end comes after what was already waiting. A dialog may have taken that notice, so it is given again.
+            if window::is_ending() {
+                window::quit();
+            }
         }
     }
 
@@ -1177,10 +1181,6 @@ impl App {
     /// Writes what changed. Whoever holds a file lets it go sooner or later, so it tries again, less and less often.
     fn save(&self) {
         self.kill_timer(timer::SAVE);
-        // What was chosen a moment ago waits to be put into practice, and the program may end before that.
-        if self.shared.get().queue.iter().any(|c| matches!(c, Cmd::Apply)) {
-            self.unsaved.set(true);
-        }
         if !self.unsaved.get() {
             return;
         }

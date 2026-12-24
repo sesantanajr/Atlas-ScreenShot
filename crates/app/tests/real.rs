@@ -1593,6 +1593,25 @@ fn what_was_chosen_right_before_the_end_is_saved() {
     assert_eq!(saved(&lab, "Language"), Some("es-ES".into()));
 }
 
+/// Each editor remembers how the person was drawing when it closes, also when it closes because the person leaves.
+#[test]
+fn leaving_remembers_the_tool_of_an_open_editor() {
+    let _only = alone();
+    let lab = Lab::new("ferramenta");
+    let choices = r#"{"Language":"pt-BR","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+    std::fs::write(lab.folder.join("settings.json"), choices).unwrap();
+    let app = lab.start(&exe(), "--background");
+    wait("the program to be ready", || instance::send("ANYBODY").then_some(()));
+    let editor = edit(&lab);
+    std::thread::sleep(Duration::from_millis(300));
+    key(editor, b'E' as u16);
+    unsafe { PostMessageW(Some(lab.host()), WM_TRAY, WPARAM(0), LPARAM(WM_CONTEXTMENU as isize)).unwrap() };
+    press(&lab, lab.wait_window("Menu"), t(T::TrayExit));
+    assert_eq!(app.ends(SOON), Some(0));
+    let state = std::fs::read_to_string(lab.folder.join("state.json")).unwrap();
+    assert!(state.contains("Ellipse"), "{state}");
+}
+
 /// Waiting for a file that will never open would leave the program without memory. It stays aside, for whoever can.
 #[test]
 fn settings_that_nobody_can_read_are_put_aside() {
