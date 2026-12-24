@@ -1563,11 +1563,32 @@ fn what_cannot_be_written_now_is_written_later() {
     wait("the change to be saved", || (saved(&lab, "Language")? == "en-US").then_some(()));
 
     let held = hold(&file, 1);
-    assert!(instance::send("LANGUAGE:es-ES"));
-    std::thread::sleep(Duration::from_millis(100));
+    // The program only takes the second one after it has understood the first.
+    assert!(instance::send("LANGUAGE:es-ES") && instance::send("ANYBODY"));
     assert!(instance::ask_to_quit());
     std::thread::sleep(Duration::from_millis(600));
     drop(held);
+    assert_eq!(app.ends(SOON), Some(0));
+    assert_eq!(saved(&lab, "Language"), Some("es-ES".into()));
+}
+
+/// The program is busy writing, and hears at the same time what else to change and that it has to close.
+#[test]
+fn what_was_chosen_right_before_the_end_is_saved() {
+    let _only = alone();
+    let lab = Lab::new("no-fim");
+    let choices = r#"{"Language":"pt-BR","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+    std::fs::write(lab.folder.join("settings.json"), choices).unwrap();
+    let app = lab.start(&exe(), "--background");
+    wait("the program to be ready", || instance::send("ANYBODY").then_some(()));
+    // The program only takes the second one after it has understood the first.
+    let say = |what: &str| assert!(instance::send(what) && instance::send("ANYBODY"), "{what}");
+    let gate = Gate::new(&lab.folder.join(format!("settings.{}.tmp", app.id)));
+    say("LANGUAGE:en-US");
+    gate.wait();
+    say("LANGUAGE:es-ES");
+    say("QUIT");
+    drop(gate);
     assert_eq!(app.ends(SOON), Some(0));
     assert_eq!(saved(&lab, "Language"), Some("es-ES".into()));
 }

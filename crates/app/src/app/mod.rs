@@ -1177,6 +1177,10 @@ impl App {
     /// Writes what changed. Whoever holds a file lets it go sooner or later, so it tries again, less and less often.
     fn save(&self) {
         self.kill_timer(timer::SAVE);
+        // What was chosen a moment ago waits to be put into practice, and the program may end before that.
+        if self.shared.get().queue.iter().any(|c| matches!(c, Cmd::Apply)) {
+            self.unsaved.set(true);
+        }
         if !self.unsaved.get() {
             return;
         }
