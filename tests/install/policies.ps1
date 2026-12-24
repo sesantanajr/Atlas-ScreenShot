@@ -166,6 +166,8 @@ function Assert-CaptureWaits {
     Open-Menu $Start "the Start menu, once more,"
     [Desk]::Press($PrintScreen)
     Assert-Front $OfCapture "Print Screen takes it away"
+    # Until half a second after that key, what comes to the front is part of the menu that is leaving.
+    Start-Sleep -Milliseconds 1500
 
     $over = [System.Windows.Forms.Form]::new()
     $over.TopMost = $true
@@ -323,9 +325,12 @@ try {
     Assert (Wait-For { Get-Guardian } 60) "the system looks after the program every minute, although the policy came after the setup"
     $theirs = Open-AsPerson
     Assert (-not (Test-Quit $theirs)) "a person without administrator rights cannot close it"
-    $log = "$(Split-Path $env:USERPROFILE)\atlasperson\AppData\Local\AtlasScreenShot\Logs\atlas.log"
-    Assert (Select-String -Path $log -Pattern $Refusal -Quiet -ErrorAction SilentlyContinue) "which is written in the log"
     Assert (-not (Test-End $theirs)) "and cannot end it either"
+    # Without the command, the way that the setup does it.
+    $before = @(Get-Logs | Select-String -Pattern $Refusal).Count
+    [void][System.Threading.EventWaitHandle]::OpenExisting("Local\AtlasScreenShot_GracefulQuit").Set()
+    Assert (Wait-For { @(Get-Logs | Select-String -Pattern $Refusal).Count -gt $before }) "asked by another program, it writes that it stays open"
+    Assert (Get-Process -Id $program -ErrorAction SilentlyContinue) "and it does"
     # The program and its companion at the same time, which only an administrator can do.
     Stop-Process -Name AtlasScreenShot -Force
     Assert (Wait-For { Get-Program $program } 90) "it is open again after an administrator ended everything"
