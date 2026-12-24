@@ -1598,7 +1598,8 @@ fn what_was_chosen_right_before_the_end_is_saved() {
 fn leaving_remembers_the_tool_of_an_open_editor() {
     let _only = alone();
     let lab = Lab::new("ferramenta");
-    let choices = r#"{"Language":"pt-BR","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+    set_language(Language::En);
+    let choices = r#"{"Language":"en-US","EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
     std::fs::write(lab.folder.join("settings.json"), choices).unwrap();
     let app = lab.start(&exe(), "--background");
     wait("the program to be ready", || instance::send("ANYBODY").then_some(()));
