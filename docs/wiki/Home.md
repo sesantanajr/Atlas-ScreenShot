@@ -33,13 +33,15 @@ To copy text from the screen, press `Ctrl+Shift+O` and drag over it.
 | Change shortcuts, theme, folder or format | [Shortcuts and preferences](Shortcuts-Settings-and-Updates) |
 | Understand the updates, or install from the command line | [Updates and silent install](Updates-and-Silent-Install) |
 | Deploy and control it in a company | [Enterprise: Intune and ADMX](Enterprise-Intune-and-ADMX-Policies) |
+| Create the policies of the company, with pictures of each step | [Policies: step by step](Policies-Step-by-Step) |
+| Know what each policy does | [Policy reference](Policy-Reference) |
 | Solve a problem | [Troubleshooting and FAQ](Troubleshooting-and-FAQ) |
 
 ## At a glance
 
 | | |
 | --- | --- |
-| Works on | Windows 10 (version 1809 or later) and Windows 11, 64-bit |
+| Works on | Windows 11 (recommended: 24H2 or later) and Windows 10 (1809 or later), 64-bit |
 | Needs | Nothing besides the program |
 | Languages | English, Portuguese and Spanish |
 | Internet | Only to look for updates. No account, no telemetry, no pictures sent |

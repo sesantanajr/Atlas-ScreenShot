@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="316" height="80" viewBox="0 0 316 80" role="img" aria-labelledby="t d">
   <title id="t">Para empresas</title>
-  <desc id="d">MSI, Intune y 49 directivas ADMX</desc>
+  <desc id="d">MSI, Intune y 53 directivas ADMX</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#1D2233"/>
@@ -13,6 +13,6 @@
   <path d="M40 26l12 4.5v8c0 7.5-5 13-12 15.5-7-2.5-12-8-12-15.5v-8zM35 40l3.6 3.6 6.6-6.8" fill="none" stroke="#F8FAFC" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
   <g font-family="Segoe UI,Inter,Arial,sans-serif">
     <text x="79" y="36" fill="#F8FAFC" font-size="16.5" font-weight="700">Para empresas</text>
-    <text x="79" y="56" fill="#AEB9D6" font-size="12.5" font-weight="500">MSI, Intune y 49 directivas ADMX</text>
+    <text x="79" y="56" fill="#AEB9D6" font-size="12.5" font-weight="500">MSI, Intune y 53 directivas ADMX</text>
   </g>
 </svg>

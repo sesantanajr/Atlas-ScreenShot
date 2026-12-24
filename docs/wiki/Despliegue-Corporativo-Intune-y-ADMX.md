@@ -6,148 +6,142 @@
 
 # Corporativo: Intune y ADMX
 
-Instala Atlas en muchos equipos, define cómo funciona y mantenlo actualizado, con Intune, la directiva de grupo o cualquier herramienta que instale un MSI.
+Instale Atlas en muchos equipos, decida cómo funciona y manténgalo actualizado, con Intune, Directiva de grupo o cualquier herramienta que instale un MSI.
+
+| Quiero | Vaya a |
+| --- | --- |
+| Instalarlo en todos los equipos | [Instalar con Intune](#instalar-con-intune) |
+| Crear las directivas, con cada paso e imágenes | [Directivas: paso a paso](Directivas-Paso-a-Paso) |
+| Copiar una configuración lista | [Recetas](Directivas-Paso-a-Paso#recetas) |
+| Saber qué hace cada directiva | [Referencia de directivas](Referencia-de-Directivas) |
+| Decidir quién actualiza Atlas | [Actualizaciones bajo control](#actualizaciones-bajo-control) |
 
 ## El camino más corto
 
-1. Descarga el MSI y el paquete `-admx-policies.zip` en la [página de la última versión](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest).
-2. [Publica el MSI en Intune](#publicar-en-intune) para un grupo piloto.
-3. [Importa las plantillas ADMX](#importar-las-plantillas-admx) y crea un perfil con las directivas que necesitas.
-4. Comprueba un equipo con `AtlasScreenShot.exe --status` o en la página **Organización**.
-5. Amplía a los demás grupos. Las próximas versiones llegan solas.
+1. En la [página de la última versión](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest), descargue el MSI y el `-admx-policies.zip`, que trae las plantillas y los scripts.
+2. [Publique Atlas en Intune](#instalar-con-intune) para un grupo piloto.
+3. [Importe la plantilla y cree el perfil](Directivas-Paso-a-Paso#parte-a-intune). Empiece por una [receta](Directivas-Paso-a-Paso#recetas).
+4. En un equipo del piloto, [compruebe que llegó](Directivas-Paso-a-Paso#compruebe-que-llegó).
+5. Amplíelo a los demás grupos.
 
-## Publicar en Intune
+## Versiones de Windows
 
-### Como aplicación de línea de negocio
+Atlas funciona en Windows 10 1809 o posterior, de 64 bits, y no necesita .NET ni ningún otro componente.
 
-En **Aplicaciones › Windows › Agregar › Aplicación de línea de negocio**, sube el MSI. En los argumentos de línea de comandos, escribe solo las opciones que quieras definir:
-
-```text
-/qn /norestart DEFAULTLANG=es-ES COMPANYNAME="Contoso"
-```
-
-Todas están en [Opciones del instalador](Actualizaciones-e-Instalacion-Silenciosa#opciones-del-instalador).
-
-### Como aplicación Win32
-
-Indicada para Autopilot, dependencias y reglas de detección. Empaqueta el MSI y los [scripts](https://github.com/sesantanajr/Atlas-ScreenShot/tree/main/packaging/intune) con `IntuneWinAppUtil.exe`.
-
-| Campo | Valor |
+| Windows | Qué esperar |
 | --- | --- |
-| Instalación | `powershell.exe -ExecutionPolicy Bypass -File Install-AtlasScreenShot.ps1 -Language es-ES -CompanyName "Contoso"` |
-| Desinstalación | `powershell.exe -ExecutionPolicy Bypass -File Uninstall-AtlasScreenShot.ps1` |
-| Comportamiento | Sistema |
-| Detección | `Detect-AtlasScreenShot.ps1`, en 64 bits |
+| Windows 11 24H2 o posterior | Recomendado. En 24H2, Microsoft ya terminó el soporte de las ediciones Home y Pro. El de Enterprise y Education llega hasta el 12/10/2027 |
+| Windows 11 en Arm | Funciona, mediante la emulación de Windows |
+| Windows 10 22H2 | Funciona. Microsoft terminó el soporte el 14/10/2025, y solo recibe correcciones quien tiene el [ESU](https://learn.microsoft.com/es-es/windows/whats-new/extended-security-updates) |
 
-El script de instalación solo pasa al MSI lo que escribes. Lo que ya estaba configurado se conserva.
+Antes de publicarse, cada versión de Atlas se instala, se actualiza, se controla con directivas y se quita en equipos reales con Windows 11 25H2 en Arm, Windows Server 2025, que tiene la misma base que Windows 11 24H2, y Windows Server 2022. Windows 10 no forma parte de esas pruebas automáticas: si su empresa todavía lo usa, incluya uno en el piloto.
 
-### Correcciones (Remediations)
+## Instalar con Intune
 
-`Detect-AtlasScreenShotHealth.ps1` comprueba que Atlas responde y que tiene al menos la versión mínima. `Remediate-AtlasScreenShot.ps1` lo actualiza al momento. Ejecuta los dos como sistema, en 64 bits.
+### Aplicación Win32
 
-## Si vienes de la versión 1.x
+Es el tipo recomendado: tiene reglas de detección, dependencias y notificaciones, y acompaña a Autopilot.
 
-- **En la 1.2.7**, la actualización es silenciosa.
-- **En la 1.2.6 o anterior**, la versión antigua pide el permiso de un administrador. Envía el MSI con Intune para que nadie vea esa pregunta.
-- `AtlasGuardian.exe` ya no existe. Actualiza las reglas de AppLocker, WDAC y antivirus que citen ese archivo o el hash de `AtlasScreenShot.exe`.
-- Las directivas de la 1.x siguen valiendo, sin volver a importar la plantilla.
+1. Ponga en una carpeta el MSI y, de la carpeta `intune` del paquete, `Install-AtlasScreenShot.ps1` y `Uninstall-AtlasScreenShot.ps1`.
+2. Genere el archivo `.intunewin` con la [herramienta de Microsoft](https://learn.microsoft.com/es-es/intune/app-management/deployment/create-win32-package):
 
-## Actualizaciones bajo control
+   ```powershell
+   .\IntuneWinAppUtil.exe -c .\atlas -s Install-AtlasScreenShot.ps1 -o .\listo -q
+   ```
 
-| Quiero | Define |
-| --- | --- |
-| Que todo se actualice solo | Nada: es lo predeterminado |
-| Probar antes de liberar | `AutoUpdateMode` = `Disabled` en los demás, y publica el MSI cuando lo apruebes |
-| Usar un servidor propio | `CustomUpdateUrl` = `https://…` |
-| Ocultar las opciones de actualización | `HideUpdateSettings` |
+3. En el [centro de administración](https://intune.microsoft.com), vaya a **Aplicaciones › Todas las aplicaciones › Crear**, elija **Aplicación de Windows (Win32)** y suba el archivo.
+4. Rellene estos campos y deje los demás como están:
 
-Son directivas **del equipo**: quien instala es una tarea del sistema, que ignora las directivas y preferencias del usuario. El último resultado queda en `HKLM\Software\AtlasScreenShot\Updater`.
+   | Paso | Campo | Valor |
+   | --- | --- | --- |
+   | Programa | Comando de instalación | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Install-AtlasScreenShot.ps1 -Language es-ES -CompanyName "Contoso"` |
+   | Programa | Comando de desinstalación | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Uninstall-AtlasScreenShot.ps1` |
+   | Programa | Comportamiento de instalación | **Sistema** |
+   | Programa | Comportamiento de reinicio del dispositivo | **Ninguna acción específica** |
+   | Requisitos | Arquitectura del sistema operativo | 64 bits y, si la empresa lo tiene, ARM64 |
+   | Requisitos | Sistema operativo mínimo | Windows 10 1809, o la versión mínima de su empresa |
+   | Reglas de detección | Script de detección personalizado | `Detect-AtlasScreenShot.ps1` |
+   | Asignaciones | Requerida | El grupo piloto |
 
-**Servidor propio.** Debe redirigir `/releases/latest` a `/releases/tag/vX.Y.Z` y servir, en `/releases/download/vX.Y.Z/`, el MSI, el ZIP portátil y `SHA256SUMS.txt`. Copia también `SHA256SUMS.txt.sig`, si existe. También vale `propietario/repositorio`, para una copia en GitHub.
+El script de instalación solo pasa al MSI lo que usted escribe en el comando. Lo que ya estaba configurado sigue igual. El de detección acepta la versión escrita en él o una posterior, así que Atlas puede actualizarse sin que Intune lo instale otra vez.
 
-## Importar las plantillas ADMX
+> **¿Ya publicó la 2.0.0 o la 2.0.1 con estos scripts?** En ellos, la desinstalación pedida por Intune respondía que había funcionado y no quitaba nada. Genere el paquete de nuevo con los scripts de la 2.0.2.
 
-| Herramienta | Pasos |
-| --- | --- |
-| Intune | **Dispositivos › Configuración › Importar ADMX**. Sube `AtlasScreenShot.admx` y `en-US\AtlasScreenShot.adml`. Después crea un perfil con **Plantillas administrativas importadas** |
-| Dominio | Copia el `.admx` y las carpetas de idioma en `\\dominio\SYSVOL\dominio\Policies\PolicyDefinitions` |
-| Un equipo | Cópialos en `C:\Windows\PolicyDefinitions` |
+### Aplicación de línea de negocio
 
-Las plantillas también están en `C:\Program Files\Atlas ScreenShot\Policies`.
+Más sencillo: suba el propio MSI. En **Aplicaciones › Todas las aplicaciones › Crear**, elija **Aplicación de línea de negocio**.
+
+- En **Argumentos de la línea de comandos**, escriba solo las [opciones](Actualizaciones-e-Instalacion-Silenciosa#opciones-del-instalador) que quiera definir:
+
+  ```text
+  /qn /norestart DEFAULTLANG=es-ES COMPANYNAME="Contoso"
+  ```
+
+- En la opción de omitir la versión de la aplicación, elija **Sí**, porque Atlas se actualiza solo.
+
+No mezcle los dos tipos en equipos que pasan por Autopilot: Microsoft [avisa](https://learn.microsoft.com/es-es/intune/device-enrollment/windows/setup-status-page) de que las instalaciones pueden fallar.
+
+### Correcciones
+
+Opcional. Intune comprueba cada cierto tiempo que Atlas está instalado, responde y tiene la versión mínima, y lo actualiza cuando no es así. [Exige](https://learn.microsoft.com/es-es/intune/device-management/tools/deploy-remediations) una licencia de Windows Enterprise E3 o E5, Education A3 o A5, o VDA.
+
+En **Dispositivos › Administrar dispositivos › Scripts y correcciones › Crear paquete de script**, suba `Detect-AtlasScreenShotHealth.ps1` como detección y `Remediate-AtlasScreenShot.ps1` como corrección. No use las credenciales de la persona conectada: los dos se ejecutan como sistema.
 
 ## Quién decide cada opción
 
 De arriba abajo, vale el primero que esté definido:
 
-1. Directiva del equipo: `HKLM\Software\Policies\AtlasScreenShot`
-2. Directiva del usuario: `HKCU\Software\Policies\AtlasScreenShot`
+1. Directiva obligatoria del equipo
+2. Directiva obligatoria del usuario
 3. Elección de la persona
-4. Opciones del instalador
-5. Valor predeterminado de Atlas
+4. Valor predeterminado del equipo
+5. Valor predeterminado del usuario
+6. [Opciones del instalador](Actualizaciones-e-Instalacion-Silenciosa#opciones-del-instalador)
+7. Como viene Atlas
 
-Un cambio de directiva se aplica al momento, sin reiniciar Atlas. Al quitar la directiva, vuelve la elección de la persona.
+Una **directiva obligatoria** bloquea la opción, que aparece con un candado. Un **valor predeterminado** solo dice cómo viene la opción, y la persona puede cambiarla. Las dos valen al momento, sin reiniciar Atlas. Al retirar la directiva, vuelve la elección de la persona.
 
-`PolicyEnforcementMode` cambia lo que significa una directiva:
+![Página Atajos con la tecla Imprimir pantalla decidida por la empresa](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/es-ES/shortcuts-managed.png)
 
-| Valor | Efecto |
-| --- | --- |
-| `0` | Obligatoria. La opción aparece con candado (predeterminado) |
-| `1` | Sugerencia: vale como valor inicial, y la persona puede cambiarla. Atajos y protección siguen siendo obligatorios |
-| `2` | Obligatoria, y solo aparece la página de captura (quiosco) |
-
-![Página Organización](https://raw.githubusercontent.com/sesantanajr/Atlas-ScreenShot/main/docs/screenshots/es-ES/organization.png)
-
-## Directivas principales
-
-Son 49. La lista completa, con nombres y tipos del registro, está en la [referencia de directivas](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/docs/GROUP-POLICY-ADMX.md) (en inglés).
-
-### Proteger datos
-
-| Directiva | Efecto |
-| --- | --- |
-| `DisableSaveToDisk` | Solo portapapeles: sin guardar, sin abrir carpeta y sin arrastrar fuera |
-| `EnforceWatermark` y `WatermarkTemplate` | Marca de agua en cada captura, por ejemplo `{user} · {machine} · {date} {time}` |
-| `DisableOcr` | Sin copiar texto de la pantalla |
-| `DisableQrScanner` | Sin lectura de códigos |
-| `DisablePinToScreen` | Sin fijar en la pantalla |
-| `MaxHistoryItems` = `0` | Sin capturas recientes |
-
-### Estandarizar
-
-| Directiva | Efecto |
-| --- | --- |
-| `PrimaryPrintHotkeyPreset` | Atajo principal. Usa `Custom` con `PrimaryPrintHotkey` para otra combinación |
-| `LockHotkeys` | Nadie cambia los atajos |
-| `DefaultSaveFolder` | Carpeta de las capturas. Acepta variables, como `%OneDriveCommercial%\Capturas` |
-| `DefaultFileNamePattern` | Nombre de los archivos: `{company}`, `{user}`, `{machine}`, `{date}`, `{time}`, `{seq}` |
-| `DefaultImageFormat` | `PNG`, `WEBP`, `JPEG` o `BMP` |
-| `AppLanguage` y `AppThemeMode` | Idioma y tema |
-
-### Poner tu marca
-
-| Directiva | Efecto |
-| --- | --- |
-| `CompanyName` y `CustomAppSubtitle` | Nombre y línea de apoyo en la parte superior de la ventana |
-| `CustomLogoPath` | PNG, JPEG o ICO en un disco local, de menos de 5 MB. Las direcciones de red se ignoran. Usa una carpeta que solo los administradores puedan modificar |
-| `CustomSupportLabel` y `CustomSupportUrl` | Botón de soporte en la ventana y en la bandeja |
-| `HideAboutSection` | Oculta la página Acerca de |
+Quien no es administrador no puede cambiar las claves de directiva de Windows. Un administrador del equipo sí puede, hasta que su herramienta aplique las directivas de nuevo.
 
 ## Mantener Atlas siempre activo
 
-`ProtectionProfile` activa un conjunto de protecciones:
+La directiva **Perfil de protección** (`ProtectionProfile`) activa un conjunto de protecciones:
 
 | Perfil | Qué ocurre |
 | --- | --- |
-| `0` | Nada especial: la persona puede salir |
+| `0` | La persona puede salir de Atlas |
 | `1` | Sin opción de salir, y Atlas se abre con Windows |
-| `2` | Lo mismo, y además: un segundo proceso reabre Atlas si se cierra, y quien no es administrador no puede finalizar la tarea |
+| `2` | Lo mismo, y más: un segundo proceso reabre Atlas si se cierra, y quien no es administrador no puede finalizar la tarea |
 
-`PreventUserExit`, `EnableWatchdogGuardian` y `ProtectProcessDacl` ajustan cada punto. Definir solo `PreventUserExit` equivale al perfil 2.
+`PreventUserExit`, `EnableWatchdogGuardian` y `ProtectProcessDacl` ajustan cada elemento. Definir solo `PreventUserExit` equivale al perfil 2.
 
 Esto evita el cierre habitual, no el de un administrador. Apagar Windows, cerrar la sesión y actualizar Atlas siguen funcionando. Los detalles están en [protección](https://github.com/sesantanajr/Atlas-ScreenShot/blob/main/docs/ENTERPRISE-HARDENING.md) (en inglés).
+
+## Actualizaciones bajo control
+
+| Quiero | Directiva del equipo |
+| --- | --- |
+| Que todo se actualice solo | Ninguna: es lo predeterminado |
+| Probar antes de liberar | **Permitir actualizaciones por Atlas** deshabilitada en los demás grupos. Publique el MSI cuando lo apruebe |
+| Usar un servidor propio | **Otra dirección de actualización**, con `https://…` |
+| Ocultar la página de actualizaciones | **Ocultar la página Actualizaciones** |
+
+Quien instala es una tarea del sistema, que solo obedece a las directivas del equipo. El último resultado queda en `HKLM\Software\AtlasScreenShot\Updater`.
+
+**Servidor propio.** Tiene que redirigir `/releases/latest` a `/releases/tag/vX.Y.Z` y servir, en `/releases/download/vX.Y.Z/`, el MSI, el ZIP portátil y el `SHA256SUMS.txt`. Copie también el `SHA256SUMS.txt.sig`, si existe. También vale `dueño/repositorio`, para una copia en GitHub.
+
+## Si viene de una versión anterior
+
+- **De la 2.0.0:** la primera actualización puede tardar unos dos minutos en equipos con muchos programas abiertos. Es solo esa vez.
+- **De la 1.2.7:** la actualización es silenciosa.
+- **De la 1.2.6 o anterior:** la versión antigua pide el permiso de un administrador. Envíe el MSI con Intune para que nadie vea la petición.
+- `AtlasGuardian.exe` ya no existe desde la 2.0. Actualice las reglas de AppLocker, WDAC y antivirus que citen ese archivo o el hash de `AtlasScreenShot.exe`.
+- Las directivas de la 1.x siguen valiendo, sin importar la plantilla de nuevo.
 
 ---
 
 | Anterior | Inicio | Siguiente |
 | :--- | :---: | ---: |
-| [← Actualizaciones e instalación silenciosa](Actualizaciones-e-Instalacion-Silenciosa) | [Manual](Inicio-ES) | [Problemas y preguntas frecuentes →](Solucion-de-Problemas-y-FAQ) |
+| [← Actualizaciones e instalación silenciosa](Actualizaciones-e-Instalacion-Silenciosa) | [Manual](Inicio-ES) | [Directivas: paso a paso →](Directivas-Paso-a-Paso) |

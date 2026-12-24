@@ -6,7 +6,7 @@
 
 # Getting started
 
-Atlas works on Windows 10 (version 1809 or later) and Windows 11, 64-bit. Nothing else needs to be installed.
+Atlas works on Windows 11 (recommended: 24H2 or later) and Windows 10 (1809 or later), 64-bit. Nothing else needs to be installed.
 
 ## Choose how to use it
 

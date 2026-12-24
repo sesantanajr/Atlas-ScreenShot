@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest"><img src="docs/assets/download-msi-es.svg" alt="Descargar para Windows 10 y 11" width="260"></a>
   &nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Despliegue-Corporativo-Intune-y-ADMX"><img src="docs/assets/download-admx-es.svg" alt="Para empresas: MSI, Intune y 49 directivas ADMX" width="260"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Despliegue-Corporativo-Intune-y-ADMX"><img src="docs/assets/download-admx-es.svg" alt="Para empresas: MSI, Intune y 53 directivas ADMX" width="260"></a>
   &nbsp;
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Inicio-ES"><img src="docs/assets/open-wiki-es.svg" alt="Abrir el manual en la wiki" width="260"></a>
 </p>
@@ -46,12 +46,13 @@
 | **Ventana principal**<br><img src="docs/screenshots/es-ES/home-dark.png" alt="Ventana principal, tema oscuro"> | **Tema claro**<br><img src="docs/screenshots/es-ES/home-light.png" alt="Ventana principal, tema claro"> |
 | **Editor con marco**<br><img src="docs/screenshots/es-ES/editor.png" alt="Editor con fondo y sombra"> | **Atajos**<br><img src="docs/screenshots/es-ES/shortcuts.png" alt="Página de atajos"> |
 | **Actualizaciones**<br><img src="docs/screenshots/es-ES/updates.png" alt="Página de actualizaciones"> | **Directivas de la empresa**<br><img src="docs/screenshots/es-ES/organization.png" alt="Página con las directivas en vigor"> |
+| **Atajos decididos por la empresa**<br><img src="docs/screenshots/es-ES/shortcuts-managed.png" alt="Página de atajos con candados"> | **Directivas en Windows**<br><img src="docs/screenshots/es-ES/gpedit-language.png" alt="Directiva de idioma en el Editor de directivas de grupo"> |
 
 </details>
 
 ## Instalación
 
-Windows 10 (versión 1809 o posterior) o Windows 11, de 64 bits. No hace falta instalar nada más.
+Windows 11 (recomendado: 24H2 o posterior) o Windows 10 (1809 o posterior), de 64 bits. No hace falta instalar nada más.
 
 | Opción | Administrador | Para quién |
 | --- | --- | --- |
@@ -83,12 +84,19 @@ Atlas busca una versión nueva una vez al día. Cuando la encuentra, espera a qu
 ## Para empresas
 
 - **MSI de 2 MB** con 26 opciones de instalación, listo para Intune, con [scripts de instalación, detección, estado y corrección](packaging/intune).
-- **49 directivas** ADMX en español, inglés y portugués. Se aplican al momento, y la del equipo prevalece sobre la del usuario.
-- **Protección de datos:** solo portapapeles, marca de agua obligatoria, sin OCR, sin QR, sin fijar.
+- **53 directivas** ADMX en español, inglés y portugués. Tú decides si cada una bloquea la opción o solo define cómo viene. Se aplican al momento.
+- **Idioma:** fijo para todos, o un idioma inicial que cada persona puede cambiar.
+- **Imprimir pantalla siempre con Atlas:** si alguien devuelve la tecla a Recortes, Atlas la recupera.
 - **Siempre activo:** impide salir, vuelve a abrirse si se cierra y dificulta finalizar la tarea, en tres perfiles.
+- **Protección de datos:** solo portapapeles, marca de agua obligatoria, sin OCR, sin QR, sin fijar.
 - **Tu marca:** nombre, logotipo y botón de soporte.
 
-Empieza por [Corporativo: Intune y ADMX](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Despliegue-Corporativo-Intune-y-ADMX). Referencias en inglés: [directivas](docs/GROUP-POLICY-ADMX.md), [Intune](docs/INTUNE-DEPLOYMENT.md) y [protección](docs/ENTERPRISE-HARDENING.md).
+| Para | Lee |
+| --- | --- |
+| Instalarlo con Intune | [Corporativo: Intune y ADMX](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Despliegue-Corporativo-Intune-y-ADMX) |
+| Crear las directivas, con imágenes de cada paso | [Directivas: paso a paso](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Directivas-Paso-a-Paso) |
+| Saber qué hace cada directiva | [Referencia de directivas](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Referencia-de-Directivas) |
+| Revisar la seguridad | [Protección](docs/ENTERPRISE-HARDENING.md) (en inglés) |
 
 ## Atajos
 

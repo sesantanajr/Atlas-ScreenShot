@@ -11,7 +11,7 @@
 ### O Print Screen não abre o Atlas
 
 1. Confira se o ícone do Atlas está ao lado do relógio. Se não estiver, abra o Atlas pelo menu Iniciar.
-2. Em **Atalhos**, ligue **Capturar com a tecla Print Screen**.
+2. Em **Atalhos**, ligue **Capturar com a tecla Print Screen**. Se já estiver ligada e quem abre é a Ferramenta de Captura, desligue e ligue de novo: o Atlas toma a tecla de volta.
 3. Clique em **Testar** e pressione a tecla.
    - Se aparecer `Win+Shift+S`, ligue **Capturar também com Win + Shift + S**.
    - Se aparecer outra tecla, use-a como atalho principal.
@@ -42,6 +42,7 @@ Abra **Atualizações**: o motivo aparece ali.
 
 - **Não foi possível verificar agora:** falta internet, ou o acesso ao GitHub está bloqueado.
 - **O Windows vai pedir a permissão de um administrador:** a tarefa de atualização não está disponível. Clique em **Atualizar agora** e aceite, ou instale o MSI mais novo por cima.
+- **Parado em "Instalando a versão…" por um ou dois minutos:** acontece uma única vez, ao sair da 2.0.0, em computadores com muitos programas abertos. O Atlas volta sozinho.
 - **Ainda está na 1.x?** Veja [Da versão 1.x para a 2](Atualizacoes-e-Instalacao-Silenciosa#da-versão-1x-para-a-2).
 
 ### Minhas preferências voltaram ao padrão
@@ -117,7 +118,7 @@ Sim. Desinstale a versão 2 e instale o MSI da 1.2.7. As preferências continuam
 
 ### Funciona em Windows ARM ou de 32 bits?
 
-Não oficialmente. O programa é de 64 bits (x64). No Windows 11 ARM ele pode abrir pela emulação, mas isso não é testado.
+No Windows 11 em ARM, sim: o programa é de 64 bits (x64) e roda pela emulação do próprio Windows. Cada versão é instalada e testada assim antes de sair. Em 32 bits, não.
 
 ### Funciona em Área de Trabalho Remota e VDI?
 
@@ -127,4 +128,4 @@ Sim. Sem placa de vídeo, o Atlas desenha por software sozinho.
 
 | Anterior | Início | Próximo |
 | :--- | :---: | ---: |
-| [← Corporativo: Intune e ADMX](Implantacao-Corporativa-Intune-e-ADMX) | [Manual](Inicio-PT) | |
+| [← Referência de políticas](Referencia-de-Politicas) | [Manual](Inicio-PT) | |

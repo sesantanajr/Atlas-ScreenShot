@@ -33,13 +33,15 @@ Para copiar um texto da tela, pressione `Ctrl+Shift+O` e arraste sobre ele.
 | Trocar atalhos, tema, pasta ou formato | [Atalhos e preferências](Atalhos-Configuracoes-e-Atualizacoes) |
 | Entender as atualizações, ou instalar por linha de comando | [Atualizações e instalação silenciosa](Atualizacoes-e-Instalacao-Silenciosa) |
 | Implantar e controlar em uma empresa | [Corporativo: Intune e ADMX](Implantacao-Corporativa-Intune-e-ADMX) |
+| Criar as políticas da empresa, com imagens de cada passo | [Políticas: passo a passo](Politicas-Passo-a-Passo) |
+| Saber o que cada política faz | [Referência de políticas](Referencia-de-Politicas) |
 | Resolver um problema | [Problemas e perguntas frequentes](Solucao-de-Problemas-e-FAQ) |
 
 ## Em resumo
 
 | | |
 | --- | --- |
-| Funciona em | Windows 10 (versão 1809 ou mais nova) e Windows 11, 64 bits |
+| Funciona em | Windows 11 (recomendado: 24H2 ou mais novo) e Windows 10 (1809 ou mais novo), 64 bits |
 | Precisa de | Nada além do próprio programa |
 | Idiomas | Português, inglês e espanhol |
 | Internet | Só para procurar atualizações. Sem conta, sem telemetria, sem envio de imagens |

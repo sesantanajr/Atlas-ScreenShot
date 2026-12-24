@@ -11,7 +11,7 @@
 ### Impr Pant no abre Atlas
 
 1. Comprueba que el icono de Atlas está junto al reloj. Si no está, abre Atlas desde el menú Inicio.
-2. En **Atajos**, activa **Capturar con la tecla Imprimir pantalla**.
+2. En **Atajos**, activa **Capturar con la tecla Imprimir pantalla**. Si ya está activada y se abre Recortes, desactívala y actívala otra vez: Atlas recupera la tecla.
 3. Haz clic en **Probar** y pulsa la tecla.
    - Si aparece `Win+Mayús+S`, activa **Capturar también con Win + Mayús + S**.
    - Si aparece otra tecla, úsala como atajo principal.
@@ -42,6 +42,7 @@ Abre **Actualizaciones**: el motivo aparece allí.
 
 - **No fue posible verificar ahora:** no hay internet, o el acceso a GitHub está bloqueado.
 - **Windows pedirá el permiso de un administrador:** la tarea de actualización no está disponible. Haz clic en **Actualizar ahora** y acepta, o instala el MSI más reciente encima.
+- **Parado en "Instalando la versión…" uno o dos minutos:** ocurre una sola vez, al salir de la 2.0.0, en equipos con muchos programas abiertos. Atlas vuelve solo.
 - **¿Sigues en la 1.x?** Consulta [De la versión 1.x a la 2](Actualizaciones-e-Instalacion-Silenciosa#de-la-versión-1x-a-la-2).
 
 ### Mis preferencias volvieron a los valores predeterminados
@@ -117,7 +118,7 @@ Sí. Desinstala la versión 2 e instala el MSI de la 1.2.7. Las preferencias se 
 
 ### ¿Funciona en Windows ARM o de 32 bits?
 
-No oficialmente. El programa es de 64 bits (x64). En Windows 11 ARM puede abrirse mediante emulación, pero no está probado.
+En Windows 11 en ARM, sí: el programa es de 64 bits (x64) y funciona mediante la emulación del propio Windows. Cada versión se instala y se prueba así antes de publicarse. En 32 bits, no.
 
 ### ¿Funciona en Escritorio remoto y VDI?
 
@@ -127,4 +128,4 @@ Sí. Sin tarjeta de vídeo, Atlas pasa a dibujar por software por sí mismo.
 
 | Anterior | Inicio | Siguiente |
 | :--- | :---: | ---: |
-| [← Corporativo: Intune y ADMX](Despliegue-Corporativo-Intune-y-ADMX) | [Manual](Inicio-ES) | |
+| [← Referencia de directivas](Referencia-de-Directivas) | [Manual](Inicio-ES) | |

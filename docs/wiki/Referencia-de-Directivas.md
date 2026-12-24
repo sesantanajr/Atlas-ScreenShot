@@ -6,7 +6,7 @@
 
 # Referencia de directivas
 
-Qué hace cada directiva de Atlas, qué ocurre en cada estado y qué escribe en el registro. Para importar las plantillas y crear el primer perfil, empiece por [Corporativo: Intune y ADMX](Despliegue-Corporativo-Intune-y-ADMX).
+Qué hace cada directiva de Atlas, qué ocurre en cada estado y qué escribe en el registro. Para importar las plantillas, crear el primer perfil y copiar recetas listas, empiece por [Directivas: paso a paso](Directivas-Paso-a-Paso).
 
 ## Cómo leer esta página
 
@@ -2369,4 +2369,4 @@ Valor (cadena):
 
 | Anterior | Inicio | Siguiente |
 | :--- | :---: | ---: |
-| [← Corporativo: Intune y ADMX](Despliegue-Corporativo-Intune-y-ADMX) | [Manual](Inicio-ES) | [Problemas y preguntas frecuentes →](Solucion-de-Problemas-y-FAQ) |
+| [← Directivas: paso a paso](Directivas-Paso-a-Paso) | [Manual](Inicio-ES) | [Problemas y preguntas frecuentes →](Solucion-de-Problemas-y-FAQ) |

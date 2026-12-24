@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest"><img src="docs/assets/download-msi-en.svg" alt="Download for Windows 10 and 11" width="260"></a>
   &nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Enterprise-Intune-and-ADMX-Policies"><img src="docs/assets/download-admx-en.svg" alt="For companies: MSI, Intune and 49 ADMX policies" width="260"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Enterprise-Intune-and-ADMX-Policies"><img src="docs/assets/download-admx-en.svg" alt="For companies: MSI, Intune and 53 ADMX policies" width="260"></a>
   &nbsp;
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki"><img src="docs/assets/open-wiki-en.svg" alt="Open the manual in the wiki" width="260"></a>
 </p>
@@ -46,12 +46,13 @@
 | **Main window**<br><img src="docs/screenshots/en-US/home-dark.png" alt="Main window, dark theme"> | **Light theme**<br><img src="docs/screenshots/en-US/home-light.png" alt="Main window, light theme"> |
 | **Editor with a frame**<br><img src="docs/screenshots/en-US/editor.png" alt="Editor with a background and a shadow"> | **Shortcuts**<br><img src="docs/screenshots/en-US/shortcuts.png" alt="Shortcuts page"> |
 | **Updates**<br><img src="docs/screenshots/en-US/updates.png" alt="Updates page"> | **Company policies**<br><img src="docs/screenshots/en-US/organization.png" alt="Page with the policies in force"> |
+| **Shortcuts decided by the company**<br><img src="docs/screenshots/en-US/shortcuts-managed.png" alt="Shortcuts page with padlocks"> | **Policies in Windows**<br><img src="docs/screenshots/en-US/gpedit-language.png" alt="Language policy in the Group Policy Editor"> |
 
 </details>
 
 ## Install
 
-Windows 10 (version 1809 or later) or Windows 11, 64-bit. Nothing else needs to be installed.
+Windows 11 (recommended: 24H2 or later) or Windows 10 (1809 or later), 64-bit. Nothing else needs to be installed.
 
 | Option | Administrator | For |
 | --- | --- | --- |
@@ -83,12 +84,19 @@ Would you rather decide? In **Updates**, choose **Only tell me**, **Only when I 
 ## For companies
 
 - **A 2 MB MSI** with 26 installation options, ready for Intune, with [scripts to install, detect, check and repair](packaging/intune).
-- **49 policies** in ADMX, in English, Portuguese and Spanish. They apply at once, and the ones of the computer win over the ones of the user.
-- **Data protection:** clipboard only, mandatory watermark, no OCR, no QR, no pinning.
+- **53 policies** in ADMX, in English, Portuguese and Spanish. You decide whether each one locks the option or only says how it comes. They apply at once.
+- **Language:** a fixed one for everybody, or one to begin with that each person can change.
+- **Print Screen always opens Atlas:** if somebody gives the key back to the Snipping Tool, Atlas takes it again.
 - **Always on:** no exit option, comes back when it is closed and resists being ended, in three profiles.
+- **Data protection:** clipboard only, mandatory watermark, no OCR, no QR, no pinning.
 - **Your brand:** name, logo and support button.
 
-Start with [Enterprise: Intune and ADMX](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Enterprise-Intune-and-ADMX-Policies). References: [policies](docs/GROUP-POLICY-ADMX.md), [Intune](docs/INTUNE-DEPLOYMENT.md) and [protection](docs/ENTERPRISE-HARDENING.md).
+| To | Read |
+| --- | --- |
+| Install it with Intune | [Enterprise: Intune and ADMX](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Enterprise-Intune-and-ADMX-Policies) |
+| Create the policies, with pictures of each step | [Policies: step by step](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Policies-Step-by-Step) |
+| Know what each policy does | [Policy reference](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Policy-Reference) |
+| Review the security | [Protection](docs/ENTERPRISE-HARDENING.md) |
 
 ## Shortcuts
 

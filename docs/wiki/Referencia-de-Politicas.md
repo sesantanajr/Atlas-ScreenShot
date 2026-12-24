@@ -6,7 +6,7 @@
 
 # Referência de políticas
 
-O que cada política do Atlas faz, o que acontece em cada estado e o que ela grava no registro. Para importar os modelos e criar o primeiro perfil, comece em [Corporativo: Intune e ADMX](Implantacao-Corporativa-Intune-e-ADMX).
+O que cada política do Atlas faz, o que acontece em cada estado e o que ela grava no registro. Para importar os modelos, criar o primeiro perfil e copiar receitas prontas, comece em [Políticas: passo a passo](Politicas-Passo-a-Passo).
 
 ## Como ler esta página
 
@@ -2369,4 +2369,4 @@ Valor (cadeia de caracteres):
 
 | Anterior | Início | Próximo |
 | :--- | :---: | ---: |
-| [← Corporativo: Intune e ADMX](Implantacao-Corporativa-Intune-e-ADMX) | [Manual](Inicio-PT) | [Problemas e perguntas frequentes →](Solucao-de-Problemas-e-FAQ) |
+| [← Políticas: passo a passo](Politicas-Passo-a-Passo) | [Manual](Inicio-PT) | [Problemas e perguntas frequentes →](Solucao-de-Problemas-e-FAQ) |

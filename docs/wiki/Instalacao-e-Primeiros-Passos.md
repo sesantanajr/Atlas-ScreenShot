@@ -6,7 +6,7 @@
 
 # Primeiros passos
 
-O Atlas funciona no Windows 10 (versão 1809 ou mais nova) e no Windows 11, de 64 bits. Não é preciso instalar mais nada.
+O Atlas funciona no Windows 11 (recomendado: 24H2 ou mais novo) e no Windows 10 (1809 ou mais novo), de 64 bits. Não é preciso instalar mais nada.
 
 ## Escolha como usar
 

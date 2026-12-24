@@ -6,7 +6,7 @@
 
 # Policy reference
 
-What each policy of Atlas does, what happens in each state and what it writes in the registry. To import the templates and create the first profile, start with [Enterprise: Intune and ADMX](Enterprise-Intune-and-ADMX-Policies).
+What each policy of Atlas does, what happens in each state and what it writes in the registry. To import the templates, create the first profile and copy ready recipes, start with [Policies: step by step](Policies-Step-by-Step).
 
 ## How to read this page
 
@@ -2334,4 +2334,4 @@ Value (string):
 
 | Previous | Home | Next |
 | :--- | :---: | ---: |
-| [← Enterprise: Intune and ADMX](Enterprise-Intune-and-ADMX-Policies) | [Manual](Home) | [Troubleshooting and FAQ →](Troubleshooting-and-FAQ) |
+| [← Policies: step by step](Policies-Step-by-Step) | [Manual](Home) | [Troubleshooting and FAQ →](Troubleshooting-and-FAQ) |

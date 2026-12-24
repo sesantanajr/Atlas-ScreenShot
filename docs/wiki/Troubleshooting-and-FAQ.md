@@ -11,7 +11,7 @@
 ### Print Screen does not open Atlas
 
 1. Check that the Atlas icon is next to the clock. If it is not, open Atlas from the Start menu.
-2. In **Shortcuts**, turn on **Capture with the Print Screen key**.
+2. In **Shortcuts**, turn on **Capture with the Print Screen key**. If it is already on and the Snipping Tool opens, turn it off and on again: Atlas takes the key back.
 3. Click **Test** and press the key.
    - If it shows `Win+Shift+S`, turn on **Also capture with Win + Shift + S**.
    - If it shows another key, use that one as the main shortcut.
@@ -42,6 +42,7 @@ Open **Updates**: the reason is there.
 
 - **Could not check right now:** there is no internet, or the access to GitHub is blocked.
 - **Windows will ask for an administrator:** the update task is not available. Click **Update now** and accept, or install the newest MSI over it.
+- **Stopped at "Installing version…" for a minute or two:** it happens only once, when leaving 2.0.0, on computers with many programs open. Atlas comes back by itself.
 - **Still on 1.x?** See [From version 1.x to 2](Updates-and-Silent-Install#from-version-1x-to-2).
 
 ### My preferences went back to the defaults
@@ -117,7 +118,7 @@ Yes. Uninstall version 2 and install the MSI of 1.2.7. The preferences stay. Tur
 
 ### Does it work on Windows ARM or 32-bit?
 
-Not officially. The program is 64-bit (x64). On Windows 11 ARM it may open through emulation, but that is not tested.
+On Windows 11 on ARM, yes: the program is 64-bit (x64) and runs through the emulation of Windows itself. Each version is installed and tested this way before it is published. On 32-bit, no.
 
 ### Does it work over Remote Desktop and VDI?
 
@@ -127,4 +128,4 @@ Yes. Without a video card, Atlas switches to drawing with software by itself.
 
 | Previous | Home | Next |
 | :--- | :---: | ---: |
-| [← Enterprise: Intune and ADMX](Enterprise-Intune-and-ADMX-Policies) | [Manual](Home) | |
+| [← Policy reference](Policy-Reference) | [Manual](Home) | |

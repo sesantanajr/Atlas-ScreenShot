@@ -2,6 +2,29 @@
 
 All notable changes to **Atlas ScreenShot** will be documented in this file.
 
+## [2.0.2] - 2026-12-24
+For companies: policies that really hold, default values that people can change, and a manual that goes step by step. For everybody: an update that waits its turn and always says what it is doing.
+
+### Fixed
+- **The page could stop at "Installing version…".** Windows installs one thing at a time, and Atlas closed itself to wait in line. Now it stays open until its turn comes, and the page says that it is next. A copy of Atlas that no longer answers is ended before Windows looks at the files, which is what could take minutes. **Leaving 2.0.0** can still take about two minutes, once, on a computer with many programs open: the cause is in the package of 2.0.0. From 2.0.1 it takes seconds.
+- **Print Screen over Start, the search, the notifications, the quick settings or the task view** opened a capture without the keyboard: Esc and Enter went to the menu. Now Atlas closes the menu, which is still in the picture, and the capture has the keyboard, also when somebody goes on typing.
+- **Removing Atlas with Intune answered that it had worked and removed nothing.** Intune runs the scripts in the 32-bit PowerShell, which did not see Atlas. This also happened in the detection, health and remediation scripts when they ran in 32 bits. Whoever published the scripts of 2.0.0 or 2.0.1 needs to replace them.
+- A policy that asks for protection had no effect on the task that opens Atlas again when it arrived after the installation. Now the task follows the policy.
+- An option left empty in a policy was taken as a value. Now it defines nothing.
+- The keyboard profile appeared empty when the shortcuts were not the ones of a ready-made set. Now it says **Custom**.
+
+### New for companies
+- **Default values that people can change.** 36 policies now exist twice: the mandatory one, with a padlock, and the default value, which only says how the option comes. For the language, for example: one for everybody, or one to begin with that each person can change.
+- **Print Screen always with Atlas.** With `ForcePrintScreenKey`, Atlas takes the key back when somebody returns it to the Snipping Tool in the settings of Windows.
+- Four new policies: the mouse pointer in the capture, the thumbnail after it, opening only in the tray, and staying on when the window is closed. There are 53 now.
+- Policies take effect at once, in the program that is open, also when Intune sends them after the installation.
+- The **Organization** page and `--status` show the policies that do not exist, almost always a typing mistake. `--status` also says how many policies are only defaults, whether Print Screen still opens the Snipping Tool, and whether the protection task is there.
+- The three languages of the templates, the reference and the tests now come from one description of each policy. No name, value or category of an older version changed, so there is no need to import the template again, except to use what is new.
+- New pages in the wiki, in English, Portuguese and Spanish: the policies **step by step**, with real pictures of the Group Policy Editor, ready-made recipes, and a **reference** with what each policy does in each state, its registry value and its OMA-URI.
+
+### Tested on
+- Each version is now installed, updated, controlled by policies and removed on Windows 11 25H2 (on Arm, through emulation), Windows Server 2025 and Windows Server 2022. The policies go through the management engine of Windows that Intune uses, and the scripts of Intune run in 32 and in 64 bits.
+
 ## [2.0.1] - 2026-12-23
 Fixes and finishing touches, after the first day of 2.0.0. It arrives by itself, like every update.
 

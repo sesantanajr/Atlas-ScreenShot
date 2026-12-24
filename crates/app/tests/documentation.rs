@@ -65,7 +65,8 @@ fn pictures() {
         save("shortcuts", &hub(Page::Hotkeys, ThemeMode::Dark, &free));
         save("preferences", &hub(Page::Preferences, ThemeMode::Light, &free));
         save("updates", &hub(Page::Updates, ThemeMode::Dark, &free));
-        save("organization", &hub(Page::Organization, ThemeMode::Dark, &company));
+        save("organization", &hub(Page::Organization, ThemeMode::Dark, &|m| company(m, language)));
+        save("shortcuts-managed", &hub(Page::Hotkeys, ThemeMode::Light, &|m| company(m, language)));
 
         let drawn = annotated(&g, language);
         save("capture", &drawn);
@@ -78,18 +79,21 @@ fn pictures() {
     write(&docs().join("assets/app-256.png"), &mark.unwrap());
 }
 
-fn company(m: &mut Model) {
+/// The language and Print Screen are up to the company, and the theme is only where each person starts.
+fn company(m: &mut Model, language: Language) {
     let text = |s: &str| Value::Str(s.into());
-    let v = vec![
+    let required = [
+        ("AppLanguage", text(language.as_str())),
         ("CompanyName", text("Contoso")),
         ("CustomSupportLabel", text("Contoso IT")),
         ("CustomSupportUrl", text("https://support.contoso.com")),
+        ("ForcePrintScreenKey", Value::Int(1)),
         ("ProtectionProfile", Value::Int(2)),
-        ("DisableSaveToDisk", Value::Int(1)),
-        ("EnforceWatermark", Value::Int(1)),
-        ("AutoUpdateMode", text("AutoInstall")),
     ];
-    m.policies = Policies::new(v.into_iter().collect(), Default::default());
+    let default = [("AppThemeMode", text("Dark"))];
+    let nobody = Default::default;
+    m.policies =
+        Policies::with_suggestions(required.into_iter().collect(), nobody(), default.into_iter().collect(), nobody());
 }
 
 /// A capture being annotated.

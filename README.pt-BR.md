@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest"><img src="docs/assets/download-msi-pt-BR.svg" alt="Baixar para Windows 10 e 11" width="260"></a>
   &nbsp;
-  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Implantacao-Corporativa-Intune-e-ADMX"><img src="docs/assets/download-admx-pt-BR.svg" alt="Para empresas: MSI, Intune e 49 políticas ADMX" width="260"></a>
+  <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Implantacao-Corporativa-Intune-e-ADMX"><img src="docs/assets/download-admx-pt-BR.svg" alt="Para empresas: MSI, Intune e 53 políticas ADMX" width="260"></a>
   &nbsp;
   <a href="https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Inicio-PT"><img src="docs/assets/open-wiki-pt-BR.svg" alt="Abrir o manual na wiki" width="260"></a>
 </p>
@@ -46,12 +46,13 @@
 | **Janela principal**<br><img src="docs/screenshots/pt-BR/home-dark.png" alt="Janela principal, tema escuro"> | **Tema claro**<br><img src="docs/screenshots/pt-BR/home-light.png" alt="Janela principal, tema claro"> |
 | **Editor com moldura**<br><img src="docs/screenshots/pt-BR/editor.png" alt="Editor com fundo e sombra"> | **Atalhos**<br><img src="docs/screenshots/pt-BR/shortcuts.png" alt="Página de atalhos"> |
 | **Atualizações**<br><img src="docs/screenshots/pt-BR/updates.png" alt="Página de atualizações"> | **Políticas da empresa**<br><img src="docs/screenshots/pt-BR/organization.png" alt="Página com as políticas em vigor"> |
+| **Atalhos decididos pela empresa**<br><img src="docs/screenshots/pt-BR/shortcuts-managed.png" alt="Página de atalhos com cadeados"> | **Políticas no Windows**<br><img src="docs/screenshots/pt-BR/gpedit-language.png" alt="Política de idioma no Editor de Política de Grupo"> |
 
 </details>
 
 ## Instalação
 
-Windows 10 (versão 1809 ou mais nova) ou Windows 11, 64 bits. Não é preciso instalar mais nada.
+Windows 11 (recomendado: 24H2 ou mais novo) ou Windows 10 (1809 ou mais novo), 64 bits. Não é preciso instalar mais nada.
 
 | Opção | Administrador | Para quem |
 | --- | --- | --- |
@@ -83,12 +84,19 @@ Prefere decidir? Em **Atualizações** escolha **Só avisar**, **Só quando eu v
 ## Para empresas
 
 - **MSI de 2 MB** com 26 opções de instalação, pronto para o Intune, com [scripts de instalação, detecção, saúde e correção](packaging/intune).
-- **49 políticas** ADMX em português, inglês e espanhol. Valem na hora, e a do computador vence a do usuário.
-- **Proteção de dados:** só área de transferência, marca d'água obrigatória, sem OCR, sem QR, sem fixar.
+- **53 políticas** ADMX em português, inglês e espanhol. Você decide se cada uma trava a opção ou só define como ela vem. Valem na hora.
+- **Idioma:** fixo para todos, ou um idioma inicial que cada pessoa pode mudar.
+- **Print Screen sempre com o Atlas:** se alguém devolver a tecla à Ferramenta de Captura, o Atlas a toma de volta.
 - **Sempre ativo:** impede sair, reabre se for encerrado e dificulta o fim da tarefa, em três perfis.
+- **Proteção de dados:** só área de transferência, marca d'água obrigatória, sem OCR, sem QR, sem fixar.
 - **Sua marca:** nome, logotipo e botão de suporte.
 
-Comece por [Corporativo: Intune e ADMX](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Implantacao-Corporativa-Intune-e-ADMX). Referências em inglês: [políticas](docs/GROUP-POLICY-ADMX.md), [Intune](docs/INTUNE-DEPLOYMENT.md) e [proteção](docs/ENTERPRISE-HARDENING.md).
+| Para | Leia |
+| --- | --- |
+| Instalar pelo Intune | [Corporativo: Intune e ADMX](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Implantacao-Corporativa-Intune-e-ADMX) |
+| Criar as políticas, com imagens de cada passo | [Políticas: passo a passo](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Politicas-Passo-a-Passo) |
+| Saber o que cada política faz | [Referência de políticas](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Referencia-de-Politicas) |
+| Revisar a segurança | [Proteção](docs/ENTERPRISE-HARDENING.md) (em inglês) |
 
 ## Atalhos
 

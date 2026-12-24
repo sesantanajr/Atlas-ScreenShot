@@ -1,15 +1,45 @@
 # Deploying with Microsoft Intune
 
+The short reference for administrators. The same subject with every step and pictures, in English, Portuguese and Spanish, is in the wiki: [Enterprise](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Enterprise-Intune-and-ADMX-Policies) and [Policies: step by step](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Policies-Step-by-Step).
+
 The files are on the [page of each release](https://github.com/sesantanajr/Atlas-ScreenShot/releases/latest): the MSI, and `-admx-policies.zip` with the policies, the scripts of [`packaging/intune`](../packaging/intune) and this guide. The MSI needs no .NET or any other component.
 
-1. Publish the MSI for a pilot group, as a [line-of-business app](#line-of-business-app) or as a [Win32 app](#win32-app).
+1. Publish the MSI for a pilot group, as a [Win32 app](#win32-app) or as a [line-of-business app](#line-of-business-app).
 2. Import the [policies](#policies) and create a profile.
-3. Check a computer: `AtlasScreenShot.exe --status` answers in JSON, and the **Organization** page shows the policies in effect.
+3. [Check a computer](#check-a-computer) of the pilot.
 4. Extend it. The next versions install themselves, unless you decide [otherwise](#updates).
+
+Atlas runs on Windows 10 1809 or newer, 64-bit. Windows 11 24H2 or newer is recommended. On Windows on Arm it runs through emulation.
+
+## Win32 app
+
+The recommended type: it has detection rules, dependencies and notifications, and works with Autopilot. Put the MSI, `Install-AtlasScreenShot.ps1` and `Uninstall-AtlasScreenShot.ps1` in a folder and pack it:
+
+```powershell
+.\IntuneWinAppUtil.exe -c .\atlas -s Install-AtlasScreenShot.ps1 -o .\ready -q
+```
+
+**Apps › All Apps › Create › Windows app (Win32)**:
+
+| Field | Value |
+| --- | --- |
+| Install command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Install-AtlasScreenShot.ps1 -Language en-US -CompanyName "Contoso"` |
+| Uninstall command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Uninstall-AtlasScreenShot.ps1` |
+| Install behavior | System |
+| Device restart behavior | No specific action |
+| Operating system architecture | 64-bit and, if you have it, ARM64 |
+| Minimum operating system | Windows 10 1809, or the minimum of your company |
+| Detection rule | Custom script: `Detect-AtlasScreenShot.ps1`. Change `$MinVersion` in the file when you require a newer version |
+
+The install script gives the MSI only what you write in the command. Everything else keeps the value of the previous installation. Up to 1.2.7 the script imposed its own defaults in every upgrade.
+
+Intune runs these commands in the 32-bit PowerShell, and the scripts work in it. **The uninstall script of 2.0.0 and 2.0.1 did not:** it answered that it had removed Atlas and removed nothing. Replace it if you published one of them.
+
+Logs: `%ProgramData%\Microsoft\IntuneManagementExtension\Logs\AtlasScreenShot-Install.log` and `AtlasScreenShot-Uninstall.log`.
 
 ## Line-of-business app
 
-**Apps › Windows › Add › Line-of-business app.** Upload `Atlas-ScreenShot-<version>-x64.msi`. In **Command-line arguments**, write only the options you want to define:
+**Apps › All Apps › Create › Line-of-business app.** Upload `Atlas-ScreenShot-<version>-x64.msi`. In **Command-line arguments**, write only the options you want to define:
 
 ```text
 /qn /norestart DEFAULTLANG=en-US THEME=Dark COMPANYNAME="Contoso" SUPPORTLABEL="IT support" SUPPORTURL="https://support.contoso.com"
@@ -17,30 +47,11 @@ The files are on the [page of each release](https://github.com/sesantanajr/Atlas
 
 All options, with defaults and values, are in the [wiki](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Updates-and-Silent-Install#installer-options). They are starting values: to enforce something, use a policy. They are written when a version is installed or replaced, and a repair does not change them. Set **Ignore app version** to **Yes**, because the program updates itself and Intune would otherwise report a different version as a failure.
 
-## Win32 app
-
-Choose it when you need Autopilot, dependencies or detection rules. Put the MSI, `Install-AtlasScreenShot.ps1` and `Uninstall-AtlasScreenShot.ps1` in a folder and pack it:
-
-```powershell
-.\IntuneWinAppUtil.exe -c .\source -s Install-AtlasScreenShot.ps1 -o .\output -q
-```
-
-| Field | Value |
-| --- | --- |
-| Install command | `powershell.exe -ExecutionPolicy Bypass -File Install-AtlasScreenShot.ps1 -Language en-US -CompanyName "Contoso"` |
-| Uninstall command | `powershell.exe -ExecutionPolicy Bypass -File Uninstall-AtlasScreenShot.ps1` |
-| Install behavior | System |
-| Restart behavior | No specific action |
-| Requirements | 64-bit, Windows 10 1809 |
-| Detection rule | Custom script: `Detect-AtlasScreenShot.ps1`, in 64 bits. Change `$MinVersion` in the file when you require a newer version |
-
-The install script gives the MSI only what you write in the command. Everything else keeps the value of the previous installation. Up to 1.2.7 the script imposed its own defaults in every upgrade.
-
-Logs: `%ProgramData%\Microsoft\IntuneManagementExtension\Logs\AtlasScreenShot-Install.log` and `AtlasScreenShot-Uninstall.log`.
+Do not mix line-of-business and Win32 apps on computers that go through Autopilot: [Microsoft warns](https://learn.microsoft.com/intune/device-enrollment/windows/setup-status-page) that installations can fail.
 
 ## Remediations
 
-**Devices › Scripts and remediations › Create.** Run them as the system (*Run this script using the logged-on credentials*: **No**), in 64-bit PowerShell.
+Optional, and [licensed](https://learn.microsoft.com/intune/device-management/tools/deploy-remediations) with Windows Enterprise E3 or E5, Education A3 or A5, or VDA. **Devices › Manage devices › Scripts and remediations › Create script package.** Leave *Run this script using the logged-on credentials* in **No**, so that they run as the system.
 
 | Script | What it does |
 | --- | --- |
@@ -53,26 +64,45 @@ Logs: `%ProgramData%\Microsoft\IntuneManagementExtension\Logs\AtlasScreenShot-In
 
 | Tool | How |
 | --- | --- |
-| Intune | **Devices › Configuration › Import ADMX.** Upload `AtlasScreenShot.admx` and `en-US\AtlasScreenShot.adml`. When it is **Available**, create a profile: **Windows 10 and later › Templates › Imported Administrative templates** |
+| Intune | **Devices › Manage devices › Configuration › Import ADMX.** Upload `AtlasScreenShot.admx` and `en-US\AtlasScreenShot.adml`. When it is **Available**, create a profile: **Windows 10 and later › Templates › Imported Administrative templates** |
+| Intune or another MDM, without importing | [OMA-URI](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Policies-Step-by-Step#part-c-oma-uri). The address and the value of each policy are in the [reference](GROUP-POLICY-ADMX.md) |
 | Group Policy, domain | Copy `AtlasScreenShot.admx` and the folders `en-US`, `pt-BR` and `es-ES` to `\\domain\SYSVOL\domain\Policies\PolicyDefinitions` |
 | Group Policy, one computer | Copy them to `C:\Windows\PolicyDefinitions` |
 
-Every value is described in the [policy reference](GROUP-POLICY-ADMX.md). A baseline for a company that worries about data leaving the computer:
+Prefer the policies of the **computer**: they win over the ones of the user, and they are the only ones that the update task follows. Each option can be **mandatory**, with a padlock in Atlas, or a **default value** that people can change. A change applies at once, without restarting Atlas.
 
-| Policy | Value |
+A baseline to begin with. Every value is described in the [policy reference](GROUP-POLICY-ADMX.md), and there are [more recipes](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Policies-Step-by-Step#recipes) in the wiki.
+
+| Policy | Value | Why |
+| --- | --- | --- |
+| `ProtectionProfile` | `2` | Atlas does not close, and comes back if it is ended |
+| `ForcePrintScreenKey` | `1` | Print Screen always opens Atlas |
+| `StartWithWindows` | `1` | The key only works while Atlas is open |
+| `CompanyName`, `CustomSupportLabel`, `CustomSupportUrl` | Yours | People know whom to ask |
+| `DisableSaveToDisk`, `EnforceWatermark` | `1` | Only if you worry about data leaving the computer |
+
+## Check a computer
+
+`"C:\Program Files\Atlas ScreenShot\AtlasScreenShot.exe" --status` answers in JSON, as the person who is signed in. The **Organization** page shows the policies in effect, and has a button that copies the report.
+
+| Field | What it says |
 | --- | --- |
-| `ProtectionProfile` | `1` |
-| `DisableSaveToDisk` | `1` |
-| `EnforceWatermark` | `1` |
-| `CompanyName`, `CustomSupportLabel`, `CustomSupportUrl` | Yours |
+| `version`, `running` | The version, and whether Atlas is open for this person |
+| `machineMsiInstalled` | `true` when it was installed with the MSI |
+| `activePolicyCount` | Policies that Atlas is following |
+| `recommendedPolicyCount` | How many of them are default values, which people can change |
+| `unknownPolicies` | Names that do not exist, almost always a typing mistake |
+| `windowsOpensSnippingWithPrintScreen` | `true` if the key still opens the Snipping Tool |
+| `updaterTaskPresent`, `updaterState`, `updaterMessage` | Whether the update task exists, and its last result |
+| `protectionTaskPresent`, `protectionTaskEveryMinute` | Whether Windows opens Atlas again, and whether it checks every minute |
 
 ## Updates
 
 | You want | Do this |
 | --- | --- |
 | Atlas to update itself | Nothing. A task of the system installs each new version, without windows and without asking for an administrator |
-| To approve each version | `AutoUpdateMode` = `Disabled` (computer), and publish each MSI in Intune |
-| A pilot first | `Disabled` for everybody except the pilot group. When it is approved, publish the MSI for the others |
+| To approve each version | `EnableAutoUpdate` = `0` (computer), and publish each MSI in Intune |
+| A pilot first | The same for everybody except the pilot group. When it is approved, publish the MSI for the others |
 | To force an update now | Run `Remediate-AtlasScreenShot.ps1` |
 
 The result of the last update is in `HKLM\Software\AtlasScreenShot\Updater`: `State` (`up-to-date`, `installing`, `installed`, `failed`, `skipped` or `disabled`), `Version`, `Message`, `LogPath` and `LastRunUtc`.
@@ -88,11 +118,12 @@ Set `CustomUpdateUrl` (computer) to an HTTPS address, for example `https://updat
 
 A small example is in [`tests/install/server.mjs`](../tests/install/server.mjs). The computers need to trust the certificate of the server.
 
-## Upgrading from 1.x
+## Upgrading
 
-- Publish the 2.0 MSI over the installed version, in the same app or in a new one. It replaces any 1.x version and keeps settings, installer options and policies.
+- **From 2.0.0:** on computers with many programs open, the first update can take about two minutes, with Atlas closed. The cause is in the package of 2.0.0, so it happens only that once. Publishing the MSI outside working hours avoids it.
+- **From 1.x:** publish the MSI over the installed version, in the same app or in a new one. It replaces any 1.x version and keeps settings, installer options and policies.
 - Computers on 1.2.7 update themselves silently. Computers on 1.2.6 or older would ask for an administrator, so the MSI from Intune is the best path for them.
 - `AtlasGuardian.exe` no longer exists. Update the application control and antivirus rules that name it, or that use the hash of `AtlasScreenShot.exe`.
 - The product code changes in every version. Detect by version or with the script, not by product code.
 
-Going back to 1.x: uninstall 2.0 and install the old MSI. The installer does not accept an older version on top.
+Going back to 1.x: uninstall Atlas 2 and install the old MSI. The installer does not accept an older version on top.

@@ -13,7 +13,7 @@ O Atlas se atualiza sozinho, sem janelas nem perguntas. Você não precisa fazer
 1. Uma vez por dia, o Atlas pergunta ao GitHub se há versão nova. Nada sobre você é enviado.
 2. Se houver, ele espera até que não exista captura, editor nem imagem fixada abertos.
 3. O pacote é baixado por HTTPS e conferido. Se não for idêntico ao publicado, é descartado.
-4. O Atlas fecha, é atualizado e volta para a bandeja em poucos segundos. As capturas recentes são mantidas.
+4. O Atlas fecha, é atualizado e volta para a bandeja em poucos segundos. As capturas recentes são mantidas. Só ao sair da 2.0.0, e só essa vez, isso pode levar cerca de dois minutos em computadores com muitos programas abertos.
 
 Se a instalação falhar, a versão anterior continua funcionando, e a página **Atualizações** explica o motivo.
 

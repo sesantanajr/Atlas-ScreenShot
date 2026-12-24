@@ -18,7 +18,17 @@ For administrators who want Atlas always available on managed computers, and for
 - **Allowed ways to close.** Shutting down, signing out, installing, updating and uninstalling are never blocked.
 - **Several people on one computer.** Each session has its own program and its own companion, and they do not interfere with each other.
 
-**This is not a security boundary.** It stops somebody who closes the program by habit, not somebody who wants to defeat it: an administrator can always end it, and a person can always photograph the screen. Print Screen is also not reserved: another capture program can be used unless you block it.
+**This is not a security boundary.** It stops somebody who closes the program by habit, not somebody who wants to defeat it: an administrator can always end it, and a person can always photograph the screen. Another capture program can also be opened, unless you block it.
+
+## Keeping Print Screen
+
+The policy `ForcePrintScreenKey` makes Atlas the program of the key, and `InterceptWinShiftS` does the same with Win + Shift + S.
+
+- Windows has its own option that opens the Snipping Tool with the key, in **Settings › Accessibility › Keyboard**. While the policy asks for the key, Atlas turns that option off again as soon as somebody turns it on.
+- The capture opens over every window. When a menu of Windows has the keyboard, such as Start or the search, Atlas closes it, because Windows would not hand the keyboard over.
+- When the policy goes away, each person decides again. When Atlas is removed, the option of Windows goes back to what it was.
+
+The icon beside the clock works in the same way, with `AlwaysShowTrayIcon`.
 
 ## Data that leaves the computer
 
@@ -56,7 +66,7 @@ No program without administrator rights receives keys while the active window ru
 
 ## Before you deploy it widely
 
-The [automatic tests](../.github/workflows/build.yml) of each release install it, upgrade it from published 1.x versions, make an installation fail on purpose and uninstall it. They do not replace a pilot on your computers:
+The [automatic tests](../.github/workflows/build.yml) of each release run on Windows 11, Windows Server 2025 and Windows Server 2022. They install it, upgrade it from published versions, make an installation fail on purpose, apply policies through the management engine of Windows that Intune uses, run the scripts of Intune in 32 and in 64 bits, try to close it as somebody without administrator rights, and uninstall it. They do not replace a pilot on your computers:
 
 - [ ] Each shortcut works on each laptop model, as a person without administrator rights
 - [ ] With profile 1 or 2: the program comes back after it is ended, and shutting down and signing out are normal

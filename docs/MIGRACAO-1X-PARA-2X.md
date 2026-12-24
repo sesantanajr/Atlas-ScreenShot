@@ -27,7 +27,7 @@ Da 2.0 em diante, toda atualização é silenciosa.
 - Opções da instalação MSI (`HKLM\Software\AtlasScreenShot\Defaults`).
 - Nome e pasta do executável, atalhos do menu Iniciar, entrada em Configurações › Aplicativos e nomes das tarefas.
 - Todas as opções de linha de comando e os campos do `--status`.
-- As 49 políticas ADMX, com os mesmos nomes de valor. Não é preciso reimportar o modelo; a revisão 2.0 só atualiza textos.
+- As políticas ADMX, com os mesmos nomes de valor. Só reimporte o modelo se quiser usar as políticas criadas depois da 1.x.
 
 ## O que muda
 
@@ -103,7 +103,7 @@ A [ADR 0001](adr/0001-reescrita-em-rust.md) registra esse compromisso.
   alterar uma linha, e o faz atualizar para os arquivos da versão nova: 54 cenários, incluindo pacote adulterado.
 - **`crates/core`** lê os arquivos de preferências que o código original da 1.0.0, da 1.2.6 e da 1.2.7 gravou, com quase
   todas as opções alteradas, e confere cada valor. Também confere que a 1.2.7 aceita o arquivo gravado pela 2.0.
-- **`tests/install`**, na esteira do GitHub, instala a 1.0.0, a 1.2.6, a 1.2.7 e a 2.0.0 publicadas, deixa cada uma se
-  atualizar e confere o resultado: as escolhas da pessoa, quanto tempo ela ficou sem o programa e se o Windows pediu para
+- **`tests/install`**, na esteira do GitHub, instala a 1.0.0, a 1.2.6, a 1.2.7, a 2.0.0 e a 2.0.1 publicadas, deixa cada
+  uma se atualizar e confere o resultado: as escolhas da pessoa, quanto tempo ela ficou sem o programa e se o Windows pediu para
   reiniciar. A 1.0.0 também é atualizada pelas páginas do instalador, com o mouse e com o programa aberto. Um instalador
   que falha no último passo prova que a versão antiga volta inteira.

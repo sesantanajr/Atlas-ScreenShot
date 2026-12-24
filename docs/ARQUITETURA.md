@@ -53,10 +53,14 @@ os nomes são conhecidos, cada cópia também confere quem criou o objeto antes 
 - **Interface:** uma thread. Todo o estado (`model.rs`) vive nela, sem travas.
 - **Teclado:** o gancho de baixo nível roda em uma thread própria, com prioridade alta. Ele só compara a tecla e avisa a
   interface; se a interface estiver ocupada, a digitação não atrasa.
+- **Quem recebe o teclado (`climb`, em `window.rs`):** ao abrir uma captura, uma thread de vida curta fecha o menu do
+  Windows que estiver com o teclado e pede a vez até conseguir. Ela não espera o primeiro desenho, que em um computador
+  lento leva um segundo: o que alguém digitasse nesse tempo daria a outro programa o direito de continuar na frente.
 - **Trabalhos (`jobs.rs`):** compressão, gravação, OCR e leitura de códigos.
 - **Rede (`app/updates.rs`):** verificação e download.
 - **Escutas (`instance.rs`):** pedidos de outras cópias, pedidos de saída e mudanças de política no registro. A 1.x lia o
-  registro a cada 5 segundos; aqui o Windows avisa.
+  registro a cada 5 segundos; aqui o Windows avisa. O mesmo vigia acompanha as duas opções do Windows que tiram a tecla
+  Print Screen e o ícone do Atlas, para desfazer a mudança onde uma política decide.
 
 ## Desenho
 
@@ -94,12 +98,13 @@ Para repetir as medições da 2.0: `cargo test --workspace --release --test real
 | Arquivo | Conteúdo |
 |---|---|
 | `%APPDATA%\AtlasScreenShot\settings.json` | Escolhas da pessoa. Mesmo arquivo, nomes e valores da 1.x, com ou sem o BOM que ela gravava até a 1.2.6 |
-| `%APPDATA%\AtlasScreenShot\state.json` | O que o programa lembra sozinho: posição da janela, última área, ferramenta, cores e tamanhos em uso, contador `{seq}` |
+| `%APPDATA%\AtlasScreenShot\state.json` | O que o programa lembra sozinho: posição da janela, última área, ferramenta, cores e tamanhos em uso, contador `{seq}` e quais opções a pessoa já escolheu |
 | `%LOCALAPPDATA%\AtlasScreenShot\Logs\atlas.log` | Registro de erros, até 256 KB. Sem nomes de arquivo nem teclas digitadas |
 | `%LOCALAPPDATA%\AtlasScreenShot\Updates` | Downloads de atualização, apagados depois de usados |
 | `HKLM\Software\AtlasScreenShot\Defaults` | Opções da instalação MSI |
 | `HKLM\Software\AtlasScreenShot\Updater` | Resultado da última atualização silenciosa |
-| `HKLM` e `HKCU\Software\Policies\AtlasScreenShot` | Políticas |
+| `HKLM` e `HKCU\Software\Policies\AtlasScreenShot` | Políticas obrigatórias |
+| `…\AtlasScreenShot\Recommended`, nas mesmas chaves | Valores padrão da empresa, que a pessoa pode mudar |
 
 As capturas só vão para o disco quando a pessoa salva. Durante uma atualização, as recentes e o que estava sendo desenhado
 passam por um arquivo temporário para não se perderem, e ele é apagado assim que a versão nova o lê.
@@ -109,6 +114,17 @@ com ele, ou a rede em que ele fica pode chegar depois da pessoa. Nesse caso (`fi
 padrão, avisa na janela e tenta de novo depois de meio segundo, e depois cada vez mais devagar, até uma vez a cada 10
 segundos. Até conseguir, não grava por cima, não se atualiza e não assume a Print Screen. Cada escolha feita nesse tempo é
 refeita, na mesma ordem, sobre o que estava no arquivo.
+
+## Políticas
+
+- **Uma só fonte.** `tools/policies/policies.mjs` descreve cada política uma vez, com os textos nos três idiomas. O gerador
+  escreve o ADMX, os três ADML e as páginas de referência, e a esteira confere se estão em dia.
+- **Quem decide.** Política obrigatória do computador, do usuário, escolha da pessoa, padrão do computador, do usuário,
+  opções da instalação e, por fim, como o Atlas vem (`policy.rs`). `state.json` guarda o que a pessoa escolheu, para o
+  padrão da empresa não passar por cima.
+- **Valem na hora**, no programa aberto, e quem vier de uma política retirada encontra as escolhas que tinha feito.
+- **Proteção.** Só o sistema muda a tarefa que reabre o Atlas. Se a política chega depois da instalação, o programa da
+  pessoa chama a tarefa da atualização, que confere as políticas e ajusta a outra. Quem chama não escolhe nada.
 
 ## Atualização
 
@@ -138,8 +154,10 @@ sequenceDiagram
 - **MSI:** a tarefa lê só o que um administrador pode escrever (HKLM). Quem a chama não escolhe o quê nem de onde.
 - **Arquivos em uso:** antes de o Windows Installer olhar os arquivos, `--quit` fecha o Atlas de todas as pessoas e espera
   cada processo terminar. Onde uma política o mantém aberto, ele aceita sair por causa de uma marca em HKLM, que vale 45
-  segundos e que só um administrador escreve. Com um arquivo em uso, o Windows Installer demora mais e pode pedir para
-  reiniciar o computador.
+  segundos e que só um administrador escreve. Uma cópia que não responde é encerrada. Com um arquivo em uso, o Windows
+  Installer demora mais e pode pedir para reiniciar o computador.
+- **Uma instalação de cada vez:** se o Windows estiver instalando outra coisa, o Atlas continua aberto até chegar a vez
+  dele, e a página diz que é o próximo.
 - **Portátil e por usuário:** baixa o ZIP, confere, executa a versão nova uma vez para ver se ela responde, troca o
   arquivo e espera um sinal de vida. Sem o sinal, a versão anterior volta.
 - **Instalação que falha:** nova tentativa em 12 horas, ou em 24 se o arquivo não era o da versão. Falha de rede não conta.
@@ -166,7 +184,8 @@ pelo Windows Update. A lista completa, com licenças, está em [THIRD-PARTY-NOTI
 | Atualização de ponta a ponta da cópia portátil | `crates/app/tests/update.rs` | `cargo test --workspace --test update` |
 | O atualizador original de cada versão 1.x aceita os pacotes novos | `tests/legacy` | `tests/legacy/run.ps1 -Release dist` |
 | Conteúdo, textos e decisões do MSI, sem instalar | `packaging/msi/check.ps1` | `packaging/msi/check.ps1 -Msi … -Version …` |
-| Instalar em silêncio e pelas páginas, atualizar de 1.0.0, 1.2.6, 1.2.7 e 2.0.0, com e sem a proteção, falhar de propósito, reparar e remover | `tests/install` | Só na esteira do GitHub |
+| Instalar em silêncio e pelas páginas, atualizar das versões publicadas, com e sem a proteção, falhar de propósito, reparar e remover, em três Windows | `tests/install` | Só na esteira do GitHub |
+| As políticas pelo componente do Windows que recebe as ordens do Intune, uma por uma, e o que uma pessoa sem direitos de administrador consegue fazer | `tests/install/policies.ps1` | Só na esteira do GitHub |
 
 Os testes usam `ATLAS_SANDBOX=1`: nunca encontram o Atlas instalado nem mudam os atalhos ou as configurações do Windows
 de quem os executa.

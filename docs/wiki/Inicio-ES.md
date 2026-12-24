@@ -33,13 +33,15 @@ Para copiar un texto de la pantalla, pulsa `Ctrl+Mayús+O` y arrastra sobre él.
 | Cambiar atajos, tema, carpeta o formato | [Atajos y preferencias](Atajos-Configuracion-y-Actualizaciones) |
 | Entender las actualizaciones, o instalar por línea de comandos | [Actualizaciones e instalación silenciosa](Actualizaciones-e-Instalacion-Silenciosa) |
 | Implantarlo y controlarlo en una empresa | [Corporativo: Intune y ADMX](Despliegue-Corporativo-Intune-y-ADMX) |
+| Crear las directivas de la empresa, con imágenes de cada paso | [Directivas: paso a paso](Directivas-Paso-a-Paso) |
+| Saber qué hace cada directiva | [Referencia de directivas](Referencia-de-Directivas) |
 | Resolver un problema | [Problemas y preguntas frecuentes](Solucion-de-Problemas-y-FAQ) |
 
 ## En resumen
 
 | | |
 | --- | --- |
-| Funciona en | Windows 10 (versión 1809 o posterior) y Windows 11, de 64 bits |
+| Funciona en | Windows 11 (recomendado: 24H2 o posterior) y Windows 10 (1809 o posterior), de 64 bits |
 | Necesita | Nada además del propio programa |
 | Idiomas | Español, inglés y portugués |
 | Internet | Solo para buscar actualizaciones. Sin cuenta, sin telemetría, sin envío de imágenes |
