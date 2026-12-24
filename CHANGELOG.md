@@ -15,6 +15,8 @@ For companies: policies that really hold, default values that people can change,
 - A restriction could stay with a person after the company had taken the policy away.
 - A policy that asks for protection had no effect on the task that opens Atlas again when it arrived after the installation. Now the task follows the policy.
 - An option left empty in a policy was taken as a value. Now it defines nothing.
+- A portable copy said that it was installing while it only waited for its windows to be closed. Now it says so, and a button opens the new version at once.
+- With updates turned off by the company, the page and the menu no longer offer a button that cannot work. Where only the setup turned them off, the button asks for an administrator.
 - The keyboard profile appeared empty when the shortcuts were not the ones of a ready-made set. Now it says **Custom**.
 
 ### New for companies

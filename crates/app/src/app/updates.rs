@@ -42,7 +42,11 @@ impl App {
         let s = self.shared.get().user.clone();
         let now = self.now();
         let merged = Settings { last_update_check_utc: s.last_update_check_utc, ..now };
-        if updater::is_off(&merged) || self.updates.borrow().busy {
+        let settled = {
+            let u = self.updates.borrow();
+            u.busy || u.ready.is_some()
+        };
+        if updater::is_off(&merged) || settled {
             return;
         }
         if update::check_is_due(&merged, time::utc_now()) {
@@ -82,6 +86,10 @@ impl App {
         // The policy may have arrived after the version was found.
         if updater::is_forbidden(&self.shared.get()) {
             return;
+        }
+        let ready = if asked { self.updates.borrow_mut().ready.take() } else { None };
+        if let Some(s) = ready {
+            return self.give_way(s);
         }
         let Some(release) = self.updates.borrow().release.clone() else {
             if asked {
@@ -218,17 +226,19 @@ impl App {
                 if asked || self.is_quiet() {
                     return self.give_way(s);
                 }
-                self.show_update(UpdateStatus::Installing(version));
+                self.show_update(UpdateStatus::InPlace(version));
                 self.updates.borrow_mut().ready = Some(s);
                 self.set_timer(timer::IDLE, RETRY);
             }
             Step::Failed { why, retry, needs_admin } => {
+                // The policy may have arrived after the person asked.
+                let forbidden = updater::is_forbidden(&self.shared.get());
                 let (asked, release) = {
                     let mut u = self.updates.borrow_mut();
                     u.busy = false;
                     let before = std::mem::replace(&mut u.needs_admin, needs_admin);
-                    // The task of the installer is not there: Windows asks for an administrator instead.
-                    let ask_now = u.asked && needs_admin && !before;
+                    // The task of the installer does not do it: Windows asks for an administrator instead.
+                    let ask_now = u.asked && needs_admin && !before && !forbidden;
                     (std::mem::take(&mut u.asked), u.release.clone().filter(|_| ask_now))
                 };
                 log::write("update", &format!("{version}: {why}"));

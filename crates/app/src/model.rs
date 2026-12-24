@@ -151,6 +151,8 @@ pub enum UpdateStatus {
     /// Windows is installing something else. This program stays open until it is its turn.
     Waiting(String),
     Installing(String),
+    /// The file of the program is already the new one, which opens when nobody is using this one.
+    InPlace(String),
     /// The installer should have closed this program by now.
     Delayed(String),
     CheckFailed(String),

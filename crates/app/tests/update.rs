@@ -277,6 +277,33 @@ fn hidden_updates_show_no_message_either() {
     }
 }
 
+/// Nobody loses what is open. The page says what is missing, and whoever is in a hurry does not have to close anything.
+#[test]
+fn a_version_that_is_in_place_waits_for_the_windows() {
+    use atlas_app::strings::{T, set_language, t, tf};
+    let _only = alone();
+    let c = case("janela");
+    // Somebody opens the window after the download has begun. Until then, the file cannot change its name.
+    let held = hold(&c.exe, 1);
+    let app = c.lab.start(&c.exe, "--background");
+    wait("the download", || files(&c.exe).iter().any(|f| f.ends_with(".new")).then_some(()));
+    assert!(instance::send("ACTIVATE"));
+    let hub = c.lab.wait_window("Window");
+    drop(held);
+    wait("the new version to be in place", || files(&c.exe).iter().any(|f| f.ends_with(".old")).then_some(()));
+    assert_eq!(app.ends(Duration::from_secs(1)), None, "{}", log(&c.lab));
+    assert_eq!(version_of(&c.exe), next());
+    set_language(atlas_core::settings::Language::Es);
+    let title = tf(T::UpdateInPlace, &[("v", &next())]);
+    wait("the window to say it", || words(&c.lab, hub).contains(&title).then_some(()));
+    press(&c.lab, hub, &title);
+    wait("the page of the updates", || words(&c.lab, hub).contains(t(T::UpdateInPlaceText)).then_some(()));
+    press(&c.lab, hub, t(T::RestartNow));
+    assert_eq!(app.ends(LIMIT), Some(0), "{}", log(&c.lab));
+    wait("the new version to open", || instance::Primary::is_running().then_some(()));
+    close();
+}
+
 /// Somebody who does not want updates does not get one because the file that says so was out of reach.
 #[test]
 fn nothing_is_updated_before_the_settings_are_known() {

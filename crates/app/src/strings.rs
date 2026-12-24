@@ -274,6 +274,8 @@ strings! {
     UpdateApplying: "Instalando a versão {v}", "Instalando la versión {v}", "Installing version {v}";
     UpdateApplyingText: "O Atlas fecha e volta sozinho para a bandeja em alguns segundos.", "Atlas se cierra y vuelve solo a la bandeja en unos segundos.", "Atlas closes and comes back to the tray by itself in a few seconds.";
     UpdateDelayedText: "Está demorando mais que o normal. Você pode continuar usando o Atlas: ele fecha e volta sozinho quando o Windows terminar.", "Está tardando más de lo normal. Puede seguir usando Atlas: se cierra y vuelve solo cuando Windows termine.", "This is taking longer than usual. You can go on using Atlas: it closes and comes back by itself when Windows is ready.";
+    UpdateInPlace: "A versão {v} está pronta", "La versión {v} está lista", "Version {v} is ready";
+    UpdateInPlaceText: "Ela abre assim que você fechar as janelas do Atlas.", "Se abre en cuanto cierre las ventanas de Atlas.", "It opens as soon as you close the windows of Atlas.";
     UpdateWaiting: "A versão {v} é a próxima da fila", "La versión {v} es la siguiente", "Version {v} is next in line";
     UpdateWaitingText: "O Windows está terminando outra instalação. O Atlas continua aberto e se atualiza em seguida.", "Windows está terminando otra instalación. Atlas sigue abierto y se actualiza a continuación.", "Windows is finishing another installation. Atlas stays open and updates right after it.";
     UpdateFailed: "Não foi possível atualizar", "No fue posible actualizar", "The update did not work";
@@ -288,6 +290,7 @@ strings! {
     LastChecked: "Última verificação: {when}", "Última verificación: {when}", "Last checked: {when}";
     CheckNow: "Verificar agora", "Verificar ahora", "Check now";
     InstallNow: "Atualizar agora", "Actualizar ahora", "Update now";
+    RestartNow: "Reiniciar o Atlas", "Reiniciar Atlas", "Restart Atlas";
     TryAgain: "Tentar de novo", "Intentar de nuevo", "Try again";
     WhatsNew: "Ver novidades", "Ver novedades", "What's new";
     UpdateMode: "Quando houver uma versão nova", "Cuando haya una versión nueva", "When there is a new version";

@@ -173,7 +173,7 @@ impl Flyout {
 
         if !s.hide_update_settings
             && !crate::updater::is_forbidden(&m)
-            && let UpdateStatus::Available(v) = &m.update
+            && let UpdateStatus::Available(v) | UpdateStatus::InPlace(v) = &m.update
         {
             let accent = (th.accent_text, th.accent_text);
             list =

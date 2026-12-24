@@ -113,6 +113,10 @@ fn status(cx: &Cx) -> Node<Msg> {
         UpdateStatus::Installing(v) => {
             (busy, tf(T::UpdateApplying, &[("v", v)]), t(T::UpdateApplyingText).to_owned(), None)
         }
+        UpdateStatus::InPlace(v) => {
+            let restart = primary(th, t(T::RestartNow), Some(Icon::RotateCcw), Msg::Do(Cmd::InstallUpdate));
+            (ok, tf(T::UpdateInPlace, &[("v", v)]), t(T::UpdateInPlaceText).to_owned(), Some(restart))
+        }
         UpdateStatus::Delayed(v) => {
             (busy, tf(T::UpdateApplying, &[("v", v)]), t(T::UpdateDelayedText).to_owned(), None)
         }
@@ -145,7 +149,7 @@ fn status(cx: &Cx) -> Node<Msg> {
         .offset(0.0, 6.0)
     });
     let newer = match &cx.m.update {
-        UpdateStatus::Available(v) | UpdateStatus::InstallFailed(v, _) => Some(v.clone()),
+        UpdateStatus::Available(v) | UpdateStatus::InPlace(v) | UpdateStatus::InstallFailed(v, _) => Some(v.clone()),
         _ => None,
     };
     card(th).fill_w().pad(22.0).child(

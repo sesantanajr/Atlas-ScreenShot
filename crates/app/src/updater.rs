@@ -447,7 +447,9 @@ fn read_status(s: &Status, asked_at: i64) -> Option<Step> {
         "waiting" => Step::Waiting,
         "installing" | "installed" => Step::Installing,
         "failed" => failed(true),
-        "skipped" | "disabled" | "up-to-date" => failed(false),
+        "skipped" | "up-to-date" => failed(false),
+        // The system does not do it by itself in this computer. An administrator still can.
+        "disabled" => Step::Failed { why: s.message.clone(), retry: false, needs_admin: true },
         _ => return None,
     })
 }
@@ -457,14 +459,30 @@ pub fn by_task(say: &dyn Fn(Step)) -> Step {
     // Protection comes from the same task, in a run of its own.
     install::ask_for_protection(install::protects(&guard::policies()), false);
     let asked_at = time::now_ticks();
-    if let Err(e) = tasks::run(tasks::Task::Updater) {
-        log::write("update", &format!("the task of the installer did not start: {e}"));
-        return Step::Failed { why: e.message(), retry: false, needs_admin: true };
+    let ask = || tasks::run(tasks::Task::Updater).map_err(|e| e.message());
+    if let Err(why) = ask() {
+        log::write("update", &format!("the task of the installer did not start: {why}"));
+        return Step::Failed { why, retry: false, needs_admin: true };
     }
-    let (mut heard, mut last) = (Instant::now(), None);
+    let ask_again = || {
+        if !tasks::is_running(tasks::Task::Updater) {
+            let _ = ask();
+        }
+    };
+    follow(|| read_status(&status(), asked_at), ask_again, say, Duration::from_millis(700))
+}
+
+/// Says what the task is doing until there is nothing else to wait for.
+fn follow(hear: impl Fn() -> Option<Step>, ask_again: impl Fn(), say: &dyn Fn(Step), pause: Duration) -> Step {
+    let (mut heard, mut last, mut looks) = (Instant::now(), None, 0);
     loop {
-        std::thread::sleep(Duration::from_millis(700));
-        let now = read_status(&status(), asked_at);
+        std::thread::sleep(pause);
+        looks += 1;
+        // One run does one thing, and somebody else may have asked the same task for protection at that moment.
+        if looks == 15 && last.is_none() {
+            ask_again();
+        }
+        let now = hear();
         if now != last
             && let Some(step) = now.clone()
         {
@@ -493,25 +511,23 @@ fn msiexec() -> PathBuf {
 /// Windows Installer holds it while it changes the computer, for whoever asked.
 const INSTALLER: &str = "Global\\_MSIExecute";
 
-/// Waits while `busy`, looking every `pause`, and says so once. False when the time ends before our turn comes.
-fn wait_for_turn(busy: impl Fn() -> bool, say: impl FnOnce(), pause: Duration, limit: Duration) -> bool {
-    if !busy() {
-        return true;
-    }
-    say();
+/// Waits while `busy`, looking every `pause`, and says so each time, because somebody may begin to listen later. False
+/// when the time ends before our turn comes.
+fn wait_for_turn(busy: impl Fn() -> bool, say: impl Fn(), pause: Duration, limit: Duration) -> bool {
     let end = Instant::now() + limit;
-    while Instant::now() < end {
-        std::thread::sleep(pause);
-        if !busy() {
-            return true;
+    while busy() {
+        if Instant::now() > end {
+            return false;
         }
+        say();
+        std::thread::sleep(pause);
     }
-    false
+    true
 }
 
 /// This program only closes when the package that is being installed is its own.
-fn wait_for_installer(say: impl FnOnce()) {
-    wait_for_turn(|| Lock::is_held(INSTALLER), say, Duration::from_millis(500), Duration::from_secs(30 * 60));
+fn wait_for_installer(say: impl Fn()) {
+    wait_for_turn(|| Lock::is_held(INSTALLER), say, Duration::from_secs(1), Duration::from_secs(30 * 60));
 }
 
 fn msi_args(msi: &Path, quiet: bool, log_file: &Path) -> String {
@@ -737,6 +753,10 @@ fn apply(_held_open: &File, msi: &Path, version: &str) -> i32 {
     let run = || {
         let next = "Windows is installing something else. This version goes next.";
         wait_for_installer(|| record("waiting", version, next, Some(&log_file)));
+        // It may have been this same version, from whoever manages the computer.
+        if install::machine_exe().is_some_and(|exe| answers(&exe, version).is_ok()) {
+            return Some(0);
+        }
         let now = "msiexec started; the setup closes Atlas ScreenShot and installs the new version.";
         record("installing", version, now, Some(&log_file));
         proc::start(&msiexec(), &msi_args(msi, true, &log_file))?.wait(Duration::from_secs(45 * 60))
@@ -808,12 +828,38 @@ mod tests {
         assert_eq!(read_status(&s("installing", 0, now), asked), Some(Step::Installing));
         let failed = |retry| Some(Step::Failed { why: "why".into(), retry, needs_admin: false });
         assert_eq!(read_status(&s("failed", 0, now), asked), failed(true));
-        for state in ["skipped", "disabled", "up-to-date"] {
+        for state in ["skipped", "up-to-date"] {
             assert_eq!(read_status(&s(state, 0, now), asked), failed(false), "{state}");
         }
+        // The setup was told that the system does not update by itself. An administrator still can.
+        let ask_somebody = Step::Failed { why: "why".into(), retry: false, needs_admin: true };
+        assert_eq!(read_status(&s("disabled", 0, now), asked), Some(ask_somebody));
         // The answer to somebody else, before this request.
         assert_eq!(read_status(&s("failed", 0, asked - 5 * time::TICKS_PER_SECOND), asked), None);
         assert_eq!(read_status(&s("something new", 0, now), asked), None);
+    }
+
+    /// One run of the task does one thing, and somebody else may have asked it for protection at this moment.
+    #[test]
+    fn asks_again_when_the_task_says_nothing() {
+        use std::cell::{Cell, RefCell};
+        let end = Step::Failed { why: "why".into(), retry: false, needs_admin: false };
+        for silent in [true, false] {
+            let (looks, asked, said) = (Cell::new(0), Cell::new(0), RefCell::new(vec![]));
+            let hear = || {
+                looks.set(looks.get() + 1);
+                assert!(looks.get() < 200, "nobody asked again");
+                match looks.get() {
+                    n if n > 100 && asked.get() > 0 || n > 100 && !silent => Some(end.clone()),
+                    _ if silent => None,
+                    _ => Some(Step::Waiting),
+                }
+            };
+            let last =
+                follow(hear, || asked.set(asked.get() + 1), &|s| said.borrow_mut().push(s), Duration::from_millis(1));
+            assert_eq!((last, asked.get()), (end.clone(), silent as i32));
+            assert_eq!(*said.borrow(), if silent { vec![] } else { vec![Step::Waiting] });
+        }
     }
 
     /// The remediation of Intune follows the same words from outside, and says how it ended.
@@ -844,7 +890,7 @@ mod tests {
         assert!(wait_for_turn(busy(0), say, moment, long));
         assert_eq!((asked.get(), said.get()), (1, 0), "nobody hears about a wait that did not happen");
         assert!(wait_for_turn(busy(5), say, moment, long));
-        assert_eq!((asked.get(), said.get()), (6, 1), "it is said once");
+        assert_eq!((asked.get(), said.get()), (6, 5), "whoever begins to look later hears it too");
         assert!(!wait_for_turn(busy(u32::MAX), say, moment, Duration::from_millis(20)), "not for ever");
     }
 
