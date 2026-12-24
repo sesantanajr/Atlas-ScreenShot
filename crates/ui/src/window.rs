@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::*;
@@ -218,7 +218,7 @@ struct Inner<V: View> {
     closing: Cell<bool>,
     surrogate: Cell<u16>,
     start: Instant,
-    /// When a capture closed the menu that had the keyboard.
+    /// Runs after the window is gone.
     on_closed: RefCell<Option<Box<dyn FnOnce()>>>,
     /// Position when it closed, in pixels, and if it was maximized.
     last_place: Cell<Option<(RECT, bool)>>,
@@ -582,7 +582,12 @@ impl<V: View> Window<V> {
                 let _ = ShowWindow(h, SW_SHOW);
             }
         }
-        force_foreground(h);
+        // A menu of Windows may be over a capture. The window that saves the picture stays, with its own keyboard.
+        match self.0.frame {
+            Frame::Screen(_) if unsafe { GetLastActivePopup(h) } == h => climb(h, Why::Opened),
+            Frame::Screen(_) => {}
+            _ => force_foreground(h),
+        }
     }
 }
 
@@ -606,9 +611,10 @@ pub fn force_foreground(h: HWND) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Front {
     Mine,
-    /// A window over the capture, that somebody sees and uses: the one that saves the picture, or a program that stays on top.
+    /// Somebody sees it and uses it: the window that saves the picture, a program that stays on top, or one on a monitor
+    /// that the capture does not cover.
     Above,
-    /// A window is taking it now.
+    /// A window is taking it now, and Windows waits for its program to answer.
     Nobody,
     /// A menu of Windows that nobody can take the keyboard from.
     Menu,
@@ -620,10 +626,10 @@ enum Front {
 /// Why a capture asks for the keyboard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Why {
-    /// It has just opened. A menu that was open is already in the picture.
-    Opened,
+    /// It has just opened, or the person pressed the shortcut again. A menu that was open is already in the picture.
+    Opened = 1,
     /// Something came to the front.
-    Lost,
+    Lost = 2,
 }
 
 /// What a capture does to have the keyboard.
@@ -642,28 +648,70 @@ enum Step {
     Click,
 }
 
-/// Decides by the time since it began to ask and since it closed a menu. `seen` is whether a menu was open meanwhile.
-fn step(why: Why, open: Duration, front: Front, keys_down: bool, closed: Option<Duration>, seen: bool) -> Step {
-    // A menu that was still opening takes the keyboard back.
-    const OPENING: Duration = Duration::from_millis(500);
-    // The slowest one takes a quarter of a second to go away.
-    const CLOSING: Duration = Duration::from_millis(400);
-    // A window that stays on top goes up there a moment after it opens. And a menu begins hidden, like one that closed.
-    const RISING: Duration = Duration::from_millis(300);
-    const SHOWING: Duration = Duration::from_millis(1000);
-    const LIMIT: Duration = Duration::from_secs(3);
-    match front {
-        // The person opened it now, to use it.
-        Front::Menu | Front::Above | Front::Nobody if why == Why::Lost => Step::Rest,
-        Front::Ghost if why == Why::Lost && !seen && open < SHOWING => Step::Look,
-        Front::Other if why == Why::Lost && open < RISING => Step::Look,
-        _ if open > LIMIT => Step::Done,
-        Front::Mine if open > OPENING => Step::Done,
-        _ if closed.is_some_and(|t| t <= CLOSING) => Step::Ask,
-        Front::Ghost => Step::Click,
-        // With the keys of the shortcut still down, Esc is something else: Ctrl+Shift+Esc opens the Task Manager.
-        Front::Menu if !keys_down => Step::Close,
-        _ => Step::Ask,
+/// What a capture that asks for the keyboard knows from one look to the next.
+struct Climb {
+    why: Why,
+    /// What Windows answered the last time that the capture asked.
+    given: bool,
+    /// When it began to ask.
+    start: Instant,
+    /// When it closed a menu.
+    closed: Option<Instant>,
+    /// What was in front, since when, or since the last time that somebody saw that menu open.
+    front: HWND,
+    since: Instant,
+    seen: bool,
+}
+
+impl Climb {
+    fn new(why: Why, given: bool, now: Instant) -> Climb {
+        Climb { why, given, start: now, closed: None, front: HWND::default(), since: now, seen: false }
+    }
+
+    /// Something else happened since the last look.
+    fn hear(&mut self, why: Why, now: Instant) {
+        match why {
+            Why::Opened => *self = Climb::new(why, false, now),
+            Why::Lost => self.given = false,
+        }
+    }
+
+    /// Decides what to do about the window in front.
+    fn look(&mut self, window: HWND, front: Front, keys_down: bool, now: Instant) -> Step {
+        // A menu that was still opening takes the keyboard back.
+        const OPENING: Duration = Duration::from_millis(500);
+        // The slowest one takes a quarter of a second to go away.
+        const CLOSING: Duration = Duration::from_millis(400);
+        // A window that stays on top goes up there a moment after it opens. And a menu begins hidden, like one that closed.
+        const RISING: Duration = Duration::from_millis(300);
+        const SHOWING: Duration = Duration::from_millis(1000);
+        const LIMIT: Duration = Duration::from_secs(3);
+        if front == Front::Menu || window != self.front {
+            (self.front, self.since, self.seen) = (window, now, front == Front::Menu);
+        }
+        let (lost, open, here) = (self.why == Why::Lost, now - self.start, now - self.since);
+        let step = match front {
+            // The person opened it now, to use it.
+            Front::Menu | Front::Above if lost => Step::Rest,
+            // Or is opening it. A menu that somebody saw may be about to become another one.
+            Front::Ghost | Front::Nobody if lost && here < if self.seen { CLOSING } else { SHOWING } => Step::Look,
+            Front::Other if lost && here < RISING => Step::Look,
+            // It can still lose the keyboard to whoever is taking it.
+            Front::Nobody if lost && open > LIMIT => Step::Rest,
+            _ if open > LIMIT => Step::Done,
+            Front::Mine if open > OPENING => Step::Done,
+            _ if self.closed.is_some_and(|t| now - t <= CLOSING) => Step::Ask,
+            Front::Ghost => Step::Click,
+            // With the keys of the shortcut still down, Esc is something else: Ctrl+Shift+Esc opens the Task Manager.
+            Front::Menu if !keys_down => Step::Close,
+            _ => Step::Ask,
+        };
+        match step {
+            Step::Rest => self.start = now,
+            Step::Close | Step::Click => self.closed = Some(now),
+            _ => {}
+        }
+        step
     }
 }
 
@@ -683,8 +731,19 @@ fn who(front: HWND, capture: HWND, given: bool) -> Front {
         w if w.is_invalid() => Front::Nobody,
         w if is_system_menu(&class_of(w)) && is_hidden(w) => Front::Ghost,
         w if is_system_menu(&class_of(w)) => Front::Menu,
-        w if is_over(w, capture) => Front::Above,
+        w if is_over(w, capture) || is_apart(w, capture) => Front::Above,
         _ => Front::Other,
+    }
+}
+
+/// On a monitor that the capture does not cover, which happens when all of them together are more than a picture can hold.
+fn is_apart(h: HWND, capture: HWND) -> bool {
+    let mut monitor = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    let mut covered = RECT::default();
+    unsafe {
+        GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONULL), &mut monitor).as_bool()
+            && GetWindowRect(capture, &mut covered).is_ok()
+            && !IntersectRect(&mut RECT::default(), &monitor.rcMonitor, &covered).as_bool()
     }
 }
 
@@ -701,59 +760,65 @@ fn ask(h: HWND) -> bool {
 
 /// The capture that is asking for the keyboard. One thread is enough, however many times something comes to the front.
 static ASKING: AtomicUsize = AtomicUsize::new(0);
+/// Another reason to ask, for the thread that is already asking.
+static AGAIN: AtomicU8 = AtomicU8::new(0);
+
+fn another_reason() -> Option<Why> {
+    match AGAIN.swap(0, Ordering::Relaxed) {
+        1 => Some(Why::Opened),
+        2 => Some(Why::Lost),
+        _ => None,
+    }
+}
 
 /// Takes the keyboard to a capture, closing the menu of Windows that has it. It does not wait for the window: the first
 /// drawing can take a second, and what somebody types meanwhile gives another program the right to stay in front.
 fn climb(h: HWND, why: Why) {
     let window = h.0 as usize;
-    if SHY.get() || ASKING.swap(window, Ordering::Relaxed) == window {
+    if SHY.get() {
         return;
     }
+    if ASKING.swap(window, Ordering::Relaxed) == window {
+        return AGAIN.store(why as u8, Ordering::Relaxed);
+    }
+    AGAIN.store(0, Ordering::Relaxed);
     let given = why == Why::Opened && ask(h);
-    let _ = std::thread::Builder::new().name("atlas-front".into()).stack_size(256 << 10).spawn(move || {
+    let asking = std::thread::Builder::new().name("atlas-front".into()).stack_size(256 << 10).spawn(move || {
         insist(HWND(window as _), why, given);
         let _ = ASKING.compare_exchange(window, 0, Ordering::Relaxed, Ordering::Relaxed);
     });
+    if asking.is_err() {
+        ASKING.store(0, Ordering::Relaxed);
+    }
 }
 
-fn insist(h: HWND, why: Why, mut given: bool) {
-    // Whatever is coming to the front needs a moment to be there.
-    let rest = || std::thread::sleep(Duration::from_millis(100));
+fn insist(h: HWND, why: Why, given: bool) {
+    const REST: Duration = Duration::from_millis(100);
     if why == Why::Lost {
-        rest();
+        // Whatever is coming to the front needs a moment to be there.
+        std::thread::sleep(REST);
     }
-    let (mut start, mut closed, mut seen) = (Instant::now(), None::<Instant>, false);
+    let mut climb = Climb::new(why, given, Instant::now());
     while unsafe { IsWindow(Some(h)) }.as_bool() {
-        let who = who(unsafe { GetForegroundWindow() }, h, given);
+        if let Some(why) = another_reason() {
+            climb.hear(why, Instant::now());
+        }
+        let window = unsafe { GetForegroundWindow() };
+        let who = who(window, h, climb.given);
         let down = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) } < 0;
         let keys_down = [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN].into_iter().any(down);
-        seen |= who == Front::Menu;
-        match step(why, start.elapsed(), who, keys_down, closed.map(|t| t.elapsed()), seen) {
+        let step = climb.look(window, who, keys_down, Instant::now());
+        match step {
             Step::Done => return,
-            Step::Close => {
-                closed = Some(Instant::now());
-                press(VK_ESCAPE, OURS);
-            }
-            Step::Click => {
-                closed = Some(Instant::now());
-                click(h);
-            }
-            Step::Rest => {
-                rest();
-                start = Instant::now();
-                continue;
-            }
-            Step::Look => {
-                std::thread::sleep(Duration::from_millis(15));
-                continue;
-            }
-            Step::Ask => {}
+            Step::Close => press(VK_ESCAPE, OURS),
+            Step::Click => click(h),
+            Step::Rest | Step::Look | Step::Ask => {}
         }
-        if who != Front::Mine {
+        if who != Front::Mine && !matches!(step, Step::Rest | Step::Look) {
             // With a window of its own open, such as the one that saves, the keyboard is for that one.
-            given = ask(unsafe { GetLastActivePopup(h) });
+            climb.given = ask(unsafe { GetLastActivePopup(h) });
         }
-        std::thread::sleep(Duration::from_millis(15));
+        std::thread::sleep(if step == Step::Rest { REST } else { Duration::from_millis(15) });
     }
 }
 
@@ -1654,6 +1719,14 @@ mod tests {
         Duration::from_millis(n)
     }
 
+    /// One look, by the time since it began to ask and since it closed a menu.
+    fn step(why: Why, open: Duration, front: Front, keys_down: bool, closed: Option<Duration>, seen: bool) -> Step {
+        let start = Instant::now();
+        let now = start + open;
+        let mut c = Climb { seen, closed: closed.map(|t| now - t), ..Climb::new(why, false, start) };
+        c.look(NOBODY, front, keys_down, now)
+    }
+
     #[test]
     fn a_menu_of_windows_closes_and_a_program_is_left_alone() {
         assert_eq!(step(Why::Opened, ms(20), Front::Menu, false, None, false), Step::Close);
@@ -1684,7 +1757,7 @@ mod tests {
         assert_eq!(step(Why::Opened, ms(270), Front::Ghost, false, Some(ms(250)), false), Step::Ask);
         assert_eq!(step(Why::Opened, ms(520), Front::Ghost, false, Some(ms(500)), false), Step::Click);
         assert_eq!(step(Why::Opened, ms(20), Front::Ghost, true, None, false), Step::Click, "it was there before");
-        assert_eq!(step(Why::Lost, ms(20), Front::Ghost, false, None, true), Step::Click);
+        assert_eq!(step(Why::Lost, ms(420), Front::Ghost, false, None, true), Step::Click);
         assert_eq!(step(Why::Opened, ms(4000), Front::Ghost, false, Some(ms(500)), false), Step::Done);
     }
 
@@ -1715,7 +1788,7 @@ mod tests {
     /// It can be the one that saves the picture.
     #[test]
     fn a_window_that_is_still_opening_is_left_alone() {
-        assert_eq!(step(Why::Lost, ms(20), Front::Nobody, false, None, false), Step::Rest);
+        assert_eq!(step(Why::Lost, ms(20), Front::Nobody, false, None, false), Step::Look);
         assert_eq!(step(Why::Opened, ms(20), Front::Nobody, false, None, false), Step::Ask);
     }
 
@@ -1725,6 +1798,126 @@ mod tests {
         assert_eq!(step(Why::Lost, ms(600), Front::Ghost, false, None, false), Step::Look);
         assert_eq!(step(Why::Lost, ms(1200), Front::Ghost, false, None, false), Step::Click, "nothing opened");
         assert_eq!(step(Why::Lost, ms(120), Front::Other, false, None, false), Step::Look);
+    }
+
+    const CAPTURE: HWND = HWND(0x7FFF_0001_u32 as _);
+    const START: HWND = HWND(0x7FFF_0002_u32 as _);
+    const NOTIFICATIONS: HWND = HWND(0x7FFF_0003_u32 as _);
+    const NOBODY: HWND = HWND(std::ptr::null_mut());
+
+    /// What a capture does at each moment, in milliseconds, with what it finds in front.
+    fn follow(why: Why, looks: &[(u64, HWND, Front, Step)]) {
+        let start = Instant::now();
+        let mut c = Climb::new(why, false, start);
+        for &(at, window, front, step) in looks {
+            assert_eq!(c.look(window, front, false, start + ms(at)), step, "{front:?} at {at}");
+        }
+    }
+
+    /// From Start to the notifications, without going back to the capture.
+    #[test]
+    fn a_second_menu_has_as_much_time_to_open_as_the_first() {
+        follow(
+            Why::Lost,
+            &[
+                (100, START, Front::Ghost, Step::Look),
+                (300, START, Front::Menu, Step::Rest),
+                (2000, NOTIFICATIONS, Front::Ghost, Step::Look),
+                (2900, NOTIFICATIONS, Front::Ghost, Step::Look),
+                (2950, NOTIFICATIONS, Front::Menu, Step::Rest),
+            ],
+        );
+    }
+
+    /// Start becomes the search, which is the same window, and for a moment nobody sees it.
+    #[test]
+    fn a_menu_that_becomes_another_one_is_not_closed() {
+        follow(
+            Why::Lost,
+            &[
+                (100, START, Front::Menu, Step::Rest),
+                (200, START, Front::Ghost, Step::Look),
+                (450, START, Front::Ghost, Step::Look),
+                (600, START, Front::Ghost, Step::Click),
+            ],
+        );
+    }
+
+    #[test]
+    fn a_menu_can_be_opened_again_as_soon_as_it_closes() {
+        follow(
+            Why::Lost,
+            &[
+                (100, START, Front::Menu, Step::Rest),
+                (200, CAPTURE, Front::Mine, Step::Ask),
+                (590, START, Front::Ghost, Step::Look),
+                (1500, START, Front::Ghost, Step::Look),
+                (1650, START, Front::Ghost, Step::Click),
+            ],
+        );
+    }
+
+    /// While it does not answer, Windows says that nobody has the keyboard.
+    #[test]
+    fn a_program_that_hangs_as_it_opens_does_not_keep_the_keyboard() {
+        follow(
+            Why::Lost,
+            &[
+                (100, NOBODY, Front::Nobody, Step::Look),
+                (900, NOBODY, Front::Nobody, Step::Look),
+                (1200, NOBODY, Front::Nobody, Step::Ask),
+                (3100, NOBODY, Front::Nobody, Step::Rest),
+                (3200, NOBODY, Front::Nobody, Step::Ask),
+            ],
+        );
+    }
+
+    #[test]
+    fn a_window_that_took_long_to_open_still_has_time_to_go_to_the_top() {
+        follow(
+            Why::Lost,
+            &[
+                (100, NOBODY, Front::Nobody, Step::Look),
+                (900, START, Front::Other, Step::Look),
+                (1100, START, Front::Above, Step::Rest),
+            ],
+        );
+    }
+
+    #[test]
+    fn print_screen_again_closes_the_menu_that_is_over_the_capture() {
+        let start = Instant::now();
+        let mut c = Climb::new(Why::Lost, false, start);
+        assert_eq!(c.look(START, Front::Menu, false, start + ms(100)), Step::Rest);
+        c.hear(Why::Opened, start + ms(5000));
+        assert_eq!(c.look(START, Front::Menu, false, start + ms(5010)), Step::Close);
+    }
+
+    /// A program came to the front and does not answer: the keyboard is no longer of the capture.
+    #[test]
+    fn a_capture_that_lost_the_keyboard_forgets_that_windows_gave_it() {
+        let start = Instant::now();
+        let mut c = Climb::new(Why::Opened, true, start);
+        assert_eq!(who(NOBODY, CAPTURE, c.given), Front::Mine);
+        c.hear(Why::Lost, start + ms(200));
+        assert_eq!(who(NOBODY, CAPTURE, c.given), Front::Nobody);
+    }
+
+    /// With more monitors than a picture can hold, the capture covers only one. The others are still in use.
+    #[test]
+    fn a_program_on_a_monitor_outside_the_picture_is_left_alone() {
+        let window = |x: i32| unsafe {
+            let h =
+                CreateWindowExW(WS_EX_NOACTIVATE, w!("STATIC"), None, WS_POPUP, x, 0, 100, 100, None, None, None, None);
+            h.unwrap()
+        };
+        // One of the captures is on the monitor of the program, and the other one is not.
+        let (program, here, elsewhere) = (window(50), window(0), window(30_000));
+        assert_eq!(who(program, here, false), Front::Other);
+        assert_eq!(who(program, elsewhere, false), Front::Above);
+        for h in [program, here, elsewhere] {
+            unsafe { DestroyWindow(h) }.unwrap();
+        }
     }
 
     /// While the window that got the keyboard is busy with its first drawing, Windows says that nobody has it.
