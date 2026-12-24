@@ -382,7 +382,7 @@ pub fn setup_remove() -> i32 {
     }
     tasks::remove(Task::Updater);
     tasks::remove(GUARDIAN);
-    reg::delete_tree(Root::Machine, "Software\\AtlasScreenShot\\Updater");
+    updater::forget();
     guard::end_setup();
     reg::delete_value(Root::Machine, MACHINE_KEY, "LastSetupUtcTicks");
     0

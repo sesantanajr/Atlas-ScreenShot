@@ -34,9 +34,12 @@ function Get-UpdaterStatus {
 
 $before = Get-AtlasVersion
 $started = (Get-Date).ToUniversalTime().AddSeconds(-2)
-$p = Start-Process -FilePath $exe -ArgumentList "--update", "--silent" -Wait -PassThru -WindowStyle Hidden
-
 $limit = (Get-Date).AddMinutes($TimeoutMinutes)
+$p = Start-Process -FilePath $exe -ArgumentList "--update", "--silent" -PassThru -WindowStyle Hidden
+# With -Wait, Windows PowerShell also waits for the helper, for as long as Windows takes to install something else. The exit
+# code is only kept for whoever has the handle.
+[void]$p.Handle
+[void]$p.WaitForExit($TimeoutMinutes * 60000)
 do {
     $status = Get-UpdaterStatus
     $ran = [datetime]::MinValue

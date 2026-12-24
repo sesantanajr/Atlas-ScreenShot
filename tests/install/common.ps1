@@ -21,6 +21,13 @@ function Assert($ok, [string]$fact) {
     Write-Host "  ok  $fact"
 }
 
+# True as soon as it is true, for as long as a person would wait.
+function Wait-For([scriptblock]$fact, [int]$seconds = 15) {
+    $end = (Get-Date).AddSeconds($seconds)
+    while (-not ($r = & $fact) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 250 }
+    [bool]$r
+}
+
 # ---- Installer ------------------------------------------------------------------------------------------------------
 
 function Get-Installed {
@@ -75,6 +82,8 @@ function Get-Logs {
     Get-ChildItem $folders -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime
 }
 function Test-OfSetup($log) { $log.Name -match "^(msi-update|install|update|repair|uninstall)" }
+# What the program writes when it is asked to close and does not. policies.ps1 makes it happen.
+$Refusal = "a request to close was refused"
 
 # What Windows Installer did about the files in use, and when. It goes to the page of the run, which everybody can read.
 # $InUse says whether it found any.
@@ -93,8 +102,7 @@ function Show-FilesInUse([datetime]$since) {
 # For how long Windows Installer looked for programs that use the files, in milliseconds: the longest time, since the
 # version that leaves looks too. If one of them is still open, it asks every program of the computer, one by one.
 function Get-LongestLook([datetime]$since) {
-    $longest = 0
-    foreach ($log in Get-Logs | Where-Object { (Test-OfSetup $_) -and $_.LastWriteTime -ge $since }) {
+    $looks = foreach ($log in Get-Logs | Where-Object { (Test-OfSetup $_) -and $_.LastWriteTime -ge $since }) {
         $steps = @(Select-String -Path $log.FullName -Pattern "\[(\d+):(\d+):(\d+):(\d+)\]: Doing action: (\w+)" | ForEach-Object {
             $g = $_.Matches[0].Groups
             @{ Name = $g[5].Value; At = [timespan]::new(0, $g[1].Value, $g[2].Value, $g[3].Value, $g[4].Value).TotalMilliseconds }
@@ -103,11 +111,11 @@ function Get-LongestLook([datetime]$since) {
             if ($steps[$i].Name -ne "InstallValidate") { continue }
             $took = $steps[$i + 1].At - $steps[$i].At
             # Past midnight.
-            if ($took -lt 0) { $took += 86400000 }
-            $longest = [Math]::Max($longest, $took)
+            $took -lt 0 ? $took + 86400000 : $took
         }
     }
-    [int]$longest
+    if ($null -eq $looks) { throw "No log says for how long Windows Installer looked at the files." }
+    [int]($looks | Measure-Object -Maximum).Maximum
 }
 
 # Windows Installer may still be working after whoever called it is gone. 0 = it worked. 1603 = it failed.
@@ -279,16 +287,28 @@ function Assert-Settled([string]$version, [bool]$onDesktop = $true) {
 }
 
 # Intune has Windows PowerShell, and the commands of a Win32 app run in its 32-bit version. That one sees another Program Files
-# and another registry.
+# and another registry. The answer is what Intune looks at: the code, what the script said and what it said of errors.
 function Invoke-Intune([string]$script, [string[]]$arguments, [int]$bits = 32) {
     $folder = $bits -eq 32 ? "SysWOW64" : "System32"
-    & "$env:WINDIR\$folder\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass `
-        -File "$Repository\packaging\intune\$script.ps1" @arguments | Out-Host
+    $errors = Join-Path $Work "errors.txt"
+    $said = & "$env:WINDIR\$folder\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass `
+        -File "$Repository\packaging\intune\$script.ps1" @arguments 2> $errors
+    $answer = [pscustomobject]@{ Code = $LASTEXITCODE; Said = $said -join "`n"; Errors = "$(Get-Content $errors -Raw)" }
+    Write-Host "  $script, in $bits bits: $($answer.Code) $($answer.Said) $($answer.Errors)"
+    $answer
+}
+
+# For Intune the program is there when the script ends with 0, says something and has no error to tell.
+function Assert-Detected([string]$expected, [string]$wanted, [string]$fact) {
+    foreach ($bits in 64, 32) {
+        $a = Invoke-Intune "Detect-AtlasScreenShot" "-MinVersion", $wanted $bits
+        Assert ("$($a.Code) $($a.Said)" -ceq $expected -and -not $a.Errors) "$fact, in $bits bits"
+    }
 }
 
 function Remove-Everything {
-    Invoke-Intune "Uninstall-AtlasScreenShot" "-LogPath", (Join-Path $Logs "uninstall.log")
-    Assert ($LASTEXITCODE -eq 0) "it can be removed"
+    $a = Invoke-Intune "Uninstall-AtlasScreenShot" "-LogPath", (Join-Path $Logs "uninstall.log")
+    Assert ($a.Code -eq 0) "it can be removed"
     Assert-Removed
 }
 

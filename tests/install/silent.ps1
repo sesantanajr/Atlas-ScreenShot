@@ -56,7 +56,7 @@ try {
         Assert (-not $InUse) "the program had left when Windows Installer looked at the files"
         $look = Get-LongestLook $since
         Assert ($look -le 3000) "it did not look at every program of the computer ($look ms)"
-        $refused = Get-Logs | Where-Object LastWriteTime -ge $since | Select-String -Pattern "a request to close was refused"
+        $refused = Get-Logs | Where-Object LastWriteTime -ge $since | Select-String -Pattern $Refusal
         Assert (-not $refused) "nobody told the setup that the program would stay open ($refused)"
     }
     $end = (Get-Date).AddMinutes(3)

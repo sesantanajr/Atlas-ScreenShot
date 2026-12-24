@@ -1,9 +1,19 @@
 <#
 .SYNOPSIS
-    Installs the package with the scripts of Intune, checks what it left on the computer, and removes it.
+    Installs the package with the scripts of Intune, checks what it left on the computer, updates it, and removes it.
 #>
-param([Parameter(Mandatory)][string]$Release, [Parameter(Mandatory)][string]$Version)
+param(
+    [Parameter(Mandatory)][string]$Release,
+    [Parameter(Mandatory)][string]$Version,
+    # A folder with the version that comes after it.
+    [Parameter(Mandatory)][string]$Next,
+    [Parameter(Mandatory)][string]$NextVersion
+)
 . "$PSScriptRoot\common.ps1"
+Add-Type -Namespace Atlas -Name Pause -MemberDefinition @'
+[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr process);
+[DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr process);
+'@
 
 # Starts the updater the way the program does for somebody without administrator rights.
 function Start-UpdaterAsStandardUser {
@@ -34,18 +44,17 @@ function Start-UpdaterAsStandardUser {
 }
 
 try {
-    Invoke-Intune "Install-AtlasScreenShot" "-MsiPath", (Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path, "-Language", "pt-BR",
+    Assert-Detected "1 " $Version "Intune knows that it is not there yet"
+    $a = Invoke-Intune "Install-AtlasScreenShot" "-MsiPath", (Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path, "-Language", "pt-BR",
         "-Theme", "Dark", "-Accent", "#3B82F6", "-PreventExit", "1", "-CompanyName", 'CI "Corp"', "-LogPath", (Join-Path $Logs "install.log")
-    Assert ($LASTEXITCODE -eq 0) "the script of Intune installs it"
+    Assert ($a.Code -eq 0) "the script of Intune installs it"
     Assert-Settled $Version
+    Assert-Detected "0 Detected Atlas ScreenShot $Version" $Version "Intune detects it"
+    Assert-Detected "1 " "99.0.0" "an older version than the wanted one is not detected"
     foreach ($bits in 64, 32) {
-        Invoke-Intune "Detect-AtlasScreenShot" "-MinVersion", $Version $bits
-        Assert ($LASTEXITCODE -eq 0) "Intune detects it, in $bits bits"
-        Invoke-Intune "Detect-AtlasScreenShotHealth" "-MinVersion", $Version $bits
-        Assert ($LASTEXITCODE -eq 0) "the health check is satisfied, in $bits bits"
+        $a = Invoke-Intune "Detect-AtlasScreenShotHealth" "-MinVersion", $Version $bits
+        Assert ($a.Code -eq 0 -and $a.Said -like "Compliant:*") "the health check is satisfied, in $bits bits"
     }
-    Invoke-Intune "Detect-AtlasScreenShot" "-MinVersion", "99.0.0" 64
-    Assert ($LASTEXITCODE -eq 1) "an older version than the wanted one is not detected"
 
     $d = Get-ItemProperty "$Key\Defaults"
     $values = "$($d.DefaultLanguage) $($d.ThemeMode) $($d.AccentColor) $($d.PreventUserExit) $($d.CompanyName) $($d.JpegQuality)"
@@ -72,17 +81,45 @@ try {
     do { Start-Sleep -Seconds 1; $s = Get-Updater } while ((-not $s -or $s.State -in "checking", "") -and (Get-Date) -lt $end)
     Assert ($s.State -eq "up-to-date") "the updater says that there is nothing to do ($($s.State) $($s.Message))"
     foreach ($bits in 64, 32) {
-        Invoke-Intune "Remediate-AtlasScreenShot" "-TimeoutMinutes", "1" $bits
-        Assert ($LASTEXITCODE -eq 0) "the remediation of Intune agrees, in $bits bits"
+        $a = Invoke-Intune "Remediate-AtlasScreenShot" "-TimeoutMinutes", "1" $bits
+        Assert ($a.Code -eq 0 -and $a.Said -match "already up to date") "the remediation of Intune agrees, in $bits bits"
     }
 
     # Whoever deletes a task gets it back.
-    Invoke-Intune "Register-AtlasGuardianScheduledTask" "-Unregister"
+    [void](Invoke-Intune "Register-AtlasGuardianScheduledTask" "-Unregister")
     Assert (-not (Get-Task "Guardian")) "the task can be deleted"
-    Invoke-Intune "Register-AtlasGuardianScheduledTask"
+    [void](Invoke-Intune "Register-AtlasGuardianScheduledTask")
     Assert-Settled $Version
 
+    Start-Releases $Next $NextVersion
+    $a = Invoke-Intune "Remediate-AtlasScreenShot" "-TimeoutMinutes", "5"
+    Assert ($a.Code -eq 0 -and $a.Said -match "updated from $Version to $NextVersion") "the remediation of Intune updates it"
+    Assert-Settled $NextVersion
+
+    # Windows is installing something else, for as long as that takes. The remediation has its own limit, and says so.
+    $later = (New-Item (Join-Path $Work "later") -ItemType Directory -Force).FullName
+    $package = Join-Path $later "Atlas-ScreenShot-99.0.0-x64.msi"
+    Copy-Item "$Next\Atlas-ScreenShot-$NextVersion-x64.msi" $package
+    Set-Content (Join-Path $later "SHA256SUMS.txt") "$((Get-FileHash $package).Hash.ToLower())  $(Split-Path $package -Leaf)"
+    Start-Releases $later "99.0.0"
+    $turn = [System.Threading.Mutex]::new($false, "Global\_MSIExecute")
+    Assert ($turn.WaitOne(60000)) "nobody is installing anything"
+    try {
+        $start = Get-Date
+        $a = Invoke-Intune "Remediate-AtlasScreenShot" "-TimeoutMinutes", "1"
+        $minutes = ((Get-Date) - $start).TotalMinutes
+        Assert ($a.Code -eq 1 -and $a.Said -match "Updater: waiting 99.0.0") "the remediation says that the update waits for its turn"
+        Assert ($minutes -lt 2) "it did not take longer than it was told to ($minutes minutes)"
+        # Now somebody removes the program, and does not want it back.
+        $helper = Get-Process AtlasUpdate
+        [System.Diagnostics.Process]::EnterDebugMode()
+        Assert ([Atlas.Pause]::NtSuspendProcess($helper.Handle) -eq 0) "the update does not look again for now"
+    }
+    finally { $turn.ReleaseMutex(); $turn.Dispose() }
     Remove-Everything
+    [void][Atlas.Pause]::NtResumeProcess($helper.Handle)
+    Assert ($helper.WaitForExit(120000)) "the update that was waiting gives up"
+    Assert-Removed
 }
 catch { Show-Evidence; throw }
 finally { Stop-Releases }

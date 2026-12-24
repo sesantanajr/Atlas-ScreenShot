@@ -59,6 +59,7 @@ public static class Desk
 
 $Capture = "AtlasScreenShot:AtlasScreenShot.Overlay"
 $PrintScreen, $WinShiftS, $Escape, $F15 = @(0x2C), @(0x5B, 0x10, 0x53), @(0x1B), @(0x7E)
+$Enter, $SaveAs = @(0x0D), @(0x11, 0x53)
 # Windows 11 has a shortcut of its own for the notifications: N instead of A.
 $Letter = [Environment]::OSVersion.Version.Build -ge 22000 ? 0x4E : 0x41
 $Start, $Search, $Notifications = @(0x5B), @(0x5B, 0x53), @(0x5B, $Letter)
@@ -81,19 +82,13 @@ function Clear-Intune([string]$name) {
 
 # ---- What a person sees ---------------------------------------------------------------------------------------------
 
-# True as soon as it is true, for as long as a person would wait.
-function Wait-For([scriptblock]$fact, [int]$seconds = 15) {
-    $end = (Get-Date).AddSeconds($seconds)
-    while (-not ($r = & $fact) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 250 }
-    [bool]$r
-}
-
-# Every text of the window that is open, as a screen reader finds it.
+# Every text of the window that is open, as a screen reader finds it. Nothing if it changes meanwhile.
 function Read-Window {
     $p = Get-Process AtlasScreenShot -ErrorAction SilentlyContinue | Where-Object MainWindowTitle | Select-Object -First 1
     if (-not $p) { return }
     $all = [System.Windows.Automation.Condition]::TrueCondition
-    [System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle).FindAll("Descendants", $all) | ForEach-Object { $_.Current.Name }
+    try { [System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle).FindAll("Descendants", $all) | ForEach-Object { $_.Current.Name } }
+    catch [System.Windows.Automation.ElementNotAvailableException], [System.Management.Automation.MethodInvocationException] { }
 }
 $Preferences = @{ "en-US" = "Preferences"; "es-ES" = "Preferencias"; "pt-BR" = "Preferências" }
 function Assert-Language([string]$language, [string]$why) {
@@ -105,38 +100,90 @@ function Set-MyLanguage([string]$language) {
 }
 function Get-SnippingTool { (Get-ItemProperty $Keyboard).$SnippingTool }
 
+# Who has the keyboard now, and who still has it after two seconds.
+function Assert-Front([string]$pattern, [string]$fact) {
+    Assert (Wait-For { [Desk]::Front() -match $pattern } 6) "$fact ($([Desk]::Front()))"
+}
+function Assert-Stays([string]$pattern, [string]$fact) {
+    Start-Sleep -Seconds 2
+    Assert ([Desk]::Front() -match $pattern) "$fact ($([Desk]::Front()))"
+}
+$OfCapture = "^$([regex]::Escape($Capture))$"
+
+function Close-Capture {
+    [Desk]::Press($Escape)
+    Assert (Wait-For { [Desk]::Windows() -notcontains $Capture }) "Esc closes the capture"
+}
+
 # The keys open the capture of Atlas, and only that one, even for somebody who goes on typing: Windows prefers to leave
 # the keyboard with whoever had the last key.
 function Assert-Capture([byte[]]$keys, [string]$fact) {
     [Desk]::Press($keys)
     foreach ($i in 1..40) { [Desk]::Press($F15); Start-Sleep -Milliseconds 50 }
     Assert (Wait-For { [Desk]::Windows() -contains $Capture }) $fact
-    Start-Sleep -Milliseconds 500
+    Assert (Wait-For {
+        foreach ($i in 1..5) { [Desk]::Press($F15); Start-Sleep -Milliseconds 50 }
+        [Desk]::Front() -eq $Capture
+    } 3) "the capture has the keyboard while somebody types ($([Desk]::Front()))"
     Assert (-not ([Desk]::Windows() -match "^(SnippingTool|ScreenClippingHost):")) "the tool of Windows stays closed"
-    Assert ([Desk]::Front() -eq $Capture) "the capture has the keyboard ($([Desk]::Front()))"
-    [Desk]::Press($Escape)
-    Assert (Wait-For { [Desk]::Windows() -notcontains $Capture }) "Esc closes the capture"
-}
-
-# A program that takes long to open comes to the front in the middle of a capture, which stays over it.
-function Assert-CaptureKeepsKeyboard {
-    [Desk]::Press($PrintScreen)
-    Assert (Wait-For { [Desk]::Front() -eq $Capture }) "a capture is open"
-    Start-Sleep -Milliseconds 1500
-    $late = [System.Windows.Forms.Form]::new()
-    $late.Show()
-    Assert ([Desk]::Take($late.Handle)) "another program comes to the front"
-    Assert (Wait-For { [Desk]::Front() -eq $Capture }) "the capture has the keyboard again ($([Desk]::Front()))"
-    [Desk]::Press($Escape)
-    Assert (Wait-For { [Desk]::Windows() -notcontains $Capture }) "Esc closes the capture"
-    $late.Dispose()
+    Close-Capture
 }
 
 # The menus of Windows stay over every window, and Windows does not let anybody take the keyboard from them.
+$OfMenu = ":(Windows\.UI\.Core\.CoreWindow|ControlCenterWindow|XamlExplorerHostIslandWindow)$"
 function Open-Menu([byte[]]$keys, [string]$name) {
     [Desk]::Press($keys)
-    Assert (Wait-For { [Desk]::Front() -like "*:Windows.UI.Core.CoreWindow" }) "$name is open"
+    Assert-Front $OfMenu "$name is open"
     Start-Sleep -Seconds 1
+}
+
+function Open-Capture {
+    [Desk]::Press($PrintScreen)
+    Assert-Front $OfCapture "a capture is open"
+    Start-Sleep -Milliseconds 1500
+}
+
+# What appears by itself in the middle of a capture does not take the keyboard from it.
+function Assert-CaptureKeepsKeyboard {
+    Open-Capture
+    $late = [System.Windows.Forms.Form]::new()
+    $late.Show()
+    Assert ([Desk]::Take($late.Handle)) "a program that takes long to open comes to the front"
+    Assert-Front $OfCapture "the capture has the keyboard again"
+    Close-Capture
+    $late.Dispose()
+}
+
+# What the person opens over a capture stays there for as long as they want.
+function Assert-CaptureWaits {
+    Open-Capture
+    Open-Menu $Start "over the capture, the Start menu"
+    Assert-Stays $OfMenu "it stays open"
+    [Desk]::Press($Notifications)
+    Assert-Stays $OfMenu "so does the list of notifications after it"
+    [Desk]::Press($Escape)
+    Assert-Front $OfCapture "when it is closed the capture has the keyboard again"
+    Open-Menu $Start "the Start menu, once more,"
+    [Desk]::Press($PrintScreen)
+    Assert-Front $OfCapture "Print Screen takes it away"
+
+    $over = [System.Windows.Forms.Form]::new()
+    $over.TopMost = $true
+    $over.Show()
+    Assert ([Desk]::Take($over.Handle)) "a program that stays on top of everything comes to the front"
+    Assert-Stays "^pwsh:" "it can be used"
+    $over.Dispose()
+    Assert-Front $OfCapture "when it is closed the capture has the keyboard again"
+
+    # The whole screen, and the window that asks where to save it.
+    [Desk]::Press($Enter)
+    Start-Sleep -Milliseconds 700
+    [Desk]::Press($SaveAs)
+    Assert-Front "^AtlasScreenShot:#32770$" "the window that saves the picture is open"
+    Assert-Stays "^AtlasScreenShot:#32770$" "it can be used"
+    [Desk]::Press($Escape)
+    Assert-Front $OfCapture "without saving, the capture has the keyboard again"
+    Close-Capture
 }
 
 function Get-Guardian { (Get-Task "Guardian").Triggers.Repetition.Interval -contains "PT1M" }
@@ -253,6 +300,7 @@ try {
     Assert (Wait-For { (Get-SnippingTool) -eq 0 }) "somebody turned that option of Windows on, and it is off again"
     Assert-Capture $PrintScreen "Print Screen still opens Atlas"
     Assert-CaptureKeepsKeyboard
+    Assert-CaptureWaits
     Open-Menu $Start "the Start menu"
     Assert-Capture $PrintScreen "Print Screen opens Atlas over it"
     Open-Menu $Search "the search"
@@ -275,6 +323,8 @@ try {
     Assert (Wait-For { Get-Guardian } 60) "the system looks after the program every minute, although the policy came after the setup"
     $theirs = Open-AsPerson
     Assert (-not (Test-Quit $theirs)) "a person without administrator rights cannot close it"
+    $log = "$(Split-Path $env:USERPROFILE)\atlasperson\AppData\Local\AtlasScreenShot\Logs\atlas.log"
+    Assert (Select-String -Path $log -Pattern $Refusal -Quiet -ErrorAction SilentlyContinue) "which is written in the log"
     Assert (-not (Test-End $theirs)) "and cannot end it either"
     # The program and its companion at the same time, which only an administrator can do.
     Stop-Process -Name AtlasScreenShot -Force

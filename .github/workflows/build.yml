@@ -247,7 +247,7 @@ jobs:
 
       - name: Install, check and remove
         if: startsWith(matrix.name, 'new')
-        run: node tools/ci.mjs pwsh -NoProfile -File tests/install/install.ps1 -Release dist -Version $env:VERSION
+        run: node tools/ci.mjs pwsh -NoProfile -File tests/install/install.ps1 -Release dist -Version $env:VERSION -Next test-packages/next -NextVersion (Get-Content test-packages/next.txt)
 
       - name: Use the pages of the setup
         if: matrix.name == 'with the mouse'

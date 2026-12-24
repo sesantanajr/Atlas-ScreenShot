@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use atlas_core::http::{Fetch, NetError, WinHttp};
 use atlas_core::policy::Policies;
 use atlas_core::reg::{self, Root};
-use atlas_core::settings::{Settings, UpdateMode, factory};
+use atlas_core::settings::{MACHINE_KEY, Settings, UpdateMode, factory};
 use atlas_core::state::{self, State};
 use atlas_core::update::{self, Download, Package, Release, Source, UpdateError};
 use atlas_core::version::is_newer;
@@ -409,6 +409,15 @@ fn record_percent(p: u32) {
     }
 }
 
+/// The program is not on this computer any more, and nothing about its updates stays there.
+pub fn forget() {
+    reg::delete_tree(Root::Machine, STATUS_KEY);
+    // The setup leaves a key that has something inside.
+    if reg::values(Root::Machine, MACHINE_KEY).is_empty() && reg::subkeys(Root::Machine, MACHINE_KEY).is_empty() {
+        reg::delete_tree(Root::Machine, MACHINE_KEY);
+    }
+}
+
 /// The setup of this version ended. The updater of 1.x is closed by the setup before it can write how it went.
 pub fn setup_done() {
     if status().state == "installing" {
@@ -757,29 +766,36 @@ pub fn apply_setup(msi: &Path, version: &str, sha256: &str) -> i32 {
 
 /// Runs the installer, records how it went and makes sure that the application comes back.
 fn apply(_held_open: &File, msi: &Path, version: &str) -> i32 {
+    #[derive(PartialEq)]
+    enum No {
+        Program,
+        Answer,
+    }
     let log_file = msi_log(version);
     let run = || {
         let next = "Windows is installing something else. This version goes next.";
         wait_for_installer(|| record("waiting", version, next, Some(&log_file)));
+        let exe = install::machine_exe().ok_or(No::Program)?;
         // It may have been this same version, from whoever manages the computer.
-        if install::machine_exe().is_some_and(|exe| answers(&exe, version).is_ok()) {
-            return Some(0);
+        if answers(&exe, version).is_ok() {
+            return Ok(0);
         }
         let now = "msiexec started; the setup closes Atlas ScreenShot and installs the new version.";
         record("installing", version, now, Some(&log_file));
-        proc::start(&msiexec(), &msi_args(msi, true, &log_file))?.wait(Duration::from_secs(45 * 60))
+        let setup = proc::start(&msiexec(), &msi_args(msi, true, &log_file));
+        setup.and_then(|c| c.wait(Duration::from_secs(45 * 60))).ok_or(No::Answer)
     };
-    let mut code = run();
+    let mut end = run();
     // Another installation began between one thing and the other.
     for _ in 0..10 {
-        if code != Some(1618) {
+        if end != Ok(1618) {
             break;
         }
         std::thread::sleep(Duration::from_secs(10));
-        code = run();
+        end = run();
     }
-    let ok = match code {
-        Some(c) => {
+    let ok = match end {
+        Ok(c) => {
             let (ok, retry) = update::msi_result(c);
             if !ok && !retry {
                 block(version);
@@ -788,7 +804,12 @@ fn apply(_held_open: &File, msi: &Path, version: &str) -> i32 {
             record(if ok { "installed" } else { "failed" }, version, &m, Some(&log_file));
             ok
         }
-        None => {
+        // What was being installed took this program away: somebody removed it, and does not want it back.
+        Err(No::Program) => {
+            forget();
+            return 0;
+        }
+        Err(No::Answer) => {
             record("failed", version, &format!("msiexec did not finish. Log: {}", log_file.display()), Some(&log_file));
             false
         }
