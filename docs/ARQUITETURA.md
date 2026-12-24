@@ -104,7 +104,7 @@ Para repetir as medições da 2.0: `cargo test --workspace --release --test real
 | Arquivo | Conteúdo |
 |---|---|
 | `%APPDATA%\AtlasScreenShot\settings.json` | Escolhas da pessoa. Mesmo arquivo, nomes e valores da 1.x, com ou sem o BOM que ela gravava até a 1.2.6 |
-| `%APPDATA%\AtlasScreenShot\state.json` | O que o programa lembra sozinho: posição da janela, última área, ferramenta, cores e tamanhos em uso, contador `{seq}` e quais opções a pessoa já escolheu |
+| `%APPDATA%\AtlasScreenShot\state.json` | O que o programa lembra sozinho: posição da janela, última área, ferramenta, cores e tamanhos em uso, contador `{seq}`, quais opções a pessoa já escolheu e se o `settings.json` dela nunca misturou o que a empresa obrigava |
 | `%LOCALAPPDATA%\AtlasScreenShot\Logs\atlas.log` | Registro de erros, até 256 KB. Sem nomes de arquivo nem teclas digitadas |
 | `%LOCALAPPDATA%\AtlasScreenShot\Updates` | Downloads de atualização, apagados depois de usados |
 | `HKLM\Software\AtlasScreenShot\Defaults` | Opções da instalação MSI |

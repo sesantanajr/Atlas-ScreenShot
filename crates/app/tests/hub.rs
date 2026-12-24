@@ -503,18 +503,18 @@ fn whoever_comes_from_1x_keeps_everything_that_was_chosen() {
     let _only = alone();
     let v = [("AppLanguage", Value::Str("es-ES".into())), ("PreventUserExit", Value::Int(1))];
     let file = Policies::new(v.clone().into_iter().collect(), Default::default()).resolve(&Settings::default());
-    // Without a number until the main window opens for the first time.
-    for (version, stays) in [("", true), ("1", true), ("2.0.1", false)] {
+    // Whoever had 2.0.0 or 2.0.1 already has a record, and the number that is there does not say who began it.
+    for (apart, version) in [(true, ""), (true, "1"), (true, "2.0.2"), (false, ""), (false, "1"), (false, "2.0.1")] {
         let shared = model(|m| {
             m.policies = Policies::new(v.clone().into_iter().collect(), Default::default());
             m.user = file.clone();
-            m.state.version = version.into();
+            m.state = State { apart, version: version.into(), ..State::default() };
             assert!(m.note_choices(false), "there is something to write down");
         });
         shared.edit().policies = Policies::default();
         shared.resolve();
-        assert_eq!(shared.get().now, if stays { file.clone() } else { Settings::default() }, "{version:?}");
-        assert_eq!(shared.get().state.chosen.has("Language"), stays, "{version:?}");
+        assert_eq!(shared.get().now, if apart { file.clone() } else { Settings::default() }, "{apart} {version:?}");
+        assert_eq!(shared.get().state.chosen.has("Language"), apart, "{apart} {version:?}");
     }
 }
 

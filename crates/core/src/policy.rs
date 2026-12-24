@@ -362,14 +362,15 @@ impl Policies {
         with_these(&self.seed(new), file, |n| orders.contains(n))
     }
 
-    /// The same file without what is there only because the company requires it, which is to leave with the policy.
-    pub fn without_orders(&self, file: &Settings) -> Settings {
-        self.without_orders_from(&factory(), file)
+    /// The same file without what is there only because the company requires it, which is to leave with the policy. What is
+    /// already known to be a choice stays.
+    pub fn without_orders(&self, file: &Settings, chosen: &Chosen) -> Settings {
+        self.without_orders_from(&factory(), file, chosen)
     }
 
-    fn without_orders_from(&self, new: &Settings, file: &Settings) -> Settings {
+    fn without_orders_from(&self, new: &Settings, file: &Settings, chosen: &Chosen) -> Settings {
         let orders = self.orders(new, file);
-        with_these(file, new, |n| orders.contains(n))
+        with_these(file, new, |n| orders.contains(n) && !chosen.has(n))
     }
 
     /// Names of what is in the file only because the company requires it. Until 2.0.1 the first run wrote there everything
@@ -1244,7 +1245,7 @@ mod tests {
                 let p = policies(&[one, &[("PolicyEnforcementMode", mode)]].concat(), &[]);
                 let mut chosen = Chosen::default();
                 chosen.complete(&file, &p.came_from(&new, &file));
-                let left = p.without_orders_from(&new, &file);
+                let left = p.without_orders_from(&new, &file, &chosen);
                 assert_eq!(
                     p.resolve_for(&left, &chosen),
                     p.resolve_for(&file, &chosen),
@@ -1274,7 +1275,8 @@ mod tests {
             let mut chosen = Chosen::default();
             chosen.complete(file, &p.came_from(&new, file));
             let names = ["Language", "PreventUserExit", "RegionHotkey", "ThemeMode"];
-            (p.without_orders_from(&new, file), names.into_iter().filter(|n| chosen.has(n)).collect::<Vec<_>>())
+            let names = names.into_iter().filter(|n| chosen.has(n)).collect::<Vec<_>>();
+            (p.without_orders_from(&new, file, &chosen), names)
         };
         let dark = Settings { theme_mode: ThemeMode::Dark, ..new.clone() };
         // Another value now, and one policy that nobody had that day.
@@ -1285,6 +1287,18 @@ mod tests {
         let mine = Settings { region_hotkey: "Ctrl+Shift+4".into(), ..new.clone() };
         let same = [("RegionHotkey", "F9"), ("AppThemeMode", "Dark")];
         assert_eq!(today(&same, &changed), (mine, vec!["RegionHotkey"]));
+    }
+
+    /// The computer may be turned off when half of it is written, and then somebody looks at the file again.
+    #[test]
+    fn what_is_known_to_be_a_choice_stays() {
+        let new = Settings::default();
+        let file = Settings { language: Language::Pt, theme_mode: ThemeMode::Dark, ..new.clone() };
+        let p = policies(&[("AppLanguage", "pt-BR"), ("AppThemeMode", "Dark")], &[]);
+        let mut chosen = Chosen::default();
+        assert_eq!(p.without_orders_from(&new, &file, &chosen), new);
+        chosen.add(["Language"]);
+        assert_eq!(p.without_orders_from(&new, &file, &chosen), Settings { language: Language::Pt, ..new.clone() });
     }
 
     /// In the mode of the initial values, these stay, and only the shortcuts and the protection are required.
@@ -1308,7 +1322,7 @@ mod tests {
         let mut chosen = Chosen::default();
         chosen.complete(&file, &p.came_from(&new, &file));
         assert_eq!(chosen, untouched());
-        assert_eq!(p.without_orders_from(&new, &file), Settings { theme_mode: ThemeMode::Dark, ..new });
+        assert_eq!(p.without_orders_from(&new, &file, &chosen), Settings { theme_mode: ThemeMode::Dark, ..new });
     }
 
     /// The policies may have come later. What somebody chose may be the same as one of them, and is still a choice.
@@ -1319,11 +1333,11 @@ mod tests {
         let mut chosen = Chosen::default();
         chosen.complete(&file, &p.came(&file));
         assert!(["Language", "PreventUserExit", "JpegQuality"].iter().all(|n| chosen.has(n)));
-        assert_eq!(p.without_orders(&file), file);
+        assert_eq!(p.without_orders(&file, &Chosen::default()), file);
         // Also when the company requires what everybody begins with: nobody could have turned it off afterwards.
         let p = policies(&[("AppLanguage", "pt-BR"), ("StartWithWindows", "1")], &[]);
         let file = Settings { language: Language::Pt, start_with_windows: false, ..Settings::default() };
-        assert_eq!(p.without_orders_from(&Settings::default(), &file), file);
+        assert_eq!(p.without_orders_from(&Settings::default(), &file, &Chosen::default()), file);
     }
 
     /// They are in force while the policy is there, and nobody may have to look for them in the file on the day it goes.

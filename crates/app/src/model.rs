@@ -226,7 +226,7 @@ impl Model {
         if let Some(here) = self.away.state.take() {
             self.state = file.with(&here, &self.state);
             if self.away.settings.is_none() && file.may_have_orders() {
-                self.user = self.policies.without_orders(&self.user);
+                self.user = self.policies.without_orders(&self.user, &self.state.chosen);
             }
         }
     }
@@ -255,7 +255,7 @@ impl Model {
         let (mixed, apart) = (self.policies.came(&file), self.policies.seed(&factory()));
         // A record that is out of reach may say that the person chose the same as the company.
         if self.away.state.is_none() && self.state.may_have_orders() {
-            self.user = self.policies.without_orders(&self.user);
+            self.user = self.policies.without_orders(&self.user, &self.state.chosen);
         }
         self.decide_state(move |s| {
             let came = if s.may_have_orders() { &mixed } else { &apart };

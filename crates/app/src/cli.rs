@@ -241,9 +241,9 @@ fn choose(c: Option<Choices>) -> i32 {
         if state.version.is_empty() {
             state.version = VERSION.into();
         }
-    } else if state.may_have_orders() {
+    } else if remembered.is_some() && state.may_have_orders() {
         state.chosen.complete(&s, &policies.came(&s));
-        s = policies.without_orders(&s);
+        s = policies.without_orders(&s, &state.chosen);
     } else {
         state.chosen.complete(&s, &policies.seed(&settings::factory()));
     }

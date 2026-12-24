@@ -853,15 +853,23 @@ fn what_was_required_in_the_first_run_does_not_stay_with_the_person() {
     let _only = alone();
     let mine = r#""BlurStrength":21,"EnableAutoUpdate":false,"AutoUpdateMode":"Off""#;
     let as_it_came = serde_json::to_value(atlas_core::settings::Settings::default()).unwrap();
-    for line in ["--background", "--language en-US"] {
+    // 2.0.0 wrote no number until somebody opened the main window, and 2.0.1 took that for a version 1.
+    for (line, number) in [
+        ("--background", "2.0.1"),
+        ("--language en-US", "2.0.1"),
+        ("--background --at-logon", ""),
+        ("--language en-US", ""),
+        ("--background", "1"),
+    ] {
         let lab = Lab::new("exigido");
         let company = Company::new();
         company.requires(&[("AppThemeMode", "Dark"), ("JpegQuality", "71")]);
         let file = format!(r#"{{"ThemeMode":"Dark","JpegQuality":71,{mine}}}"#);
         std::fs::write(lab.folder.join("settings.json"), file).unwrap();
-        std::fs::write(lab.folder.join("state.json"), r#"{"version":"2.0.1","welcomed":true,"sequence":41}"#).unwrap();
+        std::fs::write(lab.folder.join("state.json"), format!(r#"{{"version":"{number}","sequence":41}}"#)).unwrap();
         let app = lab.start(&exe(), line);
-        wait("the program to take it out", || (saved(&lab, "ThemeMode")? == "System").then_some(()));
+        let what = format!("the program to take it out with {line}, from {number:?}");
+        wait(&what, || (saved(&lab, "ThemeMode")? == "System").then_some(()));
         let read = || std::fs::read_to_string(lab.folder.join("state.json")).unwrap();
         wait("the record", || read().contains(r#""complete": true"#).then_some(()));
         // The computer is turned off before anybody opens the window.
@@ -875,6 +883,41 @@ fn what_was_required_in_the_first_run_does_not_stay_with_the_person() {
         }
         assert_eq!(saved(&lab, "BlurStrength"), Some(21.into()));
         assert!(read().contains(r#""BlurStrength""#) && read().contains("41"), "{line}: {}", read());
+    }
+}
+
+/// 1.x kept apart what the company required, so everything in its file was chosen, also what the company requires today.
+/// The first start here may find the file with another program, which lets nobody read it or nobody write there.
+#[test]
+fn whoever_comes_from_1x_keeps_every_choice_also_when_the_file_is_held() {
+    let _only = alone();
+    let choices =
+        r#"{"ThemeMode":"Dark","JpegQuality":71,"BlurStrength":21,"EnableAutoUpdate":false,"AutoUpdateMode":"Off"}"#;
+    for others in [0, 1] {
+        let lab = Lab::new("de-1x");
+        let company = Company::new();
+        company.requires(&[("AppThemeMode", "Dark"), ("JpegQuality", "71")]);
+        let file = lab.folder.join("settings.json");
+        std::fs::write(&file, choices).unwrap();
+        let read = || std::fs::read_to_string(lab.folder.join("state.json")).unwrap_or_default();
+        let held = hold(&file, others);
+        let mut app = lab.start(&exe(), "");
+        lab.wait_window("Window");
+        if others == 1 {
+            wait("the program to write down the choices", || read().contains(r#""BlurStrength""#).then_some(()));
+            // The computer is turned off before whoever has the file lets it go.
+            drop(app);
+            drop(held);
+            app = lab.start(&exe(), "--background");
+        } else {
+            drop(held);
+        }
+        wait("the record", || read().contains(r#""complete": true"#).then_some(()));
+        drop(app);
+        company.requires(&[]);
+        assert_eq!(saved(&lab, "ThemeMode"), Some("Dark".into()), "{others}: {}", read());
+        assert_eq!(saved(&lab, "JpegQuality"), Some(71.into()), "{others}");
+        assert!(read().contains(r#""ThemeMode""#) && read().contains(r#""JpegQuality""#), "{others}: {}", read());
     }
 }
 
