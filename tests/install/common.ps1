@@ -320,9 +320,10 @@ function Assert-Installed([string]$version) {
     Assert ($all.Count -eq 1 -and $all[0].DisplayVersion -eq $version) "only $version is installed (found: $($all.DisplayVersion -join ', '))"
     Assert ((Get-Item $Exe).VersionInfo.ProductVersion -eq $version) "the program is $version"
     Assert ((Get-Status).version -eq $version) "the program answers"
-    # Whoever lets go of the file after Windows Installer has finished changes nothing.
+    # Whoever lets go of the file after Windows Installer has finished changes nothing. The versions before 2.0.2 leave the
+    # list as an installation that failed made it.
     $about = @(Get-Moves) -match "Atlas ScreenShot\\AtlasScreenShot\.exe"
-    Assert (-not $about) "Windows is not going to delete or replace the program when it starts ($($about -join '; '))"
+    if ([version]$version -ge "2.0.2") { Assert (-not $about) "Windows is not going to delete or replace the program when it starts ($($about -join '; '))" }
     $root = Get-ItemProperty $Key
     Assert ("$($root.PSObject.Properties['MaintenanceMode'].Value)" -ne "1") "the computer is not in maintenance"
     Assert (-not $root.PSObject.Properties["MaintenanceUntilUtcTicks"]) "nobody else is let close the program"
