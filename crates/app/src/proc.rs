@@ -244,12 +244,28 @@ fn same_folder(file: &Path, folder: &Path) -> bool {
     file.parent().is_some_and(|p| norm(p) == norm(folder))
 }
 
-/// Waits for the copies of a folder to leave by themselves and ends the ones that remain.
-pub fn end_copies_in(folder: &Path, patience: Duration) -> usize {
+fn session_of(pid: u32) -> u32 {
+    let mut s = 0;
+    // A process that has just ended is in no session.
+    if unsafe { ProcessIdToSessionId(pid, &mut s) }.is_ok() { s } else { u32::MAX }
+}
+
+/// The system waits for the copies of every session, and the others only for the ones of their own.
+fn waits_for(system: bool, mine: u32, theirs: u32) -> bool {
+    system || mine == theirs
+}
+
+/// Waits for the copies of a folder to leave by themselves.
+pub fn wait_copies_in(folder: &Path, patience: Duration) {
     let limit = Instant::now() + patience;
-    while !copies_in(folder).is_empty() && Instant::now() < limit {
-        std::thread::sleep(Duration::from_millis(100));
+    let (system, mine) = (is_system(), session_of(unsafe { GetCurrentProcessId() }));
+    while copies_in(folder).iter().any(|p| waits_for(system, mine, session_of(*p))) && Instant::now() < limit {
+        std::thread::sleep(Duration::from_millis(50));
     }
+}
+
+/// Ends the copies of a folder that did not leave by themselves.
+pub fn end_copies_in(folder: &Path) -> usize {
     let left = copies_in(folder);
     for pid in &left {
         unsafe {
@@ -321,6 +337,13 @@ mod tests {
             Path::new("C:\\Program Files\\Atlas ScreenShot")
         ));
         assert!(copies_in(&std::env::temp_dir()).is_empty());
+    }
+
+    #[test]
+    fn who_asks_in_the_name_of_a_person_does_not_wait_for_the_system() {
+        assert!(waits_for(true, 0, 3), "the system waits for everybody, also for the copy that asks in their name");
+        assert!(waits_for(false, 3, 3));
+        assert!(!waits_for(false, 3, 0), "each one would be waiting for the other");
     }
 
     /// Rights that somebody else with the same account gets over this process.

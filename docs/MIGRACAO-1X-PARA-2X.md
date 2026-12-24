@@ -104,5 +104,6 @@ A [ADR 0001](adr/0001-reescrita-em-rust.md) registra esse compromisso.
 - **`crates/core`** lê os arquivos de preferências que o código original da 1.0.0, da 1.2.6 e da 1.2.7 gravou, com quase
   todas as opções alteradas, e confere cada valor. Também confere que a 1.2.7 aceita o arquivo gravado pela 2.0.
 - **`tests/install`**, na esteira do GitHub, instala a 1.0.0, a 1.2.6, a 1.2.7 e a 2.0.0 publicadas, deixa cada uma se
-  atualizar e confere o resultado, inclusive as escolhas da pessoa e quanto tempo ela ficou sem o programa. Também usa um instalador que falha no último passo, para provar que
-  a versão antiga volta inteira.
+  atualizar e confere o resultado: as escolhas da pessoa, quanto tempo ela ficou sem o programa e se o Windows pediu para
+  reiniciar. A 1.0.0 também é atualizada pelas páginas do instalador, com o mouse e com o programa aberto. Um instalador
+  que falha no último passo prova que a versão antiga volta inteira.

@@ -8,8 +8,10 @@ $Exe = Join-Path $env:ProgramFiles "Atlas ScreenShot\AtlasScreenShot.exe"
 $Key = "HKLM:\Software\AtlasScreenShot"
 $Policies = "HKLM:\Software\Policies\AtlasScreenShot"
 $Tasks = "\AtlasScreenShot\"
-# The setup only opens the program where somebody is signed in, which is never the session of the services.
+# The setup only opens the program where somebody is signed in, which is never the session of the services. Without anybody
+# there, most of these tests would pass and say nothing.
 $Session = (Get-Process -Id $PID).SessionId
+if ($Session -eq 0) { throw "Nobody is signed in on this computer: what happens to an open program cannot be tested." }
 $Work = Join-Path ($env:RUNNER_TEMP ?? [System.IO.Path]::GetTempPath()) "atlas-install-tests"
 $Logs = Join-Path $Work "logs"
 New-Item -ItemType Directory -Path $Logs -Force | Out-Null
@@ -29,7 +31,8 @@ function Get-Installed {
 function Invoke-Msi([string]$name, [string[]]$arguments) {
     $log = Join-Path $Logs "$name.log"
     $p = Start-Process msiexec.exe -ArgumentList ($arguments + @("/qn", "/norestart", "/l*v", "`"$log`"")) -Wait -PassThru
-    if ($p.ExitCode -notin 0, 3010) {
+    # 3010 = Windows has to start again.
+    if ($p.ExitCode -ne 0) {
         Select-String -Path $log -Pattern "Return value 3|Error " -Context 2, 2 | Select-Object -First 30 | Out-Host
         throw "$name ended with code $($p.ExitCode)"
     }
@@ -59,8 +62,35 @@ function Assert-Choices([string]$expected) {
 
 function Get-Updater { Get-ItemProperty "$Key\Updater" -ErrorAction SilentlyContinue }
 
-# Windows Installer may still be working after whoever called it is gone.
-function Wait-Setup([datetime]$since, [int]$minutes = 12) {
+# New-Item -Force would empty a key that already exists.
+function Set-Policy([string]$name, $value) {
+    if (-not (Test-Path $Policies)) { New-Item -Path $Policies -Force | Out-Null }
+    Set-ItemProperty -Path $Policies -Name $name -Value $value -Type ($value -is [int] ? "DWord" : "String")
+}
+
+# What the program and Windows Installer wrote: in these tests, as the system and as this person.
+function Get-Logs {
+    $folders = @($Logs) + ("$env:WINDIR\System32\config\systemprofile\AppData\Local", $env:LOCALAPPDATA | ForEach-Object { "$_\AtlasScreenShot\Logs" })
+    Get-ChildItem $folders -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime
+}
+function Test-OfSetup($log) { $log.Name -match "^(msi-update|install|update|repair|uninstall)" }
+
+# What Windows Installer did about the files in use, and when. It goes to the page of the run, which everybody can read.
+# $InUse says whether it found any.
+function Show-FilesInUse([datetime]$since) {
+    $script:InUse = $false
+    $steps = "AskToClose|InstallValidate|InstallInitialize|InstallFinalize"
+    foreach ($log in Get-Logs | Where-Object { (Test-OfSetup $_) -and $_.LastWriteTime -ge $since }) {
+        $found = Select-String -Path $log.FullName -Pattern "RESTART MANAGER|Info 1603|critical application|is returning|Doing action: ($steps)\s*$"
+        $lines = $found | ForEach-Object { $_.Line.Trim() -replace "^MSI \((.)\) \(\S+\) \[(.+?)\]:", '$1 $2' -replace "RESTART MANAGER", "RM" }
+        if ($lines -match "RM: Will attempt to shut down|Info 1603") { $script:InUse = $true }
+        $text = (@($log.Name) + @($lines)) -join "`n" -replace "%", "%25" -replace "`n", "%0A"
+        Write-Host "::notice::$text"
+    }
+}
+
+# Windows Installer may still be working after whoever called it is gone. 0 = it worked. 1603 = it failed.
+function Wait-Setup([datetime]$since, [int]$expected = 0, [int]$minutes = 5) {
     $end = (Get-Date).AddMinutes($minutes)
     do {
         Start-Sleep -Seconds 2
@@ -74,7 +104,11 @@ function Wait-Setup([datetime]$since, [int]$minutes = 12) {
         Sort-Object TimeCreated | Select-Object -First 1
     $script:Began = $began.TimeCreated
     $seconds = [int]($done.TimeCreated - $script:Began).TotalSeconds
-    Assert ($seconds -le 60) "Windows Installer did not need more than a minute ($seconds s)"
+    Show-FilesInUse $since
+    # With 3010 everything seems fine, and Windows has to start again. Intune would tell the person to do it.
+    $result = [int]$done.Properties[3].Value
+    Assert ($result -eq $expected) "the result of Windows Installer is $expected ($result)"
+    Assert ($seconds -le 30) "Windows Installer did not need more than half a minute ($seconds s)"
     # The last steps of the program that started it.
     Start-Sleep -Seconds 5
     $done.Message -replace "\s+", " "
@@ -89,18 +123,17 @@ function Get-Program([int]$except) {
         Select-Object -First 1
 }
 
-# The one that was open takes a moment to leave after it is asked to.
+# The one that was open takes a moment to leave after it is asked to. Where a policy does not let it close, it does so
+# because of the mark of the setup.
 function Close-Program {
+    Set-ItemProperty $Key -Name "MaintenanceMode" -Value "1"
     Start-Process $Exe -ArgumentList "--quit" -Wait
     Wait-Process -Name AtlasScreenShot -Timeout 20 -ErrorAction SilentlyContinue
+    Remove-ItemProperty $Key -Name "MaintenanceMode"
 }
 
-# Opens the program as if this person had never used it. Returns its number, or 0 where nobody is signed in.
+# Opens the program as if this person had never used it. Returns its number.
 function Open-Program([string]$settings = "{}") {
-    if ($Session -eq 0) {
-        Write-Host "::notice::Nobody is signed in on this computer, so what happens to an open program was not tested."
-        return 0
-    }
     Close-Program
     $folder = Join-Path $env:APPDATA "AtlasScreenShot"
     Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
@@ -112,15 +145,21 @@ function Open-Program([string]$settings = "{}") {
     $p.Id
 }
 
+# What somebody sees after asking for it.
+function Assert-Window {
+    $end = (Get-Date).AddSeconds(30)
+    while (-not ($p = Get-Process AtlasScreenShot -ErrorAction SilentlyContinue | Where-Object MainWindowTitle) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 300 }
+    Assert $p "the window of the program is open"
+}
+
 function Assert-Reopened([int]$before, [string]$version) {
-    if (-not $before) { return }
     $end = (Get-Date).AddMinutes(1)
     while (-not ($p = Get-Program $before) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 500 }
     Assert $p "the program is open again, without anybody opening it"
     # What somebody waits for. It also appears in the page of the run.
     $away = [int]($p.CreationDate - $script:Began).TotalSeconds
     Write-Host "::notice::$version was open $away s after Windows Installer began."
-    Assert ($away -le 60) "nobody was without the program for more than a minute ($away s)"
+    Assert ($away -le 30) "nobody was without the program for more than half a minute ($away s)"
     Start-Sleep -Seconds 3
     $now = Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue
     Assert ($now -and $now.MainModule.FileVersionInfo.ProductVersion -eq $version) "it stays open, and it is $version"
@@ -145,42 +184,13 @@ function Start-Releases([string]$folder, [string]$version) {
         "`"$PSScriptRoot\server.mjs`"", "`"$((Resolve-Path $folder).Path)`"", $version, "`"$pfx`"", $script:Password)
     $end = (Get-Date).AddSeconds(30)
     while (-not (Select-String -Path $out -Pattern "ready" -Quiet) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 300 }
-    New-Item -Path $Policies -Force | Out-Null
-    Set-ItemProperty -Path $Policies -Name "CustomUpdateUrl" -Value "https://localhost:8443/atlas"
+    Set-Policy "CustomUpdateUrl" "https://localhost:8443/atlas"
     Write-Host "Serving $version from $folder"
 }
 
 function Stop-Releases {
     if ($script:Server) { Stop-Process -Id $script:Server.Id -Force -ErrorAction SilentlyContinue }
     $script:Server = $null
-}
-
-# Starts the updater the way the program does for somebody without administrator rights.
-function Start-UpdaterAsStandardUser {
-    $user = "atlasci"
-    # With more than 14 characters, net user stops to ask whether that is really what one wants.
-    $password = "Aa1!" + [guid]::NewGuid().ToString("N").Substring(0, 10)
-    $name = { param($sid) (New-Object System.Security.Principal.SecurityIdentifier($sid)).Translate([System.Security.Principal.NTAccount]).Value.Split("\")[-1] }
-    net user $user $password /add | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "the test user could not be created" }
-    try {
-        # Whoever is in Performance Log Users may run tasks without being signed in.
-        net localgroup (& $name "S-1-5-32-559") $user /add | Out-Null
-        Assert ((net localgroup (& $name "S-1-5-32-544")) -notcontains $user) "$user is not an administrator"
-        $action = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\schtasks.exe" -Argument "/run /tn ${Tasks}AtlasScreenShot-Updater"
-        Register-ScheduledTask -TaskName "AtlasCiStart" -Action $action -User "$env:COMPUTERNAME\$user" -Password $password -RunLevel Limited | Out-Null
-        Start-ScheduledTask -TaskName "AtlasCiStart"
-        $end = (Get-Date).AddMinutes(2)
-        do {
-            Start-Sleep -Seconds 1
-            $result = (Get-ScheduledTaskInfo -TaskName "AtlasCiStart").LastTaskResult
-        } while ($result -in 267009, 267011 -and (Get-Date) -lt $end)
-        Assert ($result -eq 0) "somebody without administrator rights can start the updater (result $result)"
-    }
-    finally {
-        Unregister-ScheduledTask -TaskName "AtlasCiStart" -Confirm:$false -ErrorAction SilentlyContinue
-        net user $user /delete | Out-Null
-    }
 }
 
 # What somebody would look for after a failure. tools/ci.mjs takes it to the page of the run.
@@ -192,12 +202,10 @@ function Show-Evidence {
     }
     Get-CimInstance Win32_Process -Filter "Name = 'AtlasScreenShot.exe' OR Name = 'AtlasGuardian.exe' OR Name = 'msiexec.exe'" |
         ForEach-Object { Write-Host "open: $($_.ProcessId) in session $($_.SessionId): $($_.CommandLine)" }
-    # Of the system and of this person: what the program wrote, and where the installations stopped.
-    $profiles = "$env:WINDIR\System32\config\systemprofile\AppData\Local", $env:LOCALAPPDATA
-    $written = $profiles | ForEach-Object { Get-ChildItem "$_\AtlasScreenShot\Logs" -File -ErrorAction SilentlyContinue }
-    foreach ($f in @($written) + @(Get-ChildItem $Logs -File) | Sort-Object LastWriteTime) {
+    # What the program wrote, and where the installations stopped.
+    foreach ($f in Get-Logs) {
         Write-Host "---- $($f.FullName)"
-        if ($f.Name -match "^(msi-update|install|repair|uninstall)") {
+        if (Test-OfSetup $f) {
             Select-String -Path $f.FullName -Pattern "Return value 3|: Error \d+|-- .*(failed|successfully)" -Context 6 |
                 Select-Object -Last 3 | ForEach-Object { Write-Host (($_.Context.PreContext + $_.Line) -join "`n") }
         } else {
@@ -216,11 +224,17 @@ function Assert-Installed([string]$version) {
     Assert ((Get-Status).version -eq $version) "the program answers"
     $root = Get-ItemProperty $Key
     Assert ("$($root.PSObject.Properties['MaintenanceMode'].Value)" -ne "1") "the computer is not in maintenance"
+    Assert (-not $root.PSObject.Properties["MaintenanceUntilUtcTicks"]) "nobody else is let close the program"
 }
 
+$StartMenu = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Atlas ScreenShot"
+$DesktopLink = "$env:PUBLIC\Desktop\Atlas ScreenShot.lnk"
+
 # What 2.x leaves in place.
-function Assert-Settled([string]$version) {
+function Assert-Settled([string]$version, [bool]$onDesktop = $true) {
     Assert-Installed $version
+    Assert (Test-Path "$StartMenu\Atlas ScreenShot.lnk") "it is in the Start menu"
+    Assert ((Test-Path $DesktopLink) -eq $onDesktop) "the shortcut on the desktop is as it was chosen"
     Assert ($null -ne (Get-ItemProperty $Key).LastSetupUtcTicks) "the time of the installation was written"
     $u = Get-Task "Updater"
     Assert ($u -and $u.Principal.UserId -in "SYSTEM", "S-1-5-18", "NT AUTHORITY\SYSTEM") "the task of the updates runs as the system"
@@ -241,6 +255,8 @@ function Assert-Removed {
     Assert (-not (Get-Installed) -and -not (Test-Path $Exe)) "nothing is installed"
     Assert (-not (Get-Process AtlasScreenShot -ErrorAction SilentlyContinue)) "nothing stayed open"
     Assert (-not (Get-ScheduledTask -TaskPath $Tasks -ErrorAction SilentlyContinue)) "no task stayed behind"
+    Assert (-not (Test-Path $StartMenu) -and -not (Test-Path $DesktopLink)) "no shortcut stayed behind"
     $run = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
     Assert (-not $run.PSObject.Properties["AtlasScreenShot"]) "it does not start with Windows anymore"
+    Assert (-not (Test-Path $Key)) "nothing stayed in the registry of the computer"
 }

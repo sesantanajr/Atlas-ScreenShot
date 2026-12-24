@@ -13,12 +13,13 @@ Fixes and finishing touches, after the first day of 2.0.0. It arrives by itself,
 - The spotlight also darkened the arrows and texts that were already there.
 - In the editor, a crop that was undone could not be redone.
 - Opening, closing or capturing could be ignored while Atlas was opening or being updated.
+- Repair, in the setup, left a file as it was when somebody had changed it.
 - When a new version did not open and the previous one came back, the Updates page did not say so.
 - Whoever got Atlas 2 as their first version could be welcomed as somebody who came from version 1.
 - Screen readers did not say the short messages, such as the ones after a capture.
 
 ### New
-- **Choose the language while you install.** The setup has new pages, in English, Portuguese and Spanish. The first one asks for the language, and Atlas opens in it.
+- **Choose the language while you install.** The setup has new pages, in English, Portuguese and Spanish. The first one asks for the language, and Atlas opens in it. Every button also works with Alt and a letter.
 - **The language is always in sight:** it changes at once, in the lower left corner of the window.
 - **Numbers were redesigned:** a plain disc with a soft veil of the same color, and a digit that can be read over anything. The next number appears under the pointer before you click.
 - **Each tool has its own color and size**, which are kept for the next captures. The highlighter starts yellow and the redaction bar starts black.
@@ -28,6 +29,7 @@ Fixes and finishing touches, after the first day of 2.0.0. It arrives by itself,
 
 ### For administrators
 - Same files, options, policies and folders. In Intune, only the package and the version of the detection rule change.
+- An update closes Atlas for everybody before Windows looks at its files, also where a policy keeps it open. Windows does not have to end it, and has no reason to ask for a restart.
 - Whoever installs in silence sees nothing new: the language still comes from `DEFAULTLANG`, or from Windows.
 
 ## [2.0.0] - 2026-12-23

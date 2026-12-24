@@ -130,6 +130,10 @@ sequenceDiagram
 ```
 
 - **MSI:** a tarefa lê só o que um administrador pode escrever (HKLM). Quem a chama não escolhe o quê nem de onde.
+- **Arquivos em uso:** antes de o Windows Installer olhar os arquivos, `--quit` fecha o Atlas de todas as pessoas e espera
+  cada processo terminar. Onde uma política o mantém aberto, ele aceita sair por causa de uma marca em HKLM, que vale 45
+  segundos e que só um administrador escreve. Com um arquivo em uso, o Windows Installer demora mais e pode pedir para
+  reiniciar o computador.
 - **Portátil e por usuário:** baixa o ZIP, confere, executa a versão nova uma vez para ver se ela responde, troca o
   arquivo e espera um sinal de vida. Sem o sinal, a versão anterior volta.
 - **Instalação que falha:** nova tentativa em 12 horas, ou em 24 se o arquivo não era o da versão. Falha de rede não conta.
@@ -156,7 +160,7 @@ pelo Windows Update. A lista completa, com licenças, está em [THIRD-PARTY-NOTI
 | Atualização de ponta a ponta da cópia portátil | `crates/app/tests/update.rs` | `cargo test --workspace --test update` |
 | O atualizador original de cada versão 1.x aceita os pacotes novos | `tests/legacy` | `tests/legacy/run.ps1 -Release dist` |
 | Conteúdo, textos e decisões do MSI, sem instalar | `packaging/msi/check.ps1` | `packaging/msi/check.ps1 -Msi … -Version …` |
-| Instalar em silêncio e pelas páginas, atualizar de 1.0.0, 1.2.6, 1.2.7 e 2.0.0, falhar de propósito e remover | `tests/install` | Só na esteira do GitHub |
+| Instalar em silêncio e pelas páginas, atualizar de 1.0.0, 1.2.6, 1.2.7 e 2.0.0, com e sem a proteção, falhar de propósito, reparar e remover | `tests/install` | Só na esteira do GitHub |
 
 Os testes usam `ATLAS_SANDBOX=1`: nunca encontram o Atlas instalado nem mudam os atalhos ou as configurações do Windows
 de quem os executa.

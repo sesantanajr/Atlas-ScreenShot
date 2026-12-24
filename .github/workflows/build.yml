@@ -175,22 +175,35 @@ jobs:
     timeout-minutes: 45
     env:
       VERSION: ${{ needs.package.outputs.version }}
+      PROTECTION: ${{ matrix.protection || 0 }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: new
           - name: with the mouse
+          - name: with the mouse from 1.0.0
+            from: 1.0.0
+            how: Pages
           - name: silent update to the next version
+          - name: silent update to the next version, protected
+            protection: 2
           - name: silent update from 2.0.0
             from: 2.0.0
             how: Silent
+          - name: silent update from 2.0.0, protected
+            from: 2.0.0
+            how: Silent
+            protection: 2
           - name: from 1.2.7 by itself
             from: 1.2.7
             how: Task
           - name: from 1.2.6 by itself
             from: 1.2.6
             how: Command
+          - name: from 1.2.6 with a click
+            from: 1.2.6
+            how: Click
           - name: from 1.0.0 by hand
             from: 1.0.0
             how: Msi
@@ -214,11 +227,11 @@ jobs:
 
       - name: Use the pages of the setup
         if: matrix.name == 'with the mouse'
-        run: node tools/ci.mjs pwsh -NoProfile -File tests/install/wizard.ps1 -Release dist -Version $env:VERSION
+        run: node tools/ci.mjs pwsh -NoProfile -File tests/install/wizard.ps1 -Release dist -Version $env:VERSION -Broken test-packages/broken -Next test-packages/next -NextVersion (Get-Content test-packages/next.txt)
 
       - name: Update this version in silence
-        if: matrix.name == 'silent update to the next version'
-        run: node tools/ci.mjs pwsh -NoProfile -File tests/install/silent.ps1 -Release dist -Version $env:VERSION -Next test-packages/next -Broken test-packages/next-broken -NextVersion (Get-Content test-packages/next.txt)
+        if: startsWith(matrix.name, 'silent update to the next version')
+        run: node tools/ci.mjs pwsh -NoProfile -File tests/install/silent.ps1 -Release dist -Version $env:VERSION -Next test-packages/next -Broken test-packages/next-broken -NextVersion (Get-Content test-packages/next.txt) -Protection $env:PROTECTION
 
       - name: Update a published version
         if: matrix.from
@@ -230,7 +243,7 @@ jobs:
           gh release download "v$env:FROM" --repo sesantanajr/Atlas-ScreenShot --pattern "Atlas-ScreenShot-$env:FROM-x64.msi" --dir old
           if ($LASTEXITCODE -ne 0) { exit 1 }
           if ($env:HOW -eq "Silent") {
-            node tools/ci.mjs pwsh -NoProfile -File tests/install/silent.ps1 -Release old -Version $env:FROM -Next dist -Broken test-packages/broken -NextVersion $env:VERSION
+            node tools/ci.mjs pwsh -NoProfile -File tests/install/silent.ps1 -Release old -Version $env:FROM -Next dist -Broken test-packages/broken -NextVersion $env:VERSION -Protection $env:PROTECTION
             exit $LASTEXITCODE
           }
           $broken = if ($env:HOW -eq "Task") { "-Broken", "test-packages/broken" }

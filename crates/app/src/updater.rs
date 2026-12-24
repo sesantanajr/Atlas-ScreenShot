@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use atlas_core::http::{Fetch, NetError, WinHttp};
 use atlas_core::policy::Policies;
 use atlas_core::reg::{self, Root};
-use atlas_core::settings::{MACHINE_KEY, Settings, UpdateMode, factory};
+use atlas_core::settings::{Settings, UpdateMode, factory};
 use atlas_core::update::{self, Download, Package, Release, Source, UpdateError};
 use atlas_core::version::is_newer;
 use atlas_core::{crypto, log, paths, state, time};
@@ -729,7 +729,7 @@ fn apply(_held_open: &File, msi: &Path, version: &str) -> i32 {
     };
     // After a failure the previous version is back in its place, but the setup had already closed it.
     if let Some(exe) = install::machine_exe() {
-        reg::delete_value(Root::Machine, MACHINE_KEY, guard::MAINTENANCE);
+        guard::end_setup();
         proc::start_for_everyone(&exe, "--ensure-running --reopen");
     }
     !ok as i32

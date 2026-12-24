@@ -6,6 +6,34 @@ param([Parameter(Mandatory)][string]$Release, [Parameter(Mandatory)][string]$Ver
 . "$PSScriptRoot\common.ps1"
 $intune = Join-Path $Repository "packaging\intune"
 
+# Starts the updater the way the program does for somebody without administrator rights.
+function Start-UpdaterAsStandardUser {
+    $user = "atlasci"
+    # With more than 14 characters, net user stops to ask whether that is really what one wants.
+    $password = "Aa1!" + [guid]::NewGuid().ToString("N").Substring(0, 10)
+    $name = { param($sid) (New-Object System.Security.Principal.SecurityIdentifier($sid)).Translate([System.Security.Principal.NTAccount]).Value.Split("\")[-1] }
+    net user $user $password /add | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "the test user could not be created" }
+    try {
+        # Whoever is in Performance Log Users may run tasks without being signed in.
+        net localgroup (& $name "S-1-5-32-559") $user /add | Out-Null
+        Assert ((net localgroup (& $name "S-1-5-32-544")) -notcontains $user) "$user is not an administrator"
+        $action = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\schtasks.exe" -Argument "/run /tn ${Tasks}AtlasScreenShot-Updater"
+        Register-ScheduledTask -TaskName "AtlasCiStart" -Action $action -User "$env:COMPUTERNAME\$user" -Password $password -RunLevel Limited | Out-Null
+        Start-ScheduledTask -TaskName "AtlasCiStart"
+        $end = (Get-Date).AddMinutes(2)
+        do {
+            Start-Sleep -Seconds 1
+            $result = (Get-ScheduledTaskInfo -TaskName "AtlasCiStart").LastTaskResult
+        } while ($result -in 267009, 267011 -and (Get-Date) -lt $end)
+        Assert ($result -eq 0) "somebody without administrator rights can start the updater (result $result)"
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName "AtlasCiStart" -Confirm:$false -ErrorAction SilentlyContinue
+        net user $user /delete | Out-Null
+    }
+}
+
 try {
     & "$intune\Install-AtlasScreenShot.ps1" -MsiPath (Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path -Language pt-BR `
         -Theme Dark -Accent "#3B82F6" -PreventExit 1 -CompanyName 'CI "Corp"' -LogPath (Join-Path $Logs "install.log")

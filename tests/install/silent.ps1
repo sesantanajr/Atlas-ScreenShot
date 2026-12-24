@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     A version 2.x updates itself in silence, open beside the clock and without anybody asking, and survives a package that
-    breaks halfway. Where nobody is signed in, somebody without administrator rights starts the updater.
+    breaks halfway.
 #>
 param(
     [Parameter(Mandatory)][string]$Release,
@@ -9,19 +9,21 @@ param(
     # Folders with the version that comes after it: one that works and one that breaks at the end.
     [Parameter(Mandatory)][string]$Next,
     [Parameter(Mandatory)][string]$Broken,
-    [Parameter(Mandatory)][string]$NextVersion
+    [Parameter(Mandatory)][string]$NextVersion,
+    # The policy ProtectionProfile. With 2 nobody can close the program, and a companion opens it again.
+    [int]$Protection = 0
 )
 . "$PSScriptRoot\common.ps1"
 
 try {
     Invoke-Msi "install-$Version" @("/i", "`"$((Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path)`"", "THEME=Light", "PROTECTIONPROFILE=1")
     Assert-Settled $Version
+    if ($Protection) { Set-Policy "ProtectionProfile" $Protection }
 
     Start-Releases $Broken $NextVersion
     $since = Get-Date
     $program = Open-Program
-    if (-not $program) { Start-UpdaterAsStandardUser }
-    Write-Host (Wait-Setup $since)
+    Write-Host (Wait-Setup $since 1603)
     $end = (Get-Date).AddMinutes(3)
     do { Start-Sleep -Seconds 1; $s = Get-Updater } while ($s.State -ne "failed" -and (Get-Date) -lt $end)
     Assert ($s.State -eq "failed" -and $s.Version -eq $NextVersion) "the failure was written ($($s.State) $($s.Message))"
@@ -34,8 +36,9 @@ try {
     Start-Releases $Next $NextVersion
     $since = Get-Date
     $program = Open-Program
-    if (-not $program) { Start-UpdaterAsStandardUser }
     Write-Host (Wait-Setup $since)
+    # 2.0.0 went on without waiting for the program of the person to leave.
+    if ($Version -ne "2.0.0") { Assert (-not $InUse) "the program had left when Windows Installer looked at the files" }
     $end = (Get-Date).AddMinutes(3)
     do { Start-Sleep -Seconds 1; $s = Get-Updater } while ($s.State -ne "installed" -and (Get-Date) -lt $end)
     Assert ($s.State -eq "installed" -and $s.Version -eq $NextVersion) "the update was written ($($s.State) $($s.Message))"

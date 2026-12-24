@@ -73,6 +73,10 @@
     <!-- Asks the version that is there, whatever it is, to close before Windows looks at the files in use. -->
     <CustomAction Id="AskToClose" Directory="AtlasFolder" Execute="immediate" Return="ignore"
                   ExeCommand="&quot;[AtlasFolder]AtlasScreenShot.exe&quot; --quit" />
+    <!-- The versions before 2.0.1 ask and end at once, without waiting for the program to leave. A second time is what it
+         needs to do it. Otherwise the page about the files in use would appear for nothing. -->
+    <CustomAction Id="AskAgain" Directory="AtlasFolder" Execute="immediate" Return="ignore"
+                  ExeCommand="&quot;[AtlasFolder]AtlasScreenShot.exe&quot; --quit" />
     <!-- The same when the program goes away: Print Screen returns to Windows. -->
     <CustomAction Id="AskToLeave" Directory="AtlasFolder" Execute="immediate" Return="ignore"
                   ExeCommand="&quot;[AtlasFolder]AtlasScreenShot.exe&quot; --quit --forget" />
@@ -108,6 +112,7 @@
     <InstallExecuteSequence>
       <Custom Action="AskToClose" Before="InstallValidate"
               Condition="WIX_UPGRADE_DETECTED OR (Installed AND (NOT (REMOVE~=&quot;ALL&quot;) OR UPGRADINGPRODUCTCODE))" />
+      <Custom Action="AskAgain" After="AskToClose" Condition="WIX_UPGRADE_DETECTED" />
       <Custom Action="AskToLeave" Before="InstallValidate" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="UndoMaintenance" After="RemoveExistingProducts" Condition="NOT Installed" />
       <Custom Action="SetupRollback" After="UndoMaintenance" Condition="Installed" />

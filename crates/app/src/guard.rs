@@ -56,6 +56,27 @@ pub fn end_maintenance() {
     reg::delete_value(Root::User, user_key(), UNTIL);
 }
 
+/// The same for the copies of everybody, even where a policy keeps them open. Only whoever has administrator rights can say
+/// it, and only on a computer where the program is installed.
+pub fn let_everybody_close(d: Duration) {
+    if sandbox() || !proc::is_elevated() || !reg::exists(Root::Machine, MACHINE_KEY) {
+        return;
+    }
+    if !machine_maintenance() {
+        // One that was abandoned would be new again, because what gives it a date is the last change of the key.
+        reg::delete_value(Root::Machine, MACHINE_KEY, MAINTENANCE);
+    }
+    let until = time::now_ticks() + d.as_secs() as i64 * time::TICKS_PER_SECOND;
+    let _ = reg::set_text(Root::Machine, MACHINE_KEY, UNTIL, &until.to_string());
+}
+
+/// The setup is over: the copies of everybody stay open again.
+pub fn end_setup() {
+    for v in [MAINTENANCE, UNTIL] {
+        reg::delete_value(Root::Machine, MACHINE_KEY, v);
+    }
+}
+
 /// The setup reopens the application of this person when it ends, even if it does not start with Windows.
 pub fn ask_relaunch() {
     mark(RELAUNCH, time::now_ticks());
@@ -78,6 +99,11 @@ fn machine_maintenance() -> bool {
 /// goes on after Windows starts again, nor takes this long.
 fn abandoned(marked: i64, booted: i64, now: i64) -> bool {
     marked < booted || now - marked > 2 * HOUR
+}
+
+/// The time until which an administrator lets the copies close. No setup asks for more than a moment.
+fn closing_now(until: i64, now: i64) -> bool {
+    until > now && until - now <= HOUR / 6
 }
 
 /// Counts this start. True when the last ones ended before the program was working and it is time to look for a newer
@@ -105,10 +131,12 @@ fn machine_enforced(p: &Policies) -> bool {
 
 /// Closing is authorized: Windows is shutting down or an installer is working.
 pub fn may_close() -> bool {
-    if unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0 || machine_maintenance() {
-        return true;
-    }
-    ticks(Root::User, user_key(), UNTIL) > time::now_ticks() && !machine_enforced(&Policies::read())
+    let now = time::now_ticks();
+    let windows_ends = unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0;
+    windows_ends
+        || machine_maintenance()
+        || closing_now(ticks(Root::Machine, MACHINE_KEY, UNTIL), now)
+        || (ticks(Root::User, user_key(), UNTIL) > now && !machine_enforced(&Policies::read()))
 }
 
 /// A setup finished since the last time this was asked.
@@ -394,6 +422,16 @@ mod tests {
         assert!(!abandoned(now - HOUR / 60, now - 10 * HOUR, now), "it is working");
         assert!(abandoned(now - 3 * HOUR, now - 10 * HOUR, now), "none takes three hours");
         assert!(abandoned(now - HOUR / 2, now - HOUR / 4, now), "Windows started again after it");
+    }
+
+    #[test]
+    fn a_setup_lets_everybody_close_for_a_moment() {
+        let now = 1000 * HOUR;
+        let minute = HOUR / 60;
+        assert!(closing_now(now + minute, now), "a setup has just asked");
+        assert!(!closing_now(now, now), "its time is over");
+        assert!(!closing_now(0, now), "nobody asked");
+        assert!(!closing_now(now + HOUR, now), "no setup asks for so long: somebody wrote it, or the clock went back");
     }
 
     #[test]

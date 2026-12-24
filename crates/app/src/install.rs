@@ -216,22 +216,30 @@ fn give_key_back() {
     }
 }
 
-/// `--quit`: closes the running copy, whatever its version. With `forget`, because the program is being removed.
+/// `--quit`: closes the running copy, whatever its version. With `forget`, because the program is being removed. The
+/// system asks for it in the name of everybody.
 pub fn quit(forget: bool) -> i32 {
-    if proc::is_system() {
-        // The copies of the other sessions only listen to their own person.
-        proc::start_for_everyone(&proc::this_exe(), if forget { "--quit --forget" } else { "--quit" });
-    } else if guard::settings_in_force().prevent_user_exit && !proc::is_elevated() && !guard::may_close() {
+    let system = proc::is_system();
+    if !system && guard::settings_in_force().prevent_user_exit && !proc::is_elevated() && !guard::may_close() {
         eprintln!("Quit blocked by policy (PreventUserExit).");
         return 1;
     }
+    let exe = proc::this_exe();
+    let folder = exe.parent().unwrap_or(&exe);
     guard::begin_maintenance(Duration::from_secs(45));
+    guard::let_everybody_close(Duration::from_secs(45));
+    // The copies of the other sessions only listen to their own person.
+    if system && (forget || !proc::copies_in(folder).is_empty()) {
+        proc::start_for_everyone(&exe, if forget { "--quit --forget" } else { "--quit" });
+    }
     if forget {
         instance::send("GIVEBACK");
     }
     instance::ask_to_quit();
     instance::wait_gone(Duration::from_secs(10));
-    if forget && !sandbox() && !proc::is_system() {
+    // The setup is about to look for whoever uses the files, and a program lasts a little longer than its last word.
+    proc::wait_copies_in(folder, Duration::from_secs(if system { 10 } else { 2 }));
+    if forget && !sandbox() && !system {
         give_key_back();
     }
     0
@@ -248,7 +256,7 @@ pub fn setup_prepare(forget: bool) -> i32 {
     tasks::remove(Task::Guardian { every_minute: false });
     quit(forget);
     if let Some(folder) = proc::this_exe().parent() {
-        let left = proc::end_copies_in(folder, Duration::from_secs(8));
+        let left = proc::end_copies_in(folder);
         if left > 0 {
             log::write("setup", &format!("{left} copies did not close by themselves"));
         }
@@ -285,7 +293,7 @@ pub fn setup_rollback() -> i32 {
 /// Registers the tasks again and brings the application back for whoever had it open or starts it with Windows.
 fn end_setup() {
     let exe = proc::this_exe();
-    reg::delete_value(Root::Machine, MACHINE_KEY, guard::MAINTENANCE);
+    guard::end_setup();
     let guardian = Task::Guardian { every_minute: protection_required() };
     let mut wanted = vec![Task::Updater];
     // GUARDIANTASK=0 in the command line of the setup.
@@ -312,9 +320,8 @@ pub fn setup_remove() -> i32 {
     tasks::remove(Task::Updater);
     tasks::remove(Task::Guardian { every_minute: false });
     reg::delete_tree(Root::Machine, "Software\\AtlasScreenShot\\Updater");
-    for v in ["LastSetupUtcTicks", guard::MAINTENANCE] {
-        reg::delete_value(Root::Machine, MACHINE_KEY, v);
-    }
+    guard::end_setup();
+    reg::delete_value(Root::Machine, MACHINE_KEY, "LastSetupUtcTicks");
     0
 }
 
