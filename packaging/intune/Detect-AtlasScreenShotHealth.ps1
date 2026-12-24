@@ -8,7 +8,8 @@ param(
     [version]$MinVersion = [version]"2.0.2"
 )
 
-$exe = Join-Path $env:ProgramFiles "Atlas ScreenShot\AtlasScreenShot.exe"
+# The same folder in 32 and in 64 bits. ProgramFiles is not.
+$exe = Join-Path $env:ProgramW6432 "Atlas ScreenShot\AtlasScreenShot.exe"
 if (-not (Test-Path $exe)) {
     Write-Output "Non-compliant: Atlas ScreenShot is not installed in Program Files."
     exit 1

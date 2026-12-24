@@ -12,7 +12,8 @@ param(
     [int]$TimeoutMinutes = 20
 )
 
-$exe = Join-Path $env:ProgramFiles "Atlas ScreenShot\AtlasScreenShot.exe"
+# The same folder in 32 and in 64 bits. ProgramFiles is not.
+$exe = Join-Path $env:ProgramW6432 "Atlas ScreenShot\AtlasScreenShot.exe"
 if (-not (Test-Path $exe)) {
     Write-Error "Atlas ScreenShot is not installed. Deploy the MSI first."
     exit 1
@@ -22,8 +23,13 @@ function Get-AtlasVersion {
     try { [version](Get-Item $exe -ErrorAction Stop).VersionInfo.ProductVersion } catch { $null }
 }
 
+# A 32-bit PowerShell only sees what the program wrote when it asks for the registry of 64 bits.
 function Get-UpdaterStatus {
-    Get-ItemProperty -Path "HKLM:\Software\AtlasScreenShot\Updater" -ErrorAction SilentlyContinue
+    $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey("LocalMachine", "Registry64").OpenSubKey("Software\AtlasScreenShot\Updater")
+    if (-not $key) { return }
+    $status = @{}
+    foreach ($name in $key.GetValueNames()) { $status[$name] = $key.GetValue($name) }
+    $status
 }
 
 $before = Get-AtlasVersion

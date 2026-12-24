@@ -14,7 +14,8 @@ param(
     [switch]$Unregister
 )
 
-$exe = Join-Path $env:ProgramFiles "Atlas ScreenShot\AtlasScreenShot.exe"
+# The same folder in 32 and in 64 bits. ProgramFiles is not.
+$exe = Join-Path $env:ProgramW6432 "Atlas ScreenShot\AtlasScreenShot.exe"
 
 if ($Unregister) {
     Unregister-ScheduledTask -TaskPath "\AtlasScreenShot\" -TaskName "AtlasScreenShot-Guardian" -Confirm:$false -ErrorAction SilentlyContinue

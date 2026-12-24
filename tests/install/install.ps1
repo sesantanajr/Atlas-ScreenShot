@@ -4,7 +4,6 @@
 #>
 param([Parameter(Mandatory)][string]$Release, [Parameter(Mandatory)][string]$Version)
 . "$PSScriptRoot\common.ps1"
-$intune = Join-Path $Repository "packaging\intune"
 
 # Starts the updater the way the program does for somebody without administrator rights.
 function Start-UpdaterAsStandardUser {
@@ -35,14 +34,18 @@ function Start-UpdaterAsStandardUser {
 }
 
 try {
-    & "$intune\Install-AtlasScreenShot.ps1" -MsiPath (Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path -Language pt-BR `
-        -Theme Dark -Accent "#3B82F6" -PreventExit 1 -CompanyName 'CI "Corp"' -LogPath (Join-Path $Logs "install.log")
+    Invoke-Intune "Install-AtlasScreenShot" "-MsiPath", (Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path, "-Language", "pt-BR",
+        "-Theme", "Dark", "-Accent", "#3B82F6", "-PreventExit", "1", "-CompanyName", 'CI "Corp"', "-LogPath", (Join-Path $Logs "install.log")
     Assert ($LASTEXITCODE -eq 0) "the script of Intune installs it"
     Assert-Settled $Version
-    & "$intune\Detect-AtlasScreenShot.ps1" -MinVersion $Version
-    Assert ($LASTEXITCODE -eq 0) "Intune detects it"
-    & "$intune\Detect-AtlasScreenShotHealth.ps1" -MinVersion $Version
-    Assert ($LASTEXITCODE -eq 0) "the health check is satisfied"
+    foreach ($bits in 64, 32) {
+        Invoke-Intune "Detect-AtlasScreenShot" "-MinVersion", $Version $bits
+        Assert ($LASTEXITCODE -eq 0) "Intune detects it, in $bits bits"
+        Invoke-Intune "Detect-AtlasScreenShotHealth" "-MinVersion", $Version $bits
+        Assert ($LASTEXITCODE -eq 0) "the health check is satisfied, in $bits bits"
+    }
+    Invoke-Intune "Detect-AtlasScreenShot" "-MinVersion", "99.0.0" 64
+    Assert ($LASTEXITCODE -eq 1) "an older version than the wanted one is not detected"
 
     $d = Get-ItemProperty "$Key\Defaults"
     $values = "$($d.DefaultLanguage) $($d.ThemeMode) $($d.AccentColor) $($d.PreventUserExit) $($d.CompanyName) $($d.JpegQuality)"
@@ -50,11 +53,12 @@ try {
     $run = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run").AtlasScreenShot
     Assert ($run -eq "`"$Exe`" --background --at-logon") "it starts with Windows ($run)"
 
-    # Anybody may ask for a repair, which runs as the system. It fixes the files, and that is all.
+    # Anybody may ask for a repair, which runs as the system. It fixes the files, and that is all. Once in sixty times,
+    # something of Windows was still reading the program that had just been installed.
     $elsewhere = Join-Path $Work "elsewhere"
     Set-Content (Join-Path (Split-Path $Exe) "LICENSE") "changed"
     Invoke-Msi "repair" @("/i", "`"$((Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path)`"", "REINSTALL=ALL", "REINSTALLMODE=amus",
-        "THEME=Light", "PREVENTEXIT=0", "INSTALLFOLDER=`"$elsewhere`"", "AtlasFolder=`"$elsewhere`"")
+        "THEME=Light", "PREVENTEXIT=0", "INSTALLFOLDER=`"$elsewhere`"", "AtlasFolder=`"$elsewhere`"") -good 0, 3010
     Assert-Settled $Version
     Assert (-not (Test-Path $elsewhere)) "a repair cannot take the program to another folder"
     Assert ((Get-Content (Join-Path (Split-Path $Exe) "LICENSE") -Raw) -match "MIT") "a repair brings the files back"
@@ -67,13 +71,15 @@ try {
     $end = (Get-Date).AddMinutes(3)
     do { Start-Sleep -Seconds 1; $s = Get-Updater } while ((-not $s -or $s.State -in "checking", "") -and (Get-Date) -lt $end)
     Assert ($s.State -eq "up-to-date") "the updater says that there is nothing to do ($($s.State) $($s.Message))"
-    & "$intune\Remediate-AtlasScreenShot.ps1" -TimeoutMinutes 3
-    Assert ($LASTEXITCODE -eq 0) "the remediation of Intune agrees"
+    foreach ($bits in 64, 32) {
+        Invoke-Intune "Remediate-AtlasScreenShot" "-TimeoutMinutes", "1" $bits
+        Assert ($LASTEXITCODE -eq 0) "the remediation of Intune agrees, in $bits bits"
+    }
 
     # Whoever deletes a task gets it back.
-    & "$intune\Register-AtlasGuardianScheduledTask.ps1" -Unregister
+    Invoke-Intune "Register-AtlasGuardianScheduledTask" "-Unregister"
     Assert (-not (Get-Task "Guardian")) "the task can be deleted"
-    & "$intune\Register-AtlasGuardianScheduledTask.ps1"
+    Invoke-Intune "Register-AtlasGuardianScheduledTask"
     Assert-Settled $Version
 
     Remove-Everything

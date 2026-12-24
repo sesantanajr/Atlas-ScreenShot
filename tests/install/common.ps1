@@ -28,11 +28,12 @@ function Get-Installed {
         Where-Object { $_.PSObject.Properties["DisplayName"] -and $_.DisplayName -eq "Atlas ScreenShot" }
 }
 
-function Invoke-Msi([string]$name, [string[]]$arguments) {
+# 3010 = done, and the old file goes away when Windows starts again.
+function Invoke-Msi([string]$name, [string[]]$arguments, [int[]]$good = 0) {
     $log = Join-Path $Logs "$name.log"
     $p = Start-Process msiexec.exe -ArgumentList ($arguments + @("/qn", "/norestart", "/l*v", "`"$log`"")) -Wait -PassThru
-    # 3010 = Windows has to start again.
-    if ($p.ExitCode -ne 0) {
+    if ($p.ExitCode -ne 0) { Write-Host "  $name ended with code $($p.ExitCode)" }
+    if ($p.ExitCode -notin $good) {
         Select-String -Path $log -Pattern "Return value 3|Error " -Context 2, 2 | Select-Object -First 30 | Out-Host
         throw "$name ended with code $($p.ExitCode)"
     }
@@ -89,6 +90,26 @@ function Show-FilesInUse([datetime]$since) {
     }
 }
 
+# For how long Windows Installer looked for programs that use the files, in milliseconds: the longest time, since the
+# version that leaves looks too. If one of them is still open, it asks every program of the computer, one by one.
+function Get-LongestLook([datetime]$since) {
+    $longest = 0
+    foreach ($log in Get-Logs | Where-Object { (Test-OfSetup $_) -and $_.LastWriteTime -ge $since }) {
+        $steps = @(Select-String -Path $log.FullName -Pattern "\[(\d+):(\d+):(\d+):(\d+)\]: Doing action: (\w+)" | ForEach-Object {
+            $g = $_.Matches[0].Groups
+            @{ Name = $g[5].Value; At = [timespan]::new(0, $g[1].Value, $g[2].Value, $g[3].Value, $g[4].Value).TotalMilliseconds }
+        })
+        for ($i = 0; $i -lt $steps.Count - 1; $i++) {
+            if ($steps[$i].Name -ne "InstallValidate") { continue }
+            $took = $steps[$i + 1].At - $steps[$i].At
+            # Past midnight.
+            if ($took -lt 0) { $took += 86400000 }
+            $longest = [Math]::Max($longest, $took)
+        }
+    }
+    [int]$longest
+}
+
 # Windows Installer may still be working after whoever called it is gone. 0 = it worked. 1603 = it failed.
 function Wait-Setup([datetime]$since, [int]$expected = 0, [int]$minutes = 5) {
     $end = (Get-Date).AddMinutes($minutes)
@@ -131,12 +152,13 @@ function Wait-Program([int]$except) {
 }
 
 # The one that was open takes a moment to leave after it is asked to. Where a policy does not let it close, it does so
-# because of the mark of the setup.
+# because of the mark of the setup. An administrator who closes it lets everybody do the same for a moment, and what comes
+# next would be easier than it is for the people who use it.
 function Close-Program {
     Set-ItemProperty $Key -Name "MaintenanceMode" -Value "1"
     Start-Process $Exe -ArgumentList "--quit" -Wait
     Wait-Process -Name AtlasScreenShot -Timeout 20 -ErrorAction SilentlyContinue
-    Remove-ItemProperty $Key -Name "MaintenanceMode"
+    Remove-ItemProperty $Key -Name "MaintenanceMode", "MaintenanceUntilUtcTicks" -ErrorAction SilentlyContinue
 }
 
 # Opens the program as if this person had never used it. Returns its number.
@@ -186,6 +208,7 @@ function Start-Releases([string]$folder, [string]$version) {
         [void](Import-Certificate -FilePath $cer -CertStoreLocation "Cert:\LocalMachine\Root")
     }
     $out = Join-Path $Logs "server-$version-$([guid]::NewGuid().ToString('N').Substring(0, 6)).log"
+    $script:ServerLog = $out
     $script:Server = Start-Process node -PassThru -WindowStyle Hidden -RedirectStandardOutput $out -ArgumentList @(
         "`"$PSScriptRoot\server.mjs`"", "`"$((Resolve-Path $folder).Path)`"", $version, "`"$pfx`"", $script:Password)
     $end = (Get-Date).AddSeconds(30)
@@ -246,15 +269,25 @@ function Assert-Settled([string]$version, [bool]$onDesktop = $true) {
     Assert ($null -ne (Get-ItemProperty $Key).LastSetupUtcTicks) "the time of the installation was written"
     $u = Get-Task "Updater"
     Assert ($u -and $u.Principal.UserId -in "SYSTEM", "S-1-5-18", "NT AUTHORITY\SYSTEM") "the task of the updates runs as the system"
-    Assert ($u.Actions[0].Arguments -eq "--update --silent") "the task of the updates has the expected command"
+    # The versions before 2.0.2 did not say that it was the task.
+    $command = [version]$version -ge [version]"2.0.2" ? "--update --silent --by-task" : "--update --silent"
+    Assert ($u.Actions[0].Arguments -eq $command) "the task of the updates has the expected command"
     $g = Get-Task "Guardian"
     Assert ($g -and $g.Actions[0].Execute.Trim('"') -eq $Exe) "the task that opens the program is there"
     $files = Get-ChildItem (Split-Path $Exe) -Recurse -File | ForEach-Object { $_.FullName.Substring((Split-Path $Exe).Length + 1) }
     Assert ($files.Count -eq 8) "nothing of the previous version stayed in the folder ($($files -join ', '))"
 }
 
+# Intune has Windows PowerShell, and the commands of a Win32 app run in its 32-bit version. That one sees another Program Files
+# and another registry.
+function Invoke-Intune([string]$script, [string[]]$arguments, [int]$bits = 32) {
+    $folder = $bits -eq 32 ? "SysWOW64" : "System32"
+    & "$env:WINDIR\$folder\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass `
+        -File "$Repository\packaging\intune\$script.ps1" @arguments | Out-Host
+}
+
 function Remove-Everything {
-    & "$Repository\packaging\intune\Uninstall-AtlasScreenShot.ps1" -LogPath (Join-Path $Logs "uninstall.log")
+    Invoke-Intune "Uninstall-AtlasScreenShot" "-LogPath", (Join-Path $Logs "uninstall.log")
     Assert ($LASTEXITCODE -eq 0) "it can be removed"
     Assert-Removed
 }
