@@ -6,9 +6,9 @@
     pages are opened by a thread of Windows Installer, so the script starts itself again, once for each language, on a
     desktop that nobody sees. Changing pages takes two seconds.
 .EXAMPLE
-    pwsh packaging/msi/preview.ps1 -Msi dist\Atlas-ScreenShot-2.0.1-x64.msi -Out pages
+    pwsh packaging/msi/preview.ps1 -Msi dist\Atlas-ScreenShot-2.0.2-x64.msi -Out pages
 .EXAMPLE
-    pwsh packaging/msi/preview.ps1 -Msi dist\Atlas-ScreenShot-2.0.1-x64.msi -Out pages -Page DoneDlg -Mode Removing
+    pwsh packaging/msi/preview.ps1 -Msi dist\Atlas-ScreenShot-2.0.2-x64.msi -Out pages -Page DoneDlg -Mode Removing
 #>
 [CmdletBinding()]
 param(

@@ -25,8 +25,8 @@ Windows 10 or 11, 64-bit, with:
 | Check the links of the documentation | `node tools/check_docs.mjs` |
 | Write the policy templates and their reference | `node tools/policies/generate.mjs` |
 | Make every file of a release, in `dist` | `pwsh packaging/build.ps1` |
-| Check the installer without installing it | `pwsh packaging/msi/check.ps1 -Msi dist/Atlas-ScreenShot-2.0.1-x64.msi -Version 2.0.1` |
-| Draw the pages of the installer | `pwsh packaging/msi/preview.ps1 -Msi dist/Atlas-ScreenShot-2.0.1-x64.msi -Out pages` |
+| Check the installer without installing it | `pwsh packaging/msi/check.ps1 -Msi dist/Atlas-ScreenShot-2.0.2-x64.msi -Version 2.0.2` |
+| Draw the pages of the installer | `pwsh packaging/msi/preview.ps1 -Msi dist/Atlas-ScreenShot-2.0.2-x64.msi -Out pages` |
 | Check that the 1.x versions accept the files | `pwsh tests/legacy/run.ps1 -Release dist` |
 
 What cargo starts never touches your own Atlas: `.cargo/config.toml` sets two variables that make it ignore the installed copy, use another data folder and leave the shortcuts and the settings of Windows alone. If you open the program in another way, set them first:

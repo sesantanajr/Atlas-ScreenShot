@@ -31,7 +31,7 @@ Ao terminar, o Atlas fica ao lado do relógio, pronto para usar.
 Compare o resultado deste comando com a linha do arquivo em `SHA256SUMS.txt`, na página da versão:
 
 ```powershell
-Get-FileHash .\Atlas-ScreenShot-2.0.1-x64.msi
+Get-FileHash .\Atlas-ScreenShot-2.0.2-x64.msi
 ```
 
 ## Cópia portátil

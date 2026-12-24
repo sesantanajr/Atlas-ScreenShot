@@ -63,7 +63,7 @@ As duas opções estão na [página da última versão](https://github.com/sesan
 **Instalação silenciosa**, como administrador:
 
 ```powershell
-msiexec /i Atlas-ScreenShot-2.0.1-x64.msi /qn /norestart
+msiexec /i Atlas-ScreenShot-2.0.2-x64.msi /qn /norestart
 ```
 
 Todas as opções do instalador estão em [Atualizações e instalação silenciosa](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Atualizacoes-e-Instalacao-Silenciosa).
@@ -71,7 +71,7 @@ Todas as opções do instalador estão em [Atualizações e instalação silenci
 **Conferir o download:** compare o resultado abaixo com a linha do arquivo em `SHA256SUMS.txt`, ou use `gh attestation verify <arquivo> -R sesantanajr/Atlas-ScreenShot`.
 
 ```powershell
-Get-FileHash .\Atlas-ScreenShot-2.0.1-x64.msi
+Get-FileHash .\Atlas-ScreenShot-2.0.2-x64.msi
 ```
 
 ## Atualizações silenciosas

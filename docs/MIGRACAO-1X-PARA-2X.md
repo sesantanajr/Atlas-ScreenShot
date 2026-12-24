@@ -78,7 +78,7 @@ As opções da instalação MSI e as políticas não dependem desse arquivo e n�
 2. Computadores na 1.2.6 ou anterior: envie o MSI pelo Intune. É o único caminho sem pedido de permissão.
 3. Permita `AtlasScreenShot.exe` 2.0 no antivírus e nas regras de execução antes da troca, pelo certificado ou pelo hash.
 4. A regra de detecção por versão continua igual, com o número novo: `C:\Program Files\Atlas ScreenShot\AtlasScreenShot.exe`,
-   versão 2.0.1.
+   versão 2.0.2.
 
 ## O contrato
 
