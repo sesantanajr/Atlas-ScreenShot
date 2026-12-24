@@ -37,6 +37,9 @@
     <Property Id="ARPHELPLINK" Value="https://github.com/sesantanajr/Atlas-ScreenShot" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/sesantanajr/Atlas-ScreenShot" />
     <SetProperty Id="ARPINSTALLLOCATION" Value="[AtlasFolder]" After="CostFinalize" />
+    <!-- Atlas works at once: at most, Windows deletes an old file that was still open the next time it starts. Without
+         this, an installation without windows could restart the computer of somebody who is working. -->
+    <Property Id="REBOOT" Value="ReallySuppress" />
 
     <!-- Options for msiexec and Intune. The names and the defaults are the ones of 1.x. They are written when a version
          is installed, not when it is repaired: see MachineDefaults. -->

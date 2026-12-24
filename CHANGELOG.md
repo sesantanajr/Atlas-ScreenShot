@@ -14,6 +14,7 @@ For companies: policies that really hold, default values that people can change,
 - Every control that depends on a policy has the padlock. The theme button, the custom accent color and the list of keyboard profiles looked free and did nothing.
 - A restriction could stay with a person after the company had taken the policy away.
 - A policy that asks for protection had no effect on the task that opens Atlas again when it arrived after the installation. Now the task follows the policy.
+- A silent installation without `/norestart` could restart the computer by itself. The package never does it now: the code 3010 says that a restart is missing.
 - An option left empty in a policy was taken as a value. Now it defines nothing.
 - A portable copy said that it was installing while it only waited for its windows to be closed. Now it says so, and a button opens the new version at once.
 - With updates turned off by the company, the page and the menu no longer offer a button that cannot work. Where only the setup turned them off, the button asks for an administrator.

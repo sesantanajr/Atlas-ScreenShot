@@ -43,6 +43,8 @@ Get-Rows 'SELECT `Language`, `ActionProperty` FROM `Upgrade`' 2 | Where-Object {
     ForEach-Object { Assert $false "$($_[1]) only looks at the versions in the language $($_[0]): the others would stay installed" }
 Assert ($property.ProductName -eq "Atlas ScreenShot") "name $($property.ProductName)"
 Assert ($property.ALLUSERS -eq "1") "it is not for the whole computer"
+# Whoever is working does not lose anything to an installation without windows.
+Assert ($property.REBOOT -eq "ReallySuppress") "Windows may restart the computer by itself at the end (REBOOT is '$($property.REBOOT)')"
 Assert ([System.IO.Path]::GetFileName($Msi) -eq "Atlas-ScreenShot-$Version-x64.msi") "the 1.x versions look for the file Atlas-ScreenShot-$Version-x64.msi"
 
 # Every option of 1.x, with the value that it writes and its default.
