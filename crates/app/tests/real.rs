@@ -765,6 +765,47 @@ fn what_was_chosen_is_saved_while_another_window_still_chooses() {
     }
 }
 
+/// The editor says why. Once somebody closed it nobody sees that, even while it waits for another window.
+#[test]
+fn a_save_that_fails_is_told_where_somebody_sees_it() {
+    let _only = alone();
+    for another_waits in [false, true] {
+        let lab = Lab::new("naoSalvou");
+        set_language(Language::En);
+        let out = lab.folder.join("capturas");
+        std::fs::create_dir_all(&out).unwrap();
+        let choices = serde_json::json!({
+            "Language": "en-US", "PostCaptureWorkflow": "Annotate", "EnableAutoUpdate": false, "SaveFolder": out,
+            "FileNamePattern": "Capture", "AutoCopyToClipboard": false,
+        });
+        std::fs::write(lab.folder.join("settings.json"), choices.to_string()).unwrap();
+        let app = lab.start(&exe(), "--background");
+        wait("the program to be ready", || instance::send("ANYBODY").then_some(()));
+        let editor = edit(&lab);
+        draw_in_the_editor(editor);
+        let mine = dialog(&lab, || press(&lab, editor, t(T::SaveFile)));
+        if another_waits {
+            dialog(&lab, || choose_a_folder(&lab));
+        }
+        // The program writes there first, and gives it the name that was chosen at the end.
+        let gate = Gate::new(&out.join(format!("Capture.{}.tmp", app.id)));
+        let post = |w, m, wp| unsafe { PostMessageW(Some(w), m, WPARAM(wp), LPARAM(0)).unwrap() };
+        post(mine, WM_COMMAND, 1);
+        gate.wait();
+        post(editor, WM_CLOSE, 0);
+        wait("the editor to go", || (!unsafe { IsWindowVisible(editor) }.as_bool()).then_some(()));
+        let place = out.join("Capture.png");
+        std::fs::write(&place, "of somebody else").unwrap();
+        let _held = hold(&place, 0);
+        drop(gate);
+        let card = wait(&format!("the card, another waits: {another_waits}"), || lab.window("Card"));
+        let why = t(T::SaveFailed).split('{').next().unwrap();
+        wait("the reason", || words(&lab, card).contains(why).then_some(()));
+        assert!(instance::ask_to_quit());
+        assert_eq!(app.ends(SOON), Some(0), "another waits: {another_waits}");
+    }
+}
+
 /// Such a window is hidden as soon as somebody closes it, and for everybody it is no longer there.
 #[test]
 fn a_window_that_was_closed_is_gone_even_when_it_still_waits() {
@@ -804,6 +845,41 @@ fn a_window_that_was_closed_is_gone_even_when_it_still_waits() {
     // The two captures. The drawing was thrown away.
     let kept = std::fs::read_to_string(lab.folder.join("Local/Session/index.json")).unwrap_or_default();
     assert_eq!(kept.matches("\"file\":").count(), 2, "{kept}");
+}
+
+/// It may have a drawing that was thrown away. Nobody asks about it again, and it does not keep the program open.
+#[test]
+fn a_window_that_was_closed_holds_nobody_who_leaves() {
+    let _only = alone();
+    // The person, and the version that comes next where no recent captures are kept.
+    for by_the_menu in [true, false] {
+        let lab = Lab::new("retida");
+        set_language(Language::En);
+        let company = Company::new();
+        company.requires(&[("MaxHistoryItems", "0")]);
+        let choices = r#"{"Language":"en-US","PostCaptureWorkflow":"Annotate","EnableAutoUpdate":false}"#;
+        std::fs::write(lab.folder.join("settings.json"), choices).unwrap();
+        let app = lab.start(&exe(), "--background");
+        wait("the program to be ready", || instance::send("ANYBODY").then_some(()));
+        let editor = edit(&lab);
+        draw_in_the_editor(editor);
+        let its = dialog(&lab, || press(&lab, editor, t(T::SaveFile)));
+        let last = dialog(&lab, || choose_a_folder(&lab));
+        let close = |w| unsafe { PostMessageW(Some(w), WM_CLOSE, Default::default(), Default::default()).unwrap() };
+        close(its);
+        wait("the editor to be free", || (lab.dialogs() == [last]).then_some(()));
+        close(editor);
+        wait("the question", || words(&lab, editor).contains(t(T::DiscardTitle)).then_some(()));
+        press(&lab, editor, t(T::DiscardClose));
+        wait("it to be hidden", || (!unsafe { IsWindowVisible(editor) }.as_bool()).then_some(()));
+        if by_the_menu {
+            unsafe { PostMessageW(Some(lab.host()), WM_TRAY, WPARAM(0), LPARAM(WM_CONTEXTMENU as isize)).unwrap() };
+            press(&lab, lab.wait_window("Menu"), t(T::TrayExit));
+        } else {
+            assert!(instance::send("QUIT:REPLACED"));
+        }
+        assert_eq!(app.ends(SOON), Some(0), "by the menu: {by_the_menu}");
+    }
 }
 
 /// Just after the sign-in, the copy that starts with Windows can take seconds to be ready.

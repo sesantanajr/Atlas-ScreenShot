@@ -326,6 +326,41 @@ pub fn hold(path: &Path, others: u32) -> std::fs::File {
     std::fs::OpenOptions::new().read(true).share_mode(others).open(path).unwrap()
 }
 
+/// The next program that opens this file stays there until this goes away.
+pub struct Gate {
+    _file: std::fs::File,
+    opened: Box<windows::Win32::System::IO::OVERLAPPED>,
+}
+
+impl Gate {
+    pub fn new(path: &Path) -> Gate {
+        use std::os::windows::fs::OpenOptionsExt;
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::System::IO::{DeviceIoControl, OVERLAPPED};
+        const REQUEST_BATCH_OPLOCK: u32 = 0x9_0008;
+        const OVERLAPPED_FLAG: u32 = 0x4000_0000;
+        let mut how = std::fs::OpenOptions::new();
+        let file = how.read(true).write(true).create(true).custom_flags(OVERLAPPED_FLAG).open(path).unwrap();
+        let event = unsafe { CreateEventW(None, true, false, None).unwrap() };
+        let mut opened = Box::new(OVERLAPPED { hEvent: event, ..Default::default() });
+        let h = HANDLE(file.as_raw_handle());
+        let asked = unsafe { DeviceIoControl(h, REQUEST_BATCH_OPLOCK, None, 0, None, 0, None, Some(&mut *opened)) };
+        assert_eq!(asked.unwrap_err().code(), ERROR_IO_PENDING.to_hresult());
+        Gate { _file: file, opened }
+    }
+
+    /// Until somebody opens it.
+    pub fn wait(&self) {
+        assert_eq!(unsafe { WaitForSingleObject(self.opened.hEvent, 12_000) }, WAIT_OBJECT_0, "nobody opened it");
+    }
+}
+
+impl Drop for Gate {
+    fn drop(&mut self) {
+        let _ = unsafe { CloseHandle(self.opened.hEvent) };
+    }
+}
+
 /// Saves a picture for a person to look at, when `ATLAS_SHOTS` says where.
 pub fn keep(name: &str, px: &atlas_ui::Pixels) {
     if let Some(d) = std::env::var_os("ATLAS_SHOTS") {

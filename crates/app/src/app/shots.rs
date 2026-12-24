@@ -381,7 +381,7 @@ impl App {
     }
 
     fn editor(&self, id: u64) -> Option<Window<Editor>> {
-        self.studios.borrow().iter().find(|s| s.id == id).map(|s| s.window.clone()).filter(Window::is_open)
+        self.studios.borrow().iter().find(|s| s.id == id).map(|s| s.window.clone()).filter(Window::stays_open)
     }
 
     /// Tells the result where the person is looking.
