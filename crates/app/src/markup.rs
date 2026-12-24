@@ -357,7 +357,7 @@ impl Markup {
     pub fn from_model(m: &Model, unit: f32) -> Markup {
         let style = m.style();
         Markup {
-            tool: Tool::from_name(&m.state.last_tool).unwrap_or(Tool::Select),
+            tool: m.last_tool(),
             style,
             shared: style,
             first_step: m.now.default_step_start_number.max(1) as u32,

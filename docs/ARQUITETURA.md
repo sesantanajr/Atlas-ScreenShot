@@ -107,8 +107,8 @@ passam por um arquivo temporário para não se perderem, e ele é apagado assim 
 Um arquivo que existe e não pode ser lido não é o mesmo que um arquivo que não existe: uma cópia de segurança pode estar
 com ele, ou a rede em que ele fica pode chegar depois da pessoa. Nesse caso (`files.rs`) o programa abre com os valores
 padrão, avisa na janela e tenta de novo depois de meio segundo, e depois cada vez mais devagar, até uma vez a cada 10
-segundos. Até conseguir, não grava por cima, não se atualiza e não assume a Print Screen. O que a pessoa mudou nesse tempo
-é somado ao que estava no arquivo.
+segundos. Até conseguir, não grava por cima, não se atualiza e não assume a Print Screen. Cada escolha feita nesse tempo é
+refeita, na mesma ordem, sobre o que estava no arquivo.
 
 ## Atualização
 

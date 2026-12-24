@@ -10,6 +10,7 @@ use atlas_app::overlay::{Found, Msg, Overlay, Purpose};
 use atlas_app::render::{Cut, Finish, flatten_with};
 use atlas_app::tools::Edit;
 use atlas_core::settings::*;
+use atlas_core::state::{Marks, State};
 use atlas_ui::headless::Stage;
 use atlas_ui::*;
 use common::*;
@@ -386,6 +387,41 @@ fn a_thickness_chosen_in_the_preferences_is_for_every_tool() {
     assert_eq!(next_sizes(&g, &shared), [5.0; 4]);
     try_out(&g, &shared, Tool::Arrow, &[Edit::Width(7.0)]);
     assert_eq!(next_sizes(&g, &shared), [7.0, 5.0, 5.0, 5.0], "a thicker arrow does not make the texts bigger");
+}
+
+/// While the file is out of reach, what is seen here is not how the tools of this person look.
+#[test]
+fn a_capture_only_leaves_what_changed_in_it() {
+    let g = software();
+    let file = State {
+        sequence: 41,
+        last_tool: "Pen".into(),
+        marks: Marks {
+            marker_color: "#22C55E".into(),
+            bar_color: "#3B82F6".into(),
+            marker_size: Some(6.0),
+            text_size: Some(9.0),
+            number_size: None,
+            filled: true,
+            text_filled: true,
+        },
+        ..Default::default()
+    };
+    let after = |tool: Tool, edits: &[Edit]| {
+        let shared = model(|m| m.stand_in(false, true));
+        try_out(&g, &shared, tool, edits);
+        shared.edit().found_state(&file);
+        shared.get().state.clone()
+    };
+    assert_eq!(after(Tool::Select, &[]), file, "somebody opened it and gave up");
+
+    let mut expected = State { last_tool: "Marker".into(), ..file.clone() };
+    expected.marks.marker_color = "#A855F7".into();
+    assert_eq!(after(Tool::Marker, &[Edit::Color(Color::rgb(0xA855F7))]), expected);
+
+    let mut expected = State { last_tool: "Arrow".into(), ..file.clone() };
+    expected.marks.number_size = Some(3.0);
+    assert_eq!(after(Tool::Arrow, &[Edit::Width(7.0)]), expected, "the others do not become thicker");
 }
 
 #[test]

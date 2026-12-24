@@ -66,16 +66,30 @@ impl Style {
         }
     }
 
-    /// What is not a preference.
-    pub fn marks(&self) -> Marks {
-        Marks {
-            marker_color: self.marker.to_hex(),
-            bar_color: self.bar.to_hex(),
-            marker_size: Some(self.highlight),
-            text_size: Some(self.text),
-            number_size: Some(self.number),
-            filled: self.filled,
-            text_filled: self.text_filled,
+    /// Leaves for the next capture what is not a preference and is not like in `before`. A size that is missing there is
+    /// the one of the lines: when that one changes, the others stay as they were.
+    pub fn leave(self, before: Style, last: &mut Marks) {
+        if self.marker != before.marker {
+            last.marker_color = self.marker.to_hex();
+        }
+        if self.bar != before.bar {
+            last.bar_color = self.bar.to_hex();
+        }
+        let thicker = self.line != before.line;
+        for (size, now, old) in [
+            (&mut last.marker_size, self.highlight, before.highlight),
+            (&mut last.text_size, self.text, before.text),
+            (&mut last.number_size, self.number, before.number),
+        ] {
+            if now != old || thicker && size.is_none() {
+                *size = Some(now);
+            }
+        }
+        if self.filled != before.filled {
+            last.filled = self.filled;
+        }
+        if self.text_filled != before.text_filled {
+            last.text_filled = self.text_filled;
         }
     }
 

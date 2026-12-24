@@ -1152,7 +1152,7 @@ impl App {
     /// something that is only there: what Print Screen did before Atlas.
     fn save_at_last(&self) {
         let end = *self.patience.get_or_init(|| Instant::now() + Duration::from_secs(2));
-        loop {
+        while Instant::now() < end {
             let (settings, state) = self.shared.get().has_news();
             if settings || self.is_unread() && self.give_back_print.get() {
                 self.found(settings::load_now());
@@ -1174,14 +1174,11 @@ impl App {
             if over && self.shared.get().has_news() == (false, false) {
                 return;
             }
-            if Instant::now() > end {
-                // The file still knows what the key did before Atlas, for the next time.
-                if self.give_back_print.take() {
-                    keys::give_print_key(false, keys::as_in_a_new_windows());
-                }
-                return;
-            }
             std::thread::sleep(Duration::from_millis(100));
+        }
+        // The file still knows what the key did before Atlas, for the next time.
+        if self.give_back_print.take() {
+            keys::give_print_key(false, keys::as_in_a_new_windows());
         }
     }
 
@@ -1453,18 +1450,18 @@ impl App {
             return;
         }
         match why {
-            Leave::Person => {}
+            Leave::Person => self.save(),
             Leave::Setup => {
                 guard::ask_relaunch();
                 self.give_back_print.set(false);
                 self.keep_session();
+                self.save();
             }
             Leave::Windows => {
                 self.give_back_print.set(false);
                 self.save_at_last();
             }
         }
-        self.save();
         unsafe { PostQuitMessage(0) }
     }
 

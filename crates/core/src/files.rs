@@ -80,30 +80,31 @@ type Decision<T> = Box<dyn Fn(&mut T)>;
 
 /// What is used in the place of a file that is out of reach.
 pub struct StandIn<T> {
-    /// As it was, to know what changed since then.
-    before: Map<String, Value>,
+    /// As it was, with what the person decided since then. All that is not like this changed by itself.
+    base: T,
     /// In order: the last one wins.
     decisions: Vec<Decision<T>>,
 }
 
-impl<T: Serialize + DeserializeOwned + Clone> StandIn<T> {
+impl<T: Serialize + DeserializeOwned + Clone + PartialEq> StandIn<T> {
     pub fn new(now: &T) -> StandIn<T> {
-        StandIn { before: parts(now), decisions: Vec::new() }
+        StandIn { base: now.clone(), decisions: Vec::new() }
     }
 
     pub fn decide(&mut self, f: impl Fn(&mut T) + 'static) {
+        f(&mut self.base);
         self.decisions.push(Box::new(f));
     }
 
     /// Whether something happened here that the file does not have.
     pub fn has_news(&self, now: &T) -> bool {
-        !self.decisions.is_empty() || self.before != parts(now)
+        !self.decisions.is_empty() || self.base != *now
     }
 
     /// What is in the file, with what happened here on top.
     pub fn onto(&self, file: &T, now: &T) -> T {
-        let mut all = parts(file);
-        all.extend(parts(now).into_iter().filter(|(name, v)| self.before.get(name) != Some(v)));
+        let (base, mut all) = (parts(&self.base), parts(file));
+        all.extend(parts(now).into_iter().filter(|(name, v)| base.get(name) != Some(v)));
         let mut all = serde_json::from_value(Value::Object(all)).unwrap_or_else(|_| file.clone());
         self.decisions.iter().for_each(|f| f(&mut all));
         all

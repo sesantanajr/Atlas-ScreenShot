@@ -262,17 +262,22 @@ impl Shared {
 
     /// Changes one preference of the person, unless a policy decides it.
     pub fn set(&self, name: &str, f: impl Fn(&mut Settings) + 'static) {
+        let thickness = || self.get().user.stroke_thickness;
+        let before = thickness();
+        self.change(name, f);
+        // It is for every tool.
+        if thickness() != before {
+            self.edit().decide_state(|s| s.marks.forget_sizes());
+        }
+    }
+
+    fn change(&self, name: &str, f: impl Fn(&mut Settings) + 'static) {
         {
             let mut m = self.0.borrow_mut();
             if m.policies.locks(name) {
                 return;
             }
-            let before = m.user.stroke_thickness;
             m.decide(f);
-            // It is for every tool. What a capture changed in one of them is written after this.
-            if m.user.stroke_thickness != before {
-                m.decide_state(|s| s.marks.forget_sizes());
-            }
         }
         self.resolve();
         self.send(Cmd::Apply);
@@ -295,24 +300,30 @@ impl Shared {
     /// The next capture starts with the tool and the style of this one. What is a preference changes there, unless a policy
     /// decides it.
     pub fn remember(&self, m: &mut Markup) {
-        let (tool, was) = (format!("{:?}", m.tool), std::mem::replace(&mut m.shared, m.style));
-        let others = self.get().style();
+        let was = std::mem::replace(&mut m.shared, m.style);
+        let (others, last) = (self.get().style(), self.get().last_tool());
         let now = m.style.changed(was, others);
-        if now == others && self.get().state.last_tool == tool {
+        let tool = (m.tool != last).then(|| format!("{:?}", m.tool));
+        if now == others && tool.is_none() {
             return;
         }
         let (color, line, effect) =
             (|s: Style| s.color(Tool::Pen), |s: Style| s.size(Tool::Pen), |s: Style| s.size(Tool::Blur));
         if color(now) != color(others) {
-            self.set("DefaultStrokeColor", move |s| s.stroke_color = color(now).to_hex());
+            self.change("DefaultStrokeColor", move |s| s.stroke_color = color(now).to_hex());
         }
         if line(now) != line(others) {
-            self.set("DefaultStrokeThickness", move |s| s.stroke_thickness = line(now).into());
+            self.change("DefaultStrokeThickness", move |s| s.stroke_thickness = line(now).into());
         }
         if effect(now) != effect(others) {
-            self.set("BlurStrength", move |s| s.blur_strength = effect(now) as i32);
+            self.change("BlurStrength", move |s| s.blur_strength = effect(now) as i32);
         }
-        self.edit().decide_state(move |s| (s.last_tool, s.marks) = (tool.clone(), now.marks()));
+        self.edit().decide_state(move |s| {
+            if let Some(tool) = &tool {
+                s.last_tool.clone_from(tool);
+            }
+            now.leave(others, &mut s.marks);
+        });
         self.send(Cmd::Apply);
     }
 
@@ -322,6 +333,10 @@ impl Shared {
 }
 
 impl Model {
+    pub fn last_tool(&self) -> Tool {
+        Tool::from_name(&self.state.last_tool).unwrap_or(Tool::Select)
+    }
+
     /// How the marks of the next capture begin. A thickness that the company decided is the one of every tool.
     pub fn style(&self) -> Style {
         let mut last = self.state.marks.clone();
