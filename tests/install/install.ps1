@@ -85,6 +85,16 @@ try {
         Assert ($a.Code -eq 0 -and $a.Said -match "already up to date") "the remediation of Intune agrees, in $bits bits"
     }
 
+    # A program that cannot do its work writes nothing, and what is there was written by the one of before.
+    Start-Sleep -Seconds 3
+    Move-File $Exe "$Exe.aside"
+    try {
+        Copy-Item "$env:WINDIR\System32\where.exe" $Exe
+        $a = Invoke-Intune "Remediate-AtlasScreenShot" "-TimeoutMinutes", "1"
+        Assert ($a.Code -eq 1 -and $a.Said -match "Updater: no answer") "the remediation does not believe an old answer"
+    }
+    finally { Move-File "$Exe.aside" $Exe }
+
     # Whoever deletes a task gets it back.
     [void](Invoke-Intune "Register-AtlasGuardianScheduledTask" "-Unregister")
     Assert (-not (Get-Task "Guardian")) "the task can be deleted"

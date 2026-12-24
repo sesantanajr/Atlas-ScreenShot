@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 
 use windows::Win32::Foundation::{
-    CloseHandle, ERROR_MORE_DATA, ERROR_SUCCESS, FILETIME, HANDLE, WAIT_OBJECT_0, WIN32_ERROR,
+    CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_MORE_DATA, ERROR_SUCCESS, FILETIME, HANDLE, WAIT_OBJECT_0, WIN32_ERROR,
 };
 use windows::Win32::System::Registry::*;
 use windows::Win32::System::Threading::{CreateEventW, INFINITE, WaitForMultipleObjects};
@@ -129,10 +129,14 @@ impl Drop for Key {
     }
 }
 
-fn open(root: Root, path: &str, access: REG_SAM_FLAGS) -> Option<Key> {
+fn try_open(root: Root, path: &str, access: REG_SAM_FLAGS) -> Result<Key, WIN32_ERROR> {
     let mut h = HKEY::default();
     let r = unsafe { RegOpenKeyExW(root.key(), &HSTRING::from(path), None, access | KEY_WOW64_64KEY, &mut h) };
-    (r == ERROR_SUCCESS).then_some(Key(h))
+    if r == ERROR_SUCCESS { Ok(Key(h)) } else { Err(r) }
+}
+
+fn open(root: Root, path: &str, access: REG_SAM_FLAGS) -> Option<Key> {
+    try_open(root, path, access).ok()
 }
 
 fn create(root: Root, path: &str) -> Result<Key, String> {
@@ -227,8 +231,8 @@ pub fn values(root: Root, path: &str) -> Values {
     }
 }
 
-fn read(root: Root, path: &str, name: &str) -> Option<(REG_VALUE_TYPE, Vec<u8>)> {
-    let k = open(root, path, KEY_READ)?;
+fn read(root: Root, path: &str, name: &str) -> Result<(REG_VALUE_TYPE, Vec<u8>), WIN32_ERROR> {
+    let k = try_open(root, path, KEY_READ)?;
     let mut data = vec![0u8; 1024];
     loop {
         let mut len = data.len() as u32;
@@ -241,25 +245,31 @@ fn read(root: Root, path: &str, name: &str) -> Option<(REG_VALUE_TYPE, Vec<u8>)>
             continue;
         }
         data.truncate(len as usize);
-        return (r == ERROR_SUCCESS).then_some((kind, data));
+        return if r == ERROR_SUCCESS { Ok((kind, data)) } else { Err(r) };
     }
 }
 
 pub fn get(root: Root, path: &str, name: &str) -> Option<Value> {
-    let (kind, data) = read(root, path, name)?;
+    let (kind, data) = read(root, path, name).ok()?;
     decode(kind, &data)
 }
 
-/// A list of texts, with its blanks. Empty when there is none.
-pub fn get_list(root: Root, path: &str, name: &str) -> Vec<OsString> {
+/// A list of texts, with its blanks. Empty when there is none, and an error when nobody can tell.
+pub fn get_list(root: Root, path: &str, name: &str) -> Result<Vec<OsString>, String> {
     match read(root, path, name) {
-        Some((REG_MULTI_SZ, data)) => list(&data),
-        _ => vec![],
+        Ok((REG_MULTI_SZ, data)) => Ok(list(&data)),
+        Ok((kind, _)) => Err(format!("it is not a list: {}", kind.0)),
+        Err(ERROR_FILE_NOT_FOUND) => Ok(vec![]),
+        Err(e) => check(e).map(|()| vec![]),
     }
 }
 
+/// Without any text the value goes away.
 pub fn set_list(root: Root, path: &str, name: &str, all: &[OsString]) -> Result<(), String> {
     let k = create(root, path)?;
+    if all.is_empty() {
+        return check(unsafe { RegDeleteValueW(k.0, &HSTRING::from(name)) });
+    }
     let units = all.iter().flat_map(|s| s.encode_wide().chain(Some(0))).chain(Some(0));
     let bytes: Vec<u8> = units.flat_map(u16::to_le_bytes).collect();
     check(unsafe { RegSetValueExW(k.0, &HSTRING::from(name), None, REG_MULTI_SZ, Some(&bytes)) })
@@ -448,18 +458,27 @@ mod tests {
         let strange = OsString::from_wide(&[0x61, 0xD800, 0x62]);
         for all in [vec!["a".into(), "".into(), strange], vec!["a".into(), "".into()], vec!["".into(), "b".into()]] {
             set_list(Root::User, &path, "Moves", &all).unwrap();
-            assert_eq!(get_list(Root::User, &path, "Moves"), all);
+            assert_eq!(get_list(Root::User, &path, "Moves"), Ok(all));
         }
+        // Other installers only look for the name, and an empty list would be something that waits.
+        set_list(Root::User, &path, "Moves", &[]).unwrap();
+        assert!(get(Root::User, &path, "Moves").is_none());
+        assert_eq!(get_list(Root::User, &path, "Moves"), Ok(vec![]));
+        // Whoever takes this for an empty list writes over it.
+        set_text(Root::User, &path, "Moves", "a").unwrap();
+        assert!(get_list(Root::User, &path, "Moves").is_err());
         delete_tree(Root::User, &path);
+        assert_eq!(get_list(Root::User, &path, "Moves"), Ok(vec![]));
         let read = |s: &str| list(&s.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>());
         assert_eq!(read("a\0\0b\0c\0\0"), ["a", "", "b", "c"]);
         assert_eq!(read("a\0\0\0"), ["a", ""]);
         assert_eq!(read("a\0b\0"), ["a", "b"], "without the zero that ends the list");
         assert!(read("\0").is_empty() && read("").is_empty());
         // Every Windows checks its disks when it starts.
-        let checks = get_list(Root::Machine, "SYSTEM\\CurrentControlSet\\Control\\Session Manager", "BootExecute");
+        let of_windows = |name| get_list(Root::Machine, "SYSTEM\\CurrentControlSet\\Control\\Session Manager", name);
+        let checks = of_windows("BootExecute").unwrap();
         assert!(checks.iter().any(|c| c.to_string_lossy().starts_with("autocheck ")), "{checks:?}");
-        assert!(get_list(Root::Machine, "SYSTEM\\CurrentControlSet\\Control\\Session Manager", "Nothing").is_empty());
+        assert_eq!(of_windows("Nothing"), Ok(vec![]));
     }
 
     #[test]

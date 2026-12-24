@@ -18,6 +18,7 @@ param(
 $manager = "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager"
 $list = "PendingFileRenameOperations"
 $msi = (Resolve-Path "$Next\Atlas-ScreenShot-$NextVersion-x64.msi").Path
+$old = Join-Path $Work "old.exe"
 
 # What Windows is going to do when it starts: each file and its new name, or a blank if it only goes away.
 function Get-Moves {
@@ -35,6 +36,7 @@ function Assert-NothingOld {
 try {
     Invoke-Msi "install-$Version" @("/i", "`"$((Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path)`"")
     Assert-Settled $Version
+    Copy-Item $Exe $old
     # Another program waits for the same moment. This file does not exist.
     $others = @((Get-ItemProperty $manager).$list | Where-Object { $null -ne $_ })
     Set-ItemProperty $manager -Name $list -Value ([string[]]($others + "\??\C:\atlas-ci-other.tmp" + "")) -Type MultiString
@@ -78,9 +80,22 @@ try {
     Assert (Test-Path $Exe) "the file is still there"
     Assert-Detected "1 " $NextVersion "for Intune it was removed"
     Stop-Process -InputObject $readers -Force
+    # The previous one, because of something in the new one. Its package leaves a newer program as it is.
+    Invoke-Msi "install-older" @("/i", "`"$((Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path)`"")
+    Assert ((Get-Status).version -eq $NextVersion) "the program that stayed there answers"
+    Assert-NothingOld
     Invoke-Msi "install-again" @("/i", "`"$msi`"")
     Assert-Installed $NextVersion
     Assert-NothingOld
+
+    # ---- What waited never took its place ---------------------------------------------------------------------------
+    # The number is the new one and the program is the old one. Windows Installer alone would find nothing to do.
+    Close-Program
+    Move-File $old $Exe
+    Remove-Item "$Key\Updater" -Recurse -ErrorAction SilentlyContinue
+    Start-ScheduledTask -TaskPath $Tasks -TaskName "AtlasScreenShot-Updater"
+    Assert (Wait-For { (Get-Updater).State -in "installed", "failed" -and -not (Get-Process AtlasUpdate -ErrorAction SilentlyContinue) } 180) "the update ended"
+    Assert-Settled $NextVersion
     Remove-Everything
 }
 catch { Show-Evidence; Write-Host (Get-Moves | Out-String); throw }

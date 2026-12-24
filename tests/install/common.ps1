@@ -28,6 +28,11 @@ function Wait-For([scriptblock]$fact, [int]$seconds = 15) {
     [bool]$r
 }
 
+# An antivirus reads what has just been written, and for a moment nobody can change its name.
+function Move-File([string]$from, [string]$to) {
+    Assert (Wait-For { try { [System.IO.File]::Move($from, $to, $true); $true } catch { $false } }) "$(Split-Path $to -Leaf) is in its place"
+}
+
 # ---- Installer ------------------------------------------------------------------------------------------------------
 
 function Get-Installed {
@@ -118,6 +123,16 @@ function Get-LongestLook([datetime]$since) {
     [int]($looks | Measure-Object -Maximum).Maximum
 }
 
+# What Windows Installer answered to whoever called it. Its event says 0 also when Windows has to start again (3010), and
+# then everything seems fine. Intune would tell the person to do it.
+function Get-Answer([datetime]$since) {
+    $log = Get-Logs | Where-Object { (Test-OfSetup $_) -and $_.LastWriteTime -ge $since } | Select-Object -Last 1
+    if ($log) {
+        Select-String -Path $log.FullName -Pattern "MainEngineThread is returning (\d+)" | Select-Object -Last 1 |
+            ForEach-Object { $_.Matches[0].Groups[1].Value }
+    }
+}
+
 # Windows Installer may still be working after whoever called it is gone. 0 = it worked. 1603 = it failed.
 function Wait-Setup([datetime]$since, [int]$expected = 0, [int]$minutes = 5) {
     $end = (Get-Date).AddMinutes($minutes)
@@ -133,10 +148,11 @@ function Wait-Setup([datetime]$since, [int]$expected = 0, [int]$minutes = 5) {
         Sort-Object TimeCreated | Select-Object -First 1
     $script:Began = $began.TimeCreated
     $seconds = [int]($done.TimeCreated - $script:Began).TotalSeconds
+    # The last line comes after the event.
+    Assert (Wait-For { Get-Answer $since } 30) "a log says how it ended"
     Show-FilesInUse $since
-    # With 3010 everything seems fine, and Windows has to start again. Intune would tell the person to do it.
-    $result = [int]$done.Properties[3].Value
-    Assert ($result -eq $expected) "the result of Windows Installer is $expected ($result)"
+    $answer = Get-Answer $since
+    Assert ($answer -eq "$expected") "Windows Installer answered $expected ($answer)"
     Assert ($seconds -le 30) "Windows Installer did not need more than half a minute ($seconds s)"
     # The last steps of the program that started it.
     Start-Sleep -Seconds 5

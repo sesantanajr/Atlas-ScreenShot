@@ -53,6 +53,9 @@ do {
     if ($working) { Start-Sleep -Seconds 3 }
 } while ($working -and (Get-Date) -lt $limit)
 
+# What is there was written before, and says nothing about now.
+if (-not $answered) { $status = @{ State = "no answer" } }
+
 $after = Get-AtlasVersion
 if ($before -and $after -and $after -gt $before) {
     Write-Output "Atlas ScreenShot updated from $before to $after."
@@ -69,6 +72,6 @@ if ($status.State -eq "installed") {
 }
 
 $logs = Join-Path $env:WINDIR "System32\config\systemprofile\AppData\Local\AtlasScreenShot\Logs"
-$why = "$($status.Message)".TrimEnd(".")
-Write-Output "The update did not finish (before=$before, after=$after, exit code $($p.ExitCode)). Updater: $($status.State) $($status.Version) - $why. Logs: $logs"
+$said = @("$($status.State) $($status.Version)".Trim(), "$($status.Message)".TrimEnd(".")) -ne "" -join " - "
+Write-Output "The update did not finish (before=$before, after=$after, exit code $($p.ExitCode)). Updater: $said. Logs: $logs"
 exit 1

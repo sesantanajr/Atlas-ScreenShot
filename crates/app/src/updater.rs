@@ -563,9 +563,26 @@ fn wait_for_installer(say: impl Fn()) {
     wait_for_turn(|| Lock::is_held(INSTALLER), say, Duration::from_secs(1), Duration::from_secs(30 * 60));
 }
 
-fn msi_args(msi: &Path, quiet: bool, log_file: &Path) -> String {
+/// The number is the one of this version and the program is not: what waited for Windows to start never took its place.
+/// Windows Installer has it already, and without being told it would copy nothing.
+fn install_again(version: &str) -> bool {
+    install::registered().as_deref() == Some(version)
+}
+
+fn msi_args(msi: &Path, quiet: bool, log_file: &Path, again: bool) -> String {
     let ui = if quiet { "/qn" } else { "/passive" };
-    format!("/i \"{}\" {ui} /norestart /l*v \"{}\"", msi.display(), log_file.display())
+    let again = if again { " REINSTALL=ALL REINSTALLMODE=amus" } else { "" };
+    format!("/i \"{}\" {ui} /norestart /l*v \"{}\"{again}", msi.display(), log_file.display())
+}
+
+/// What there is to say about the code of the installer. With 3010 something waits for Windows to start again, and only
+/// when it is the program (`waits`) somebody has to know it.
+fn said(code: u32, waits: bool, log_file: &Path) -> String {
+    match code {
+        3010 if waits => AFTER_RESTART.into(),
+        _ if update::msi_result(code).0 => String::new(),
+        _ => format!("msiexec {code}. Log: {}", log_file.display()),
+    }
 }
 
 fn msi_log(version: &str) -> PathBuf {
@@ -593,7 +610,7 @@ pub fn with_permission(owner: isize, release: &Release, say: &dyn Fn(Step)) -> S
     guard::ask_relaunch();
     let log_file = msi_log(&release.version);
     let elevated = proc::is_elevated();
-    let args = msi_args(&d.path, elevated, &log_file);
+    let args = msi_args(&d.path, elevated, &log_file, install_again(&release.version));
     let started = if elevated {
         proc::start(&msiexec(), &args).map_or(Elevated::Failed("msiexec did not start".into()), Elevated::Started)
     } else {
@@ -605,7 +622,7 @@ pub fn with_permission(owner: isize, release: &Release, say: &dyn Fn(Step)) -> S
     }
     let (why, retry) = match started {
         Elevated::Started(c) => match c.wait(Duration::from_secs(45 * 60)) {
-            Some(3010) => return Step::AfterRestart(release.version.clone()),
+            Some(3010) if install::after_restart().is_some() => return Step::AfterRestart(release.version.clone()),
             // The setup closes this program before it ends, so this line is rarely reached.
             Some(code) if update::msi_result(code).0 => return Step::Installing,
             Some(code) => (format!("msiexec {code}"), update::msi_result(code).1),
@@ -816,7 +833,7 @@ fn apply(_held_open: &File, msi: &Path, version: &str) -> i32 {
         wait_for_turn(|| is_held(&exe), say, Duration::from_secs(1), Duration::from_secs(10 * 60));
         let now = "msiexec started; the setup closes Atlas ScreenShot and installs the new version.";
         record("installing", version, now, Some(&log_file));
-        let setup = proc::start(&msiexec(), &msi_args(msi, true, &log_file));
+        let setup = proc::start(&msiexec(), &msi_args(msi, true, &log_file, install_again(version)));
         setup.and_then(|c| c.wait(Duration::from_secs(45 * 60))).ok_or(No::Answer)
     };
     let mut end = run();
@@ -834,11 +851,7 @@ fn apply(_held_open: &File, msi: &Path, version: &str) -> i32 {
             if !ok && !retry {
                 block(version);
             }
-            let m = match c {
-                3010 => AFTER_RESTART.into(),
-                _ if ok => String::new(),
-                _ => format!("msiexec {c}. Log: {}", log_file.display()),
-            };
+            let m = said(c, install::after_restart().is_some(), &log_file);
             record(if ok { "installed" } else { "failed" }, version, &m, Some(&log_file));
             ok
         }
@@ -1011,8 +1024,20 @@ mod tests {
     #[test]
     fn the_command_of_the_installer_is_silent_only_as_the_system() {
         let (msi, log) = (Path::new("C:\\a b\\x.msi"), Path::new("C:\\l\\x.log"));
-        assert_eq!(msi_args(msi, true, log), r#"/i "C:\a b\x.msi" /qn /norestart /l*v "C:\l\x.log""#);
-        assert!(msi_args(msi, false, log).contains(" /passive "));
+        let args = msi_args(msi, true, log, false);
+        assert_eq!(args, r#"/i "C:\a b\x.msi" /qn /norestart /l*v "C:\l\x.log""#);
+        assert!(msi_args(msi, false, log, false).contains(" /passive "));
+        // Windows Installer has this version already, and would copy nothing.
+        assert_eq!(msi_args(msi, true, log, true), args + " REINSTALL=ALL REINSTALLMODE=amus");
+    }
+
+    #[test]
+    fn says_what_the_code_of_the_installer_means() {
+        let log = Path::new("C:\\l\\x.log");
+        assert_eq!(said(0, false, log), "");
+        assert_eq!(said(3010, true, log), AFTER_RESTART);
+        assert_eq!(said(3010, false, log), "", "somebody was reading another file, and the program is in its place");
+        assert_eq!(said(1603, false, log), "msiexec 1603. Log: C:\\l\\x.log");
     }
 
     #[test]

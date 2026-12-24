@@ -35,7 +35,7 @@ The install script gives the MSI only what you write in the command. Everything 
 
 The options are the parameters at the top of the script, and the [wiki](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Updates-and-Silent-Install#installer-options) describes each one. Almost all are starting values: to enforce something, use a policy. They are written when a version is installed or replaced, and a repair does not change them.
 
-The code `3010` says that another program was reading `AtlasScreenShot.exe` during the installation. The new version is installed, and takes the place of the previous one when Windows restarts. The three scripts know it: the computer counts as up to date, and nothing is installed twice.
+The code `3010` says that another program was reading a file of Atlas during the installation. The new version is installed. If that file was `AtlasScreenShot.exe`, the previous version stays in use until Windows restarts. The three scripts know it: the computer counts as up to date, and nothing is installed twice. Atlas 2.0.0 and 2.0.1 do not: whoever leaves them this way goes on looking for the same update, once a day, until the restart.
 
 Intune runs these commands in the 32-bit PowerShell, and the scripts work in it. **The uninstall script of 2.0.0 and 2.0.1 did not:** it answered that it had removed Atlas and removed nothing. Replace it if you published one of them.
 

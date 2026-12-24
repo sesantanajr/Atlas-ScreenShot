@@ -210,6 +210,8 @@ jobs:
           - name: policies, on Windows Server 2022
             on: windows-2022
           - name: while another program reads it
+          - name: while another program reads it, on Windows Server 2022
+            on: windows-2022
           - name: silent update from 2.0.1
             from: 2.0.1
             how: Silent
