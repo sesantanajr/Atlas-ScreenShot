@@ -20,8 +20,12 @@ Add-Type -Namespace Atlas -Name Native -MemberDefinition '[DllImport("ntdll.dll"
 $Crowd = $null
 
 try {
+    # The setup opens the program, which looks for a newer version after some seconds. On a slow computer that is before ours
+    # is served, and the real one of GitHub would be installed in the middle of the test.
+    Set-Policy "CustomUpdateUrl" $Address
     Invoke-Msi "install-$Version" @("/i", "`"$((Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path)`"", "THEME=Light", "PROTECTIONPROFILE=1")
     Assert-Settled $Version
+    Close-Program
     if ($Protection) { Set-Policy "ProtectionProfile" $Protection }
 
     Start-Releases $Broken $NextVersion

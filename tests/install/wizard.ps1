@@ -65,11 +65,12 @@ try {
     Set-Content (Join-Path (Split-Path $Exe) "LICENSE") "changed"
     $program = (Get-Process AtlasScreenShot | Where-Object MainWindowTitle).Id
     $since = Get-Date
-    $wizard = Start-Wizard $msi "repair-wizard"
-    # The setup remembers the language.
-    Assert ((Wait-Page "Reparar Atlas") -contains "Quitar Atlas") "the program can also be removed"
-    Push-Button "Reparar Atlas"
-    [void](Wait-LastPage "Finalizar" "Continuar" "Aceptar", "Cancelar")
+    do {
+        $wizard = Start-Wizard $msi "repair-wizard"
+        # The setup remembers the language.
+        Assert ((Wait-Page "Reparar Atlas") -contains "Quitar Atlas") "the program can also be removed"
+        Push-Button "Reparar Atlas"
+    } until (Wait-LastPage $wizard "Finalizar" "Continuar" ("Aceptar", "Cancelar") "Cerrar")
     Push-Button "Mostrar la ventana de Atlas"
     Push-Button "Finalizar"
     # Something of Windows may still read the program that has just been installed: see install.ps1.
@@ -124,10 +125,11 @@ try {
     Assert-Settled $Version -OnDesktop $false
 
     # ---- Remove, with the program open ------------------------------------------------------------------------------
-    $wizard = Start-Wizard $msi "uninstall-wizard"
-    Push-Button "Quitar Atlas"
-    Push-Button "Quitar"
-    [void](Wait-LastPage "Finalizar" "Continuar" "Aceptar", "Cancelar")
+    do {
+        $wizard = Start-Wizard $msi "uninstall-wizard"
+        Push-Button "Quitar Atlas"
+        Push-Button "Quitar"
+    } until (Wait-LastPage $wizard "Finalizar" "Continuar" ("Aceptar", "Cancelar") "Cerrar")
     Push-Button "Finalizar"
     Assert-Closed $wizard
     Assert-Removed

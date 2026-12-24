@@ -117,13 +117,23 @@ function Wait-Page([string]$button, [int]$seconds = 30) {
 # still have it, and going on is enough. Its service (XtaCache) is in our page of the files in use. Its compiler works for a
 # moment after a program opens for the first time, and nobody can close it: Windows Installer asks about it in a box of its
 # own, with these two buttons.
-function Wait-LastPage([string]$button, [string]$goOn, [string[]]$box) {
+# An agent of GitHub (provjobd) reads for a moment each program that has just started. The setup says so, as it has to, but
+# going on would close it, and the test with it. Then this gives up, as the page also offers, and answers false: try again.
+function Wait-LastPage($wizard, [string]$button, [string]$goOn, [string[]]$box, [string]$close) {
     $end = (Get-Date).AddMinutes(1)
     while ((Get-Date) -lt $end) {
         $page = [SetupPages]::Read()
-        if ($page -contains $button) { return $page }
+        if ($page -contains $button) { return $true }
         if ($page -contains $goOn) {
             $who = @($page -like "- *") -join ", "
+            if ($who -like "*provjobd*") {
+                Assert (++$script:Agent -le 5) "the agent of GitHub lets go of the files some time ($who)"
+                Push-Button $box[1]
+                Push-Button $close
+                Assert-Closed $wizard 1602
+                Start-Sleep -Seconds 5
+                return $false
+            }
             Assert ($who -eq "- XtaCache") "nobody else has the files ($who)"
             Push-Button $goOn
         }

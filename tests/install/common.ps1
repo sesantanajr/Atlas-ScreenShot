@@ -253,6 +253,8 @@ Start-Sleep -Seconds 1800
 
 # ---- Releases -------------------------------------------------------------------------------------------------------
 
+$Address = "https://localhost:8443/atlas"
+
 # Serves a folder as if it were the latest release, to the installed version, whatever it is.
 function Start-Releases([string]$folder, [string]$version) {
     Stop-Releases
@@ -271,7 +273,7 @@ function Start-Releases([string]$folder, [string]$version) {
         "`"$PSScriptRoot\server.mjs`"", "`"$((Resolve-Path $folder).Path)`"", $version, "`"$pfx`"", $script:Password)
     $end = (Get-Date).AddSeconds(30)
     while (-not (Select-String -Path $out -Pattern "ready" -Quiet) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 300 }
-    Set-Policy "CustomUpdateUrl" "https://localhost:8443/atlas"
+    Set-Policy "CustomUpdateUrl" $Address
     Write-Host "Serving $version from $folder"
 }
 
