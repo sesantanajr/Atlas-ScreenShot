@@ -63,7 +63,9 @@ In PowerShell, that command returns before the end. To wait, see the exit code a
 
 The code `0` is success. So is `3010`, which says that Windows has to be restarted. The installer never restarts it by itself.
 
-The installation closes Atlas and opens it again. Another program that is using a file of Atlas at that moment, such as a script or an inventory, stays open. If it does not let the file go, the code is `3010` and the new file takes its place at the next restart.
+The installation closes Atlas and opens it again. Another program that is reading a file of Atlas at that moment, such as a script or an inventory, stays open. Windows only closes programs that know how to come back, and opens them again. There is one exception: when you leave 1.x, whoever is reading is closed, because the old version would not open again until Windows restarts.
+
+If that program does not let the file go, the code is `3010`: the new version is installed, and the previous one stays in use until somebody **restarts** Windows. Turning it off and on may not be enough. Atlas says so in the **Updates** page, and there is no need to install it again. When Atlas updates itself, it waits up to ten minutes for the other program before it begins.
 
 ### Installer options
 

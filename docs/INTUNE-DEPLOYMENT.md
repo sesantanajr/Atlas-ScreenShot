@@ -35,6 +35,8 @@ The install script gives the MSI only what you write in the command. Everything 
 
 The options are the parameters at the top of the script, and the [wiki](https://github.com/sesantanajr/Atlas-ScreenShot/wiki/Updates-and-Silent-Install#installer-options) describes each one. Almost all are starting values: to enforce something, use a policy. They are written when a version is installed or replaced, and a repair does not change them.
 
+The code `3010` says that another program was reading `AtlasScreenShot.exe` during the installation. The new version is installed, and takes the place of the previous one when Windows restarts. The three scripts know it: the computer counts as up to date, and nothing is installed twice.
+
 Intune runs these commands in the 32-bit PowerShell, and the scripts work in it. **The uninstall script of 2.0.0 and 2.0.1 did not:** it answered that it had removed Atlas and removed nothing. Replace it if you published one of them.
 
 Logs: `%ProgramData%\Microsoft\IntuneManagementExtension\Logs\AtlasScreenShot-Install.log` and `AtlasScreenShot-Uninstall.log`.
@@ -102,6 +104,7 @@ The answer is JSON. A script that runs as the system sees only the policies of t
 | `unknownPolicies` | Names that do not exist, almost always a typing mistake |
 | `windowsOpensSnippingWithPrintScreen` | `true` if the key still opens the Snipping Tool, `null` if nobody ever changed that option of Windows |
 | `updaterTaskPresent`, `updaterState`, `updaterMessage` | Whether the update task exists, and its last result |
+| `versionAfterRestart` | The version that is installed and comes into use when Windows restarts, after a code `3010`. Almost always empty |
 | `protectionTaskPresent`, `protectionTaskEveryMinute` | Whether the task that opens Atlas exists, and whether it checks every minute that Atlas is open |
 
 ## Updates
@@ -115,7 +118,7 @@ The answer is JSON. A script that runs as the system sees only the policies of t
 
 The result of the last update is in `HKLM\Software\AtlasScreenShot\Updater`: `State` (`checking`, `downloading`, `waiting`, `installing`, `installed`, `up-to-date`, `failed`, `skipped` or `disabled`), `Version`, `Message`, `LogPath` and `LastRunUtc`.
 
-`waiting` means that Windows is still finishing another installation. When an installation fails, the previous version keeps working and Atlas tries again in the next check, at least 12 hours later, or 24 when the files were not the ones of the release.
+`waiting` means that Windows is still finishing another installation, or that another program is reading Atlas. When an installation fails, the previous version keeps working and Atlas tries again in the next check, at least 12 hours later, or 24 when the files were not the ones of the release.
 
 ### Your own update server
 

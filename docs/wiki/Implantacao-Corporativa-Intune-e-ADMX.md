@@ -63,7 +63,7 @@ Antes de sair, cada versão do Atlas é instalada, atualizada, controlada por po
    | Regras de detecção | Script de detecção personalizado | `Detect-AtlasScreenShot.ps1` |
    | Atribuições | Obrigatório | O grupo piloto |
 
-O script de instalação só passa ao MSI o que você escreve no comando. O que já estava configurado continua. O de detecção aceita a versão escrita nele ou uma mais nova, então o Atlas pode se atualizar sem que o Intune o instale de novo.
+O script de instalação só passa ao MSI o que você escreve no comando. O que já estava configurado continua. O de detecção aceita a versão escrita nele ou uma mais nova, então o Atlas pode se atualizar sem que o Intune o instale de novo. O código `3010` diz que a versão nova está instalada e entra em uso [quando o Windows reiniciar](Atualizacoes-e-Instalacao-Silenciosa#instalação-silenciosa); para os scripts, esse computador já está em dia.
 
 > **Já publicou a 2.0.0 ou a 2.0.1 com estes scripts?** Neles, a desinstalação pedida pelo Intune respondia que deu certo e não removia nada. Gere o pacote de novo com os scripts da 2.0.2.
 

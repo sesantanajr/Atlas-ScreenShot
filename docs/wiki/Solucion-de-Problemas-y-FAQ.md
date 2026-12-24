@@ -43,6 +43,7 @@ Abre **Actualizaciones** y haz clic en **Verificar ahora** o **Actualizar ahora*
 - **No fue posible verificar ahora:** no hay internet, o el acceso a GitHub está bloqueado.
 - **Windows pide el permiso de un administrador:** la tarea que actualiza Atlas no está disponible, o quien lo instaló desactivó las actualizaciones. Acepta, o instala el MSI más reciente encima.
 - **"La versión… está lista":** la copia portátil nueva ya está en su sitio y se abre cuando cierres las ventanas de Atlas. Haz clic en **Reiniciar Atlas** para no esperar.
+- **"La versión… ya está instalada":** otro programa estaba leyendo Atlas durante la instalación. Empieza a usarse cuando **reinicies** Windows. Hasta entonces, la anterior sigue funcionando.
 - **"Actualizaciones administradas por su organización":** tu empresa decide cuándo Atlas cambia de versión.
 - **Parado en "Instalando la versión…" uno o dos minutos:** ocurre una sola vez, al salir de la 2.0.0, en equipos con muchos programas abiertos. Atlas vuelve solo.
 - **¿Sigues en la 1.x?** Consulta [De la versión 1.x a la 2](Actualizaciones-e-Instalacion-Silenciosa#de-la-versión-1x-a-la-2).

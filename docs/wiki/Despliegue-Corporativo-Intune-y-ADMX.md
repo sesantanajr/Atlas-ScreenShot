@@ -63,7 +63,7 @@ Es el tipo recomendado: tiene reglas de detección, dependencias y notificacione
    | Reglas de detección | Script de detección personalizado | `Detect-AtlasScreenShot.ps1` |
    | Asignaciones | Requerida | El grupo piloto |
 
-El script de instalación solo pasa al MSI lo que usted escribe en el comando. Lo que ya estaba configurado sigue igual. El de detección acepta la versión escrita en él o una posterior, así que Atlas puede actualizarse sin que Intune lo instale otra vez.
+El script de instalación solo pasa al MSI lo que usted escribe en el comando. Lo que ya estaba configurado sigue igual. El de detección acepta la versión escrita en él o una posterior, así que Atlas puede actualizarse sin que Intune lo instale otra vez. El código `3010` dice que la versión nueva está instalada y empieza a usarse [cuando Windows se reinicie](Actualizaciones-e-Instalacion-Silenciosa#instalación-silenciosa); para los scripts, ese equipo ya está al día.
 
 > **¿Ya publicó la 2.0.0 o la 2.0.1 con estos scripts?** En ellos, la desinstalación pedida por Intune respondía que había funcionado y no quitaba nada. Genere el paquete de nuevo con los scripts de la 2.0.2.
 

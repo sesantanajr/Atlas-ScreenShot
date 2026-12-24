@@ -63,7 +63,7 @@ This is the recommended type: it has detection rules, dependencies and notificat
    | Detection rules | Custom detection script | `Detect-AtlasScreenShot.ps1` |
    | Assignments | Required | The pilot group |
 
-The install script gives the MSI only what you write in the command. What was already configured stays. The detection script accepts the version written in it or a newer one, so Atlas can update itself without Intune installing it again.
+The install script gives the MSI only what you write in the command. What was already configured stays. The detection script accepts the version written in it or a newer one, so Atlas can update itself without Intune installing it again. The code `3010` says that the new version is installed and comes into use [when Windows restarts](Updates-and-Silent-Install#silent-installation); for the scripts, that computer is already up to date.
 
 > **Did you publish 2.0.0 or 2.0.1 with these scripts?** In them, a removal requested by Intune answered that it had worked and removed nothing. Create the package again with the scripts of 2.0.2.
 
