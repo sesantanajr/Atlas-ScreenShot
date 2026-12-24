@@ -166,7 +166,7 @@ fn primary_name() -> String {
     format!("Local\\{}_Primary_{}", prefix(), user_sid())
 }
 
-fn pipe_name() -> String {
+pub fn pipe_name() -> String {
     format!("\\\\.\\pipe\\{}_IPC_{}", prefix(), user_sid())
 }
 

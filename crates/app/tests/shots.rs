@@ -69,6 +69,23 @@ fn a_long_message_stays_until_it_can_be_read() {
     assert!(life(long, "", false) > life(long, "", true), "a failure stays longer");
 }
 
+/// The main window has a single line for it. Whoever has to do something needs to know why.
+#[test]
+fn what_goes_wrong_is_explained_in_the_main_window_too() {
+    use atlas_app::strings::{T, t};
+    let line = |ok: bool, title: T, body: T| Content::note(ok, t(title), t(body)).line();
+    assert_eq!(
+        line(false, T::PinsBusy, T::PinsBusyText),
+        "Feche antes as capturas fixadas na tela. Aqui elas não podem ser salvas e se perderiam. Copie o que quiser \
+         guardar."
+    );
+    assert_eq!(line(true, T::UpdateReady, T::UpdateCard), t(T::UpdateReady));
+    assert_eq!(Content::note(false, t(T::CaptureFailed), "").line(), t(T::CaptureFailed));
+    let mut s = Stage::new(&software(), Hub::new(model(|_| ())), size(1120.0, 740.0), 1.0);
+    s.send(atlas_app::hub::Msg::Notice(line(false, T::PinsBusy, T::PinsBusyText), false));
+    keep("hub-aviso-longo", &s.settle());
+}
+
 #[test]
 fn overlay_choosing() {
     let g = software();

@@ -213,6 +213,15 @@ fn asks_before_losing_changes() {
     assert!(!b.s.view.is_dirty());
     b.s.event(Event::Close);
     assert!(b.s.closed);
+
+    // One that was pinned is also among the recent captures. Whoever keeps none has it only on the screen.
+    for (recent, asks) in [(24, false), (0, true)] {
+        let mut b = bench(&g, Cut::Rect, |m| m.user.max_history_items = recent);
+        b.draw((200.0, 150.0), (400.0, 250.0));
+        b.s.press("Fixar na tela");
+        assert!(matches!(&b.shared.get().asks[..], [Ask::Edited { act: Act::Pin, .. }]));
+        assert_eq!(b.s.view.is_dirty(), asks, "{recent} recent captures");
+    }
 }
 
 #[test]

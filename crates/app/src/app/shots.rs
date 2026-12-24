@@ -244,14 +244,16 @@ impl App {
             .map(|(i, bare)| (i.clone(), Ready { id: self.next_id(), mode, unit, source: Source::Pixels(i), bare }));
         match (act, ready) {
             (Act::Edit, ready) => {
+                // Where nothing can be saved, the recent captures go when the program closes.
+                let stays = !s.disable_save_to_disk && (s.auto_save_captures || s.max_history_items > 0);
+                let kept = ready.is_some() && (s.auto_copy_to_clipboard || stays);
                 if let Some((_, r)) = ready {
                     let act = if s.auto_copy_to_clipboard { Act::Copy } else { Act::Edit };
                     self.deliver(r, act, None, Origin::Screen, Reply::Quiet);
                 }
-                // Where nothing can be saved, the recent captures go when the program closes: this one is nowhere else.
-                let alone = s.disable_save_to_disk && !s.auto_copy_to_clipboard && !doc.items.is_empty();
+                let nowhere_else = !kept && !doc.items.is_empty();
                 let view = Editor::new(self.shared.clone(), self.next_id(), doc, framed);
-                self.open_studio(if alone { view.unsaved() } else { view }, mode);
+                self.open_studio(if nowhere_else { view.unsaved() } else { view }, mode);
             }
             (_, None) => self.tell(Content::note(false, t(T::CaptureFailed), "")),
             (Act::Text, Some((i, _))) => jobs::read(&self.mail, false, Source::Pixels(i), BY_CARD),
@@ -369,11 +371,11 @@ impl App {
     /// Tells the result where the person is looking.
     fn reply(self: &Rc<Self>, to: Reply, c: Content) {
         if let Reply::Editor(id) = to
-            && let Content::Note { ok, title, .. } = &c
+            && let Content::Note { ok, .. } = &c
         {
             let w = self.studios.borrow().iter().find(|s| s.id == id).map(|s| s.window.clone());
             if let Some(w) = w.filter(Window::is_open) {
-                return w.send(editor::Msg::Told(title.clone(), *ok));
+                return w.send(editor::Msg::Told(c.line(), *ok));
             }
         }
         self.tell(c);

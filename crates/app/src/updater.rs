@@ -829,8 +829,9 @@ fn restart_running_copy() {
         return;
     }
     guard::begin_maintenance(Duration::from_secs(60));
-    // 2.0.0 and 2.0.1 only understand the first word, and close.
-    if !crate::instance::send("QUIT:REPLACED") {
+    // 2.0.0 and 2.0.1 only understand the first word, and close. Somebody else may be talking to it at this moment, and
+    // whoever gets a plain request to close asks nothing.
+    if !(0..5).any(|_| crate::instance::send("QUIT:REPLACED")) {
         crate::instance::ask_to_quit();
     }
     if crate::instance::wait_gone(Duration::from_secs(20)) {

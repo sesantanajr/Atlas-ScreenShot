@@ -206,6 +206,16 @@ pub fn title_of(copied: bool, path: Option<&Path>) -> String {
 }
 
 /// Message about a file that could not be written.
+impl Content {
+    /// In one line, for whoever is looking at a window of the program.
+    pub fn line(&self) -> String {
+        match self {
+            Content::Note { ok: false, title, body, .. } if !body.is_empty() => format!("{title}. {body}"),
+            Content::Shot { title, .. } | Content::Note { title, .. } => title.clone(),
+        }
+    }
+}
+
 pub fn save_failed(why: &str) -> Content {
     Content::note(false, &tf(T::SaveFailed, &[("why", why)]), "")
 }

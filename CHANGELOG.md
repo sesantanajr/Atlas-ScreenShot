@@ -22,7 +22,7 @@ For companies: policies that really hold, default values that people can change,
 - **Atlas could come back after being removed**, when an update was still waiting for Windows Installer. Now the update sees that Atlas is gone and gives up.
 - The remediation script of Intune could take longer than its own limit. Now it stops when its time is over, and says what the update is doing.
 - A portable copy said that it was installing while it only waited for its windows to be closed. Now it says so, and a button opens the new version at once. Where the company forbids saving, that button and `--update` threw away a drawing that nobody had saved, or a picture pinned to the screen: now Atlas asks about them first.
-- A picture pinned from the editor was nowhere else, and closing it lost what had been drawn. Now it is also among the recent captures.
+- A picture pinned from the editor was nowhere else, and closing it lost what had been drawn. Now it is also among the recent captures. Where the company keeps no recent captures, the editor asks before it closes a drawing that did not stay anywhere else.
 - With updates turned off by the company, the page and the menu no longer offer a button that cannot work. Where only the setup turned them off, the button asks for an administrator.
 - The keyboard profile appeared empty when the shortcuts were not the ones of a ready-made set. Now it says **Custom**.
 

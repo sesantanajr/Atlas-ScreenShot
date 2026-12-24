@@ -481,6 +481,59 @@ fn the_command_line_does_not_take_a_drawing_that_cannot_be_kept() {
     assert_eq!(version_of(&c.exe), next());
 }
 
+/// The company wants this copy open, and a script cannot close it. Then there is no reason to ask about the drawing.
+#[test]
+fn a_copy_that_stays_open_asks_nothing() {
+    let _only = alone();
+    let c = case("protegida");
+    let (company, app, _) = without_saving(&c, &[("PreventUserExit", "1")]);
+    let overlay = draw(&c);
+    press(&c.lab, overlay, &tools::with_key(t(T::OpenEditor), "Ctrl+E"));
+    let editor = c.lab.wait_window("Editor");
+    draw_in_the_editor(editor);
+    let command = c.lab.start(&c.exe, "--update --silent");
+    wait("the new version to be in place", || files(&c.exe).iter().any(|f| f.ends_with(".old")).then_some(()));
+    wait("the answer", || log(&c.lab).contains("a request to close was refused").then_some(()));
+    assert!(!words(&c.lab, editor).contains(t(T::DiscardTitle)));
+    assert!(app.is_running());
+    // It waits a while for the copy that does not close.
+    command.end();
+    company.requires(&[]);
+    close();
+}
+
+/// For an instant it hears nobody. A plain request to close would take the drawing, and it is not asked then either.
+#[test]
+fn a_busy_copy_is_asked_again_before_it_loses_a_drawing() {
+    let _only = alone();
+    let c = case("ocupada");
+    let (_company, app, _) = without_saving(&c, &[]);
+    let overlay = draw(&c);
+    press(&c.lab, overlay, &tools::with_key(t(T::OpenEditor), "Ctrl+E"));
+    let editor = c.lab.wait_window("Editor");
+    draw_in_the_editor(editor);
+    let in_place = || files(&c.exe).iter().any(|f| f.ends_with(".old"));
+    let command = c.lab.start(&c.exe, "--update --silent");
+    // Somebody who says nothing holds the line until a while after the new version is in its place.
+    let mut end = None;
+    while end.is_none_or(|e| Instant::now() < e) {
+        let line = std::fs::OpenOptions::new().write(true).open(instance::pipe_name());
+        let part = Instant::now();
+        while line.is_ok() && part.elapsed() < Duration::from_millis(1400) && end.is_none_or(|e| Instant::now() < e) {
+            if end.is_none() && in_place() {
+                end = Some(Instant::now() + Duration::from_millis(1500));
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+    shows(&c, editor, t(T::DiscardTitle));
+    assert!(app.is_running(), "{}", log(&c.lab));
+    command.end();
+    press(&c.lab, editor, t(T::DiscardClose));
+    c.lab.wait_no_window("Editor");
+    close();
+}
+
 /// Somebody who does not want updates does not get one because the file that says so was out of reach.
 #[test]
 fn nothing_is_updated_before_the_settings_are_known() {

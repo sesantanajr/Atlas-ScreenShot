@@ -410,6 +410,44 @@ fn a_picture_that_is_pinned_from_the_editor_is_also_a_recent_capture() {
     assert_eq!(std::fs::read_dir(out).unwrap().count(), 1);
 }
 
+/// A drawing goes on in the editor. It asks before it closes only when the drawing did not stay anywhere else.
+#[test]
+fn a_drawing_that_is_nowhere_else_is_not_lost_with_the_editor() {
+    use atlas_app::strings::{T, set_language, t};
+    use atlas_core::settings::Language;
+    let _only = alone();
+    for (recent, saves, asks) in [("24", false, false), ("0", true, false), ("0", false, true)] {
+        let lab = Lab::new("sozinho");
+        let company = Company::new();
+        company.requires(&[("MaxHistoryItems", recent)]);
+        set_language(Language::En);
+        let choices = serde_json::json!({
+            "Language": "en-US", "PostCaptureWorkflow": "Annotate", "AutoCopyToClipboard": false,
+            "AutoSaveCaptures": saves, "SaveFolder": lab.folder.join("capturas"), "EnableAutoUpdate": false,
+        });
+        std::fs::write(lab.folder.join("settings.json"), choices.to_string()).unwrap();
+        let app = lab.start(&exe(), "--capture region");
+        let overlay = lab.wait_window("Overlay");
+        std::thread::sleep(Duration::from_millis(300));
+        drag(overlay, (100, 100), (900, 600));
+        key(overlay, b'R' as u16);
+        drag(overlay, (200, 200), (400, 300));
+        std::thread::sleep(Duration::from_millis(200));
+        press(&lab, overlay, &atlas_app::tools::with_key(t(T::OpenEditor), "Ctrl+E"));
+        let editor = lab.wait_window("Editor");
+        std::thread::sleep(Duration::from_millis(500));
+        unsafe { PostMessageW(Some(editor), WM_CLOSE, Default::default(), Default::default()).unwrap() };
+        let case = format!("{recent} recent captures, saved: {saves}");
+        if asks {
+            wait(&case, || words(&lab, editor).contains(t(T::DiscardTitle)).then_some(()));
+            press(&lab, editor, t(T::DiscardClose));
+        }
+        lab.wait_no_window("Editor");
+        assert!(instance::ask_to_quit());
+        assert_eq!(app.ends(SOON), Some(0), "{case}");
+    }
+}
+
 /// It belongs to whoever is using this computer, and a test that copies would take away what they had there.
 #[test]
 fn a_test_does_not_touch_the_clipboard() {

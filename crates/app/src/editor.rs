@@ -356,7 +356,10 @@ impl Editor {
             Ok(px) => {
                 self.shared.remember(&mut self.markup.borrow_mut());
                 self.shared.ask(Ask::Edited { window: self.id, act, px, bare: self.bare(), path });
-                self.kept = self.stamp();
+                // A picture that is only on the screen goes away with a click.
+                if act != Act::Pin || self.shared.get().now.max_history_items > 0 {
+                    self.kept = self.stamp();
+                }
                 true
             }
             Err(e) => {

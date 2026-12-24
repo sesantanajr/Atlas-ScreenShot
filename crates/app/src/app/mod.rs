@@ -667,7 +667,7 @@ impl App {
     fn note(self: &Rc<Self>, n: Note) {
         match n {
             Note::Quit => self.asked_to_quit(),
-            Note::Replaced if self.asks_about_pictures() => {}
+            Note::Replaced if self.may_be_closed() && self.asks_about_pictures() => {}
             Note::Replaced => self.asked_to_quit(),
             Note::Activate => self.open_hub(None),
             Note::Capture(mode) => {
@@ -1349,10 +1349,8 @@ impl App {
 
     /// Short message: inside the main window when it is in front, otherwise in the corner of the screen.
     fn tell(self: &Rc<Self>, c: Content) {
-        let (ok, line) = match &c {
-            Content::Shot { ok, title, .. } => (*ok, title.clone()),
-            Content::Note { ok, title, .. } => (*ok, title.clone()),
-        };
+        let (Content::Shot { ok, .. } | Content::Note { ok, .. }) = c;
+        let line = c.line();
         let hub = self.hub_window();
         if !hub.is_invalid() && unsafe { GetForegroundWindow() } == hub {
             return self.tell_hub(line, ok);
@@ -1504,8 +1502,13 @@ impl App {
         waiting
     }
 
+    /// By somebody else: another copy, a script or an installer.
+    fn may_be_closed(&self) -> bool {
+        !self.shared.get().now.prevent_user_exit || guard::may_close()
+    }
+
     fn asked_to_quit(self: &Rc<Self>) {
-        if self.shared.get().now.prevent_user_exit && !guard::may_close() {
+        if !self.may_be_closed() {
             log::write("app", "a request to close was refused, because this copy is set to stay open");
             return;
         }
