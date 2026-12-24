@@ -96,10 +96,10 @@ function Start-Wizard([string]$msi, [string]$name) {
 }
 
 # 0 = done. 1602 = the person gave up. 1603 = it failed.
-function Assert-Closed($wizard, [int]$expected = 0) {
+function Assert-Closed($wizard, [int[]]$good = 0) {
     $closed = $wizard.WaitForExit(60000)
     if (-not $closed) { Show-Pages }
-    Assert ($closed -and $wizard.ExitCode -eq $expected) "the setup closes with the code $expected ($($wizard.ExitCode))"
+    Assert ($closed -and (Test-Code $wizard.ExitCode $good)) "the setup closes with the code $($good -join " or ") ($($wizard.ExitCode))"
 }
 
 # What the page with this button has.
@@ -118,7 +118,6 @@ function Wait-Page([string]$button, [int]$seconds = 30) {
 # moment after a program opens for the first time, and nobody can close it: Windows Installer asks about it in a box of its
 # own, with these two buttons.
 function Wait-LastPage([string]$button, [string]$goOn, [string[]]$box) {
-    $translates = [bool](Get-Service XtaCache -ErrorAction SilentlyContinue)
     $end = (Get-Date).AddMinutes(1)
     while ((Get-Date) -lt $end) {
         $page = [SetupPages]::Read()
@@ -128,7 +127,7 @@ function Wait-LastPage([string]$button, [string]$goOn, [string[]]$box) {
             Assert ($who -eq "- XtaCache") "nobody else has the files ($who)"
             Push-Button $goOn
         }
-        if ($translates -and $page -contains $box[0] -and $page -contains $box[1]) {
+        if ($Translates -and $page -contains $box[0] -and $page -contains $box[1]) {
             Write-Host "  Windows Installer asks: $($page -join ' | ')"
             Push-Button $box[0]
         }

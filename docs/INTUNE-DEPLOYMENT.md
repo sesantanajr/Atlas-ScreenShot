@@ -37,6 +37,8 @@ The options are the parameters at the top of the script, and the [wiki](https://
 
 The code `3010` says that another program was reading a file of Atlas during the installation. The new version is installed. If that file was `AtlasScreenShot.exe`, the previous version stays in use until Windows restarts. The three scripts know it: the computer counts as up to date, and nothing is installed twice. Atlas 2.0.0 and 2.0.1 do not: whoever leaves them this way goes on looking for the same update, once a day, until the restart.
 
+The restart matters more when leaving 1.x, because that version does not open again: there is no Atlas until then. The task that opens Atlas when somebody signs in comes back with the next version, or with `Register-AtlasGuardianScheduledTask.ps1`.
+
 Intune runs these commands in the 32-bit PowerShell, and the scripts work in it. **The uninstall script of 2.0.0 and 2.0.1 did not:** it answered that it had removed Atlas and removed nothing. Replace it if you published one of them.
 
 Logs: `%ProgramData%\Microsoft\IntuneManagementExtension\Logs\AtlasScreenShot-Install.log` and `AtlasScreenShot-Uninstall.log`.
@@ -137,4 +139,4 @@ A small example is in [`tests/install/server.mjs`](https://github.com/sesantanaj
 - `AtlasGuardian.exe` no longer exists. Update the application control and antivirus rules that name it, or that use the hash of `AtlasScreenShot.exe`.
 - The product code changes in every version. Detect by version or with the script, not by product code.
 
-Going back to 1.x: uninstall Atlas 2 and install the old MSI. The installer does not accept an older version on top.
+Going back to 1.x: uninstall Atlas 2 and install the old MSI. If the removal ends with the code `3010`, restart Windows in between. The installer does not accept an older version on top.

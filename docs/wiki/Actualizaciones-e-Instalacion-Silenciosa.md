@@ -63,9 +63,11 @@ En PowerShell, ese comando vuelve antes del final. Para esperar, ver el código 
 
 El código `0` significa éxito. El `3010` también, y dice que falta reiniciar Windows. El instalador nunca lo reinicia por su cuenta.
 
-La instalación cierra Atlas y lo abre de nuevo. Otro programa que esté leyendo un archivo de Atlas en ese momento, como un script o un inventario, sigue abierto. Windows solo cierra programas que saben volver solos, y los abre de nuevo. Hay una excepción: al salir de la 1.x, quien esté leyendo se cierra, porque la versión antigua no volvería a abrirse hasta que Windows se reinicie.
+La instalación cierra Atlas y lo abre de nuevo. Otro programa que esté leyendo un archivo de Atlas en ese momento, como un script o un inventario, sigue abierto. Windows solo cierra programas que saben volver solos, y los abre de nuevo.
 
 Si ese programa no suelta el archivo, el código es `3010`: la versión nueva está instalada, y la anterior sigue en uso hasta que alguien **reinicie** Windows. Apagar y encender puede no bastar. Atlas lo dice en la página **Actualizaciones**, y no hace falta instalar otra vez. Cuando Atlas se actualiza solo, espera hasta diez minutos al otro programa antes de empezar.
+
+**Al salir de la 1.x es distinto**, porque la versión antigua ya no se abre después del cambio: la instalación silenciosa cierra a quien esté leyendo. Windows solo permite cerrar programas de la misma sesión. Si instala Intune o la tarea de Atlas, que trabajan como sistema, un programa abierto por la persona se queda. Si no suelta el archivo, el código es `3010`, y Atlas solo se abre después de reiniciar Windows.
 
 ### Opciones del instalador
 

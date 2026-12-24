@@ -83,7 +83,8 @@
          a command goes everything else in the same window. 2 = only programs that Windows can open again, and only if all
          of them are. The page about the files in use asks first, and there the person decides.
          Whoever leaves 1.x is the exception: that program needs the other files of its folder, which go away, and with it
-         still in its place nothing would open until Windows starts again. -->
+         still in its place nothing would open until Windows starts again. Windows Installer only closes what is in the
+         session of whoever called it, so with Intune or the task of 1.2.7 a program of the person can still do that. -->
     <SetProperty Id="MSIRMSHUTDOWN" Action="LeaveOthersOpen" Value="2" Before="InstallValidate" Sequence="execute"
                  Condition="(UILevel = 2 OR MsiUIProgressOnly) AND NOT FROM_1X" />
     <!-- Asks the version that is there, whatever it is, to close before Windows looks at the files in use. -->

@@ -47,7 +47,7 @@ try {
     Assert-Detected "1 " $Version "Intune knows that it is not there yet"
     $a = Invoke-Intune "Install-AtlasScreenShot" "-MsiPath", (Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path, "-Language", "pt-BR",
         "-Theme", "Dark", "-Accent", "#3B82F6", "-PreventExit", "1", "-CompanyName", 'CI "Corp"', "-LogPath", (Join-Path $Logs "install.log")
-    Assert ($a.Code -eq 0) "the script of Intune installs it"
+    Assert (Test-Code $a.Code 0) "the script of Intune installs it"
     Assert-Settled $Version
     Assert-Detected "0 Detected Atlas ScreenShot $Version" $Version "Intune detects it"
     Assert-Detected "1 " "99.0.0" "an older version than the wanted one is not detected"

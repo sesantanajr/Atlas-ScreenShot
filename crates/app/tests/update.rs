@@ -97,6 +97,13 @@ fn log(lab: &Lab) -> String {
     std::fs::read_to_string(lab.folder.join("Local/Logs/atlas.log")).unwrap_or_default()
 }
 
+/// The previous program is beside it, with another name. On a very busy computer, the copy to the disk alone may take
+/// many seconds.
+fn wait_in_place(exe: &Path) {
+    let there = || files(exe).iter().any(|f| f.ends_with(".old")).then_some(());
+    wait_up_to(LIMIT, "the new version to be in place", there);
+}
+
 fn files(exe: &Path) -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir(exe.parent().unwrap())
         .unwrap()
@@ -286,11 +293,11 @@ fn in_place(c: &Case) -> (Running, HWND) {
     // Somebody opens the window after the download has begun. Until then, the file cannot change its name.
     let held = hold(&c.exe, 1);
     let app = c.lab.start(&c.exe, "--background");
-    wait("the download", || files(&c.exe).iter().any(|f| f.ends_with(".new")).then_some(()));
+    wait_up_to(LIMIT, "the download", || files(&c.exe).iter().any(|f| f.ends_with(".new")).then_some(()));
     assert!(instance::send("ACTIVATE"));
     let hub = c.lab.wait_window("Window");
     drop(held);
-    wait("the new version to be in place", || files(&c.exe).iter().any(|f| f.ends_with(".old")).then_some(()));
+    wait_in_place(&c.exe);
     assert_eq!(app.ends(Duration::from_secs(1)), None, "{}", log(&c.lab));
     assert_eq!(version_of(&c.exe), next());
     (app, hub)
@@ -422,7 +429,7 @@ fn an_update_does_not_take_a_drawing_that_cannot_be_kept() {
         press(&c.lab, hub, t(T::InstallNow));
         let overlay = draw(&c);
         drop(held);
-        wait("the new version to be in place", || files(&c.exe).iter().any(|f| f.ends_with(".old")).then_some(()));
+        wait_in_place(&c.exe);
         std::thread::sleep(Duration::from_secs(1));
         assert!(c.lab.window("Overlay").is_some(), "the capture went away: {}", log(&c.lab));
 
@@ -501,7 +508,7 @@ fn a_copy_that_stays_open_asks_nothing() {
     let editor = c.lab.wait_window("Editor");
     draw_in_the_editor(editor);
     let command = c.lab.start(&c.exe, "--update --silent");
-    wait("the new version to be in place", || files(&c.exe).iter().any(|f| f.ends_with(".old")).then_some(()));
+    wait_in_place(&c.exe);
     wait("the answer", || log(&c.lab).contains("a request to close was refused").then_some(()));
     assert!(!words(&c.lab, editor).contains(t(T::DiscardTitle)));
     assert!(app.is_running());

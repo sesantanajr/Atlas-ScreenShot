@@ -44,8 +44,8 @@ Da 2.0 em diante, toda atualização é silenciosa.
 Se a troca da 1.2.7 para a 2.0 falhar, a 1.2.7 volta inteira, menos a tarefa do Guardian, que ela mesma apaga ao começar a
 sair. O programa volta a abrir na próxima entrada no Windows, e a tarefa volta na próxima instalação.
 
-Para voltar à 1.2.7, desinstale a 2.0 e instale o MSI antigo. As preferências servem nas duas direções. O instalador não
-aceita a versão antiga por cima da nova.
+Para voltar à 1.2.7, desinstale a 2.0 e instale o MSI antigo. Se a remoção terminar com o código 3010, reinicie o Windows
+antes de instalar. As preferências servem nas duas direções. O instalador não aceita a versão antiga por cima da nova.
 
 ## As preferências das versões antigas
 

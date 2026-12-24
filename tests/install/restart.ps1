@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
     Another program reads the file of Atlas while it is updated and removed in silence, and does not let it be replaced.
-    Windows does that when it starts again (code 3010). Here it never does: what matters is what Atlas and the scripts of
-    Intune say until then, and that nothing of before stays there to undo what is installed later.
+    Windows does that when it starts again (code 3010). What matters is what Atlas and the scripts of Intune say until then,
+    that nothing of before stays there to undo what is installed later, and that all is well when Windows has done it.
 #>
 param(
     [Parameter(Mandatory)][string]$Release,
@@ -24,6 +24,16 @@ $old = Join-Path $Work "old.exe"
 function Get-Moves {
     $all = @((Get-ItemProperty $manager).$list)
     for ($i = 0; $i -lt $all.Count - 1; $i += 2) { "$($all[$i]) > $($all[$i + 1])" }
+}
+
+# This computer is thrown away without ever starting again, so the test does with the files of Atlas what Windows would do.
+function Invoke-Moves {
+    foreach ($move in Get-Moves) {
+        $from, $to = $move -split " > " -replace "^.*\\\?\?\\"
+        if ((Split-Path $from) -ne (Split-Path $Exe) -or -not (Test-Path $from)) { continue }
+        if ($to) { Move-File $from $to } else { Remove-Item $from -Force }
+    }
+    Remove-ItemProperty $manager -Name $list
 }
 
 # Whoever lets go of the file after Windows Installer has finished changes nothing.
@@ -80,10 +90,6 @@ try {
     Assert (Test-Path $Exe) "the file is still there"
     Assert-Detected "1 " $NextVersion "for Intune it was removed"
     Stop-Process -InputObject $readers -Force
-    # The previous one, because of something in the new one. Its package leaves a newer program as it is.
-    Invoke-Msi "install-older" @("/i", "`"$((Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path)`"")
-    Assert ((Get-Status).version -eq $NextVersion) "the program that stayed there answers"
-    Assert-NothingOld
     Invoke-Msi "install-again" @("/i", "`"$msi`"")
     Assert-Installed $NextVersion
     Assert-NothingOld
@@ -96,6 +102,17 @@ try {
     Start-ScheduledTask -TaskPath $Tasks -TaskName "AtlasScreenShot-Updater"
     Assert (Wait-For { (Get-Updater).State -in "installed", "failed" -and -not (Get-Process AtlasUpdate -ErrorAction SilentlyContinue) } 180) "the update ended"
     Assert-Settled $NextVersion
+    Remove-Everything
+
+    # ---- Windows starts again ---------------------------------------------------------------------------------------
+    Invoke-Msi "install-first" @("/i", "`"$((Resolve-Path "$Release\Atlas-ScreenShot-$Version-x64.msi").Path)`"")
+    $readers = Open-OthersWindow -share "Read"
+    Invoke-Msi "update-before" @("/i", "`"$msi`"") -good 3010
+    Stop-Process -InputObject $readers -Force
+    Close-Program
+    Invoke-Moves
+    Assert-Settled $NextVersion
+    Assert (-not (Get-Status).versionAfterRestart) "nothing waits for the restart"
     Remove-Everything
 }
 catch { Show-Evidence; Write-Host (Get-Moves | Out-String); throw }

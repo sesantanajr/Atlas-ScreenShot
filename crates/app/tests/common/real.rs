@@ -236,8 +236,12 @@ impl Drop for Running {
     }
 }
 
-pub fn wait<R>(what: &str, mut f: impl FnMut() -> Option<R>) -> R {
-    let end = Instant::now() + Duration::from_secs(12);
+pub fn wait<R>(what: &str, f: impl FnMut() -> Option<R>) -> R {
+    wait_up_to(Duration::from_secs(12), what, f)
+}
+
+pub fn wait_up_to<R>(limit: Duration, what: &str, mut f: impl FnMut() -> Option<R>) -> R {
+    let end = Instant::now() + limit;
     loop {
         if let Some(r) = f() {
             return r;

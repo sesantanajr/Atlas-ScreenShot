@@ -117,7 +117,7 @@ Version 1 carried the whole .NET with it. Version 2 was rewritten in Rust and us
 
 ### Can I go back to version 1?
 
-Yes. Uninstall version 2 and install the MSI of 1.2.7. The preferences stay. Turn off the automatic updates, or it will go back to 2.
+Yes. Uninstall version 2 and install the MSI of 1.2.7. If the removal ends with the code `3010`, restart Windows before installing. The preferences stay. Turn off the automatic updates, or it will go back to 2.
 
 ### Does it work on Windows ARM or 32-bit?
 

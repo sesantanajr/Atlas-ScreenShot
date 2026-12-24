@@ -40,12 +40,17 @@ function Get-Installed {
         Where-Object { $_.PSObject.Properties["DisplayName"] -and $_.DisplayName -eq "Atlas ScreenShot" }
 }
 
+# On Windows for Arm, what translates the programs for Intel and AMD reads each one for a moment after it ran for the first
+# time. If the setup replaces it right then, the new one takes its place all the same, and the code is 3010 instead of 0.
+$Translates = [bool](Get-Service XtaCache -ErrorAction SilentlyContinue)
+function Test-Code([int]$code, [int[]]$good) { $code -in $good -or ($Translates -and $code -eq 3010 -and 0 -in $good) }
+
 # 3010 = done, and the old file goes away when Windows starts again.
 function Invoke-Msi([string]$name, [string[]]$arguments, [int[]]$good = 0) {
     $log = Join-Path $Logs "$name.log"
     $p = Start-Process msiexec.exe -ArgumentList ($arguments + @("/qn", "/norestart", "/l*v", "`"$log`"")) -Wait -PassThru
     if ($p.ExitCode -ne 0) { Write-Host "  $name ended with code $($p.ExitCode)" }
-    if ($p.ExitCode -notin $good) {
+    if (-not (Test-Code $p.ExitCode $good)) {
         Select-String -Path $log -Pattern "Return value 3|Error " -Context 2, 2 | Select-Object -First 30 | Out-Host
         throw "$name ended with code $($p.ExitCode)"
     }
@@ -152,7 +157,7 @@ function Wait-Setup([datetime]$since, [int]$expected = 0, [int]$minutes = 5) {
     Assert (Wait-For { Get-Answer $since } 30) "a log says how it ended"
     Show-FilesInUse $since
     $answer = Get-Answer $since
-    Assert ($answer -eq "$expected") "Windows Installer answered $expected ($answer)"
+    Assert ($answer -and (Test-Code $answer $expected)) "Windows Installer answered $expected ($answer)"
     Assert ($seconds -le 30) "Windows Installer did not need more than half a minute ($seconds s)"
     # The last steps of the program that started it.
     Start-Sleep -Seconds 5
@@ -221,8 +226,9 @@ function Assert-Reopened([int]$before, [string]$version) {
 
 # The window of commands of somebody else. One program is reading a file of Atlas, as an inventory or a script of the
 # company would, and the other one has nothing to do with it. When Windows closes the first, everything in the window goes.
-# With "Read", which is what Get-FileHash and most programs ask for, the file cannot be replaced while they read it.
-function Open-OthersWindow([string]$file = $Exe, [string]$share = "ReadWrite, Delete") {
+# With "Read", which is what Get-FileHash and most programs ask for, the file cannot be replaced while they read it. With
+# -asSystem it is an agent of the company, where nobody is signed in and there is no window.
+function Open-OthersWindow([string]$file = $Exe, [string]$share = "ReadWrite, Delete", [switch]$asSystem) {
     $ids = Join-Path $Work "others.txt"
     Remove-Item $ids -ErrorAction SilentlyContinue
     $commands = @"
@@ -233,7 +239,12 @@ Move-Item '$ids.new' '$ids'
 Start-Sleep -Seconds 1800
 "@
     $code = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($commands))
-    Start-Process pwsh -ArgumentList "-NoProfile", "-EncodedCommand", $code -WindowStyle Minimized
+    if ($asSystem) {
+        $action = New-ScheduledTaskAction -Execute (Get-Command pwsh).Source -Argument "-NoProfile -EncodedCommand $code"
+        Register-ScheduledTask -TaskName "AtlasCiReader" -Action $action -User "SYSTEM" -Force | Out-Null
+        Start-ScheduledTask -TaskName "AtlasCiReader"
+    }
+    else { Start-Process pwsh -ArgumentList "-NoProfile", "-EncodedCommand", $code -WindowStyle Minimized }
     Assert (Wait-For { Test-Path $ids } 90) "somebody else is reading $(Split-Path $file -Leaf)"
     Get-Process -Id (Get-Content $ids)
 }
@@ -345,7 +356,7 @@ function Assert-Detected([string]$expected, [string]$wanted, [string]$fact) {
 
 function Remove-Everything {
     $a = Invoke-Intune "Uninstall-AtlasScreenShot" "-LogPath", (Join-Path $Logs "uninstall.log")
-    Assert ($a.Code -eq 0) "it can be removed"
+    Assert (Test-Code $a.Code 0) "it can be removed"
     Assert-Removed
 }
 

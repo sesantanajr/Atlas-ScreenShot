@@ -71,12 +71,6 @@ fn replaced_at_start(moves: &[OsString], exe: &Path) -> bool {
     moves.as_chunks::<2>().0.iter().any(|[_, name]| plain(name) == lower(exe))
 }
 
-/// Nothing takes the place of the program after it goes away.
-fn goes_away_at_start(moves: &[OsString], exe: &Path) -> bool {
-    let about = |pair: &&[OsString]| pair.iter().any(|p| plain(p) == lower(exe));
-    moves.chunks(2).rfind(about).is_some_and(|pair| plain(&pair[0]) == lower(exe))
-}
-
 /// The same list without what an installation of before left there about the program, which would undo the one that has
 /// just ended: it goes away, or an older one takes its place.
 fn without_old_moves(moves: &[OsString], exe: &Path) -> Vec<OsString> {
@@ -455,8 +449,7 @@ fn is_the_installed_one() -> bool {
 /// Registers the tasks again and brings the application back for whoever had it open or starts it with Windows.
 fn end_setup() {
     let exe = proc::this_exe();
-    // No installation ends without the program, not even the one of an older version, which leaves a newer file as it is.
-    if is_the_installed_one() || moves().is_ok_and(|m| goes_away_at_start(&m, &exe)) {
+    if is_the_installed_one() {
         drop_old_moves();
     }
     guard::end_setup();
@@ -633,23 +626,6 @@ mod tests {
         assert_eq!(written.into_inner(), [(vec![ours("TBM1.tmp"), "".into()], true), (vec![], false)]);
         assert_eq!(drop_moves(&[], &dir, |_| Err("nothing to write".into())), Ok(false));
         std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    /// An older version was installed after a removal. Its number is not the one of this program, which stayed there
-    /// because somebody was reading it.
-    #[test]
-    fn knows_when_the_program_only_goes_away() {
-        let folder = "C:\\Program Files\\Atlas ScreenShot";
-        let exe = Path::new(folder).join(EXE);
-        let ours = |s: &str| OsString::from(format!("!\\??\\{folder}\\{s}"));
-        let goes = |moves: &[OsString]| goes_away_at_start(moves, &exe);
-        let (gone, comes) = ([ours("ATLASSCREENSHOT.exe"), "".into()], [ours("TBM1.tmp"), ours(EXE)]);
-        let other = [ours("LICENSE"), "".into()];
-        assert!(goes(&gone) && goes(&[&comes[..], &gone, &other].concat()));
-        assert!(goes(&[ours(EXE), ours("a.tmp")]), "with another name it is not there either");
-        for stays in [&comes[..], &[&gone[..], &comes].concat(), &other, &[]] {
-            assert!(!goes(stays), "{stays:?}");
-        }
     }
 
     #[test]

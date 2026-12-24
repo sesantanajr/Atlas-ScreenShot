@@ -72,7 +72,8 @@ try {
     [void](Wait-LastPage "Finalizar" "Continuar" "Aceptar", "Cancelar")
     Push-Button "Mostrar la ventana de Atlas"
     Push-Button "Finalizar"
-    Assert-Closed $wizard
+    # Something of Windows may still read the program that has just been installed: see install.ps1.
+    Assert-Closed $wizard 0, 3010
     Show-FilesInUse $since
     Assert-Settled $Version -OnDesktop $false
     Assert ((Get-Content (Join-Path (Split-Path $Exe) "LICENSE") -Raw) -match "MIT") "a repair brings the files back"
@@ -118,7 +119,7 @@ try {
     Push-Button "Continuar"
     Push-Button "Mostrar la ventana de Atlas" -Seconds 60
     Push-Button "Finalizar"
-    Assert-Closed $wizard
+    Assert-Closed $wizard 0, 3010
     foreach ($p in $others) { Assert $p.WaitForExit(10000) "$($p.Name), in the window of who had the file, was closed" }
     Assert-Settled $Version -OnDesktop $false
 

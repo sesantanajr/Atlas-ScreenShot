@@ -87,8 +87,9 @@ try {
         Set-OldChoices
     }
     # An inventory of the company is reading the program. In 1.x it has to be closed: the old program does not open without
-    # the other files of its folder, and nobody would have any until Windows starts again.
-    $others = if ($How -in "Task", "Msi") { Open-OthersWindow -share "Read" }
+    # the other files of its folder, and nobody would have any until Windows starts again. Windows only closes what is in the
+    # same session as whoever called the installer.
+    $others = if ($How -in "Task", "Msi") { Open-OthersWindow -share "Read" -asSystem:($How -eq "Task") }
     Update-ByItself
     Assert-Settled $Version
     foreach ($p in $others) { Assert $p.WaitForExit(10000) "$($p.Name), in the window of who was reading the program, was closed" }
