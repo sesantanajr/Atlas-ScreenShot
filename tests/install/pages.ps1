@@ -52,10 +52,21 @@ public static class SetupPages
         return (IntPtr.Zero, new List<IntPtr>());
     }
 
-    /// Every text of the page. The check boxes begin with [x] or [ ].
+    /// Every text of the page. The check boxes begin with [x] or [ ], and what is in a list with "- ".
     public static string[] Read()
     {
-        return Front().parts.Where(w => Text(w) != "").Select(w => (IsBox(w) ? IsTicked(w) ? "[x] " : "[ ] " : "") + Shown(w)).ToArray();
+        return Front().parts.SelectMany(w => Class(w) == "ListBox" ? Items(w)
+            : Text(w) == "" ? new string[0] : new[] { (IsBox(w) ? IsTicked(w) ? "[x] " : "[ ] " : "") + Shown(w) }).ToArray();
+    }
+    static IEnumerable<string> Items(IntPtr list)
+    {
+        SendMessageTimeoutW(list, 0x18B, IntPtr.Zero, null, 2, 1000, out var count);
+        for (var i = 0; i < (int)count; i++)
+        {
+            var s = new StringBuilder(1024);
+            SendMessageTimeoutW(list, 0x189, (IntPtr)i, s, 2, 1000, out _);
+            yield return "- " + s;
+        }
     }
 
     /// Presses a button or a check box. False when it is not there, or does not answer now.
@@ -100,6 +111,23 @@ function Wait-Page([string]$button, [int]$seconds = 30) {
         Start-Sleep -Milliseconds 200
     }
     throw "The page with the button $button did not appear in $seconds s. There is: $($page -join ' | ')"
+}
+
+# The same, after the setup had to close the program. On Windows for Arm, the service that translates the programs for Intel
+# and AMD (XtaCache) may still have it. Then a page says so, and going on is enough.
+function Wait-LastPage([string]$button, [string]$goOn) {
+    $end = (Get-Date).AddMinutes(1)
+    while ((Get-Date) -lt $end) {
+        $page = [SetupPages]::Read()
+        if ($page -contains $button) { return $page }
+        if ($page -contains $goOn) {
+            $who = @($page -like "- *") -join ", "
+            Assert ($who -eq "- XtaCache") "nobody else has the files ($who)"
+            Push-Button $goOn
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    throw "The setup did not end in a minute. There is: $($page -join ' | ')"
 }
 
 function Push-Button([string]$text, [int]$seconds = 30) {

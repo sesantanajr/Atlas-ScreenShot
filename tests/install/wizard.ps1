@@ -69,7 +69,7 @@ try {
     # The setup remembers the language.
     Assert ((Wait-Page "Reparar Atlas") -contains "Quitar Atlas") "the program can also be removed"
     Push-Button "Reparar Atlas"
-    $page = Wait-Page "Finalizar" -Seconds 60
+    [void](Wait-LastPage "Finalizar" "Continuar")
     Push-Button "Mostrar la ventana de Atlas"
     Push-Button "Finalizar"
     Assert-Closed $wizard
@@ -126,7 +126,8 @@ try {
     $wizard = Start-Wizard $msi "uninstall-wizard"
     Push-Button "Quitar Atlas"
     Push-Button "Quitar"
-    Push-Button "Finalizar" -Seconds 60
+    [void](Wait-LastPage "Finalizar" "Continuar")
+    Push-Button "Finalizar"
     Assert-Closed $wizard
     Assert-Removed
 

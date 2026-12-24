@@ -89,7 +89,7 @@ $Refusal = "a request to close was refused"
 # $InUse says whether it found any.
 function Show-FilesInUse([datetime]$since) {
     $script:InUse = $false
-    $steps = "AskToClose|AskAgain|InstallValidate|InstallInitialize|InstallFinalize|OpenAgain"
+    $steps = "AskToClose|AskAgain|InstallValidate|InstallInitialize|InstallFinalize"
     foreach ($log in Get-Logs | Where-Object { (Test-OfSetup $_) -and $_.LastWriteTime -ge $since }) {
         $found = Select-String -Path $log.FullName -Pattern "RESTART MANAGER|Info 1603|critical application|is returning|Doing action: ($steps)\s*$"
         $lines = $found | ForEach-Object { $_.Line.Trim() -replace "^MSI \((.)\) \(\S+\) \[(.+?)\]:", '$1 $2' -replace "RESTART MANAGER", "RM" }
@@ -205,11 +205,12 @@ function Assert-Reopened([int]$before, [string]$version) {
 
 # The window of commands of somebody else. One program is reading a file of Atlas, as an inventory or a script of the
 # company would, and the other one has nothing to do with it. When Windows closes the first, everything in the window goes.
-function Open-OthersWindow([string]$file = $Exe) {
+# With "Read", which is what Get-FileHash and most programs ask for, the file cannot be replaced while they read it.
+function Open-OthersWindow([string]$file = $Exe, [string]$share = "ReadWrite, Delete") {
     $ids = Join-Path $Work "others.txt"
     Remove-Item $ids -ErrorAction SilentlyContinue
     $commands = @"
-`$file = [System.IO.File]::Open('$file', 'Open', 'Read', 'ReadWrite, Delete')
+`$file = [System.IO.File]::Open('$file', 'Open', 'Read', '$share')
 `$other = Start-Process ping.exe -NoNewWindow -PassThru -ArgumentList '-n', '1800', '127.0.0.1'
 Set-Content '$ids.new' `$PID, `$other.Id
 Move-Item '$ids.new' '$ids'

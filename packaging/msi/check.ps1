@@ -109,6 +109,13 @@ foreach ($a in $actions.Values) {
     Assert ($a[3] -notmatch "powershell|cmd\.exe|wscript|cscript|taskkill") "$($a[0]) runs $($a[3])"
 }
 
+# With an action that nobody waits for, Windows 11 and Server 2022 end the setup and never open the program.
+$opens = Get-Rows 'SELECT `Dialog_`, `Argument` FROM `ControlEvent` WHERE `Event` = ''MsiLaunchApp''' 2 | ForEach-Object { $_ -join " " } | Sort-Object
+$again = "[#AtlasScreenShotExe] --ensure-running --reopen --gave-up"
+Assert (($opens -join "; ") -eq "CanceledDlg $again; DoneDlg [#AtlasScreenShotExe]; FailedDlg $again") "what the last pages open: $($opens -join "; ")"
+# 192 = msidbCustomActionTypeContinue + msidbCustomActionTypeAsync.
+foreach ($a in $actions.Values) { Assert (([int]$a[1] -band 192) -ne 192) "nobody waits for $($a[0]), and Windows may never start it" }
+
 # The program closes itself when it is asked to. Without the Restart Manager, Windows would still look for who has the
 # files, in the old way: two minutes in a computer with many programs open. MSIRMSHUTDOWN is not for everybody: with the
 # pages, somebody decides. See LeaveOthersOpen.
@@ -117,7 +124,10 @@ foreach ($name in "MSIRESTARTMANAGERCONTROL", "MSIDISABLERMRESTART", "MSIRMSHUTD
 }
 $when = Get-Rows 'SELECT `Action`, `Condition` FROM `InstallExecuteSequence`' 2 | Where-Object { $_[0] -eq "LeaveOthersOpen" } | ForEach-Object { $_[1] }
 $leave = $actions.Values | Where-Object { $_[2] -eq "MSIRMSHUTDOWN" } | ForEach-Object { "$($_[0]) = $($_[3]) when $when" }
-Assert ($leave -eq "LeaveOthersOpen = 2 when UILevel = 2 OR MsiUIProgressOnly") "an installation without windows closes the programs of others ($leave)"
+Assert ($leave -eq "LeaveOthersOpen = 2 when (UILevel = 2 OR MsiUIProgressOnly) AND NOT FROM_1X") "an installation without windows closes the programs of others ($leave)"
+# Except for whoever leaves 1.x, which would not open until Windows starts again. 256 = msidbUpgradeAttributesVersionMinInclusive, 2 = OnlyDetect.
+$from = Get-Rows 'SELECT `VersionMin`, `VersionMax`, `Attributes`, `ActionProperty` FROM `Upgrade`' 4 | Where-Object { $_[3] -eq "FROM_1X" } | ForEach-Object { $_ -join " " }
+Assert ($from -eq "1.0.0 2.0.0 258 FROM_1X") "the versions 1.x are not recognized ($from)"
 
 # ---- Pages ----------------------------------------------------------------------------------------------------------
 

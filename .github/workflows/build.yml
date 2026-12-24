@@ -188,6 +188,10 @@ jobs:
           - name: new, on Windows 11
             on: windows-11-arm
           - name: with the mouse
+          - name: with the mouse, on Windows 11
+            on: windows-11-arm
+          - name: with the mouse, on Windows Server 2022
+            on: windows-2022
           - name: with the mouse from 1.0.0
             from: 1.0.0
             how: Pages
@@ -250,7 +254,7 @@ jobs:
         run: node tools/ci.mjs pwsh -NoProfile -File tests/install/install.ps1 -Release dist -Version $env:VERSION -Next test-packages/next -NextVersion (Get-Content test-packages/next.txt)
 
       - name: Use the pages of the setup
-        if: matrix.name == 'with the mouse'
+        if: startsWith(matrix.name, 'with the mouse') && !matrix.from
         run: node tools/ci.mjs pwsh -NoProfile -File tests/install/wizard.ps1 -Release dist -Version $env:VERSION -Broken test-packages/broken -Next test-packages/next -NextVersion (Get-Content test-packages/next.txt)
 
       - name: Update this version in silence

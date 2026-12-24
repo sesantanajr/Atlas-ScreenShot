@@ -30,6 +30,11 @@
                   AllowSameVersionUpgrades="yes"
                   DowngradeErrorMessage="[[Lang]_Newer]" />
 
+    <!-- For LeaveOthersOpen: whoever has one of the versions 1.x. -->
+    <Upgrade Id="8A365F40-7C91-4E2B-9A15-365A71A50001">
+      <UpgradeVersion Property="FROM_1X" Minimum="1.0.0" IncludeMinimum="yes" Maximum="2.0.0" IncludeMaximum="no" OnlyDetect="yes" />
+    </Upgrade>
+
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <Icon Id="AppIcon.ico" SourceFile="crates\app\assets\app.ico" />
@@ -37,8 +42,8 @@
     <Property Id="ARPHELPLINK" Value="https://github.com/sesantanajr/Atlas-ScreenShot" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/sesantanajr/Atlas-ScreenShot" />
     <SetProperty Id="ARPINSTALLLOCATION" Value="[AtlasFolder]" After="CostFinalize" />
-    <!-- Atlas works at once: at most, Windows deletes an old file that was still open the next time it starts. Without
-         this, an installation without windows could restart the computer of somebody who is working. -->
+    <!-- Atlas works at once. If somebody else was reading the program, it is still the previous version until Windows
+         starts again, and that moment belongs to whoever is working. -->
     <Property Id="REBOOT" Value="ReallySuppress" />
 
     <!-- Options for msiexec and Intune. The names and the defaults are the ones of 1.x. They are written when a version
@@ -76,9 +81,11 @@
     <!-- Atlas closes itself, and the other programs are not ours to close. Where nobody can be asked, Windows Installer
          ends whoever is reading one of our files at that moment, such as an inventory or a script of the company, and with
          a command goes everything else in the same window. 2 = only programs that Windows can open again, and only if all
-         of them are. The page about the files in use asks first, and there the person decides. -->
+         of them are. The page about the files in use asks first, and there the person decides.
+         Whoever leaves 1.x is the exception: that program needs the other files of its folder, which go away, and with it
+         still in its place nothing would open until Windows starts again. -->
     <SetProperty Id="MSIRMSHUTDOWN" Action="LeaveOthersOpen" Value="2" Before="InstallValidate" Sequence="execute"
-                 Condition="UILevel = 2 OR MsiUIProgressOnly" />
+                 Condition="(UILevel = 2 OR MsiUIProgressOnly) AND NOT FROM_1X" />
     <!-- Asks the version that is there, whatever it is, to close before Windows looks at the files in use. -->
     <CustomAction Id="AskToClose" Directory="AtlasFolder" Execute="immediate" Return="ignore"
                   ExeCommand="&quot;[AtlasFolder]AtlasScreenShot.exe&quot; --quit" />

@@ -86,8 +86,12 @@ try {
         if ($How -ne "Msi") { $program = Open-Program '{"EnableAutoUpdate":false,"AutoUpdateMode":"ManualOnly"}' }
         Set-OldChoices
     }
+    # An inventory of the company is reading the program. In 1.x it has to be closed: the old program does not open without
+    # the other files of its folder, and nobody would have any until Windows starts again.
+    $others = if ($How -in "Task", "Msi") { Open-OthersWindow -share "Read" }
     Update-ByItself
     Assert-Settled $Version
+    foreach ($p in $others) { Assert $p.WaitForExit(10000) "$($p.Name), in the window of who was reading the program, was closed" }
     if ($How -eq "Pages") { Assert-Window } elseif ($program) { Assert-Reopened $program $Version }
     if ($How -eq "Task") {
         $s = Get-Updater

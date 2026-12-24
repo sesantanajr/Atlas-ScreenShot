@@ -49,9 +49,6 @@
          of somebody who already had a preference only changes if the box did. -->
     <CustomAction Id="ChooseLanguage" FileRef="AtlasScreenShotExe" ExeCommand="--language [DEFAULTLANG]" Impersonate="yes" Return="ignore" />
     <CustomAction Id="ChooseStart" FileRef="AtlasScreenShotExe" ExeCommand="--start-with-windows [AUTOSTART]" Impersonate="yes" Return="ignore" />
-    <CustomAction Id="LaunchApplication" FileRef="AtlasScreenShotExe" ExeCommand="" Impersonate="yes" Return="asyncNoWait" />
-    <!-- Nothing changed, but the program was closed on the way. It comes back for whoever had it open. -->
-    <CustomAction Id="OpenAgain" FileRef="AtlasScreenShotExe" ExeCommand="--ensure-running --reopen --gave-up" Impersonate="yes" Return="asyncNoWait" />
 
     <InstallUISequence>
       <Show Dialog="LanguagePtDlg" After="SetDesktopOption" Condition="NOT Installed AND NOT LanguageChosen AND Lang = &quot;Pt&quot;" />
@@ -247,9 +244,12 @@
 
       <!-- ===================================================== The end =================================================== -->
 
+      <!-- MsiLaunchApp is the event of Windows Installer for a program that stays open after the setup. A custom action that
+           nobody waits for looks the same, and works on Server 2025, but Windows 11 and Server 2022 never start it here. -->
+
       <Dialog Id="DoneDlg" Width="400" Height="280" Title="$(Title)">
         <Control Id="Finish" Type="PushButton" X="304" Y="250" Width="80" Height="18" Default="yes" Cancel="yes" Text="[[Lang]_Finish]">
-          <Publish Event="DoAction" Value="LaunchApplication" Order="1" Condition="OpenNow AND Mode &lt;&gt; &quot;Removing&quot; AND ACTION &lt;&gt; &quot;ADMIN&quot;" />
+          <Publish Event="MsiLaunchApp" Value="[#AtlasScreenShotExe]" Order="1" Condition="OpenNow AND Mode &lt;&gt; &quot;Removing&quot; AND ACTION &lt;&gt; &quot;ADMIN&quot;" />
           <Publish Event="EndDialog" Value="Return" Order="2" />
         </Control>
         <Control Id="OpenNow" Type="CheckBox" X="156" Y="98" Width="228" Height="17" Property="OpenNow" CheckBoxValue="1" Text="[[Lang]_Open]" HideCondition="Mode = &quot;Removing&quot; OR ACTION = &quot;ADMIN&quot;" />
@@ -260,8 +260,9 @@
       </Dialog>
 
       <Dialog Id="CanceledDlg" Width="400" Height="280" Title="$(Title)">
+        <!-- Nothing changed, but the program was closed on the way. It comes back for whoever had it open. -->
         <Control Id="Close" Type="PushButton" X="304" Y="250" Width="80" Height="18" Default="yes" Cancel="yes" Text="[[Lang]_Close]">
-          <Publish Event="DoAction" Value="OpenAgain" Order="1" Condition="Installed OR WIX_UPGRADE_DETECTED" />
+          <Publish Event="MsiLaunchApp" Value="[#AtlasScreenShotExe] --ensure-running --reopen --gave-up" Order="1" Condition="Installed OR WIX_UPGRADE_DETECTED" />
           <Publish Event="EndDialog" Value="Exit" Order="2" />
         </Control>
         <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="136" Height="280" Text="WizardArt" />
@@ -270,8 +271,9 @@
       </Dialog>
 
       <Dialog Id="FailedDlg" Width="400" Height="280" Title="$(Title)">
+        <!-- Nothing changed, but the program was closed on the way. It comes back for whoever had it open. -->
         <Control Id="Close" Type="PushButton" X="304" Y="250" Width="80" Height="18" Default="yes" Cancel="yes" Text="[[Lang]_Close]">
-          <Publish Event="DoAction" Value="OpenAgain" Order="1" Condition="Installed OR WIX_UPGRADE_DETECTED" />
+          <Publish Event="MsiLaunchApp" Value="[#AtlasScreenShotExe] --ensure-running --reopen --gave-up" Order="1" Condition="Installed OR WIX_UPGRADE_DETECTED" />
           <Publish Event="EndDialog" Value="Exit" Order="2" />
         </Control>
         <Control Id="Tell" Type="Hyperlink" X="156" Y="118" Width="228" Height="17" Text="[[Lang]_FailedLink]" />
